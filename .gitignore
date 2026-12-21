@@ -6,6 +6,10 @@ fuzz/out/*.merged.hny
 fuzz/out/*_orders12_*.hny
 fuzz/out/r8_smoke_*.hny
 fuzz/out/*.ppm
+fuzz/out/*.png
+fuzz/out/*.wgsl
+fuzz/out/*.glsl
+fuzz/out/*.usda
 fuzz/out/*.wav
 fuzz/out/*.svg
 ref_bundle/

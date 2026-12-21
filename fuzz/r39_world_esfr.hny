@@ -1,0 +1,152 @@
+-- ROUND 39 VERIFICATION SUITE: Library #44 Pure-Honey Epistemic Stage-Front Resolution
+-- (`src/unified/world_esfr.hny`, prefix `ef_` / `EF_`).
+-- Proves predictions P39.1-P39.3 with 0 walls, 0 choices, and `--orders 12` invariance.
+
+-- Pure-Honey substring scanner (lazy-guarded 1st-byte prefilter for fast --orders 12)
+r39_eq_s(h, n, i, ln, res, d) = [h, n, i, ln, (h at [i, i + ln]) == n, 1]
+r39_eq_d(h, n, i, ln, res, d) = d
+r39_eq_at(h, n, i, ln, b0) = until(r39_eq_s(h, n, i, ln, 0, (h at i) != b0), r39_eq_d) at 4
+r39_has_s(h, n, i, lh, ln, b0, fd) = [h, n, i + 1, lh, ln, b0, fd + r39_eq_at(h, n, i, ln, b0)]
+r39_has_d(h, n, i, lh, ln, b0, fd) = (fd > 0) + ((i + ln) > lh)
+r39_has(h, n) = [0, (until(r39_has_s(h, n, 0, length(h), length(n), n at 0, 0), r39_has_d) at 6) > 0] at [(length(n) > 0) * (length(h) >= length(n))]
+
+r39_tw_txt(tw) = text([text(tw at [0], 10), ",", text(tw at [1], 10), ",", text(tw at [2], 10), ",", text(tw at [3], 10), ",", text(tw at [4], 10), ",", text(tw at [5], 10), ",", text(tw at [6], 10)])
+r39_tw_eq(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2])) * ((a at [3]) == (b at [3])) * ((a at [4]) == (b at [4])) * ((a at [5]) == (b at [5])) * ((a at [6]) == (b at [6]))
+
+-- =============================================================================
+-- SHARED BILINGUAL SANSKRIT 3D SCENE (DEVA & IAST) & CAMERAS
+-- =============================================================================
+-- Horizon-visible 4-slot scene: stone ground + gold torus + silver sphere + far glass sphere
+R39_GD0 = sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0))
+R39_GD1 = sg_add_prim(R39_GD0, sg_prim_sanskrit("कङ्कणम्", "सुवर्णेन", 16, 5, 0))
+R39_GD2 = sg_add_op_sanskrit(R39_GD1, "न्यासः", 1, 0, 0 - 18, 18, 0)
+R39_GD3 = sg_add_prim(R39_GD2, sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0))
+R39_GD4 = sg_add_op_sanskrit(R39_GD3, "न्यासः", 3, 0, 20, 14, 0)
+R39_GD5 = sg_add_op_sanskrit(R39_GD4, "सन्धिः", 2, 4, 8, 0, 0)
+R39_GD6 = sg_add_inst_sanskrit(R39_GD5, 3, "काचेन", 0, 26, 70)
+R39_GD7 = sg_add_op_sanskrit(R39_GD6, "योगः", 0, 5, 0, 0, 0)
+R39_GD8 = sg_add_op_sanskrit(R39_GD7, "योगः", 7, 6, 0, 0, 0)
+
+R39_GI0 = sg_add_prim(sg_empty, sg_prim_sanskrit("talam", "śilayā", 0, 0, 0))
+R39_GI1 = sg_add_prim(R39_GI0, sg_prim_sanskrit("kaṅkaṇam", "suvarṇena", 16, 5, 0))
+R39_GI2 = sg_add_op_sanskrit(R39_GI1, "nyāsaḥ", 1, 0, 0 - 18, 18, 0)
+R39_GI3 = sg_add_prim(R39_GI2, sg_prim_sanskrit("golaḥ", "rajatena", 12, 0, 0))
+R39_GI4 = sg_add_op_sanskrit(R39_GI3, "nyāsaḥ", 3, 0, 20, 14, 0)
+R39_GI5 = sg_add_op_sanskrit(R39_GI4, "sandhiḥ", 2, 4, 8, 0, 0)
+R39_GI6 = sg_add_inst_sanskrit(R39_GI5, 3, "kācena", 0, 26, 70)
+R39_GI7 = sg_add_op_sanskrit(R39_GI6, "yogaḥ", 0, 5, 0, 0, 0)
+R39_GI8 = sg_add_op_sanskrit(R39_GI7, "yogaḥ", 7, 6, 0, 0, 0)
+
+R39_CAM_PIN = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 65, 36, 27, 0, 108, 2, 360, 0, 80, 0, 180, 256, 32)
+R39_CAM_F80 = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 50, 36, 27, 80, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R39_CAM_F40 = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 50, 36, 27, 40, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R39_CAM_F14_50 = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 50, 36, 27, 14, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R39_CAM_F14 = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 65, 36, 27, 14, 108, 2, 360, 0, 80, 0, 180, 256, 32)
+R39_CAM_D   = cm_lens_preset("मध्यमः", [0, 26, 0 - 108], [0, 26, 0])
+R39_CAM_I   = cm_lens_preset("madhyamaḥ", [0, 26, 0 - 108], [0, 26, 0])
+
+R39_SUN  = [120, 190, 0 - 110]
+R39_SRGB = [255, 244, 224]
+R39_PT1  = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+
+-- =============================================================================
+-- P39.1: VIRTUAL ACUITY, CONE-SDF SKY PRUNER, STANDING JUDGE & TOWER SAVINGS >= 75%
+-- =============================================================================
+R39_CFG_16K = ef_cfg(60, 34, 8, 12, 500000, 128, 128, 0, 10)
+R39_CFG_CPU = ef_cfg(6, 4, 4, 24, 4000, 128, 128, 0, 2)
+R39_CFG_FOV = ef_cfg(6, 4, 4, 24, 4000, 128, 128, 48, 6)
+
+R39_T_ACUITY = (ef_effective_w(R39_CFG_16K) == 15360) * (ef_effective_h(R39_CFG_16K) == 8704) * (ef_effective_w(R39_CFG_CPU) == 96) * (ef_effective_h(R39_CFG_CPU) == 64)
+
+R39_T_CONE = (ef_cone_decided(R39_GD8, 8, 0, 26, 0 - 108, 0, 96, 236, 12, 600, 0) == 1) * (ef_cone_decided(R39_GD8, 8, 0, 26, 0 - 108, 0, 0 - 10, 255, 12, 600, 0) == 0) * (ef_cone_decided(R39_GD8, 8, 0, 26, 0 - 108, 0, 0 - 120, 226, 12, 600, 0) == 0)
+
+R39_T_STAND = (ef_cell_standing(g_rgb(100, 120, 140), g_rgb(105, 118, 144), g_rgb(98, 122, 139), g_rgb(102, 121, 142), 8, 8, 8, 8, 12) == 0) * (ef_cell_standing(g_rgb(100, 120, 140), g_rgb(100, 120, 140), g_rgb(100, 120, 140), g_rgb(100, 120, 140), 8, 1, 8, 8, 12) == 1) * (ef_cell_standing(g_rgb(100, 120, 140), g_rgb(130, 120, 140), g_rgb(100, 120, 140), g_rgb(100, 120, 140), 8, 8, 8, 8, 12) == 1)
+
+R39_HM_G = ef_cell_heatmap_rgb(0, 1, 4)
+R39_HM_B = ef_cell_heatmap_rgb(2, 2, 4)
+R39_HM_R = ef_cell_heatmap_rgb(1, 4, 4)
+R39_T_HEAT = (g_green(R39_HM_G) > g_red(R39_HM_G)) * (g_green(R39_HM_G) > g_blue(R39_HM_G)) * (g_blue(R39_HM_B) > g_red(R39_HM_B)) * (g_blue(R39_HM_B) > g_green(R39_HM_B)) * (g_red(R39_HM_R) > g_blue(R39_HM_R)) * (g_red(R39_HM_R) > g_green(R39_HM_R))
+
+R39_TW_PIN = ef_eval_tower(R39_CFG_CPU, R39_GD8, 8, R39_CAM_PIN, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_TW_F14 = ef_eval_tower(R39_CFG_CPU, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_TW_F14_I = ef_eval_tower(R39_CFG_CPU, R39_GI8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_TW_FOV = ef_eval_tower(R39_CFG_FOV, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0)
+
+R39_T_CONS = ((R39_TW_PIN at [0]) == ((R39_TW_PIN at [1]) + (R39_TW_PIN at [2]) + (R39_TW_PIN at [3]) + (R39_TW_PIN at [4]))) * ((R39_TW_F14 at [0]) == ((R39_TW_F14 at [1]) + (R39_TW_F14 at [2]) + (R39_TW_F14 at [3]) + (R39_TW_F14 at [4]))) * ((R39_TW_PIN at [0]) <= 6000) * ((R39_TW_F14 at [0]) <= 6000)
+R39_T_SAVINGS = ((R39_TW_PIN at [6]) >= 75) * ((R39_TW_F14 at [6]) >= 75) * ((R39_TW_FOV at [6]) >= 75) * ((R39_TW_PIN at [1]) > 0) * ((R39_TW_PIN at [2]) > 0) * ((R39_TW_PIN at [4]) > 0)
+
+R39_P1_PASS = R39_T_ACUITY * R39_T_CONE * R39_T_STAND * R39_T_HEAT * R39_T_CONS * R39_T_SAVINGS
+
+-- =============================================================================
+-- P39.2: OPTICAL DEFOCUS-AS-STAGE-CAP (f/1.4 < PINHOLE) & FOVEA STAGE CAP
+-- =============================================================================
+R39_COC_PIN = ef_coc_stage_cap(240, R39_CAM_PIN, 8, 15360)
+R39_COC_F80 = ef_coc_stage_cap(240, R39_CAM_F80, 8, 15360)
+R39_COC_F40 = ef_coc_stage_cap(240, R39_CAM_F40, 8, 15360)
+R39_COC_F14 = ef_coc_stage_cap(240, R39_CAM_F14_50, 8, 15360)
+R39_COC_FOC = ef_coc_stage_cap(108, R39_CAM_F14_50, 8, 15360)
+R39_COC_D15 = ef_coc_stage_cap(150, R39_CAM_F14_50, 8, 15360)
+R39_COC_D30 = ef_coc_stage_cap(300, R39_CAM_F14_50, 8, 15360)
+
+R39_T_COC_MONO = (R39_COC_PIN == 8) * (R39_COC_FOC == 8) * (R39_COC_F14 < R39_COC_F40) * (R39_COC_F40 < R39_COC_F80) * (R39_COC_F80 < R39_COC_PIN) * (R39_COC_D30 <= R39_COC_F14) * (R39_COC_F14 <= R39_COC_D15) * (R39_COC_D15 < R39_COC_FOC)
+
+R39_T_FOV_MONO = (ef_fovea_stage_cap(128, 128, R39_CFG_FOV) == 4) * (ef_fovea_stage_cap(160, 128, R39_CFG_FOV) == 4) * (ef_fovea_stage_cap(190, 128, R39_CFG_FOV) == 3) * (ef_fovea_stage_cap(240, 128, R39_CFG_FOV) == 2) * (ef_fovea_stage_cap(250, 250, R39_CFG_CPU) == 4)
+
+-- Strict optical work reduction: shallow DoF f/1.4 evaluates strictly fewer cells than pinhole!
+R39_T_DOF_REDUCE = ((R39_TW_F14 at [0]) < (R39_TW_PIN at [0])) * ((R39_TW_F14 at [3]) > 0) * ((R39_TW_PIN at [3]) == 0) * ((R39_TW_FOV at [0]) < (R39_TW_F14 at [0]))
+
+R39_P2_PASS = R39_T_COC_MONO * R39_T_FOV_MONO * R39_T_DOF_REDUCE
+
+-- =============================================================================
+-- P39.3: QUASICRYSTAL SUB-SAMPLER, 3+ LAW-L1 WALLS, DEVA==IAST & 3-PASS WGSL
+-- =============================================================================
+R39_QX0 = ef_qc_offset_x(0, 256)
+R39_QX1 = ef_qc_offset_x(1, 256)
+R39_QX2 = ef_qc_offset_x(2, 256)
+R39_QX3 = ef_qc_offset_x(3, 256)
+R39_QY0 = ef_qc_offset_y(0, 256)
+R39_QY1 = ef_qc_offset_y(1, 256)
+R39_QY2 = ef_qc_offset_y(2, 256)
+R39_QY3 = ef_qc_offset_y(3, 256)
+
+R39_T_QC = g_between(R39_QX0, 0 - 128, 128) * g_between(R39_QX1, 0 - 128, 128) * g_between(R39_QX2, 0 - 128, 128) * g_between(R39_QX3, 0 - 128, 128) * g_between(R39_QY0, 0 - 128, 128) * g_between(R39_QY1, 0 - 128, 128) * g_between(R39_QY2, 0 - 128, 128) * g_between(R39_QY3, 0 - 128, 128) * (R39_QX0 != R39_QX1) * (R39_QX1 != R39_QX2) * (R39_QY0 != R39_QY1) * (R39_QY1 != R39_QY2) * (ef_qc_offset_x(5, 0) == 0) * (ef_qc_offset_y(5, 0) == 0)
+
+-- Law-L1 `ef_check` walls (stage depth, grid/budget, empty scene graph, degenerate camera)
+R39_CFG_BAD_ST = ef_cfg(15, 11, 13, 12, 4000, 128, 128, 0, 2)
+R39_CFG_BAD_BG = ef_cfg(15, 11, 4, 12, 100, 128, 128, 0, 2)
+R39_CFG_BAD_GW = ef_cfg(0, 11, 4, 12, 4000, 128, 128, 0, 2)
+R39_CAM_BAD_E  = cm_cam(5, 5, 5, 5, 5, 5, 0, 50, 36, 27, 20, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+
+R39_T_WALLS = (ef_check(R39_CFG_CPU, R39_GD8, R39_CAM_F14) == "decided") * (ef_check(R39_CFG_BAD_ST, R39_GD8, R39_CAM_F14) == "a wall: invalid stage depth (must be 0..12)") * (ef_check(R39_CFG_BAD_BG, R39_GD8, R39_CAM_F14) == "a wall: non-positive root grid or cell budget") * (ef_check(R39_CFG_BAD_GW, R39_GD8, R39_CAM_F14) == "a wall: non-positive root grid or cell budget") * (ef_check(R39_CFG_CPU, sg_empty, R39_CAM_F14) == "a wall: empty scene graph") * (ef_check(R39_CFG_CPU, R39_GD8, R39_CAM_BAD_E) == "a wall: degenerate camera (eye == target)") * (ef_emit_esfr_checked(R39_CFG_BAD_ST, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0) == "a wall: invalid stage depth (must be 0..12)")
+
+-- Bilingual Sanskrit ESFR dispatcher (`Deva == IAST` including Pāṇini 8.4.58 parasavarṇa parity)
+R39_T_SANS = (ef_term_id("स्तरावधिः") == 1) * (ef_term_id("starāvadhiḥ") == 1) * (ef_term_id("अग्रसीमा") == 2) * (ef_term_id("agrasīmā") == 2) * (ef_term_id("दृष्टिकेन्द्रम्") == 3) * (ef_term_id("dṛṣṭikendram") == 3) * (ef_term_id("कणजालम्") == 4) * (ef_term_id("kaṇajālam") == 4) * (ef_term_id("संकोचः") == 5) * (ef_term_id("सङ्कोचः") == 5) * (ef_term_id("saṃkocaḥ") == 5) * (ef_term_id("saṅkocaḥ") == 5) * (ef_term_id("अज्ञातम्") == 0) * (ef_term_id("") == 0)
+
+-- Emitted 3-Pass Indirect GPU ESFR WGSL (Deva == IAST byte-identical SHA-256 + planted fault)
+R39_WGSL_D = ef_emit_esfr_wgsl(R39_GD8, 8, R39_CAM_D, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_WGSL_I = ef_emit_esfr_wgsl(R39_GI8, 8, R39_CAM_I, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_SHA_D  = ef_emit_esfr_sha256(R39_GD8, 8, R39_CAM_D, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_SHA_I  = ef_emit_esfr_sha256(R39_GI8, 8, R39_CAM_I, R39_SUN, R39_SRGB, R39_PT1, 0)
+R39_GD_ALT = sg_set_mat(R39_GD8, 1, pm_mat_id("अग्निना"))
+R39_SHA_ALT = ef_emit_esfr_sha256(R39_GD_ALT, 8, R39_CAM_D, R39_SUN, R39_SRGB, R39_PT1, 0)
+
+R39_TW_SHA_D = nm_sha256_hex(r39_tw_txt(R39_TW_F14))
+R39_TW_SHA_I = nm_sha256_hex(r39_tw_txt(R39_TW_F14_I))
+
+R39_T_WGSL = r39_has(R39_WGSL_D, "struct EsfrUniforms") * r39_has(R39_WGSL_D, "struct CellEntry { packed_xy: u32, stage_meta: u32 };") * r39_has(R39_WGSL_D, "struct IndirectArgs { x: atomic<u32>, y: u32, z: u32, count: atomic<u32> };") * r39_has(R39_WGSL_D, "struct EsfrStats") * r39_has(R39_WGSL_D, "@group(0) @binding(0) var<uniform> u: EsfrUniforms;") * r39_has(R39_WGSL_D, "@group(0) @binding(1) var<storage, read> queue_in: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(2) var<storage, read_write> queue_out: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(3) var<storage, read_write> indirect_out: IndirectArgs;") * r39_has(R39_WGSL_D, "@group(0) @binding(4) var<storage, read_write> pixels: array<u32>;") * r39_has(R39_WGSL_D, "@group(0) @binding(5) var<storage, read_write> stats: EsfrStats;") * r39_has(R39_WGSL_D, "@compute @workgroup_size(8, 8, 1)") * r39_has(R39_WGSL_D, "fn esfr_seed(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(256, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_refine(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(1, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_prep_indirect(") * r39_has(R39_WGSL_D, "esfr_cone_sky") * r39_has(R39_WGSL_D, "qc_offset8") * r39_has(R39_WGSL_D, "overflow_walled") * r39_has(R39_WGSL_D, "esfr_heat_pack") * (1 - r39_has(R39_WGSL_D, text([92]))) * (1 - r39_has(R39_WGSL_D, "u.target"))
+
+R39_T_PARITY = r39_tw_eq(R39_TW_F14, R39_TW_F14_I) * (R39_TW_SHA_D == R39_TW_SHA_I) * (R39_WGSL_D == R39_WGSL_I) * (R39_SHA_D == R39_SHA_I) * (length(R39_SHA_D) == 64) * (R39_SHA_D != R39_SHA_ALT)
+
+R39_P3_PASS = R39_T_QC * R39_T_WALLS * R39_T_SANS * R39_T_WGSL * R39_T_PARITY
+R39_ALL_PASS = R39_P1_PASS * R39_P2_PASS * R39_P3_PASS
+
+ask bytes(text(["R39_PINHOLE_TOWER: ", r39_tw_txt(R39_TW_PIN)]))
+ask bytes(text(["R39_F14_TOWER:     ", r39_tw_txt(R39_TW_F14)]))
+ask bytes(text(["R39_F14_FOV_TOWER: ", r39_tw_txt(R39_TW_FOV)]))
+ask bytes(text(["R39_TW_SHA256:     ", R39_TW_SHA_D]))
+ask bytes(text(["R39_WGSL_BYTES:    ", text(length(R39_WGSL_D), 10)]))
+ask bytes(text(["R39_WGSL_SHA256:   ", R39_SHA_D]))
+ask ["R39_P1_PASS", R39_P1_PASS]
+ask ["R39_P2_PASS", R39_P2_PASS]
+ask ["R39_P3_PASS", R39_P3_PASS]
+ask ["R39_ALL_PASS", R39_ALL_PASS]

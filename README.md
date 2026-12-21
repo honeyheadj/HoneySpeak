@@ -11,20 +11,20 @@ Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the co
 ```
 HoneySpeak/
 ├── README.md                    # This guide
-├── VERSION                      # v1.3.0
+├── VERSION                      # v1.4.0
 ├── CLAUDE.md                    # HoneySpeak-primary workspace rules
 ├── install.sh                   # Non-destructive installer (skills, CLI links, .mcp.json, verification)
-├── honeyspeak.sh                # Interactive CLI & REPL (17 subcommands, auto-merges all 43 libs)
+├── honeyspeak.sh                # Interactive CLI & REPL (18 subcommands, auto-merges all 44 libs)
 ├── honeyspeak_gate.sh           # Law L1 Epistemic Gate (hny check + hny run + --orders 12)
 ├── verify_all.sh                # Verification runner (--quick / --full)
 ├── RELEASE_v1.0.md              # v1.0 release notes
 ├── UPSTREAM_HANDOFF_MANIFEST.md # Upstream integration manifest
-├── src/                         # 43 collision-free unified pure-Honey libraries (12 layers, 9,101 lines, 5,418 symbols)
-├── examples/                    # 16 verified natural-language Sanskrit programs (01..16)
-├── viewer/                      # Zero-dependency interactive tiled 4K/8K/16K WebGPU viewer (index.html, <= 16 MiB VRAM)
-├── spec/                        # HONEYSPEAK_SPEC.md (v1.3) & HONEYSPEAK_API_REFERENCE.md
-├── tests/                       # 38 pre-run prediction sheets & SHA-256 hashes
-├── fuzz/                        # Verification suites (r9..r38) & CLI test suite (test_cli.sh)
+├── src/                         # 44 collision-free unified pure-Honey libraries (12 layers, 9,351 lines)
+├── examples/                    # 18 verified natural-language Sanskrit programs (01..18)
+├── viewer/                      # Zero-dependency WebGPU Studio: ESFR Stage-Front (<= 32 MiB) & Uniform Tiled 4K/8K/16K
+├── spec/                        # HONEYSPEAK_SPEC.md & HONEYSPEAK_API_REFERENCE.md
+├── tests/                       # 39 pre-run prediction sheets & SHA-256 hashes
+├── fuzz/                        # Verification suites (r9..r39) & CLI test suite (test_cli.sh)
 ├── skills/                      # Complete Unified 6-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (16/16 checks)

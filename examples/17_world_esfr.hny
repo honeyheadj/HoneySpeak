@@ -1,0 +1,47 @@
+-- Example 17 (Layer 12f): Pure-Honey Epistemic Stage-Front Resolution (`world_esfr.hny`)
+-- Builds a bilingual Sanskrit SDF-CSG world + optical camera, proves Law-L1 `ef_check`,
+-- verifies 16K virtual acuity (60x34 x 2^8 = 15,360x8,704), demonstrates >=75% sparse
+-- dyadic pruning and shallow-DoF (f/1.4 < pinhole) cell reduction, and exports byte-identical
+-- 3-pass indirect WebGPU ESFR WGSL from Devanagari and IAST.
+ex17_gd0 = sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0))
+ex17_gd1 = sg_add_prim(ex17_gd0, sg_prim_sanskrit("कङ्कणम्", "सुवर्णेन", 16, 5, 0))
+ex17_gd2 = sg_add_op_sanskrit(ex17_gd1, "न्यासः", 1, 0, 0 - 18, 18, 0)
+ex17_gd3 = sg_add_prim(ex17_gd2, sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0))
+ex17_gd4 = sg_add_op_sanskrit(ex17_gd3, "न्यासः", 3, 0, 20, 14, 0)
+ex17_gd5 = sg_add_op_sanskrit(ex17_gd4, "सन्धिः", 2, 4, 8, 0, 0)
+ex17_gd6 = sg_add_inst_sanskrit(ex17_gd5, 3, "काचेन", 0, 26, 70)
+ex17_gd7 = sg_add_op_sanskrit(ex17_gd6, "योगः", 0, 5, 0, 0, 0)
+ex17_gd8 = sg_add_op_sanskrit(ex17_gd7, "योगः", 7, 6, 0, 0, 0)
+
+ex17_gi0 = sg_add_prim(sg_empty, sg_prim_sanskrit("talam", "śilayā", 0, 0, 0))
+ex17_gi1 = sg_add_prim(ex17_gi0, sg_prim_sanskrit("kaṅkaṇam", "suvarṇena", 16, 5, 0))
+ex17_gi2 = sg_add_op_sanskrit(ex17_gi1, "nyāsaḥ", 1, 0, 0 - 18, 18, 0)
+ex17_gi3 = sg_add_prim(ex17_gi2, sg_prim_sanskrit("golaḥ", "rajatena", 12, 0, 0))
+ex17_gi4 = sg_add_op_sanskrit(ex17_gi3, "nyāsaḥ", 3, 0, 20, 14, 0)
+ex17_gi5 = sg_add_op_sanskrit(ex17_gi4, "sandhiḥ", 2, 4, 8, 0, 0)
+ex17_gi6 = sg_add_inst_sanskrit(ex17_gi5, 3, "kācena", 0, 26, 70)
+ex17_gi7 = sg_add_op_sanskrit(ex17_gi6, "yogaḥ", 0, 5, 0, 0, 0)
+ex17_gi8 = sg_add_op_sanskrit(ex17_gi7, "yogaḥ", 7, 6, 0, 0, 0)
+
+ex17_cam_pin = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 65, 36, 27, 0, 108, 2, 360, 0, 80, 0, 180, 256, 32)
+ex17_cam_f14 = cm_cam(0, 26, 0 - 108, 0, 26, 0, 0, 65, 36, 27, 14, 108, 2, 360, 0, 80, 0, 180, 256, 32)
+ex17_cam_d = cm_lens_preset("मध्यमः", [0, 26, 0 - 108], [0, 26, 0])
+ex17_cam_i = cm_lens_preset("madhyamaḥ", [0, 26, 0 - 108], [0, 26, 0])
+ex17_sun = [120, 190, 0 - 110]
+ex17_srgb = [255, 244, 224]
+ex17_pt1 = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+
+ex17_cfg_16k = ef_cfg(60, 34, 8, 12, 500000, 128, 128, 0, 10)
+ex17_cfg = ef_cfg(6, 4, 4, 24, 4000, 128, 128, 0, 2)
+
+ex17_chk = (ef_check(ex17_cfg, ex17_gd8, ex17_cam_f14) == "decided") * (ef_check(ef_cfg(8, 6, 13, 14, 6000, 128, 128, 0, 2), ex17_gd8, ex17_cam_f14) == "a wall: invalid stage depth (must be 0..12)") * (ef_effective_w(ex17_cfg_16k) == 15360) * (ef_effective_h(ex17_cfg_16k) == 8704)
+ex17_tw_pin = ef_eval_tower(ex17_cfg, ex17_gd8, 8, ex17_cam_pin, ex17_sun, ex17_srgb, ex17_pt1, 0)
+ex17_tw_f14 = ef_eval_tower(ex17_cfg, ex17_gd8, 8, ex17_cam_f14, ex17_sun, ex17_srgb, ex17_pt1, 0)
+ex17_tw_ok = ((ex17_tw_pin at [6]) >= 75) * ((ex17_tw_f14 at [6]) >= 75) * ((ex17_tw_f14 at [0]) < (ex17_tw_pin at [0])) * ((ex17_tw_f14 at [3]) > 0)
+
+ex17_sans = (ef_term_id("स्तरावधिः") == ef_term_id("starāvadhiḥ")) * (ef_term_id("अग्रसीमा") == ef_term_id("agrasīmā")) * (ef_term_id("दृष्टिकेन्द्रम्") == ef_term_id("dṛṣṭikendram")) * (ef_term_id("कणजालम्") == ef_term_id("kaṇajālam")) * (ef_term_id("संकोचः") == ef_term_id("saṅkocaḥ"))
+ex17_sha_d = ef_emit_esfr_sha256(ex17_gd8, 8, ex17_cam_d, ex17_sun, ex17_srgb, ex17_pt1, 0)
+ex17_sha_i = ef_emit_esfr_sha256(ex17_gi8, 8, ex17_cam_i, ex17_sun, ex17_srgb, ex17_pt1, 0)
+
+ex17_ok = ex17_chk * ex17_tw_ok * ex17_sans * (ex17_sha_d == ex17_sha_i) * (length(ex17_sha_d) == 64)
+ask ["EX17_WORLD_ESFR_OK", ex17_ok]

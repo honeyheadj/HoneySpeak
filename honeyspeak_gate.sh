@@ -17,7 +17,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
 
-LIBS43=(
+LIBS44=(
   "$ROOT/src/unified/core.hny"
   "$ROOT/src/unified/sandhi_tools.hny"
   "$ROOT/src/unified/rupa_engine.hny"
@@ -61,6 +61,7 @@ LIBS43=(
   "$ROOT/src/unified/world_scene_graph.hny"
   "$ROOT/src/unified/world_camera.hny"
   "$ROOT/src/unified/world_export.hny"
+  "$ROOT/src/unified/world_esfr.hny"
 )
 
 if (( $# < 1 )); then
@@ -104,13 +105,13 @@ if (( PURE_LIB )); then
   fi
 fi
 
-# 2. Check symbol collisions against all 43 unified libraries
-dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS43[@]}" "$CAND" \
+# 2. Check symbol collisions against all 44 unified libraries
+dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS44[@]}" "$CAND" \
   | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | wc -l)
 if (( dups > 0 )); then
-  dup_list=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS43[@]}" "$CAND" \
+  dup_list=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS44[@]}" "$CAND" \
     | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | tr '\n' ' ')
-  echo "REFUSED (symbol-collision): collides with 43-library stack: $dup_list"
+  echo "REFUSED (symbol-collision): collides with 44-library stack: $dup_list"
   exit 1
 fi
 
@@ -118,7 +119,7 @@ fi
 tmp_merged="$(mktemp /tmp/hs_gate.XXXXXX.hny)"
 trap 'rm -f "$tmp_merged"' EXIT
 
-if ! "$HNY" merge "${LIBS43[@]}" "$CAND" > "$tmp_merged" 2>&1; then
+if ! "$HNY" merge "${LIBS44[@]}" "$CAND" > "$tmp_merged" 2>&1; then
   echo "REFUSED (merge-error): $(head -n 5 "$tmp_merged")"
   exit 1
 fi

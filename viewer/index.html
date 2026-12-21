@@ -1,0 +1,4275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HoneySpeak WebGPU Studio — Uniform 16K + ESFR 64K Viewport</title>
+<style>
+  :root {
+    --bg-0: #0b0d11;
+    --bg-1: #12161e;
+    --bg-2: #191f2a;
+    --bg-3: #222a38;
+    --border: #2a3446;
+    --border-hi: #3e4d66;
+    --text-0: #eef2f8;
+    --text-1: #b5c0d4;
+    --text-2: #7e8ca6;
+    --gold: #f5b83d;
+    --gold-dim: #c28516;
+    --gold-glow: rgba(245, 184, 61, 0.16);
+    --cyan: #48cae4;
+    --green: #4ade80;
+    --red: #f87171;
+    --amber: #fbbf24;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-0);
+    color: var(--text-0);
+    font-family: var(--sans);
+    font-size: 13px;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    grid-template-rows: 48px 1fr;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Top Bar */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    background: var(--bg-1);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    z-index: 10;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-hex {
+    width: 26px;
+    height: 26px;
+    background: linear-gradient(135deg, #ffd166, #d97706);
+    clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .brand-sub {
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    opacity: 0.9;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .shader-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 9px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-1);
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .shader-pill.ok { border-color: rgba(74, 222, 128, 0.35); color: var(--green); }
+  .shader-pill.err { border-color: rgba(248, 113, 113, 0.5); color: var(--red); }
+
+  /* Buttons */
+  button, select, input[type="number"], input[type="text"] {
+    font-family: inherit;
+    color: var(--text-0);
+  }
+  .btn {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    color: var(--text-0);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--bg-3);
+    border-color: var(--border-hi);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn-gold {
+    background: linear-gradient(180deg, #f5b83d, #d98a16);
+    border-color: #f5b83d;
+    color: #111318;
+    font-weight: 700;
+  }
+  .btn-gold:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffc857, #e59819);
+    border-color: #ffd166;
+  }
+  .btn-danger {
+    background: rgba(248, 113, 113, 0.15);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.25);
+  }
+  .btn-sm {
+    padding: 3px 7px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+  .btn-active {
+    background: var(--gold-glow);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Viewport */
+  .viewport-wrap {
+    position: relative;
+    background: radial-gradient(circle at 50% 45%, #151a24 0%, #090b0f 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    user-select: none;
+  }
+  #gpuCanvas {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    cursor: grab;
+  }
+  #gpuCanvas:active { cursor: grabbing; }
+
+  /* HUD Overlays */
+  .hud-tl {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(11, 13, 17, 0.80);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-1);
+    pointer-events: none;
+    min-width: 248px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 2px;
+  }
+  .hud-row:last-child { margin-bottom: 0; }
+  .hud-k { color: var(--text-2); }
+  .hud-v { color: var(--text-0); font-weight: 600; text-align: right; }
+  .hud-v.gold { color: var(--gold); }
+  .hud-v.green { color: var(--green); }
+  .hud-v.cyan { color: var(--cyan); }
+  .hud-v.amber { color: var(--amber); }
+  .hud-v.red { color: var(--red); }
+
+  /* Mode Switcher & ESFR UI */
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    background: var(--bg-0);
+    padding: 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .mode-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-1);
+    padding: 7px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s;
+    text-align: center;
+    line-height: 1.25;
+  }
+  .mode-btn:hover { color: var(--text-0); background: rgba(255, 255, 255, 0.04); }
+  .mode-btn.active-uniform {
+    background: var(--gold-glow);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+  .mode-btn.active-esfr {
+    background: rgba(72, 202, 228, 0.16);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .mode-btn small {
+    display: block;
+    font-size: 10px;
+    font-weight: 500;
+    opacity: 0.78;
+    margin-top: 2px;
+  }
+  .esfr-vram-badge {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(72, 202, 228, 0.09);
+    border: 1px solid rgba(72, 202, 228, 0.28);
+    color: var(--cyan);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .esfr-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 10.5px;
+    color: var(--text-2);
+    padding: 4px 7px;
+    background: var(--bg-0);
+    border-radius: 5px;
+    border: 1px solid var(--border);
+  }
+  .esfr-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .fovea-reticle {
+    position: absolute;
+    pointer-events: none;
+    border: 1.5px dashed rgba(72, 202, 228, 0.80);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 1px rgba(11, 13, 17, 0.55), inset 0 0 18px rgba(72, 202, 228, 0.14);
+    display: none;
+    z-index: 6;
+  }
+  .fovea-reticle.visible { display: block; }
+  .fovea-reticle::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--cyan);
+    transform: translate(-50%, -50%);
+  }
+  .hud-sep {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.07);
+    margin: 5px 0;
+  }
+
+  .hud-bl {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    background: rgba(11, 13, 17, 0.74);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 11px;
+    color: var(--text-2);
+    pointer-events: none;
+  }
+  .hud-bl kbd {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: var(--bg-3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 1px 4px;
+    color: var(--text-0);
+  }
+
+  /* Capture Live Overlay */
+  .capture-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(9, 11, 15, 0.86);
+    backdrop-filter: blur(6px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    z-index: 20;
+    padding: 24px;
+  }
+  .capture-overlay.visible { display: flex; }
+  .capture-card {
+    background: var(--bg-1);
+    border: 1px solid var(--border-hi);
+    border-radius: 12px;
+    padding: 18px 22px;
+    width: min(520px, 92%);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  }
+  .capture-preview-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #06080b;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin: 10px 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #capturePreviewCanvas {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: auto;
+  }
+  .progress-track {
+    width: 100%;
+    height: 10px;
+    background: var(--bg-3);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--gold-dim), var(--gold), #ffe08a);
+    transition: width 0.08s linear;
+  }
+
+  /* Dropzone Overlay */
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 13, 17, 0.85);
+    backdrop-filter: blur(8px);
+    border: 3px dashed var(--gold);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .drop-overlay.visible { display: flex; }
+  .drop-box {
+    text-align: center;
+    padding: 32px 44px;
+    background: var(--bg-1);
+    border-radius: 14px;
+    border: 1px solid var(--gold);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  }
+  .drop-box h2 { margin: 0 0 6px; color: var(--gold); font-size: 20px; }
+  .drop-box p { margin: 0; color: var(--text-1); }
+
+  /* Diagnostic Fallback Overlay */
+  .diag-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 13, 17, 0.94);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 30;
+  }
+  .diag-overlay.visible { display: flex; }
+  .diag-card {
+    max-width: 580px;
+    background: var(--bg-1);
+    border: 1px solid rgba(248, 113, 113, 0.45);
+    border-radius: 12px;
+    padding: 22px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .diag-card h2 { margin: 0 0 8px; color: var(--red); font-size: 17px; }
+  .diag-card p { margin: 0 0 10px; color: var(--text-1); }
+  .diag-card ul { margin: 0 0 12px; padding-left: 18px; color: var(--text-1); }
+  .diag-card li { margin-bottom: 5px; }
+  .diag-card code {
+    font-family: var(--mono);
+    background: var(--bg-2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--gold);
+    font-size: 11.5px;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--bg-1);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 10px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .sidebar::-webkit-scrollbar { width: 7px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 4px; }
+
+  .panel {
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+  .panel-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 11px;
+    background: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .panel-hdr span.sub {
+    font-weight: 500;
+    color: var(--text-2);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 11px;
+  }
+  .panel-body {
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .ctrl {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ctrl-label {
+    font-size: 11.5px;
+    color: var(--text-1);
+    font-weight: 500;
+  }
+  .ctrl-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--gold);
+    font-weight: 600;
+  }
+
+  select, input[type="number"], input[type="text"] {
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 12px;
+    outline: none;
+  }
+  select:focus, input[type="number"]:focus, input[type="text"]:focus {
+    border-color: var(--gold);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+    border: 2px solid #12161e;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--gold);
+    cursor: pointer;
+    border: 2px solid #12161e;
+  }
+
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  .btn-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .btn-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+
+  .vram-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: rgba(74, 222, 128, 0.08);
+    border: 1px solid rgba(74, 222, 128, 0.25);
+    color: var(--green);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .code-box {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    color: var(--text-1);
+    white-space: pre-wrap;
+    word-break: break-all;
+    max-height: 170px;
+    overflow-y: auto;
+  }
+
+  /* Shader Editor Modal Drawer */
+  .editor-drawer {
+    position: fixed;
+    top: 48px;
+    left: 0;
+    bottom: 0;
+    width: min(680px, 85vw);
+    background: var(--bg-1);
+    border-right: 1px solid var(--border-hi);
+    box-shadow: 16px 0 48px rgba(0, 0, 0, 0.65);
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+  }
+  .editor-drawer.visible { display: flex; }
+  .editor-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    gap: 8px;
+  }
+  .editor-area {
+    flex: 1;
+    width: 100%;
+    background: #090b10;
+    color: #dbe6f7;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.48;
+    border: none;
+    outline: none;
+    padding: 12px 14px;
+    resize: none;
+    tab-size: 4;
+  }
+  .editor-diag {
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 8px 14px;
+    background: var(--bg-0);
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green);
+    white-space: pre-wrap;
+  }
+  .editor-diag.has-err { color: var(--red); }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--text-1);
+    cursor: pointer;
+  }
+  .checkbox-row input { accent-color: var(--gold); cursor: pointer; }
+
+  @media (max-width: 960px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: 48px 52vh 1fr;
+    }
+    .sidebar {
+      border-left: none;
+      border-top: 1px solid var(--border);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-hex"></div>
+      <div>
+        <div class="brand-title">HoneySpeak WebGPU Studio <span class="brand-sub">· विश्वयन्त्रम् · UNIFORM 16K · ESFR 64K</span></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="shaderStatusPill" class="shader-pill">Initializing WebGPU…</span>
+      <input type="file" id="wgslFileInput" accept=".wgsl,.txt" hidden>
+      <button class="btn" id="btnLoadWgsl" title="Load a .wgsl compute shader exported by ./honeyspeak.sh export wgsl">Load .wgsl</button>
+      <button class="btn" id="btnToggleEditor" title="Open live WGSL shader editor & diagnostics">WGSL Editor</button>
+      <button class="btn" id="btnResetCam" title="Reset camera pose (R)">Reset (R)</button>
+    </div>
+  </header>
+
+  <!-- VIEWPORT -->
+  <main class="viewport-wrap" id="viewportWrap">
+    <canvas id="gpuCanvas"></canvas>
+    <div class="fovea-reticle" id="foveaReticle"></div>
+
+    <!-- Live Performance & Resource HUD -->
+    <div class="hud-tl" id="hudOverlay">
+      <div class="hud-row"><span class="hud-k">Engine</span><span class="hud-v gold" id="hudMode">Uniform Raster (96 B)</span></div>
+      <div class="hud-row"><span class="hud-k">GPU</span><span class="hud-v gold" id="hudGpu">Probing…</span></div>
+      <div class="hud-row"><span class="hud-k">FPS / Frame</span><span class="hud-v green" id="hudFps">-- fps (-- ms)</span></div>
+      <div class="hud-row"><span class="hud-k">Throughput</span><span class="hud-v cyan" id="hudMpix">-- MPix/s</span></div>
+      <div class="hud-row"><span class="hud-k">Viewport</span><span class="hud-v" id="hudRes">960×540</span></div>
+      <div class="hud-row"><span class="hud-k">VRAM Active</span><span class="hud-v green" id="hudVram">-- MiB</span></div>
+      <div class="hud-row"><span class="hud-k">VRAM Peak</span><span class="hud-v" id="hudVramPeak">-- MiB (≤16 MiB cap)</span></div>
+      <div id="hudEsfrSection" style="display:none;">
+        <div class="hud-sep"></div>
+        <div class="hud-row"><span class="hud-k">Effective Acuity</span><span class="hud-v cyan" id="hudEsfrAcuity">16K (15360×8704)</span></div>
+        <div class="hud-row"><span class="hud-k">Evaluated Cells</span><span class="hud-v" id="hudEsfrEval">--</span></div>
+        <div class="hud-row"><span class="hud-k">Pruned % (Decided)</span><span class="hud-v green" id="hudEsfrPruned">--%</span></div>
+        <div class="hud-row"><span class="hud-k">Decided Sky/Int/CoC</span><span class="hud-v" id="hudEsfrDecided">-- / -- / --</span></div>
+        <div class="hud-row"><span class="hud-k">Front Escalated</span><span class="hud-v gold" id="hudEsfrFront">--</span></div>
+        <div class="hud-row"><span class="hud-k">Overflow Walls</span><span class="hud-v green" id="hudEsfrOverflow">0</span></div>
+        <div class="hud-row"><span class="hud-k">Active ESFR VRAM</span><span class="hud-v cyan" id="hudEsfrVram">-- MiB (≤32 MiB)</span></div>
+      </div>
+      <div class="hud-sep"></div>
+      <div class="hud-row"><span class="hud-k">Eye</span><span class="hud-v" id="hudEye">(0, 44, -110)</span></div>
+      <div class="hud-row"><span class="hud-k">Target</span><span class="hud-v" id="hudTarget">(0, 18, 0)</span></div>
+      <div class="hud-row"><span class="hud-k">Optics</span><span class="hud-v" id="hudOptics">50mm · Pinhole · t=0.00</span></div>
+    </div>
+
+    <div class="hud-bl">
+      <kbd>Drag</kbd> Orbit &nbsp;·&nbsp; <kbd>Shift+Drag</kbd> Pan &nbsp;·&nbsp; <kbd>Wheel</kbd> Dolly &nbsp;·&nbsp; <kbd>WASD</kbd>/<kbd>QE</kbd> Fly &nbsp;·&nbsp; <kbd>Space</kbd> Play &nbsp;·&nbsp; <kbd>R</kbd> Reset &nbsp;·&nbsp; Drop <b>.wgsl</b> anywhere
+    </div>
+
+    <!-- Tiled Capture Progress Overlay -->
+    <div class="capture-overlay" id="captureOverlay">
+      <div class="capture-card">
+        <div class="ctrl-row" style="margin-bottom:4px;">
+          <strong style="color:var(--gold);font-size:14px;" id="capTitle">Tiled Capture</strong>
+          <span class="ctrl-val" id="capPct">0%</span>
+        </div>
+        <div class="ctrl-row" style="font-size:11.5px;color:var(--text-1);">
+          <span id="capDetail">Preparing single 1024×1024 tile buffer (8.00 MiB VRAM)…</span>
+          <span class="ctrl-val" id="capRate">-- MPix/s</span>
+        </div>
+        <div class="capture-preview-wrap">
+          <canvas id="capturePreviewCanvas" width="480" height="270"></canvas>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="capBar"></div></div>
+        <div class="ctrl-row" style="margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--text-2);">
+          <span id="capVramNote">Tile VRAM: 4.00 MiB storage + 4.00 MiB staging = 8.00 MiB</span>
+          <button class="btn btn-danger btn-sm" id="btnCancelCapture">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WebGPU Diagnostic Fallback -->
+    <div class="diag-overlay" id="diagOverlay">
+      <div class="diag-card">
+        <h2>WebGPU Unavailable</h2>
+        <p id="diagReason">Your browser did not expose a usable WebGPU adapter.</p>
+        <ul>
+          <li>Use Chromium / Chrome 113+, Edge 113+, or Firefox Nightly with WebGPU enabled.</li>
+          <li>Serve over <code>http://localhost</code> or <code>https://</code> (or open locally in Chromium with WebGPU enabled).</li>
+          <li>On Linux Chromium/Chrome, verify Vulkan support and try launching with <code>--enable-unsafe-webgpu --enable-features=Vulkan</code>.</li>
+          <li>You can still open the <strong>WGSL Editor</strong> above to inspect the exact 96-byte HoneySpeak Uniforms contract and default shader.</li>
+        </ul>
+        <div class="ctrl-row" style="justify-content:flex-end;">
+          <button class="btn" id="btnDiagOpenEditor">Inspect WGSL Contract</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT SIDEBAR -->
+  <aside class="sidebar">
+    <!-- 0. Engine Mode Switcher: Uniform Raster vs ESFR Stage-Front -->
+    <section class="panel">
+      <div class="panel-hdr">
+        <span>Render Engine Mode</span>
+        <span class="sub" id="modeHdrSub">Uniform · 96 B</span>
+      </div>
+      <div class="panel-body">
+        <div class="mode-switch">
+          <button class="mode-btn active-uniform" id="btnModeUniform" type="button">
+            Uniform Raster
+            <small>Tiled 4K/8K/16K</small>
+          </button>
+          <button class="mode-btn" id="btnModeEsfr" type="button">
+            ESFR Stage-Front
+            <small>Native HoneySpeak · 64K</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1A. ESFR Stage-Front Controls (Native HoneySpeak) -->
+    <section class="panel" id="esfrPanel" style="display:none;">
+      <div class="panel-hdr">
+        <span style="color:var(--cyan);">ESFR Stage-Front · 128 B</span>
+        <span class="sub">3-Pass Indirect · ≤32 MiB</span>
+      </div>
+      <div class="panel-body">
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Stage Depth (<code>k_max</code>)</span>
+            <span class="ctrl-val" id="valEsfrStage">k=8 · 16K (15360×8704)</span>
+          </div>
+          <input type="range" id="sldEsfrStage" min="4" max="10" step="1" value="8">
+          <div class="btn-grid" id="esfrStageButtons">
+            <button class="btn btn-sm" data-kmax="6">4K (k=6)</button>
+            <button class="btn btn-sm" data-kmax="7">8K (k=7)</button>
+            <button class="btn btn-sm btn-active" data-kmax="8">16K (k=8)</button>
+            <button class="btn btn-sm" data-kmax="10">64K (k=10)</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkEsfrHeatmap">
+          <span><strong>Epistemic Standing Heatmap</strong></span>
+        </label>
+        <div class="esfr-legend" id="esfrHeatmapLegend">
+          <span><i class="esfr-dot" style="background:#34d399;"></i>Decided Sky/Int</span>
+          <span><i class="esfr-dot" style="background:#3b82f6;"></i>CoC Defocus</span>
+          <span><i class="esfr-dot" style="background:#fbbf24;"></i>Mid Front</span>
+          <span><i class="esfr-dot" style="background:#f87171;"></i>Max Front</span>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkEsfrCoc" checked>
+          <span><strong>CoC Defocus-as-Stage-Cap</strong> (open aperture to f/1.4!)</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkEsfrFovea">
+          <span><strong>Live Mouse Gaze Fovea</strong> (hover canvas for 16K–64K cone)</span>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkEsfrQcAa" checked>
+          <span><strong>8-Fold Quasicrystal Front AA</strong> (<code>g_place8 · 70/99</code>)</span>
+        </label>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Color Standing Threshold</span>
+            <span class="ctrl-val" id="valEsfrThresh">0.040</span>
+          </div>
+          <input type="range" id="sldEsfrThresh" min="0.01" max="0.15" step="0.005" value="0.04">
+        </div>
+
+        <div class="esfr-vram-badge">
+          <span id="esfrVramMeta">Queues 16.00 + View 1.98 MiB</span>
+          <span id="esfrVramTotal">17.98 MiB ≤32</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1B. Tiled 4K / 8K / 16K Capture Engine -->
+    <section class="panel" id="capturePanel">
+      <div class="panel-hdr">
+        <span>Bounded-VRAM Tiled Capture</span>
+        <span class="sub">1024² Tile · 8 MiB</span>
+      </div>
+      <div class="panel-body">
+        <div class="btn-grid" id="capResButtons">
+          <button class="btn btn-sm" data-cap="1920x1080">1080p</button>
+          <button class="btn btn-sm btn-active" data-cap="3840x2160">4K</button>
+          <button class="btn btn-sm" data-cap="7680x4320">8K</button>
+          <button class="btn btn-sm" data-cap="15360x8640">16K</button>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Output Format</span>
+          <select id="capFormat" style="width:188px;">
+            <option value="png">PNG (Canvas Lossless)</option>
+            <option value="ppm">P6 PPM (24-bit HoneySpeak)</option>
+          </select>
+        </div>
+        <div class="vram-badge">
+          <span id="capMetaText">4K · 3840×2160 · 12 tiles</span>
+          <span>GPU ≤ 8 MiB</span>
+        </div>
+        <label class="checkbox-row" id="streamDiskRow" style="display:none;">
+          <input type="checkbox" id="chkStreamDisk">
+          <span>Stream PPM directly to disk (low RAM for 16K)</span>
+        </label>
+        <div id="capFormatHint" style="font-size:11px;color:var(--text-2);display:none;"></div>
+        <button class="btn btn-gold" id="btnCapture">Capture Tiled 4K Frame</button>
+      </div>
+    </section>
+
+    <!-- 2. Live Viewport & Time (O(1)) -->
+    <section class="panel">
+      <div class="panel-hdr">
+        <span>Live Viewport &amp; O(1) Time</span>
+        <span class="sub">60 fps Interactive</span>
+      </div>
+      <div class="panel-body">
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Interactive Resolution</span>
+            <span class="ctrl-val" id="valLiveVram">1.98 MiB</span>
+          </div>
+          <div class="btn-grid" id="liveResButtons">
+            <button class="btn btn-sm" data-res="480x270">480×270</button>
+            <button class="btn btn-sm btn-active" data-res="960x540">960×540</button>
+            <button class="btn btn-sm" data-res="1280x720">720p</button>
+            <button class="btn btn-sm" data-res="1920x1080">1080p</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Time (<code>time_f</code>)</span>
+            <span class="ctrl-val" id="valTime">0.00 s</span>
+          </div>
+          <div class="ctrl-row">
+            <button class="btn btn-sm" id="btnPlayPause" style="min-width:68px;">Pause</button>
+            <input type="range" id="sldTime" min="0" max="120" step="0.05" value="0">
+            <input type="number" id="numTime" step="any" value="0" style="width:86px;font-family:var(--mono);font-size:11px;">
+          </div>
+          <div class="btn-grid">
+            <button class="btn btn-sm" data-tjump="0">t = 0</button>
+            <button class="btn btn-sm" data-tjump="12">t = 12</button>
+            <button class="btn btn-sm" data-tjump="1000">t = 10³</button>
+            <button class="btn btn-sm" data-tjump="1000000">t = 10⁶</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Cinema Camera (HoneySpeak Lib #42) -->
+    <section class="panel">
+      <div class="panel-hdr">
+        <span>Cinema Camera · Lib #42</span>
+        <span class="sub">दृष्टिः</span>
+      </div>
+      <div class="panel-body">
+        <div class="ctrl">
+          <span class="ctrl-label">Projection Mode (<code>proj_kind</code>)</span>
+          <select id="selProj">
+            <option value="0">0 — Perspective (यथादृष्टिः)</option>
+            <option value="1">1 — Orthographic (समदृष्टिः)</option>
+            <option value="2">2 — 180° Fisheye (मत्स्यनेत्रम्)</option>
+            <option value="3">3 — 360°×180° VR (सर्वदृष्टिः)</option>
+            <option value="4">4 — 2.39:1 Anamorphic (विस्तृतदृष्टिः)</option>
+          </select>
+        </div>
+
+        <div class="ctrl">
+          <span class="ctrl-label">Sanskrit Lens Presets</span>
+          <div class="btn-grid-3" id="lensPresetButtons">
+            <button class="btn btn-sm" data-preset="wide" title="विस्तारः 24mm f/4">24mm Wide</button>
+            <button class="btn btn-sm" data-preset="std" title="मध्यमः 50mm f/2">50mm Std</button>
+            <button class="btn btn-sm" data-preset="tele" title="दूरदर्शी 135mm f/2">135mm Tele</button>
+            <button class="btn btn-sm" data-preset="cinema" title="चित्रपटः 35mm 2.39:1">2.39 Cinema</button>
+            <button class="btn btn-sm" data-preset="fisheye" title="गोलनेत्रम् 180° Fisheye">180° Fish</button>
+            <button class="btn btn-sm" data-preset="vr" title="विश्वचक्षुः 360°×180° VR">360° VR</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Focal Length (<code>focal_mm</code>)</span>
+            <span class="ctrl-val" id="valFocal">50 mm</span>
+          </div>
+          <input type="range" id="sldFocal" min="14" max="200" step="1" value="50">
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Aperture (<code>aperture_f10</code>)</span>
+            <span class="ctrl-val" id="valAperture">Pinhole (0)</span>
+          </div>
+          <input type="range" id="sldAperture" min="0" max="110" step="1" value="0">
+          <div class="btn-grid" id="apQuickButtons">
+            <button class="btn btn-sm btn-active" data-ap="0">Pinhole</button>
+            <button class="btn btn-sm" data-ap="14">f/1.4</button>
+            <button class="btn btn-sm" data-ap="28">f/2.8</button>
+            <button class="btn btn-sm" data-ap="56">f/5.6</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Focus Distance (<code>focus_dist</code>)</span>
+            <span class="ctrl-val" id="valFocus">113.0</span>
+          </div>
+          <input type="range" id="sldFocus" min="5" max="400" step="0.5" value="113">
+          <label class="checkbox-row">
+            <input type="checkbox" id="chkAutofocus" checked>
+            <span>Autofocus lock to Target (<code>|target − eye|</code>)</span>
+          </label>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">DoF Aperture Taps (<code>dof_samples</code>)</span>
+            <span class="ctrl-val" id="valDof">1 tap</span>
+          </div>
+          <div class="btn-grid-3" id="dofButtons">
+            <button class="btn btn-sm btn-active" data-dof="1">1 (Sharp)</button>
+            <button class="btn btn-sm" data-dof="4">4 (Quad)</button>
+            <button class="btn btn-sm" data-dof="8">8 (Bokeh)</button>
+          </div>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Dutch Roll (<code>roll_deg</code>)</span>
+            <span class="ctrl-val" id="valRoll">0°</span>
+          </div>
+          <input type="range" id="sldRoll" min="-180" max="180" step="1" value="0">
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Distortion <code>k1</code> (Barrel / Pincushion)</span>
+            <span class="ctrl-val" id="valK1">0.00</span>
+          </div>
+          <input type="range" id="sldK1" min="-0.5" max="0.5" step="0.01" value="0">
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Exposure (<code>ev</code>)</span>
+            <span class="ctrl-val" id="valEv">1.00× (0.00 EV)</span>
+          </div>
+          <input type="range" id="sldEv" min="0.25" max="3.0" step="0.01" value="1.0">
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Optical Vignette (<code>vignette</code>)</span>
+            <span class="ctrl-val" id="valVig">0.15</span>
+          </div>
+          <input type="range" id="sldVig" min="0" max="1" step="0.01" value="0.15">
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Uniforms Contract Snapshot (96 B Uniform / 128 B ESFR) -->
+    <section class="panel">
+      <div class="panel-hdr">
+        <span id="snapPanelTitle">Uniforms Snapshot (96 B)</span>
+        <button class="btn btn-sm" id="btnCopyUniforms">Copy JSON</button>
+      </div>
+      <div class="panel-body">
+        <div class="btn-grid-2">
+          <button class="btn btn-sm btn-active" id="btnSnapJson">JSON View</button>
+          <button class="btn btn-sm" id="btnSnapHex">96-Byte Hex</button>
+        </div>
+        <pre class="code-box" id="uniformsBox">Loading…</pre>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<!-- Drag & Drop Overlay -->
+<div class="drop-overlay" id="dropOverlay">
+  <div class="drop-box">
+    <h2>Drop HoneySpeak .wgsl Shader</h2>
+    <p>Auto-detects Uniform Raster (<code>fn main</code>, 96 B) or ESFR Stage-Front (<code>fn esfr_seed</code>, 128 B)</p>
+  </div>
+</div>
+
+<!-- WGSL Live Editor Drawer -->
+<div class="editor-drawer" id="editorDrawer">
+  <div class="editor-hdr">
+    <strong style="color:var(--gold);font-size:13px;">Live WGSL Compute Shader Editor</strong>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-gold btn-sm" id="btnCompileShader" title="Ctrl+Enter">Compile &amp; Hot-Reload</button>
+      <button class="btn btn-sm" id="btnRestoreDefault">Default Scene</button>
+      <button class="btn btn-sm" id="btnDownloadWgsl">Save .wgsl</button>
+      <button class="btn btn-sm" id="btnCloseEditor">Close</button>
+    </div>
+  </div>
+  <textarea class="editor-area" id="wgslEditor" spellcheck="false"></textarea>
+  <div class="editor-diag" id="editorDiag">Ready. Press Ctrl+Enter to compile &amp; hot-reload.</div>
+</div>
+
+<script type="module">
+// ============================================================================
+// HoneySpeak WebGPU Studio — Unified Uniform Tiled 16K + ESFR Stage-Front 64K
+// Contracts:
+//   - Uniform Raster: 96-byte Uniforms (shared with `we_emit_wgsl`)
+//   - ESFR Stage-Front: 128-byte EsfrUniforms + 3-pass indirect queues (shared with `ef_emit_esfr_wgsl`)
+// ============================================================================
+
+const UNIFORMS_BYTE_SIZE = 96; // 24 x 4 bytes, 16-byte aligned
+const TILE_DIM = 1024;         // Single fixed 1024x1024 tile => 4.00 MiB storage + 4.00 MiB staging = 8.00 MiB VRAM
+const TILE_BYTES = TILE_DIM * TILE_DIM * 4;
+
+// Strict Bounded-VRAM ESFR Constants (Total ESFR Working GPU VRAM <= 24 MiB << 32 MiB cap!)
+const ESFR_UNIFORMS_BYTE_SIZE = 128; // 32 x 4 bytes, exact 16-byte aligned contract
+const ESFR_ROOT_W = 60;              // 60 << 8 = 15360 (16K), 60 << 10 = 61440 (64K, < 65536)
+const ESFR_ROOT_H = 34;              // 34 << 8 = 8704  (16K), 34 << 10 = 34816 (64K, < 65536)
+const ESFR_MAX_QUEUE = 1048576;      // 1,048,576 entries x 8 B = 8.00 MiB per queue -> 16.00 MiB pair
+const ESFR_QUEUE_BYTES = ESFR_MAX_QUEUE * 8;
+const ESFR_INDIRECT_BYTES = 16;      // 4 x u32 = 16 B (x, y, z, count)
+const ESFR_STATS_BYTES = 24;         // 6 x atomic<u32> = 24 B
+const ESFR_UNIFORM_SLOTS = 16;       // 16 slots x 256 B dynamic stride = 4 KiB (covers k = 0..10 in 1 submission)
+
+const ESFR_ACUITY_LABELS = {
+  4:  '960p',
+  5:  '1080p',
+  6:  '4K',
+  7:  '8K',
+  8:  '16K',
+  9:  '32K',
+  10: '64K',
+};
+
+// Embedded Default HoneySpeak WGSL Compute Shader
+// Implements exact 96-byte Uniforms, 5 projections (Lib #42), PBR gold/glass/fire/emerald spheres,
+// procedural SDF/analytic temple floor, shadows, 1-bounce reflections + glass refraction,
+// deterministic thin-lens DoF (1/4/8 taps), ACES filmic tone mapping, and ABGR8 output.
+const DEFAULT_WGSL = `// HoneySpeak Default PBR Cinema Compute Shader (Contract v1.0)
+// Exact 96-byte Uniforms layout shared with ./honeyspeak.sh export wgsl
+struct Uniforms {
+    res_x: u32,
+    res_y: u32,
+    tile_x: u32,
+    tile_y: u32,
+    tile_w: u32,
+    tile_h: u32,
+    time_f: f32,
+    proj_kind: u32,
+    eye: vec4<f32>,       // xyz = eye, w = roll_deg
+    look_at: vec4<f32>,   // xyz = target, w = focal_mm
+    sensor: vec4<f32>,    // x = sensor_w_mm, y = sensor_h_mm, z = aperture_f10, w = focus_dist
+    optics: vec4<f32>,    // x = k1, y = ev, z = vignette, w = dof_samples
+};
+
+@group(0) @binding(0) var<uniform> u: Uniforms;
+@group(0) @binding(1) var<storage, read_write> pixels: array<u32>;
+
+const PI: f32 = 3.14159265359;
+const TAU: f32 = 6.28318530718;
+const FAR_T: f32 = 10000.0;
+
+struct Hit {
+    t: f32,
+    mat: u32,     // 0=miss, 1=floor, 2=gold, 3=glass, 4=fire, 5=emerald
+    n: vec3<f32>,
+    p: vec3<f32>,
+};
+
+struct SceneState {
+    gold_c: vec3<f32>,
+    glass_c: vec3<f32>,
+    fire_c: vec3<f32>,
+    jade_c: vec3<f32>,
+    sun_dir: vec3<f32>,
+};
+
+fn get_scene(t_raw: f32) -> SceneState {
+    // O(1) periodic phase wrapping — exact & drift-free even at t = 10^6
+    let ph1 = fract(t_raw / 12.0) * TAU;
+    let ph2 = fract(t_raw / 7.5) * TAU;
+    let ph3 = fract(t_raw / 18.0) * TAU;
+
+    var sc: SceneState;
+    sc.gold_c  = vec3<f32>(-20.0, 21.0 + 3.5 * sin(ph1), 4.0);
+    sc.glass_c = vec3<f32>(24.0, 16.5 + 2.0 * cos(ph3), -12.0);
+    sc.fire_c  = vec3<f32>(44.0 * cos(ph2), 28.0 + 7.0 * sin(ph2 * 2.0), 44.0 * sin(ph2));
+    sc.jade_c  = vec3<f32>(-2.0 + 6.0 * sin(ph3), 11.0, 36.0);
+    sc.sun_dir = normalize(vec3<f32>(0.55, 0.72, -0.42));
+    return sc;
+}
+
+fn hit_sphere(ro: vec3<f32>, rd: vec3<f32>, c: vec3<f32>, r: f32) -> f32 {
+    let oc = ro - c;
+    let b = dot(oc, rd);
+    let cc = dot(oc, oc) - r * r;
+    let d = b * b - cc;
+    if (d < 0.0) { return FAR_T; }
+    let s = sqrt(d);
+    let t1 = -b - s;
+    if (t1 > 0.02) { return t1; }
+    let t2 = -b + s;
+    if (t2 > 0.02) { return t2; }
+    return FAR_T;
+}
+
+fn trace_scene(ro: vec3<f32>, rd: vec3<f32>, sc: SceneState) -> Hit {
+    var h: Hit;
+    h.t = FAR_T;
+    h.mat = 0u;
+    h.n = vec3<f32>(0.0, 1.0, 0.0);
+    h.p = vec3<f32>(0.0);
+
+    // Analytic ground plane y = 0
+    if (rd.y < -0.0001) {
+        let tf = -ro.y / rd.y;
+        if (tf > 0.02 && tf < h.t) {
+            h.t = tf;
+            h.mat = 1u;
+            h.p = ro + rd * tf;
+            h.n = vec3<f32>(0.0, 1.0, 0.0);
+        }
+    }
+
+    // Hero Gold Sphere (r = 18)
+    let tg = hit_sphere(ro, rd, sc.gold_c, 18.0);
+    if (tg < h.t) {
+        h.t = tg;
+        h.mat = 2u;
+        h.p = ro + rd * tg;
+        h.n = normalize(h.p - sc.gold_c);
+    }
+
+    // Crystal Glass Sphere (r = 14.5)
+    let tgl = hit_sphere(ro, rd, sc.glass_c, 14.5);
+    if (tgl < h.t) {
+        h.t = tgl;
+        h.mat = 3u;
+        h.p = ro + rd * tgl;
+        h.n = normalize(h.p - sc.glass_c);
+    }
+
+    // Orbiting Emissive Fire Orb (r = 7.5)
+    let tfi = hit_sphere(ro, rd, sc.fire_c, 7.5);
+    if (tfi < h.t) {
+        h.t = tfi;
+        h.mat = 4u;
+        h.p = ro + rd * tfi;
+        h.n = normalize(h.p - sc.fire_c);
+    }
+
+    // Background Emerald Satin Sphere (r = 11)
+    let tj = hit_sphere(ro, rd, sc.jade_c, 11.0);
+    if (tj < h.t) {
+        h.t = tj;
+        h.mat = 5u;
+        h.p = ro + rd * tj;
+        h.n = normalize(h.p - sc.jade_c);
+    }
+
+    return h;
+}
+
+fn shadow_factor(p: vec3<f32>, ldir: vec3<f32>, max_t: f32, sc: SceneState) -> f32 {
+    let ro = p + ldir * 0.08;
+    let tg  = hit_sphere(ro, ldir, sc.gold_c, 18.0);
+    if (tg < max_t) { return 0.08; }
+    let tgl = hit_sphere(ro, ldir, sc.glass_c, 14.5);
+    if (tgl < max_t) { return 0.42; } // translucent glass caustics hint
+    let tj  = hit_sphere(ro, ldir, sc.jade_c, 11.0);
+    if (tj < max_t) { return 0.10; }
+    return 1.0;
+}
+
+fn eval_sky(rd: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    let y = clamp(rd.y, -0.2, 1.0);
+    let zenith = vec3<f32>(0.04, 0.08, 0.19);
+    let horizon = vec3<f32>(0.38, 0.46, 0.62);
+    let ground_haze = vec3<f32>(0.09, 0.08, 0.10);
+    var col = mix(horizon, zenith, pow(max(y, 0.0), 0.55));
+    if (y < 0.0) {
+        col = mix(horizon * 0.45, ground_haze, clamp(-y * 5.0, 0.0, 1.0));
+    }
+    let sd = max(dot(rd, sun_dir), 0.0);
+    col += vec3<f32>(1.0, 0.72, 0.36) * pow(sd, 14.0) * 0.55;
+    col += vec3<f32>(1.0, 0.94, 0.80) * pow(sd, 380.0) * 4.0;
+    return col;
+}
+
+fn floor_albedo(p: vec3<f32>) -> vec3<f32> {
+    // Procedural temple tile + golden inlay rings
+    let gx = floor(p.x / 18.0);
+    let gz = floor(p.z / 18.0);
+    let chk = abs((gx + gz) - 2.0 * floor((gx + gz) * 0.5));
+    let fx = abs(fract(p.x / 18.0) - 0.5);
+    let fz = abs(fract(p.z / 18.0) - 0.5);
+    let grout = smoothstep(0.47, 0.495, max(fx, fz));
+    let dark = vec3<f32>(0.09, 0.11, 0.14);
+    let lite = vec3<f32>(0.24, 0.26, 0.30);
+    var base = mix(dark, lite, chk);
+    base = mix(base, vec3<f32>(0.42, 0.31, 0.14), grout * 0.55);
+
+    // Distance fade to prevent far aliasing at 8K/16K
+    let r = length(p.xz);
+    let fade = smoothstep(140.0, 650.0, r);
+    return mix(base, vec3<f32>(0.16, 0.18, 0.21), fade);
+}
+
+fn sphere_ao(p: vec3<f32>, n: vec3<f32>, c: vec3<f32>, r: f32) -> f32 {
+    let v = c - p;
+    let d = length(v);
+    let cos_a = max(dot(n, v / max(d, 0.001)), 0.0);
+    let occ = (r * r) / max(d * d, r * r);
+    return clamp(1.0 - occ * cos_a * 0.85, 0.15, 1.0);
+}
+
+fn shade_direct(h: Hit, v: vec3<f32>, sc: SceneState) -> vec3<f32> {
+    if (h.mat == 4u) {
+        // Emissive solar/fire orb with limb brightening
+        let ndv = max(dot(h.n, v), 0.0);
+        return mix(vec3<f32>(2.4, 0.42, 0.06), vec3<f32>(4.8, 2.9, 1.15), pow(ndv, 0.65));
+    }
+
+    var albedo = vec3<f32>(0.5);
+    var metallic = 0.0;
+    var rough = 0.45;
+    if (h.mat == 1u) {
+        albedo = floor_albedo(h.p);
+        metallic = 0.08;
+        rough = 0.30;
+    } else if (h.mat == 2u) {
+        albedo = vec3<f32>(1.0, 0.77, 0.32);
+        metallic = 0.96;
+        rough = 0.15;
+    } else if (h.mat == 3u) {
+        albedo = vec3<f32>(0.88, 0.96, 1.0);
+        metallic = 0.0;
+        rough = 0.05;
+    } else if (h.mat == 5u) {
+        albedo = vec3<f32>(0.08, 0.56, 0.42);
+        metallic = 0.15;
+        rough = 0.24;
+    }
+
+    let n = h.n;
+    let f0 = mix(vec3<f32>(0.04), albedo, metallic);
+
+    // Analytic soft AO on floor
+    var ao = 1.0;
+    if (h.mat == 1u) {
+        ao *= sphere_ao(h.p, n, sc.gold_c, 18.0);
+        ao *= sphere_ao(h.p, n, sc.glass_c, 14.5);
+        ao *= sphere_ao(h.p, n, sc.jade_c, 11.0);
+    }
+
+    // 1. Directional Sun Light
+    let l1 = sc.sun_dir;
+    let ndl1 = max(dot(n, l1), 0.0);
+    var sh1 = 1.0;
+    if (ndl1 > 0.0) {
+        sh1 = shadow_factor(h.p, l1, 600.0, sc);
+    }
+    let h1 = normalize(l1 + v);
+    let spec_pow = mix(240.0, 12.0, rough * rough);
+    let fres1 = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - max(dot(h1, v), 0.0), 5.0);
+    let spec1 = fres1 * pow(max(dot(n, h1), 0.0), spec_pow) * (spec_pow * 0.12 + 0.4);
+    let diff1 = albedo * (1.0 - metallic) / PI;
+    let sun_rad = vec3<f32>(2.5, 2.35, 2.05);
+    var col = (diff1 + spec1) * sun_rad * ndl1 * sh1;
+
+    // 2. Dynamic Fire Orb Point Light
+    let to_fire = sc.fire_c - h.p;
+    let fire_d = length(to_fire);
+    let l2 = to_fire / max(fire_d, 0.001);
+    let ndl2 = max(dot(n, l2), 0.0);
+    if (ndl2 > 0.0) {
+        let sh2 = shadow_factor(h.p, l2, max(0.0, fire_d - 8.0), sc);
+        let h2 = normalize(l2 + v);
+        let atten = 2800.0 / (fire_d * fire_d + 160.0);
+        let fres2 = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - max(dot(h2, v), 0.0), 5.0);
+        let spec2 = fres2 * pow(max(dot(n, h2), 0.0), spec_pow) * (spec_pow * 0.1 + 0.35);
+        let fire_rad = vec3<f32>(2.9, 1.15, 0.32) * atten;
+        col += (diff1 + spec2) * fire_rad * ndl2 * sh2;
+    }
+
+    // Hemisphere ambient
+    let amb = mix(vec3<f32>(0.08, 0.07, 0.09), vec3<f32>(0.16, 0.22, 0.34), n.y * 0.5 + 0.5);
+    col += albedo * (1.0 - metallic * 0.75) * amb * ao;
+    return col;
+}
+
+fn trace_radiance(ro: vec3<f32>, rd: vec3<f32>, sc: SceneState) -> vec3<f32> {
+    let h = trace_scene(ro, rd, sc);
+    if (h.mat == 0u) {
+        return eval_sky(rd, sc.sun_dir);
+    }
+
+    let v = -rd;
+    let direct = shade_direct(h, v, sc);
+    if (h.mat == 4u) {
+        return direct;
+    }
+
+    // 1-bounce specular reflection
+    let refl_d = reflect(rd, h.n);
+    let rh = trace_scene(h.p + h.n * 0.06, refl_d, sc);
+    var refl_col = eval_sky(refl_d, sc.sun_dir);
+    if (rh.mat != 0u) {
+        refl_col = shade_direct(rh, -refl_d, sc);
+    }
+
+    let ndv = max(dot(h.n, v), 0.0);
+    let fres = pow(1.0 - ndv, 5.0);
+
+    if (h.mat == 2u) {
+        // Metallic Gold: tinted mirror reflection
+        let gold_f = mix(vec3<f32>(1.0, 0.78, 0.34), vec3<f32>(1.0), fres);
+        return direct * 0.45 + refl_col * gold_f * 0.88;
+    }
+    if (h.mat == 3u) {
+        // Refractive Crystal Glass Sphere (Snell's Law, IOR = 1.52)
+        let refr_in = refract(rd, h.n, 1.0 / 1.52);
+        var trans_col = eval_sky(rd, sc.sun_dir);
+        if (dot(refr_in, refr_in) > 0.001) {
+            // Exit through back of sphere
+            let oc = (h.p - sc.glass_c);
+            let b = dot(oc, refr_in);
+            let t_exit = max(0.05, -2.0 * b);
+            let p_exit = h.p + refr_in * t_exit;
+            let n_exit = normalize(sc.glass_c - p_exit);
+            let refr_out = refract(refr_in, n_exit, 1.52);
+            let final_d = select(reflect(refr_in, n_exit), refr_out, dot(refr_out, refr_out) > 0.001);
+            let th = trace_scene(p_exit + final_d * 0.08, final_d, sc);
+            if (th.mat == 0u) {
+                trans_col = eval_sky(final_d, sc.sun_dir);
+            } else {
+                trans_col = shade_direct(th, -final_d, sc);
+            }
+            // Subtle Beer-Lambert glass tint
+            trans_col *= vec3<f32>(0.90, 0.97, 1.0);
+        }
+        let kr = clamp(0.05 + 0.92 * fres, 0.0, 1.0);
+        return mix(trans_col, refl_col, kr) + direct * 0.20;
+    }
+    if (h.mat == 1u) {
+        // Polished temple floor Fresnel reflection
+        let kr = clamp(0.06 + 0.48 * fres, 0.0, 0.60);
+        let fog = 1.0 - exp(-h.t * 0.0014);
+        let shaded = mix(direct, refl_col, kr);
+        return mix(shaded, eval_sky(vec3<f32>(rd.x, 0.02, rd.z), sc.sun_dir), fog);
+    }
+    if (h.mat == 5u) {
+        // Satin emerald
+        let kr = clamp(0.06 + 0.35 * fres, 0.0, 0.5);
+        return mix(direct, refl_col, kr);
+    }
+    return direct;
+}
+
+fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn pack_abgr8(rgb: vec3<f32>) -> u32 {
+    let c = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let r = u32(c.x * 255.0 + 0.5);
+    let g = u32(c.y * 255.0 + 0.5);
+    let b = u32(c.z * 255.0 + 0.5);
+    return 0xFF000000u | (b << 16u) | (g << 8u) | r;
+}
+
+@compute @workgroup_size(16, 16, 1)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= u.tile_w || gid.y >= u.tile_h) {
+        return;
+    }
+
+    let gx = f32(u.tile_x + gid.x) + 0.5;
+    let gy = f32(u.tile_y + gid.y) + 0.5;
+    let res_f = vec2<f32>(f32(max(1u, u.res_x)), f32(max(1u, u.res_y)));
+
+    let ndc_x = (gx / res_f.x) * 2.0 - 1.0;
+    let ndc_y = 1.0 - (gy / res_f.y) * 2.0;
+    let r2 = ndc_x * ndc_x + ndc_y * ndc_y;
+
+    // Brown-Conrady radial distortion (k1)
+    let dist_scale = clamp(1.0 - u.optics.x * r2, 0.25, 3.0);
+    let ux = ndc_x * dist_scale;
+    let uy = ndc_y * dist_scale;
+
+    // Orthonormal camera basis matching HoneySpeak Lib #42 cm_basis
+    let to_tgt = u.look_at.xyz - u.eye.xyz;
+    let tgt_dist = max(0.001, length(to_tgt));
+    let fwd = to_tgt / tgt_dist;
+    let horiz = vec2<f32>(fwd.x, fwd.z);
+    var r0 = vec3<f32>(1.0, 0.0, 0.0);
+    if (length(horiz) > 0.0001) {
+        r0 = normalize(vec3<f32>(fwd.z, 0.0, -fwd.x));
+    }
+    let u0 = normalize(cross(fwd, r0));
+    let roll_rad = u.eye.w * 0.01745329252;
+    let cr = cos(roll_rad);
+    let sr = sin(roll_rad);
+    let right = r0 * cr + u0 * sr;
+    let up    = u0 * cr - r0 * sr;
+
+    let focal_mm = max(1.0, u.look_at.w);
+    let sw = max(1.0, u.sensor.x);
+    let sh = max(1.0, u.sensor.y);
+    let aspect = res_f.x / res_f.y;
+
+    var ro = u.eye.xyz;
+    var rd = fwd;
+    var mask = 1.0;
+
+    if (u.proj_kind == 1u) {
+        // 1: Orthographic (समदृष्टिः)
+        let ortho_hw = max(6.0, tgt_dist * (0.5 * sw / focal_mm));
+        let ortho_hh = ortho_hw * (sh / sw);
+        ro = u.eye.xyz + right * (ux * ortho_hw) + up * (uy * ortho_hh);
+        rd = fwd;
+    } else if (u.proj_kind == 2u) {
+        // 2: 180-deg Equidistant Fisheye (मत्स्यनेत्रम्)
+        let fx = ux * aspect;
+        let fy = uy;
+        let rr = length(vec2<f32>(fx, fy));
+        mask = 1.0 - smoothstep(0.985, 1.02, rr);
+        let theta = min(rr, 1.0) * (0.5 * PI);
+        let dir2 = select(vec2<f32>(0.0), vec2<f32>(fx, fy) / max(rr, 0.0001), rr > 0.0001);
+        rd = normalize(fwd * cos(theta) + (right * dir2.x + up * dir2.y) * sin(theta));
+    } else if (u.proj_kind == 3u) {
+        // 3: 360x180 Equirectangular VR (सर्वदृष्टिः)
+        let lon = ndc_x * PI;
+        let lat = ndc_y * (0.5 * PI);
+        rd = normalize(fwd * (cos(lat) * cos(lon)) + right * (cos(lat) * sin(lon)) + up * sin(lat));
+    } else {
+        // 0: Perspective (यथादृष्टिः) & 4: 2.39:1 Anamorphic (विस्तृतदृष्टिः)
+        let anam = select(1.0, 256.0 / 143.0, u.proj_kind == 4u);
+        let half_w = (0.5 * sw / focal_mm) * anam;
+        let half_h = (0.5 * sh / focal_mm);
+        rd = normalize(fwd + right * (ux * half_w) + up * (uy * half_h));
+    }
+
+    let sc = get_scene(u.time_f);
+    var rad = vec3<f32>(0.0);
+
+    // Deterministic Thin-Lens DoF (1 / 4 / 8 aperture taps, zero RNG)
+    let dof_n = u32(clamp(u.optics.w + 0.5, 1.0, 8.0));
+    let ap_f10 = u.sensor.z;
+    if (mask > 0.001) {
+        if (ap_f10 > 0.5 && dof_n > 1u && u.proj_kind != 3u) {
+            let ap_r = clamp((focal_mm * 0.65) / ap_f10, 0.08, 7.5);
+            let focus_d = select(tgt_dist, u.sensor.w, u.sensor.w > 0.5);
+            let p_focus = ro + rd * focus_d;
+
+            var taps = array<vec2<f32>, 8>(
+                vec2<f32>( 0.9219,  0.3828),
+                vec2<f32>(-0.3828,  0.9219),
+                vec2<f32>(-0.9219, -0.3828),
+                vec2<f32>( 0.3828, -0.9219),
+                vec2<f32>( 0.4500, -0.2000),
+                vec2<f32>(-0.2000, -0.4500),
+                vec2<f32>(-0.4500,  0.2000),
+                vec2<f32>( 0.2000,  0.4500)
+            );
+            let count = select(4u, 8u, dof_n >= 6u);
+            var acc = vec3<f32>(0.0);
+            for (var i: u32 = 0u; i < count; i = i + 1u) {
+                let off = (right * taps[i].x + up * taps[i].y) * ap_r;
+                let ro_t = ro + off;
+                let rd_t = normalize(p_focus - ro_t);
+                acc += trace_radiance(ro_t, rd_t, sc);
+            }
+            rad = acc / f32(count);
+        } else {
+            rad = trace_radiance(ro, rd, sc);
+        }
+    }
+
+    // Exposure -> ACES Filmic Tone Map -> sRGB Gamma -> Optical Vignette
+    let exposed = rad * max(0.01, u.optics.y);
+    var srgb = pow(aces_filmic(exposed), vec3<f32>(1.0 / 2.2));
+    let vig_att = clamp(1.0 - clamp(u.optics.z, 0.0, 1.0) * min(r2 * 0.5, 1.0), 0.0, 1.0);
+    srgb = srgb * vig_att * mask;
+
+    pixels[gid.y * u.tile_w + gid.x] = pack_abgr8(srgb);
+}
+`;
+
+// Embedded Default HoneySpeak ESFR Stage-Front WGSL Compute Shader (3-Pass Indirect Contract)
+// Matches exact 128-byte EsfrUniforms, CellEntry (8 B), IndirectArgs (16 B), EsfrStats (24 B),
+// and @group(0) @binding(0..5) shared with Agent 1's `ef_emit_esfr_wgsl`.
+// Zero WGSL reserved keywords. Features:
+//   - Epistemic Cone-SDF Sky Early-Out (decided_sky)
+//   - 4-Corner Standing Judge (decided_interior vs front_escalated)
+//   - Physical CoC Defocus-as-Stage-Cap (decided_coc, flags bit 1)
+//   - Live Mouse Gaze Fovea (flags bit 2)
+//   - 8-Fold Quasicrystal Front Anti-Aliasing via 70/99 silver-ratio lattice g_place8 (flags bit 3)
+//   - Epistemic Standing Heatmap (flags bit 0)
+//   - All 5 Optical Projections (Lib #42) on the exact same PBR temple world
+const DEFAULT_ESFR_WGSL = `// HoneySpeak Default ESFR Stage-Front Compute Shader (3-Pass Indirect Contract v1.0)
+// Exact 128-byte EsfrUniforms layout shared with ./honeyspeak.sh export esfr-wgsl
+struct EsfrUniforms {
+    virt_w: u32,        // offset   0..3   root_w << max_stage (60 << 8 = 15360 for 16K)
+    virt_h: u32,        // offset   4..7   root_h << max_stage (34 << 8 = 8704 for 16K)
+    root_w: u32,        // offset   8..11  60
+    root_h: u32,        // offset  12..15  34
+    out_w: u32,         // offset  16..19  viewport/output width
+    out_h: u32,         // offset  20..23  viewport/output height
+    stage: u32,         // offset  24..27  current refinement stage k (0..max_stage)
+    max_stage: u32,     // offset  28..31  4..10 (default 8 = 16K effective acuity)
+    max_queue: u32,     // offset  32..35  hard cap per queue (default 1048576 = 8 MiB/queue)
+    flags: u32,         // offset  36..39  bit0: heatmap, bit1: CoC cap, bit2: fovea, bit3: QC 8-fold AA
+    time_f: f32,        // offset  40..43  O(1) periodic animation time
+    proj_kind: u32,     // offset  44..47  0=Persp, 1=Ortho, 2=Fisheye, 3=VR, 4=Anamorphic
+    eye: vec4<f32>,     // offset  48..63  xyz = eye, w = roll_deg
+    look_at: vec4<f32>, // offset  64..79  xyz = target, w = focal_mm
+    sensor: vec4<f32>,  // offset  80..95  x = sensor_w_mm, y = sensor_h_mm, z = aperture_f10, w = focus_dist
+    optics: vec4<f32>,  // offset  96..111 x = k1, y = ev, z = vignette, w = color_thresh
+    fovea: vec4<f32>,   // offset 112..127 x = gaze_u (0..1), y = gaze_v (0..1), z = inner_rad, w = outer_rad
+};
+
+struct CellEntry {
+    packed_xy: u32,
+    stage_meta: u32,
+};
+
+struct IndirectArgs {
+    x: atomic<u32>,
+    y: u32,
+    z: u32,
+    count: atomic<u32>,
+};
+
+struct EsfrStats {
+    evaluated_cells: atomic<u32>,
+    decided_sky: atomic<u32>,
+    decided_interior: atomic<u32>,
+    decided_coc: atomic<u32>,
+    front_escalated: atomic<u32>,
+    overflow_walled: atomic<u32>,
+};
+
+@group(0) @binding(0) var<uniform> u: EsfrUniforms;
+@group(0) @binding(1) var<storage, read> queue_in: array<CellEntry>;
+@group(0) @binding(2) var<storage, read_write> queue_out: array<CellEntry>;
+@group(0) @binding(3) var<storage, read_write> indirect_out: IndirectArgs;
+@group(0) @binding(4) var<storage, read_write> pixels: array<u32>;
+@group(0) @binding(5) var<storage, read_write> stats: EsfrStats;
+
+const PI: f32 = 3.14159265359;
+const TAU: f32 = 6.28318530718;
+const FAR_T: f32 = 10000.0;
+const QC_S: f32 = 70.0 / 99.0; // HoneySpeak g_place8 rational 1/sqrt(2) quasicrystal lattice
+
+struct Hit {
+    t: f32,
+    mat: u32,
+    n: vec3<f32>,
+    p: vec3<f32>,
+};
+
+struct SceneState {
+    gold_c: vec3<f32>,
+    glass_c: vec3<f32>,
+    fire_c: vec3<f32>,
+    jade_c: vec3<f32>,
+    sun_dir: vec3<f32>,
+};
+
+struct CamBasis {
+    fwd: vec3<f32>,
+    right: vec3<f32>,
+    up: vec3<f32>,
+    tgt_dist: f32,
+    focal_mm: f32,
+    sw: f32,
+    sh: f32,
+    aspect: f32,
+};
+
+struct RayInfo {
+    ro: vec3<f32>,
+    rd: vec3<f32>,
+    mask: f32,
+    r2: f32,
+};
+
+struct EvalResult {
+    col: vec3<f32>,
+    h: Hit,
+};
+
+fn get_scene(t_raw: f32) -> SceneState {
+    let ph1 = fract(t_raw / 12.0) * TAU;
+    let ph2 = fract(t_raw / 7.5) * TAU;
+    let ph3 = fract(t_raw / 18.0) * TAU;
+
+    var sc: SceneState;
+    sc.gold_c  = vec3<f32>(-20.0, 21.0 + 3.5 * sin(ph1), 4.0);
+    sc.glass_c = vec3<f32>(24.0, 16.5 + 2.0 * cos(ph3), -12.0);
+    sc.fire_c  = vec3<f32>(44.0 * cos(ph2), 28.0 + 7.0 * sin(ph2 * 2.0), 44.0 * sin(ph2));
+    sc.jade_c  = vec3<f32>(-2.0 + 6.0 * sin(ph3), 11.0, 36.0);
+    sc.sun_dir = normalize(vec3<f32>(0.55, 0.72, -0.42));
+    return sc;
+}
+
+fn build_cam() -> CamBasis {
+    var cb: CamBasis;
+    let to_tgt = u.look_at.xyz - u.eye.xyz;
+    cb.tgt_dist = max(0.001, length(to_tgt));
+    cb.fwd = to_tgt / cb.tgt_dist;
+    let horiz = vec2<f32>(cb.fwd.x, cb.fwd.z);
+    var r0 = vec3<f32>(1.0, 0.0, 0.0);
+    if (length(horiz) > 0.0001) {
+        r0 = normalize(vec3<f32>(cb.fwd.z, 0.0, -cb.fwd.x));
+    }
+    let u0 = normalize(cross(cb.fwd, r0));
+    let roll_rad = u.eye.w * 0.01745329252;
+    let cr = cos(roll_rad);
+    let sr = sin(roll_rad);
+    cb.right = r0 * cr + u0 * sr;
+    cb.up    = u0 * cr - r0 * sr;
+    cb.focal_mm = max(1.0, u.look_at.w);
+    cb.sw = max(1.0, u.sensor.x);
+    cb.sh = max(1.0, u.sensor.y);
+    cb.aspect = f32(max(1u, u.out_w)) / f32(max(1u, u.out_h));
+    return cb;
+}
+
+fn ray_at_uv(uv: vec2<f32>, cb: CamBasis) -> RayInfo {
+    let ndc_x = uv.x * 2.0 - 1.0;
+    let ndc_y = 1.0 - uv.y * 2.0;
+    let r2 = ndc_x * ndc_x + ndc_y * ndc_y;
+    let dist_scale = clamp(1.0 - u.optics.x * r2, 0.25, 3.0);
+    let ux = ndc_x * dist_scale;
+    let uy = ndc_y * dist_scale;
+
+    var ri: RayInfo;
+    ri.ro = u.eye.xyz;
+    ri.rd = cb.fwd;
+    ri.mask = 1.0;
+    ri.r2 = r2;
+
+    if (u.proj_kind == 1u) {
+        let ortho_hw = max(6.0, cb.tgt_dist * (0.5 * cb.sw / cb.focal_mm));
+        let ortho_hh = ortho_hw * (cb.sh / cb.sw);
+        ri.ro = u.eye.xyz + cb.right * (ux * ortho_hw) + cb.up * (uy * ortho_hh);
+        ri.rd = cb.fwd;
+    } else if (u.proj_kind == 2u) {
+        let fx = ux * cb.aspect;
+        let fy = uy;
+        let rr = length(vec2<f32>(fx, fy));
+        ri.mask = 1.0 - smoothstep(0.985, 1.02, rr);
+        let theta = min(rr, 1.0) * (0.5 * PI);
+        let dir2 = select(vec2<f32>(0.0), vec2<f32>(fx, fy) / max(rr, 0.0001), rr > 0.0001);
+        ri.rd = normalize(cb.fwd * cos(theta) + (cb.right * dir2.x + cb.up * dir2.y) * sin(theta));
+    } else if (u.proj_kind == 3u) {
+        let lon = ndc_x * PI;
+        let lat = ndc_y * (0.5 * PI);
+        ri.rd = normalize(cb.fwd * (cos(lat) * cos(lon)) + cb.right * (cos(lat) * sin(lon)) + cb.up * sin(lat));
+    } else {
+        let anam = select(1.0, 256.0 / 143.0, u.proj_kind == 4u);
+        let half_w = (0.5 * cb.sw / cb.focal_mm) * anam;
+        let half_h = (0.5 * cb.sh / cb.focal_mm);
+        ri.rd = normalize(cb.fwd + cb.right * (ux * half_w) + cb.up * (uy * half_h));
+    }
+    return ri;
+}
+
+fn hit_sphere(ro: vec3<f32>, rd: vec3<f32>, c: vec3<f32>, r: f32) -> f32 {
+    let oc = ro - c;
+    let b = dot(oc, rd);
+    let cc = dot(oc, oc) - r * r;
+    let d = b * b - cc;
+    if (d < 0.0) { return FAR_T; }
+    let s = sqrt(d);
+    let t1 = -b - s;
+    if (t1 > 0.02) { return t1; }
+    let t2 = -b + s;
+    if (t2 > 0.02) { return t2; }
+    return FAR_T;
+}
+
+fn trace_scene(ro: vec3<f32>, rd: vec3<f32>, sc: SceneState) -> Hit {
+    var h: Hit;
+    h.t = FAR_T;
+    h.mat = 0u;
+    h.n = vec3<f32>(0.0, 1.0, 0.0);
+    h.p = vec3<f32>(0.0);
+
+    if (rd.y < -0.0001) {
+        let tf = -ro.y / rd.y;
+        if (tf > 0.02 && tf < h.t) {
+            h.t = tf;
+            h.mat = 1u;
+            h.p = ro + rd * tf;
+            h.n = vec3<f32>(0.0, 1.0, 0.0);
+        }
+    }
+
+    let tg = hit_sphere(ro, rd, sc.gold_c, 18.0);
+    if (tg < h.t) {
+        h.t = tg;
+        h.mat = 2u;
+        h.p = ro + rd * tg;
+        h.n = normalize(h.p - sc.gold_c);
+    }
+
+    let tgl = hit_sphere(ro, rd, sc.glass_c, 14.5);
+    if (tgl < h.t) {
+        h.t = tgl;
+        h.mat = 3u;
+        h.p = ro + rd * tgl;
+        h.n = normalize(h.p - sc.glass_c);
+    }
+
+    let tfi = hit_sphere(ro, rd, sc.fire_c, 7.5);
+    if (tfi < h.t) {
+        h.t = tfi;
+        h.mat = 4u;
+        h.p = ro + rd * tfi;
+        h.n = normalize(h.p - sc.fire_c);
+    }
+
+    let tj = hit_sphere(ro, rd, sc.jade_c, 11.0);
+    if (tj < h.t) {
+        h.t = tj;
+        h.mat = 5u;
+        h.p = ro + rd * tj;
+        h.n = normalize(h.p - sc.jade_c);
+    }
+
+    return h;
+}
+
+fn shadow_factor(p: vec3<f32>, ldir: vec3<f32>, max_t: f32, sc: SceneState) -> f32 {
+    let ro = p + ldir * 0.08;
+    if (hit_sphere(ro, ldir, sc.gold_c, 18.0) < max_t) { return 0.08; }
+    if (hit_sphere(ro, ldir, sc.glass_c, 14.5) < max_t) { return 0.42; }
+    if (hit_sphere(ro, ldir, sc.jade_c, 11.0) < max_t) { return 0.10; }
+    return 1.0;
+}
+
+fn eval_sky(rd: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    let y = clamp(rd.y, -0.2, 1.0);
+    let zenith = vec3<f32>(0.04, 0.08, 0.19);
+    let horizon = vec3<f32>(0.38, 0.46, 0.62);
+    let ground_haze = vec3<f32>(0.09, 0.08, 0.10);
+    var col = mix(horizon, zenith, pow(max(y, 0.0), 0.55));
+    if (y < 0.0) {
+        col = mix(horizon * 0.45, ground_haze, clamp(-y * 5.0, 0.0, 1.0));
+    }
+    let sd = max(dot(rd, sun_dir), 0.0);
+    col += vec3<f32>(1.0, 0.72, 0.36) * pow(sd, 14.0) * 0.55;
+    col += vec3<f32>(1.0, 0.94, 0.80) * pow(sd, 380.0) * 4.0;
+    return col;
+}
+
+fn floor_albedo(p: vec3<f32>) -> vec3<f32> {
+    let gx = floor(p.x / 18.0);
+    let gz = floor(p.z / 18.0);
+    let chk = abs((gx + gz) - 2.0 * floor((gx + gz) * 0.5));
+    let fx = abs(fract(p.x / 18.0) - 0.5);
+    let fz = abs(fract(p.z / 18.0) - 0.5);
+    let grout = smoothstep(0.47, 0.495, max(fx, fz));
+    let dark = vec3<f32>(0.09, 0.11, 0.14);
+    let lite = vec3<f32>(0.24, 0.26, 0.30);
+    var base = mix(dark, lite, chk);
+    base = mix(base, vec3<f32>(0.42, 0.31, 0.14), grout * 0.55);
+    let r = length(p.xz);
+    let fade = smoothstep(140.0, 650.0, r);
+    return mix(base, vec3<f32>(0.16, 0.18, 0.21), fade);
+}
+
+fn sphere_ao(p: vec3<f32>, n: vec3<f32>, c: vec3<f32>, r: f32) -> f32 {
+    let v = c - p;
+    let d = length(v);
+    let cos_a = max(dot(n, v / max(d, 0.001)), 0.0);
+    let occ = (r * r) / max(d * d, r * r);
+    return clamp(1.0 - occ * cos_a * 0.85, 0.15, 1.0);
+}
+
+fn shade_direct(h: Hit, v: vec3<f32>, sc: SceneState) -> vec3<f32> {
+    if (h.mat == 4u) {
+        let ndv = max(dot(h.n, v), 0.0);
+        return mix(vec3<f32>(2.4, 0.42, 0.06), vec3<f32>(4.8, 2.9, 1.15), pow(ndv, 0.65));
+    }
+
+    var albedo = vec3<f32>(0.5);
+    var metallic = 0.0;
+    var rough = 0.45;
+    if (h.mat == 1u) {
+        albedo = floor_albedo(h.p);
+        metallic = 0.08;
+        rough = 0.30;
+    } else if (h.mat == 2u) {
+        albedo = vec3<f32>(1.0, 0.77, 0.32);
+        metallic = 0.96;
+        rough = 0.15;
+    } else if (h.mat == 3u) {
+        albedo = vec3<f32>(0.88, 0.96, 1.0);
+        metallic = 0.0;
+        rough = 0.05;
+    } else if (h.mat == 5u) {
+        albedo = vec3<f32>(0.08, 0.56, 0.42);
+        metallic = 0.15;
+        rough = 0.24;
+    }
+
+    let n = h.n;
+    let f0 = mix(vec3<f32>(0.04), albedo, metallic);
+
+    var ao = 1.0;
+    if (h.mat == 1u) {
+        ao *= sphere_ao(h.p, n, sc.gold_c, 18.0);
+        ao *= sphere_ao(h.p, n, sc.glass_c, 14.5);
+        ao *= sphere_ao(h.p, n, sc.jade_c, 11.0);
+    }
+
+    let l1 = sc.sun_dir;
+    let ndl1 = max(dot(n, l1), 0.0);
+    var sh1 = 1.0;
+    if (ndl1 > 0.0) {
+        sh1 = shadow_factor(h.p, l1, 600.0, sc);
+    }
+    let h1 = normalize(l1 + v);
+    let spec_pow = mix(240.0, 12.0, rough * rough);
+    let fres1 = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - max(dot(h1, v), 0.0), 5.0);
+    let spec1 = fres1 * pow(max(dot(n, h1), 0.0), spec_pow) * (spec_pow * 0.12 + 0.4);
+    let diff1 = albedo * (1.0 - metallic) / PI;
+    let sun_rad = vec3<f32>(2.5, 2.35, 2.05);
+    var col = (diff1 + spec1) * sun_rad * ndl1 * sh1;
+
+    let to_fire = sc.fire_c - h.p;
+    let fire_d = length(to_fire);
+    let l2 = to_fire / max(fire_d, 0.001);
+    let ndl2 = max(dot(n, l2), 0.0);
+    if (ndl2 > 0.0) {
+        let sh2 = shadow_factor(h.p, l2, max(0.0, fire_d - 8.0), sc);
+        let h2 = normalize(l2 + v);
+        let atten = 2800.0 / (fire_d * fire_d + 160.0);
+        let fres2 = f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - max(dot(h2, v), 0.0), 5.0);
+        let spec2 = fres2 * pow(max(dot(n, h2), 0.0), spec_pow) * (spec_pow * 0.1 + 0.35);
+        let fire_rad = vec3<f32>(2.9, 1.15, 0.32) * atten;
+        col += (diff1 + spec2) * fire_rad * ndl2 * sh2;
+    }
+
+    let amb = mix(vec3<f32>(0.08, 0.07, 0.09), vec3<f32>(0.16, 0.22, 0.34), n.y * 0.5 + 0.5);
+    col += albedo * (1.0 - metallic * 0.75) * amb * ao;
+    return col;
+}
+
+fn shade_hit(h: Hit, rd: vec3<f32>, sc: SceneState) -> vec3<f32> {
+    if (h.mat == 0u) {
+        return eval_sky(rd, sc.sun_dir);
+    }
+    let v = -rd;
+    let direct = shade_direct(h, v, sc);
+    if (h.mat == 4u) {
+        return direct;
+    }
+
+    let refl_d = reflect(rd, h.n);
+    let rh = trace_scene(h.p + h.n * 0.06, refl_d, sc);
+    var refl_col = eval_sky(refl_d, sc.sun_dir);
+    if (rh.mat != 0u) {
+        refl_col = shade_direct(rh, -refl_d, sc);
+    }
+
+    let ndv = max(dot(h.n, v), 0.0);
+    let fres = pow(1.0 - ndv, 5.0);
+
+    if (h.mat == 2u) {
+        let gold_f = mix(vec3<f32>(1.0, 0.78, 0.34), vec3<f32>(1.0), fres);
+        return direct * 0.45 + refl_col * gold_f * 0.88;
+    }
+    if (h.mat == 3u) {
+        let refr_in = refract(rd, h.n, 1.0 / 1.52);
+        var trans_col = eval_sky(rd, sc.sun_dir);
+        if (dot(refr_in, refr_in) > 0.001) {
+            let oc = h.p - sc.glass_c;
+            let b = dot(oc, refr_in);
+            let t_exit = max(0.05, -2.0 * b);
+            let p_exit = h.p + refr_in * t_exit;
+            let n_exit = normalize(sc.glass_c - p_exit);
+            let refr_out = refract(refr_in, n_exit, 1.52);
+            let final_d = select(reflect(refr_in, n_exit), refr_out, dot(refr_out, refr_out) > 0.001);
+            let th = trace_scene(p_exit + final_d * 0.08, final_d, sc);
+            if (th.mat == 0u) {
+                trans_col = eval_sky(final_d, sc.sun_dir);
+            } else {
+                trans_col = shade_direct(th, -final_d, sc);
+            }
+            trans_col *= vec3<f32>(0.90, 0.97, 1.0);
+        }
+        let kr = clamp(0.05 + 0.92 * fres, 0.0, 1.0);
+        return mix(trans_col, refl_col, kr) + direct * 0.20;
+    }
+    if (h.mat == 1u) {
+        let kr = clamp(0.06 + 0.48 * fres, 0.0, 0.60);
+        let fog = 1.0 - exp(-h.t * 0.0014);
+        let shaded = mix(direct, refl_col, kr);
+        return mix(shaded, eval_sky(vec3<f32>(rd.x, 0.02, rd.z), sc.sun_dir), fog);
+    }
+    if (h.mat == 5u) {
+        let kr = clamp(0.06 + 0.35 * fres, 0.0, 0.5);
+        return mix(direct, refl_col, kr);
+    }
+    return direct;
+}
+
+fn aces_filmic(x: vec3<f32>) -> vec3<f32> {
+    let a = 2.51;
+    let b = 0.03;
+    let c = 2.43;
+    let d = 0.59;
+    let e = 0.14;
+    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
+fn post_process(rad: vec3<f32>, r2: f32, mask: f32) -> vec3<f32> {
+    let exposed = rad * max(0.01, u.optics.y);
+    let srgb = pow(aces_filmic(exposed), vec3<f32>(1.0 / 2.2));
+    let vig_att = clamp(1.0 - clamp(u.optics.z, 0.0, 1.0) * min(r2 * 0.5, 1.0), 0.0, 1.0);
+    return srgb * vig_att * mask;
+}
+
+fn eval_ray_full(ri: RayInfo, sc: SceneState) -> EvalResult {
+    var er: EvalResult;
+    if (ri.mask <= 0.001) {
+        er.col = vec3<f32>(0.0);
+        er.h.t = FAR_T;
+        er.h.mat = 0u;
+        er.h.n = vec3<f32>(0.0, 1.0, 0.0);
+        er.h.p = vec3<f32>(0.0);
+        return er;
+    }
+    er.h = trace_scene(ri.ro, ri.rd, sc);
+    let rad = shade_hit(er.h, ri.rd, sc);
+    er.col = post_process(rad, ri.r2, ri.mask);
+    return er;
+}
+
+fn pack_abgr8(rgb: vec3<f32>) -> u32 {
+    let c = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let r = u32(c.x * 255.0 + 0.5);
+    let g = u32(c.y * 255.0 + 0.5);
+    let b = u32(c.z * 255.0 + 0.5);
+    return 0xFF000000u | (b << 16u) | (g << 8u) | r;
+}
+
+fn heatmap_tint(base_rgb: vec3<f32>, kind: u32, stg: u32) -> vec3<f32> {
+    // kind: 1=decided_sky (green), 2=decided_interior (lime-green), 3=decided_coc (blue),
+    //       4=high-stage front (gold->red), 5=overflow_walled (magenta)
+    let luma = dot(base_rgb, vec3<f32>(0.299, 0.587, 0.114));
+    let frac = clamp(f32(stg) / f32(max(1u, u.max_stage)), 0.0, 1.0);
+    var tint = vec3<f32>(0.2, 0.8, 0.4);
+    if (kind == 1u) {
+        tint = mix(vec3<f32>(0.08, 0.62, 0.36), vec3<f32>(0.18, 0.78, 0.48), frac);
+    } else if (kind == 2u) {
+        tint = mix(vec3<f32>(0.15, 0.80, 0.30), vec3<f32>(0.42, 0.88, 0.25), frac);
+    } else if (kind == 3u) {
+        tint = mix(vec3<f32>(0.12, 0.40, 0.96), vec3<f32>(0.28, 0.66, 1.00), frac);
+    } else if (kind == 4u) {
+        if (stg <= 3u) {
+            tint = vec3<f32>(0.16, 0.68, 0.64);
+        } else {
+            let hot = clamp(f32(stg - 3u) / f32(max(1u, u.max_stage - 3u)), 0.0, 1.0);
+            tint = mix(vec3<f32>(1.00, 0.78, 0.12), vec3<f32>(1.00, 0.14, 0.12), hot);
+        }
+    } else {
+        tint = vec3<f32>(0.96, 0.18, 0.86);
+    }
+    return mix(vec3<f32>(luma), tint, 0.76) * (0.65 + 0.45 * luma);
+}
+
+fn cone_misses_sphere(ro: vec3<f32>, rd_c: vec3<f32>, cone_sin: f32, pad_r: f32, c: vec3<f32>, r: f32) -> bool {
+    let oc = c - ro;
+    let proj = dot(oc, rd_c);
+    if (proj <= 0.0) {
+        return length(oc) > (r + pad_r + 0.5);
+    }
+    let perp = length(oc - rd_c * proj);
+    let cone_r = proj * min(cone_sin * 1.25, 1.5) + pad_r;
+    return perp > (r + cone_r + 0.5);
+}
+
+fn color_spread4(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> f32 {
+    let mn = min(min(a, b), min(c, d));
+    let mx = max(max(a, b), max(c, d));
+    let df = mx - mn;
+    return max(df.x, max(df.y, df.z));
+}
+
+fn compute_local_max(cu: f32, cv: f32, aspect: f32) -> u32 {
+    if ((u.flags & 4u) == 0u) {
+        return u.max_stage;
+    }
+    let dg = length(vec2<f32>((cu - u.fovea.x) * aspect, cv - u.fovea.y));
+    let inner_r = max(0.02, u.fovea.z);
+    let outer_r = max(inner_r + 0.04, u.fovea.w);
+    let min_periph = min(u.max_stage, 3u);
+    if (dg <= inner_r) {
+        return u.max_stage;
+    }
+    if (dg >= outer_r) {
+        return min_periph;
+    }
+    let frac = (dg - inner_r) / (outer_r - inner_r);
+    let span = f32(u.max_stage - min_periph);
+    let drop = u32(floor(frac * span + 0.5));
+    return max(min_periph, u.max_stage - drop);
+}
+
+fn splat_bilinear(
+    px0: u32, px1: u32, py0: u32, py1: u32,
+    u0: f32, u1: f32, v0: f32, v1: f32,
+    c00: vec3<f32>, c10: vec3<f32>, c01: vec3<f32>, c11: vec3<f32>,
+    hm_kind: u32
+) {
+    let is_hm = (u.flags & 1u) != 0u;
+    let inv_du = 1.0 / max(1e-7, u1 - u0);
+    let inv_dv = 1.0 / max(1e-7, v1 - v0);
+    let inv_ow = 1.0 / f32(max(1u, u.out_w));
+    let inv_oh = 1.0 / f32(max(1u, u.out_h));
+
+    for (var py: u32 = py0; py < py1; py = py + 1u) {
+        let pv = (f32(py) + 0.5) * inv_oh;
+        let ty = clamp((pv - v0) * inv_dv, 0.0, 1.0);
+        let row_l = mix(c00, c01, ty);
+        let row_r = mix(c10, c11, ty);
+        let row_off = py * u.out_w;
+        for (var px: u32 = px0; px < px1; px = px + 1u) {
+            let pu = (f32(px) + 0.5) * inv_ow;
+            let tx = clamp((pu - u0) * inv_du, 0.0, 1.0);
+            var col = mix(row_l, row_r, tx);
+            if (is_hm) {
+                col = heatmap_tint(col, hm_kind, u.stage);
+            }
+            pixels[row_off + px] = pack_abgr8(col);
+        }
+    }
+}
+
+fn evaluate_cell(cx: u32, cy: u32) {
+    atomicAdd(&stats.evaluated_cells, 1u);
+
+    let shift = u.max_stage - min(u.stage, u.max_stage);
+    let cell_sz = 1u << shift;
+    let vx0 = cx * cell_sz;
+    let vy0 = cy * cell_sz;
+    if (vx0 >= u.virt_w || vy0 >= u.virt_h) {
+        return;
+    }
+    let vx1 = min(u.virt_w, vx0 + cell_sz);
+    let vy1 = min(u.virt_h, vy0 + cell_sz);
+
+    let inv_vw = 1.0 / f32(max(1u, u.virt_w));
+    let inv_vh = 1.0 / f32(max(1u, u.virt_h));
+    let u0 = f32(vx0) * inv_vw;
+    let u1 = f32(vx1) * inv_vw;
+    let v0 = f32(vy0) * inv_vh;
+    let v1 = f32(vy1) * inv_vh;
+    let cu = 0.5 * (u0 + u1);
+    let cv = 0.5 * (v0 + v1);
+
+    // Exact disjoint viewport pixel coverage: cell owns pixel centers inside [u0,u1) x [v0,v1)
+    let ow_f = f32(u.out_w);
+    let oh_f = f32(u.out_h);
+    let px0 = u32(max(0.0, ceil(u0 * ow_f - 0.5)));
+    let px1 = min(u.out_w, u32(max(0.0, ceil(u1 * ow_f - 0.5))));
+    let py0 = u32(max(0.0, ceil(v0 * oh_f - 0.5)));
+    let py1 = min(u.out_h, u32(max(0.0, ceil(v1 * oh_f - 0.5))));
+
+    let cb = build_cam();
+    let local_max = compute_local_max(cu, cv, cb.aspect);
+    let sc = get_scene(u.time_f);
+    let is_hm = (u.flags & 1u) != 0u;
+
+    // Terminal stage fast-path: only evaluate pixels whose centers fall in this leaf cell
+    if (u.stage >= local_max) {
+        if (px0 >= px1 || py0 >= py1) {
+            return;
+        }
+        let inv_ow = 1.0 / ow_f;
+        let inv_oh = 1.0 / oh_f;
+        let use_qc = ((u.flags & 8u) != 0u) && (u.stage >= 4u);
+
+        var qc_taps = array<vec2<f32>, 8>(
+            vec2<f32>( 1.0,   0.0),
+            vec2<f32>(-1.0,   0.0),
+            vec2<f32>( 0.0,   1.0),
+            vec2<f32>( 0.0,  -1.0),
+            vec2<f32>( QC_S,  QC_S),
+            vec2<f32>(-QC_S,  QC_S),
+            vec2<f32>( QC_S, -QC_S),
+            vec2<f32>(-QC_S, -QC_S)
+        );
+
+        for (var py: u32 = py0; py < py1; py = py + 1u) {
+            let row_off = py * u.out_w;
+            let pv = (f32(py) + 0.5) * inv_oh;
+            for (var px: u32 = px0; px < px1; px = px + 1u) {
+                let pu = (f32(px) + 0.5) * inv_ow;
+                var col = vec3<f32>(0.0);
+                if (use_qc) {
+                    var acc = vec3<f32>(0.0);
+                    let r_u = 0.38 * inv_ow;
+                    let r_v = 0.38 * inv_oh;
+                    for (var ti: u32 = 0u; ti < 8u; ti = ti + 1u) {
+                        let ri_t = ray_at_uv(vec2<f32>(pu + qc_taps[ti].x * r_u, pv + qc_taps[ti].y * r_v), cb);
+                        acc += eval_ray_full(ri_t, sc).col;
+                    }
+                    col = acc * 0.125;
+                } else {
+                    let ri_p = ray_at_uv(vec2<f32>(pu, pv), cb);
+                    col = eval_ray_full(ri_p, sc).col;
+                }
+                if (is_hm) {
+                    col = heatmap_tint(col, 4u, u.stage);
+                }
+                pixels[row_off + px] = pack_abgr8(col);
+            }
+        }
+        return;
+    }
+
+    // Build center + 4 inset corner rays
+    let du = (u1 - u0) * 0.15;
+    let dv = (v1 - v0) * 0.15;
+    let ri_c  = ray_at_uv(vec2<f32>(cu, cv), cb);
+    let ri_00 = ray_at_uv(vec2<f32>(u0 + du, v0 + dv), cb);
+    let ri_10 = ray_at_uv(vec2<f32>(u1 - du, v0 + dv), cb);
+    let ri_01 = ray_at_uv(vec2<f32>(u0 + du, v1 - dv), cb);
+    let ri_11 = ray_at_uv(vec2<f32>(u1 - du, v1 - dv), cb);
+
+    // 1. Epistemic Cone-SDF Sky Early-Out (zero ray-sphere intersections!)
+    let cone_sin = max(
+        max(length(ri_00.rd - ri_c.rd), length(ri_10.rd - ri_c.rd)),
+        max(length(ri_01.rd - ri_c.rd), length(ri_11.rd - ri_c.rd))
+    );
+    let ortho_pad = select(0.0, length(ri_11.ro - ri_00.ro) * 0.65, u.proj_kind == 1u);
+    let min_rdy = min(min(ri_00.rd.y, ri_10.rd.y), min(ri_01.rd.y, ri_11.rd.y));
+    let min_roy = min(min(ri_00.ro.y, ri_10.ro.y), min(ri_01.ro.y, ri_11.ro.y));
+    let misses_floor = (min_roy > 0.25) && (min_rdy > 0.005) && ((ri_c.rd.y - cone_sin) > 0.002);
+    let full_mask = (ri_00.mask > 0.99) && (ri_10.mask > 0.99) && (ri_01.mask > 0.99) && (ri_11.mask > 0.99);
+    let zero_mask = (ri_00.mask < 0.01) && (ri_10.mask < 0.01) && (ri_01.mask < 0.01) && (ri_11.mask < 0.01);
+
+    if (zero_mask) {
+        atomicAdd(&stats.decided_sky, 1u);
+        splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), 1u);
+        return;
+    }
+
+    if (misses_floor && full_mask) {
+        let m_gold  = cone_misses_sphere(ri_c.ro, ri_c.rd, cone_sin, ortho_pad, sc.gold_c, 18.0);
+        let m_glass = cone_misses_sphere(ri_c.ro, ri_c.rd, cone_sin, ortho_pad, sc.glass_c, 14.5);
+        let m_fire  = cone_misses_sphere(ri_c.ro, ri_c.rd, cone_sin, ortho_pad, sc.fire_c, 7.5);
+        let m_jade  = cone_misses_sphere(ri_c.ro, ri_c.rd, cone_sin, ortho_pad, sc.jade_c, 11.0);
+        let away_from_sun = (u.stage >= 2u) || (dot(ri_c.rd, sc.sun_dir) < 0.96);
+
+        if (m_gold && m_glass && m_fire && m_jade && away_from_sun) {
+            let s00 = post_process(eval_sky(ri_00.rd, sc.sun_dir), ri_00.r2, ri_00.mask);
+            let s10 = post_process(eval_sky(ri_10.rd, sc.sun_dir), ri_10.r2, ri_10.mask);
+            let s01 = post_process(eval_sky(ri_01.rd, sc.sun_dir), ri_01.r2, ri_01.mask);
+            let s11 = post_process(eval_sky(ri_11.rd, sc.sun_dir), ri_11.r2, ri_11.mask);
+            if (color_spread4(s00, s10, s01, s11) <= max(0.015, u.optics.w * 1.4)) {
+                atomicAdd(&stats.decided_sky, 1u);
+                splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, s00, s10, s01, s11, 1u);
+                return;
+            }
+        }
+    }
+
+    // 2. Center ray only when needed (CoC defocus stage-cap or coarse k <= 2 small-object guard)
+    let want_coc = ((u.flags & 2u) != 0u) && (u.sensor.z > 0.5) && (u.proj_kind != 3u) && (u.stage >= 1u);
+    let need_center = want_coc || (u.stage <= 2u);
+    var er_c: EvalResult;
+    if (need_center) {
+        er_c = eval_ray_full(ri_c, sc);
+    }
+
+    // Physical CoC Defocus-as-Stage-Cap (flags bit 1): when cell <= CoC blur diameter, stop refining!
+    if (want_coc) {
+        let hit_d = select(650.0, er_c.h.t, er_c.h.mat != 0u);
+        let ap_diam = clamp((cb.focal_mm * 1.35) / u.sensor.z, 0.16, 16.0);
+        let focus_d = select(cb.tgt_dist, u.sensor.w, u.sensor.w > 0.5);
+        let coc_world = ap_diam * abs(hit_d - focus_d) / max(hit_d, 0.5);
+        let fov_w_focus = max(0.1, (cb.sw / cb.focal_mm) * focus_d);
+        let coc_vpix = (coc_world / fov_w_focus) * f32(u.virt_w);
+        let cell_vpix = f32(cell_sz);
+        if (cell_vpix <= coc_vpix * 0.85) {
+            // Evaluate soft thin-lens bokeh blend from 4 corners + center
+            let e00 = eval_ray_full(ri_00, sc).col;
+            let e10 = eval_ray_full(ri_10, sc).col;
+            let e01 = eval_ray_full(ri_01, sc).col;
+            let e11 = eval_ray_full(ri_11, sc).col;
+            let blur_c = (e00 + e10 + e01 + e11 + er_c.col * 2.0) / 6.0;
+            atomicAdd(&stats.decided_coc, 1u);
+            splat_bilinear(
+                px0, px1, py0, py1, u0, u1, v0, v1,
+                mix(e00, blur_c, 0.55), mix(e10, blur_c, 0.55),
+                mix(e01, blur_c, 0.55), mix(e11, blur_c, 0.55),
+                3u
+            );
+            return;
+        }
+    }
+
+    // 3. 4-Corner Epistemic Standing Judge
+    let er_00 = eval_ray_full(ri_00, sc);
+    let er_10 = eval_ray_full(ri_10, sc);
+    let er_01 = eval_ray_full(ri_01, sc);
+    let er_11 = eval_ray_full(ri_11, sc);
+
+    let same_mat = (er_00.h.mat == er_10.h.mat) && (er_10.h.mat == er_01.h.mat) && (er_01.h.mat == er_11.h.mat)
+        && ((u.stage > 2u) || (er_00.h.mat == er_c.h.mat));
+    let smooth_n = (dot(er_00.h.n, er_10.h.n) > 0.95)
+        && (dot(er_00.h.n, er_01.h.n) > 0.95)
+        && (dot(er_00.h.n, er_11.h.n) > 0.95);
+    var spread = color_spread4(er_00.col, er_10.col, er_01.col, er_11.col);
+    if (u.stage <= 2u) {
+        let mn_c = min(min(min(er_00.col, er_10.col), min(er_01.col, er_11.col)), er_c.col);
+        let mx_c = max(max(max(er_00.col, er_10.col), max(er_01.col, er_11.col)), er_c.col);
+        let df_c = mx_c - mn_c;
+        spread = max(spread, max(df_c.x, max(df_c.y, df_c.z)));
+    }
+    let thresh = clamp(u.optics.w, 0.005, 0.25);
+
+    if (same_mat && smooth_n && spread <= thresh) {
+        if (er_00.h.mat == 0u) {
+            atomicAdd(&stats.decided_sky, 1u);
+            splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, er_00.col, er_10.col, er_01.col, er_11.col, 1u);
+        } else {
+            atomicAdd(&stats.decided_interior, 1u);
+            splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, er_00.col, er_10.col, er_01.col, er_11.col, 2u);
+        }
+        return;
+    }
+
+    // 4. Unresolved Front ("a choice"): Escalate 4 quadrant children to stage k + 1
+    let base = atomicAdd(&indirect_out.count, 4u);
+    if (base + 4u <= u.max_queue) {
+        let next_meta = u.stage + 1u;
+        let bx = cx * 2u;
+        let by = cy * 2u;
+        queue_out[base + 0u] = CellEntry((bx & 0xFFFFu) | ((by & 0xFFFFu) << 16u), next_meta);
+        queue_out[base + 1u] = CellEntry(((bx + 1u) & 0xFFFFu) | ((by & 0xFFFFu) << 16u), next_meta);
+        queue_out[base + 2u] = CellEntry((bx & 0xFFFFu) | (((by + 1u) & 0xFFFFu) << 16u), next_meta);
+        queue_out[base + 3u] = CellEntry(((bx + 1u) & 0xFFFFu) | (((by + 1u) & 0xFFFFu) << 16u), next_meta);
+        atomicAdd(&stats.front_escalated, 1u);
+        return;
+    }
+
+    // Hard VRAM Queue Cap (Overflow Wall): splat cleanly so zero holes ever appear!
+    atomicAdd(&stats.overflow_walled, 1u);
+    splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, er_00.col, er_10.col, er_01.col, er_11.col, 5u);
+}
+
+@compute @workgroup_size(8, 8, 1)
+fn esfr_seed(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= u.root_w || gid.y >= u.root_h) {
+        return;
+    }
+    evaluate_cell(gid.x, gid.y);
+}
+
+@compute @workgroup_size(256, 1, 1)
+fn esfr_refine(@builtin(global_invocation_id) gid: vec3<u32>) {
+    if (gid.x >= u.max_queue) {
+        return;
+    }
+    let entry = queue_in[gid.x];
+    if ((entry.stage_meta & 0xFFu) != u.stage) {
+        return;
+    }
+    let cx = entry.packed_xy & 0xFFFFu;
+    let cy = (entry.packed_xy >> 16u) & 0xFFFFu;
+    evaluate_cell(cx, cy);
+}
+
+@compute @workgroup_size(1, 1, 1)
+fn esfr_prep_indirect() {
+    let raw_n = atomicLoad(&indirect_out.count);
+    let n = min(raw_n, u.max_queue);
+    let groups = (n + 255u) / 256u;
+    atomicStore(&indirect_out.x, groups);
+    indirect_out.y = 1u;
+    indirect_out.z = 1u;
+    let padded = min(groups * 256u, u.max_queue);
+    for (var i: u32 = n; i < padded; i = i + 1u) {
+        queue_out[i].packed_xy = 0u;
+        queue_out[i].stage_meta = 0u;
+    }
+}
+`;
+
+// Built-in Fullscreen Present Shader (reads packed ABGR8 storage buffer -> canvas swapchain)
+const PRESENT_WGSL = `
+struct Disp {
+    live_w: u32,
+    live_h: u32,
+    pad0: u32,
+    pad1: u32,
+};
+@group(0) @binding(0) var<uniform> d: Disp;
+@group(0) @binding(1) var<storage, read> pixels: array<u32>;
+
+@vertex fn vs(@builtin(vertex_index) vid: u32) -> @builtin(position) vec4<f32> {
+    var pos = array<vec2<f32>, 3>(
+        vec2<f32>(-1.0, -3.0),
+        vec2<f32>( 3.0,  1.0),
+        vec2<f32>(-1.0,  1.0)
+    );
+    return vec4<f32>(pos[vid], 0.0, 1.0);
+}
+
+@fragment fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let px = min(u32(pos.x), d.live_w - 1u);
+    let py = min(u32(pos.y), d.live_h - 1u);
+    let p = pixels[py * d.live_w + px];
+    let r = f32(p & 0xFFu) / 255.0;
+    let g = f32((p >> 8u) & 0xFFu) / 255.0;
+    let b = f32((p >> 16u) & 0xFFu) / 255.0;
+    return vec4<f32>(r, g, b, 1.0);
+}
+`;
+
+// ============================================================================
+// Application State
+// ============================================================================
+const DEFAULT_CAMERA = {
+  eye: [0.0, 44.0, -110.0],
+  target: [0.0, 18.0, 0.0],
+  rollDeg: 0.0,
+  focalMm: 50.0,
+  sensorW: 36.0,
+  apertureF10: 0.0,
+  focusDist: 113.03,
+  autofocus: true,
+  projKind: 0,
+  k1: 0.0,
+  ev: 1.0,
+  vignette: 0.15,
+  dofSamples: 1,
+};
+
+const state = {
+  mode: 'uniform', // 'uniform' | 'esfr'
+  cam: structuredClone(DEFAULT_CAMERA),
+  esfr: {
+    maxStage: 8,        // 4..10 (default 8 = 16K effective acuity)
+    heatmap: false,     // flags bit 0
+    cocCap: true,       // flags bit 1
+    fovea: false,       // flags bit 2
+    qcAa: true,         // flags bit 3
+    colorThresh: 0.04,  // optics.w
+    gazeU: 0.5,         // fovea.x (0..1)
+    gazeV: 0.5,         // fovea.y (0..1)
+    innerRad: 0.14,     // fovea.z
+    outerRad: 0.36,     // fovea.w
+  },
+  liveW: 960,
+  liveH: 540,
+  capW: 3840,
+  capH: 2160,
+  capFormat: 'png',
+  timeF: 0.0,
+  playing: true,
+  lastFrameTs: performance.now(),
+  fpsSmooth: 60.0,
+  msSmooth: 16.6,
+  snapMode: 'json',
+  shaderName: 'Built-in HoneySpeak PBR',
+  shaderSource: DEFAULT_WGSL,
+  esfrShaderName: 'Built-in HoneySpeak ESFR',
+  esfrShaderSource: DEFAULT_ESFR_WGSL,
+  wgX: 16,
+  wgY: 16,
+  esfrSeedWgX: 8,
+  esfrSeedWgY: 8,
+  capturing: false,
+  abortCapture: false,
+  keys: new Set(),
+  dragging: false,
+  dragMode: 'orbit',
+  lastMouseX: 0,
+  lastMouseY: 0,
+  // WebGPU handles (Uniform)
+  device: null,
+  ctx: null,
+  canvasFormat: null,
+  adapterLabel: 'Unknown GPU',
+  computeBGL: null,
+  computePipeline: null,
+  presentBGL: null,
+  presentPipeline: null,
+  uniformBuf: null,
+  presentUniformBuf: null,
+  livePixelBuf: null,
+  liveComputeBG: null,
+  livePresentBG: null,
+  // WebGPU handles (ESFR 3-Pass Indirect, strictly <= 32 MiB total VRAM!)
+  esfrBGL: null,
+  esfrSeedPipeline: null,
+  esfrRefinePipeline: null,
+  esfrPrepPipeline: null,
+  esfrUniformStride: 256,
+  esfrUniformBuf: null,
+  esfrQueueA: null,
+  esfrQueueB: null,
+  esfrIndirectA: null,
+  esfrIndirectB: null,
+  esfrStatsBuf: null,
+  esfrStatsReadback: null,
+  esfrBG_A2B: null,
+  esfrBG_B2A: null,
+  esfrBuffersReady: false,
+  esfrStatsMapping: false,
+  lastEsfrStatsTs: 0,
+  esfrStats: {
+    evaluatedCells: 0,
+    decidedSky: 0,
+    decidedInterior: 0,
+    decidedCoc: 0,
+    frontEscalated: 0,
+    overflowWalled: 0,
+  },
+  activeVramBytes: 0,
+  peakVramBytes: 0,
+  lastHudUpdateTs: 0,
+  lastSnapUpdateTs: 0,
+};
+
+// Reusable 96-byte CPU Uniform buffer (Uniform mode)
+const uniformAB = new ArrayBuffer(UNIFORMS_BYTE_SIZE);
+const uniformU32 = new Uint32Array(uniformAB);
+const uniformF32 = new Float32Array(uniformAB);
+const uniformU8  = new Uint8Array(uniformAB);
+
+// Reusable dynamic-offset CPU Uniform buffer (ESFR mode: 16 stages x stride)
+let esfrUniformAllAB = new ArrayBuffer(ESFR_UNIFORM_SLOTS * 256);
+let esfrUniformAllU8 = new Uint8Array(esfrUniformAllAB);
+const esfrSingleAB = new ArrayBuffer(ESFR_UNIFORMS_BYTE_SIZE);
+const esfrSingleU32 = new Uint32Array(esfrSingleAB);
+const esfrSingleF32 = new Float32Array(esfrSingleAB);
+
+// DOM references
+const $ = (id) => document.getElementById(id);
+const canvas = $('gpuCanvas');
+
+// ============================================================================
+// Vector Math & Camera Controls (Right/Up match HoneySpeak Lib #42 cm_basis)
+// ============================================================================
+function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+function vScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+function vLen(a) { return Math.hypot(a[0], a[1], a[2]); }
+function vNorm(a) { const l = vLen(a) || 1e-6; return [a[0] / l, a[1] / l, a[2] / l]; }
+function vCross(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function getCameraBasis(cam) {
+  const toTgt = vSub(cam.target, cam.eye);
+  const dist = Math.max(0.001, vLen(toTgt));
+  const fwd = vScale(toTgt, 1 / dist);
+  const hLen = Math.hypot(fwd[0], fwd[2]);
+  const r0 = hLen > 1e-4 ? vNorm([fwd[2], 0, -fwd[0]]) : [1, 0, 0];
+  const u0 = vNorm(vCross(fwd, r0));
+  const rad = cam.rollDeg * Math.PI / 180;
+  const cr = Math.cos(rad);
+  const sr = Math.sin(rad);
+  const right = vAdd(vScale(r0, cr), vScale(u0, sr));
+  const up    = vSub(vScale(u0, cr), vScale(r0, sr));
+  return { fwd, right, up, dist };
+}
+
+function syncAutofocus() {
+  if (state.cam.autofocus) {
+    state.cam.focusDist = Math.max(1.0, vLen(vSub(state.cam.target, state.cam.eye)));
+    $('sldFocus').value = Math.min(400, Math.max(5, state.cam.focusDist)).toFixed(1);
+    $('valFocus').textContent = state.cam.focusDist.toFixed(1);
+  }
+}
+
+function orbitCamera(dx, dy) {
+  const cam = state.cam;
+  const offset = vSub(cam.eye, cam.target);
+  const radius = Math.max(1.0, vLen(offset));
+  let yaw = Math.atan2(offset[0], offset[2]);
+  let pitch = Math.asin(Math.max(-0.995, Math.min(0.995, offset[1] / radius)));
+
+  yaw += dx * 0.0065;
+  pitch = Math.max(-1.48, Math.min(1.48, pitch + dy * 0.0065));
+
+  const cp = Math.cos(pitch);
+  cam.eye = [
+    cam.target[0] + radius * cp * Math.sin(yaw),
+    cam.target[1] + radius * Math.sin(pitch),
+    cam.target[2] + radius * cp * Math.cos(yaw),
+  ];
+  syncAutofocus();
+}
+
+function panCamera(dx, dy) {
+  const { right, up, dist } = getCameraBasis(state.cam);
+  const scale = dist * 0.0018;
+  const shift = vAdd(vScale(right, -dx * scale), vScale(up, dy * scale));
+  state.cam.eye = vAdd(state.cam.eye, shift);
+  state.cam.target = vAdd(state.cam.target, shift);
+}
+
+function dollyCamera(deltaY) {
+  const cam = state.cam;
+  const offset = vSub(cam.eye, cam.target);
+  const dist = vLen(offset);
+  const factor = Math.exp(deltaY * 0.0012);
+  const nextDist = Math.max(4.0, Math.min(2000.0, dist * factor));
+  cam.eye = vAdd(cam.target, vScale(vNorm(offset), nextDist));
+  syncAutofocus();
+}
+
+function stepFlyKeys(dtSec) {
+  if (state.keys.size === 0) return;
+  const { fwd, right, up, dist } = getCameraBasis(state.cam);
+  const speed = Math.max(18.0, dist * 0.55) * dtSec * (state.keys.has('ShiftLeft') || state.keys.has('ShiftRight') ? 2.5 : 1.0);
+  let move = [0, 0, 0];
+  if (state.keys.has('KeyW')) move = vAdd(move, vScale(fwd, speed));
+  if (state.keys.has('KeyS')) move = vAdd(move, vScale(fwd, -speed));
+  if (state.keys.has('KeyD')) move = vAdd(move, vScale(right, speed));
+  if (state.keys.has('KeyA')) move = vAdd(move, vScale(right, -speed));
+  if (state.keys.has('KeyE')) move = vAdd(move, vScale(up, speed));
+  if (state.keys.has('KeyQ')) move = vAdd(move, vScale(up, -speed));
+  if (vLen(move) > 0) {
+    state.cam.eye = vAdd(state.cam.eye, move);
+    state.cam.target = vAdd(state.cam.target, move);
+    syncAutofocus();
+  }
+}
+
+// ============================================================================
+// Exact 96-Byte Uniforms Packing (matches Agent 1 `we_emit_wgsl`)
+// ============================================================================
+function packUniforms(resX, resY, tileX, tileY, tileW, tileH) {
+  const c = state.cam;
+  const sensorH = c.sensorW * (resY / Math.max(1, resX));
+  // Bytes 0..31 (8 scalars)
+  uniformU32[0] = resX >>> 0;
+  uniformU32[1] = resY >>> 0;
+  uniformU32[2] = tileX >>> 0;
+  uniformU32[3] = tileY >>> 0;
+  uniformU32[4] = tileW >>> 0;
+  uniformU32[5] = tileH >>> 0;
+  uniformF32[6] = state.timeF;
+  uniformU32[7] = c.projKind >>> 0;
+  // Bytes 32..47: eye.xyz, roll_deg
+  uniformF32[8]  = c.eye[0];
+  uniformF32[9]  = c.eye[1];
+  uniformF32[10] = c.eye[2];
+  uniformF32[11] = c.rollDeg;
+  // Bytes 48..63: target.xyz, focal_mm
+  uniformF32[12] = c.target[0];
+  uniformF32[13] = c.target[1];
+  uniformF32[14] = c.target[2];
+  uniformF32[15] = c.focalMm;
+  // Bytes 64..79: sensor_w_mm, sensor_h_mm, aperture_f10, focus_dist
+  uniformF32[16] = c.sensorW;
+  uniformF32[17] = sensorH;
+  uniformF32[18] = c.apertureF10;
+  uniformF32[19] = c.focusDist;
+  // Bytes 80..95: k1, ev, vignette, dof_samples
+  uniformF32[20] = c.k1;
+  uniformF32[21] = c.ev;
+  uniformF32[22] = c.vignette;
+  uniformF32[23] = c.dofSamples;
+  return uniformAB;
+}
+
+// ============================================================================
+// Exact 128-Byte EsfrUniforms Packing (matches Agent 1 `ef_emit_esfr_wgsl`)
+// ============================================================================
+function getEsfrFlags() {
+  const e = state.esfr;
+  return ((e.heatmap ? 1 : 0)
+    | (e.cocCap ? 2 : 0)
+    | (e.fovea ? 4 : 0)
+    | (e.qcAa ? 8 : 0)) >>> 0;
+}
+
+function packEsfrUniformsSingle(stage, outW, outH) {
+  const c = state.cam;
+  const e = state.esfr;
+  const virtW = (ESFR_ROOT_W << e.maxStage) >>> 0;
+  const virtH = (ESFR_ROOT_H << e.maxStage) >>> 0;
+  const sensorH = c.sensorW * (outH / Math.max(1, outW));
+
+  // Offsets 0..47 (12 x 4 B scalars)
+  esfrSingleU32[0]  = virtW;
+  esfrSingleU32[1]  = virtH;
+  esfrSingleU32[2]  = ESFR_ROOT_W >>> 0;
+  esfrSingleU32[3]  = ESFR_ROOT_H >>> 0;
+  esfrSingleU32[4]  = outW >>> 0;
+  esfrSingleU32[5]  = outH >>> 0;
+  esfrSingleU32[6]  = stage >>> 0;
+  esfrSingleU32[7]  = e.maxStage >>> 0;
+  esfrSingleU32[8]  = ESFR_MAX_QUEUE >>> 0;
+  esfrSingleU32[9]  = getEsfrFlags();
+  esfrSingleF32[10] = state.timeF;
+  esfrSingleU32[11] = c.projKind >>> 0;
+  // Offsets 48..63: eye.xyz, roll_deg
+  esfrSingleF32[12] = c.eye[0];
+  esfrSingleF32[13] = c.eye[1];
+  esfrSingleF32[14] = c.eye[2];
+  esfrSingleF32[15] = c.rollDeg;
+  // Offsets 64..79: look_at.xyz (target), focal_mm
+  esfrSingleF32[16] = c.target[0];
+  esfrSingleF32[17] = c.target[1];
+  esfrSingleF32[18] = c.target[2];
+  esfrSingleF32[19] = c.focalMm;
+  // Offsets 80..95: sensor_w_mm, sensor_h_mm, aperture_f10, focus_dist
+  esfrSingleF32[20] = c.sensorW;
+  esfrSingleF32[21] = sensorH;
+  esfrSingleF32[22] = c.apertureF10;
+  esfrSingleF32[23] = c.focusDist;
+  // Offsets 96..111: k1, ev, vignette, color_thresh
+  esfrSingleF32[24] = c.k1;
+  esfrSingleF32[25] = c.ev;
+  esfrSingleF32[26] = c.vignette;
+  esfrSingleF32[27] = e.colorThresh;
+  // Offsets 112..127: gaze_u, gaze_v, inner_rad, outer_rad
+  esfrSingleF32[28] = e.gazeU;
+  esfrSingleF32[29] = e.gazeV;
+  esfrSingleF32[30] = e.innerRad;
+  esfrSingleF32[31] = e.outerRad;
+  return esfrSingleAB;
+}
+
+function packEsfrUniformsAllStages(outW, outH) {
+  const stride = state.esfrUniformStride;
+  const stages = state.esfr.maxStage + 1;
+  const singleU8 = new Uint8Array(esfrSingleAB);
+  for (let k = 0; k < stages; k++) {
+    packEsfrUniformsSingle(k, outW, outH);
+    esfrUniformAllU8.set(singleU8, k * stride);
+  }
+  return stages * stride;
+}
+
+function formatUniformsSnapshot() {
+  if (state.mode === 'esfr') {
+    packEsfrUniformsSingle(0, state.liveW, state.liveH);
+    if (state.snapMode === 'hex') {
+      const lines = [];
+      for (let off = 0; off < ESFR_UNIFORMS_BYTE_SIZE; off += 16) {
+        const hex = [];
+        for (let i = 0; i < 16; i += 4) {
+          const w = esfrSingleU32[(off + i) >> 2] >>> 0;
+          hex.push(w.toString(16).padStart(8, '0'));
+        }
+        lines.push(`0x${off.toString(16).padStart(2, '0')}: ${hex.join(' ')}`);
+      }
+      return lines.join('\n');
+    }
+    const obj = {
+      virt: [esfrSingleU32[0], esfrSingleU32[1]],
+      root: [esfrSingleU32[2], esfrSingleU32[3]],
+      out: [esfrSingleU32[4], esfrSingleU32[5]],
+      stage_range: [0, esfrSingleU32[7]],
+      max_queue: esfrSingleU32[8],
+      flags: `0x${esfrSingleU32[9].toString(16)}`,
+      time_f: Number(esfrSingleF32[10].toFixed(4)),
+      proj_kind: esfrSingleU32[11],
+      eye: [+esfrSingleF32[12].toFixed(2), +esfrSingleF32[13].toFixed(2), +esfrSingleF32[14].toFixed(2), +esfrSingleF32[15].toFixed(1)],
+      look_at: [+esfrSingleF32[16].toFixed(2), +esfrSingleF32[17].toFixed(2), +esfrSingleF32[18].toFixed(2), +esfrSingleF32[19].toFixed(1)],
+      sensor: [+esfrSingleF32[20].toFixed(2), +esfrSingleF32[21].toFixed(2), +esfrSingleF32[22].toFixed(1), +esfrSingleF32[23].toFixed(2)],
+      optics: [+esfrSingleF32[24].toFixed(3), +esfrSingleF32[25].toFixed(3), +esfrSingleF32[26].toFixed(3), +esfrSingleF32[27].toFixed(3)],
+      fovea: [+esfrSingleF32[28].toFixed(3), +esfrSingleF32[29].toFixed(3), +esfrSingleF32[30].toFixed(2), +esfrSingleF32[31].toFixed(2)],
+    };
+    return JSON.stringify(obj, null, 2);
+  }
+
+  packUniforms(state.liveW, state.liveH, 0, 0, state.liveW, state.liveH);
+  if (state.snapMode === 'hex') {
+    const lines = [];
+    for (let off = 0; off < UNIFORMS_BYTE_SIZE; off += 16) {
+      const hex = [];
+      for (let i = 0; i < 16; i += 4) {
+        const w = uniformU32[(off + i) >> 2] >>> 0;
+        hex.push(w.toString(16).padStart(8, '0'));
+      }
+      lines.push(`0x${off.toString(16).padStart(2, '0')}: ${hex.join(' ')}`);
+    }
+    return lines.join('\n');
+  }
+  const obj = {
+    res: [uniformU32[0], uniformU32[1]],
+    tile: [uniformU32[2], uniformU32[3], uniformU32[4], uniformU32[5]],
+    time_f: Number(uniformF32[6].toFixed(4)),
+    proj_kind: uniformU32[7],
+    eye: [+uniformF32[8].toFixed(2), +uniformF32[9].toFixed(2), +uniformF32[10].toFixed(2), +uniformF32[11].toFixed(1)],
+    target: [+uniformF32[12].toFixed(2), +uniformF32[13].toFixed(2), +uniformF32[14].toFixed(2), +uniformF32[15].toFixed(1)],
+    sensor: [+uniformF32[16].toFixed(2), +uniformF32[17].toFixed(2), +uniformF32[18].toFixed(1), +uniformF32[19].toFixed(2)],
+    optics: [+uniformF32[20].toFixed(3), +uniformF32[21].toFixed(3), +uniformF32[22].toFixed(3), uniformF32[23]],
+  };
+  return JSON.stringify(obj, null, 2);
+}
+
+// ============================================================================
+// WebGPU Initialization, Live Buffer Allocation & Hot-Reload Compiler
+// ============================================================================
+function showDiagnostic(reason) {
+  $('diagReason').textContent = reason;
+  $('diagOverlay').classList.add('visible');
+  const pill = $('shaderStatusPill');
+  pill.textContent = 'WebGPU Unavailable';
+  pill.className = 'shader-pill err';
+  $('hudGpu').textContent = 'Unavailable';
+  $('btnCapture').disabled = true;
+}
+
+function getEsfrWorkingVramBytes() {
+  if (!state.esfrBuffersReady) return 0;
+  return (ESFR_QUEUE_BYTES * 2)
+    + (ESFR_INDIRECT_BYTES * 2)
+    + (ESFR_UNIFORM_SLOTS * state.esfrUniformStride)
+    + (ESFR_STATS_BYTES * 2);
+}
+
+function updateVramMetrics(extraBytes = 0) {
+  const liveBytes = state.liveW * state.liveH * 4;
+  const esfrBytes = getEsfrWorkingVramBytes();
+  const total = liveBytes + UNIFORMS_BYTE_SIZE + 16 + esfrBytes + extraBytes;
+  state.activeVramBytes = total;
+  if (total > state.peakVramBytes) state.peakVramBytes = total;
+
+  const capLabel = state.mode === 'esfr' ? '≤32 MiB ESFR cap' : '≤16 MiB cap';
+  $('hudVram').textContent = `${(total / 1048576).toFixed(2)} MiB`;
+  $('hudVramPeak').textContent = `${(state.peakVramBytes / 1048576).toFixed(2)} MiB (${capLabel})`;
+  $('valLiveVram').textContent = `${(liveBytes / 1048576).toFixed(2)} MiB`;
+
+  const esfrTotalMiB = ((liveBytes + esfrBytes) / 1048576).toFixed(2);
+  const viewMiB = (liveBytes / 1048576).toFixed(2);
+  const queueMiB = ((ESFR_QUEUE_BYTES * 2) / 1048576).toFixed(2);
+  $('esfrVramMeta').textContent = `Queues ${queueMiB} + View ${viewMiB} MiB`;
+  $('esfrVramTotal').textContent = `${esfrTotalMiB} MiB ≤32`;
+  $('hudEsfrVram').textContent = `${esfrTotalMiB} MiB (≤32 MiB)`;
+}
+
+function rebuildEsfrBindGroups() {
+  if (!state.device || !state.esfrBuffersReady || !state.livePixelBuf) return;
+  state.esfrBG_A2B = state.device.createBindGroup({
+    label: 'EsfrBG_A2B',
+    layout: state.esfrBGL,
+    entries: [
+      { binding: 0, resource: { buffer: state.esfrUniformBuf, offset: 0, size: ESFR_UNIFORMS_BYTE_SIZE } },
+      { binding: 1, resource: { buffer: state.esfrQueueA } },
+      { binding: 2, resource: { buffer: state.esfrQueueB } },
+      { binding: 3, resource: { buffer: state.esfrIndirectB } },
+      { binding: 4, resource: { buffer: state.livePixelBuf } },
+      { binding: 5, resource: { buffer: state.esfrStatsBuf } },
+    ],
+  });
+  state.esfrBG_B2A = state.device.createBindGroup({
+    label: 'EsfrBG_B2A',
+    layout: state.esfrBGL,
+    entries: [
+      { binding: 0, resource: { buffer: state.esfrUniformBuf, offset: 0, size: ESFR_UNIFORMS_BYTE_SIZE } },
+      { binding: 1, resource: { buffer: state.esfrQueueB } },
+      { binding: 2, resource: { buffer: state.esfrQueueA } },
+      { binding: 3, resource: { buffer: state.esfrIndirectA } },
+      { binding: 4, resource: { buffer: state.livePixelBuf } },
+      { binding: 5, resource: { buffer: state.esfrStatsBuf } },
+    ],
+  });
+}
+
+function ensureEsfrBuffers() {
+  if (!state.device) return;
+  if (state.esfrBuffersReady) {
+    rebuildEsfrBindGroups();
+    updateVramMetrics(0);
+    return;
+  }
+
+  const stride = state.esfrUniformStride;
+  state.esfrQueueA = state.device.createBuffer({
+    label: 'EsfrQueueA_8MiB',
+    size: ESFR_QUEUE_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrQueueB = state.device.createBuffer({
+    label: 'EsfrQueueB_8MiB',
+    size: ESFR_QUEUE_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrIndirectA = state.device.createBuffer({
+    label: 'EsfrIndirectA_16B',
+    size: ESFR_INDIRECT_BYTES,
+    usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrIndirectB = state.device.createBuffer({
+    label: 'EsfrIndirectB_16B',
+    size: ESFR_INDIRECT_BYTES,
+    usage: GPUBufferUsage.INDIRECT | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrUniformBuf = state.device.createBuffer({
+    label: 'EsfrUniformsDynamic4KiB',
+    size: ESFR_UNIFORM_SLOTS * stride,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrStatsBuf = state.device.createBuffer({
+    label: 'EsfrStats_24B',
+    size: ESFR_STATS_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+  });
+  state.esfrStatsReadback = state.device.createBuffer({
+    label: 'EsfrStatsReadback_24B',
+    size: ESFR_STATS_BYTES,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+
+  state.esfrBuffersReady = true;
+  state.esfrStatsMapping = false;
+  rebuildEsfrBindGroups();
+  updateVramMetrics(0);
+}
+
+function releaseEsfrBuffers() {
+  if (!state.esfrBuffersReady) return;
+  state.esfrQueueA?.destroy();
+  state.esfrQueueB?.destroy();
+  state.esfrIndirectA?.destroy();
+  state.esfrIndirectB?.destroy();
+  state.esfrUniformBuf?.destroy();
+  state.esfrStatsBuf?.destroy();
+  state.esfrStatsReadback?.destroy();
+  state.esfrQueueA = null;
+  state.esfrQueueB = null;
+  state.esfrIndirectA = null;
+  state.esfrIndirectB = null;
+  state.esfrUniformBuf = null;
+  state.esfrStatsBuf = null;
+  state.esfrStatsReadback = null;
+  state.esfrBG_A2B = null;
+  state.esfrBG_B2A = null;
+  state.esfrBuffersReady = false;
+  state.esfrStatsMapping = false;
+  updateVramMetrics(0);
+}
+
+function allocateLiveBuffers(w, h) {
+  state.liveW = w;
+  state.liveH = h;
+  canvas.width = w;
+  canvas.height = h;
+  $('hudRes').textContent = `${w}×${h}`;
+
+  if (!state.device) {
+    updateVramMetrics(0);
+    return;
+  }
+
+  if (state.livePixelBuf) {
+    state.livePixelBuf.destroy();
+  }
+  const byteSize = w * h * 4;
+  state.livePixelBuf = state.device.createBuffer({
+    label: 'LivePixelStorage',
+    size: byteSize,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+  });
+
+  const dispData = new Uint32Array([w, h, 0, 0]);
+  state.device.queue.writeBuffer(state.presentUniformBuf, 0, dispData);
+
+  state.liveComputeBG = state.device.createBindGroup({
+    layout: state.computeBGL,
+    entries: [
+      { binding: 0, resource: { buffer: state.uniformBuf } },
+      { binding: 1, resource: { buffer: state.livePixelBuf } },
+    ],
+  });
+
+  state.livePresentBG = state.device.createBindGroup({
+    layout: state.presentBGL,
+    entries: [
+      { binding: 0, resource: { buffer: state.presentUniformBuf } },
+      { binding: 1, resource: { buffer: state.livePixelBuf } },
+    ],
+  });
+
+  if (state.esfrBuffersReady) {
+    rebuildEsfrBindGroups();
+  }
+
+  updateVramMetrics(0);
+}
+
+function parseWorkgroupSize(code, fnName = null) {
+  if (fnName) {
+    const re = new RegExp(`@workgroup_size\\s*\\(\\s*(\\d+)\\s*(?:,\\s*(\\d+))?[^)]*\\)\\s*(?:@[a-zA-Z0-9_]+(?:\\([^)]*\\))?\\s*)*fn\\s+${fnName}\\b`);
+    const m = code.match(re);
+    if (m) return [Math.max(1, parseInt(m[1], 10)), Math.max(1, parseInt(m[2] || '1', 10))];
+    return fnName === 'esfr_seed' ? [8, 8] : [16, 16];
+  }
+  const m = code.match(/@workgroup_size\s*\(\s*(\d+)\s*(?:,\s*(\d+))?/);
+  if (!m) return [16, 16];
+  return [Math.max(1, parseInt(m[1], 10)), Math.max(1, parseInt(m[2] || '1', 10))];
+}
+
+function detectWgslMode(code) {
+  if (/\bfn\s+esfr_seed\b/.test(code)) return 'esfr';
+  if (/\bfn\s+main\b/.test(code)) return 'uniform';
+  return 'unknown';
+}
+
+async function compileEsfrShader(code, label = 'Custom ESFR WGSL') {
+  const diagEl = $('editorDiag');
+  const pill = $('shaderStatusPill');
+
+  if (!state.device) {
+    state.esfrShaderSource = code;
+    state.esfrShaderName = label;
+    diagEl.textContent = 'WebGPU device not initialized — ESFR shader stored in editor only.';
+    diagEl.classList.add('has-err');
+    return false;
+  }
+
+  const mod = state.device.createShaderModule({ label, code });
+  const info = await mod.getCompilationInfo();
+  const errors = info.messages.filter((m) => m.type === 'error');
+  const warnings = info.messages.filter((m) => m.type === 'warning');
+
+  if (errors.length > 0) {
+    const msg = errors.map((e) => `ERROR [line ${e.lineNum}:${e.linePos}]: ${e.message}`).join('\n');
+    diagEl.textContent = msg;
+    diagEl.classList.add('has-err');
+    pill.textContent = `ESFR Compile Error (${errors.length})`;
+    pill.className = 'shader-pill err';
+    return false;
+  }
+
+  state.device.pushErrorScope('validation');
+  const layout = state.device.createPipelineLayout({ bindGroupLayouts: [state.esfrBGL] });
+  let seedP = null;
+  let refineP = null;
+  let prepP = null;
+  try {
+    [seedP, refineP, prepP] = await Promise.all([
+      state.device.createComputePipelineAsync({
+        label: `HoneySpeakEsfrSeed:${label}`,
+        layout,
+        compute: { module: mod, entryPoint: 'esfr_seed' },
+      }),
+      state.device.createComputePipelineAsync({
+        label: `HoneySpeakEsfrRefine:${label}`,
+        layout,
+        compute: { module: mod, entryPoint: 'esfr_refine' },
+      }),
+      state.device.createComputePipelineAsync({
+        label: `HoneySpeakEsfrPrep:${label}`,
+        layout,
+        compute: { module: mod, entryPoint: 'esfr_prep_indirect' },
+      }),
+    ]);
+  } catch (err) {
+    await state.device.popErrorScope();
+    diagEl.textContent = `ESFR Pipeline Error: ${err.message || err}`;
+    diagEl.classList.add('has-err');
+    pill.textContent = 'ESFR Pipeline Error';
+    pill.className = 'shader-pill err';
+    return false;
+  }
+  const valErr = await state.device.popErrorScope();
+  if (valErr) {
+    diagEl.textContent = `WebGPU ESFR Validation Error:\n${valErr.message}\n\nVerify @group(0) @binding(0..5) and entry points esfr_seed, esfr_refine, esfr_prep_indirect (128 B EsfrUniforms contract).`;
+    diagEl.classList.add('has-err');
+    pill.textContent = 'ESFR Contract Mismatch';
+    pill.className = 'shader-pill err';
+    return false;
+  }
+
+  const [swx, swy] = parseWorkgroupSize(code, 'esfr_seed');
+  state.esfrSeedPipeline = seedP;
+  state.esfrRefinePipeline = refineP;
+  state.esfrPrepPipeline = prepP;
+  state.esfrShaderSource = code;
+  state.esfrShaderName = label;
+  state.esfrSeedWgX = swx;
+  state.esfrSeedWgY = swy;
+
+  const warnText = warnings.length
+    ? '\n' + warnings.map((w) => `WARN [line ${w.lineNum}:${w.linePos}]: ${w.message}`).join('\n')
+    : '';
+  diagEl.textContent = `OK: Compiled ESFR "${label}" (esfr_seed @(${swx},${swy},1) + esfr_refine + esfr_prep_indirect, 128 B EsfrUniforms contract verified).${warnText}`;
+  diagEl.classList.remove('has-err');
+  pill.textContent = `ESFR · ${label}`;
+  pill.className = 'shader-pill ok';
+  return true;
+}
+
+async function compileShaderAuto(code, label = 'Custom WGSL') {
+  const kind = detectWgslMode(code);
+  if (kind === 'esfr') {
+    await setStudioMode('esfr', { skipCompileDefault: true });
+    return await compileEsfrShader(code, label);
+  }
+  if (kind === 'uniform') {
+    await setStudioMode('uniform');
+    return await compileComputeShader(code, label);
+  }
+  const diagEl = $('editorDiag');
+  const pill = $('shaderStatusPill');
+  diagEl.textContent = 'Unrecognized WGSL entry point. Expected either `fn main` (Uniform 96 B contract) or `fn esfr_seed` + `fn esfr_refine` + `fn esfr_prep_indirect` (ESFR 128 B contract).';
+  diagEl.classList.add('has-err');
+  pill.textContent = 'Unknown Entry Point';
+  pill.className = 'shader-pill err';
+  return false;
+}
+
+function updateFoveaReticle() {
+  const ret = $('foveaReticle');
+  if (state.mode !== 'esfr' || !state.esfr.fovea) {
+    ret.classList.remove('visible');
+    return;
+  }
+  const wrapRect = $('viewportWrap').getBoundingClientRect();
+  const cRect = canvas.getBoundingClientRect();
+  const imgAspect = state.liveW / Math.max(1, state.liveH);
+  const boxAspect = cRect.width / Math.max(1, cRect.height);
+  let drawW = cRect.width;
+  let drawH = cRect.height;
+  let offX = cRect.left - wrapRect.left;
+  let offY = cRect.top - wrapRect.top;
+  if (boxAspect > imgAspect) {
+    drawW = drawH * imgAspect;
+    offX += (cRect.width - drawW) * 0.5;
+  } else {
+    drawH = drawW / imgAspect;
+    offY += (cRect.height - drawH) * 0.5;
+  }
+  const cx = offX + state.esfr.gazeU * drawW;
+  const cy = offY + state.esfr.gazeV * drawH;
+  const diamPx = Math.max(24, state.esfr.innerRad * 2 * drawH);
+  ret.style.left = `${cx}px`;
+  ret.style.top = `${cy}px`;
+  ret.style.width = `${diamPx}px`;
+  ret.style.height = `${diamPx}px`;
+  ret.classList.add('visible');
+}
+
+function syncEsfrControlsToUI() {
+  const e = state.esfr;
+  const vw = ESFR_ROOT_W << e.maxStage;
+  const vh = ESFR_ROOT_H << e.maxStage;
+  const tag = ESFR_ACUITY_LABELS[e.maxStage] || `k${e.maxStage}`;
+  $('sldEsfrStage').value = String(e.maxStage);
+  $('valEsfrStage').textContent = `k=${e.maxStage} · ${tag} (${vw}×${vh})`;
+  $('hudEsfrAcuity').textContent = `${tag} (${vw}×${vh})`;
+  document.querySelectorAll('#esfrStageButtons button').forEach((b) => {
+    b.classList.toggle('btn-active', Number(b.dataset.kmax) === e.maxStage);
+  });
+
+  $('chkEsfrHeatmap').checked = e.heatmap;
+  $('chkEsfrCoc').checked = e.cocCap;
+  $('chkEsfrFovea').checked = e.fovea;
+  $('chkEsfrQcAa').checked = e.qcAa;
+  $('sldEsfrThresh').value = String(e.colorThresh);
+  $('valEsfrThresh').textContent = e.colorThresh.toFixed(3);
+  updateFoveaReticle();
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+}
+
+function updateModeUI() {
+  const isEsfr = state.mode === 'esfr';
+  $('btnModeUniform').classList.toggle('active-uniform', !isEsfr);
+  $('btnModeEsfr').classList.toggle('active-esfr', isEsfr);
+  $('modeHdrSub').textContent = isEsfr ? 'ESFR · 128 B · 3-Pass' : 'Uniform · 96 B';
+  $('esfrPanel').style.display = isEsfr ? 'block' : 'none';
+  $('capturePanel').style.display = isEsfr ? 'none' : 'block';
+  $('hudEsfrSection').style.display = isEsfr ? 'block' : 'none';
+  $('hudMode').textContent = isEsfr ? 'ESFR Stage-Front (128 B)' : 'Uniform Raster (96 B)';
+  $('hudMode').className = isEsfr ? 'hud-v cyan' : 'hud-v gold';
+  $('snapPanelTitle').textContent = isEsfr ? 'EsfrUniforms Snapshot (128 B)' : 'Uniforms Snapshot (96 B)';
+  $('btnSnapHex').textContent = isEsfr ? '128-Byte Hex' : '96-Byte Hex';
+  updateFoveaReticle();
+  updateVramMetrics(0);
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+}
+
+async function setStudioMode(nextMode, opts = {}) {
+  if (state.capturing) return;
+  state.mode = nextMode;
+  if (nextMode === 'esfr') {
+    ensureEsfrBuffers();
+    if (!opts.skipCompileDefault) {
+      $('wgslEditor').value = state.esfrShaderSource;
+      if (!state.esfrSeedPipeline && state.device) {
+        await compileEsfrShader(state.esfrShaderSource, state.esfrShaderName);
+      } else if (state.esfrSeedPipeline) {
+        const pill = $('shaderStatusPill');
+        pill.textContent = `ESFR · ${state.esfrShaderName}`;
+        pill.className = 'shader-pill ok';
+      }
+    }
+  } else {
+    releaseEsfrBuffers();
+    if (!opts.skipCompileDefault) {
+      $('wgslEditor').value = state.shaderSource;
+      if (state.computePipeline) {
+        const pill = $('shaderStatusPill');
+        pill.textContent = state.shaderName;
+        pill.className = 'shader-pill ok';
+      }
+    }
+  }
+  updateModeUI();
+  syncEsfrControlsToUI();
+}
+
+async function compileComputeShader(code, label = 'Custom WGSL') {
+  const diagEl = $('editorDiag');
+  const pill = $('shaderStatusPill');
+
+  if (!state.device) {
+    diagEl.textContent = 'WebGPU device not initialized — shader stored in editor only.';
+    diagEl.classList.add('has-err');
+    return false;
+  }
+
+  const mod = state.device.createShaderModule({ label, code });
+  const info = await mod.getCompilationInfo();
+  const errors = info.messages.filter((m) => m.type === 'error');
+  const warnings = info.messages.filter((m) => m.type === 'warning');
+
+  if (errors.length > 0) {
+    const msg = errors.map((e) => `ERROR [line ${e.lineNum}:${e.linePos}]: ${e.message}`).join('\n');
+    diagEl.textContent = msg;
+    diagEl.classList.add('has-err');
+    pill.textContent = `Compile Error (${errors.length})`;
+    pill.className = 'shader-pill err';
+    return false;
+  }
+
+  state.device.pushErrorScope('validation');
+  const layout = state.device.createPipelineLayout({ bindGroupLayouts: [state.computeBGL] });
+  let pipeline = null;
+  try {
+    pipeline = await state.device.createComputePipelineAsync({
+      label: `HoneySpeakCompute:${label}`,
+      layout,
+      compute: { module: mod, entryPoint: 'main' },
+    });
+  } catch (err) {
+    await state.device.popErrorScope();
+    diagEl.textContent = `Pipeline Error: ${err.message || err}`;
+    diagEl.classList.add('has-err');
+    pill.textContent = 'Pipeline Error';
+    pill.className = 'shader-pill err';
+    return false;
+  }
+  const valErr = await state.device.popErrorScope();
+  if (valErr) {
+    diagEl.textContent = `WebGPU Validation Error:\n${valErr.message}\n\nVerify @group(0) @binding(0) var<uniform> (96 B) and @group(0) @binding(1) var<storage, read_write> pixels: array<u32>.`;
+    diagEl.classList.add('has-err');
+    pill.textContent = 'Contract Mismatch';
+    pill.className = 'shader-pill err';
+    return false;
+  }
+
+  const [wgX, wgY] = parseWorkgroupSize(code);
+  state.computePipeline = pipeline;
+  state.shaderSource = code;
+  state.shaderName = label;
+  state.wgX = wgX;
+  state.wgY = wgY;
+
+  const warnText = warnings.length
+    ? '\n' + warnings.map((w) => `WARN [line ${w.lineNum}:${w.linePos}]: ${w.message}`).join('\n')
+    : '';
+  diagEl.textContent = `OK: Compiled "${label}" (@workgroup_size(${wgX}, ${wgY}, 1), 96 B Uniforms contract verified).${warnText}`;
+  diagEl.classList.remove('has-err');
+  pill.textContent = label;
+  pill.className = 'shader-pill ok';
+  return true;
+}
+
+async function initWebGPU() {
+  $('wgslEditor').value = DEFAULT_WGSL;
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+
+  if (!navigator.gpu) {
+    showDiagnostic('navigator.gpu is undefined in this browser or context.');
+    return;
+  }
+
+  let adapter = null;
+  try {
+    adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  } catch (e) {
+    showDiagnostic(`requestAdapter() failed: ${e.message || e}`);
+    return;
+  }
+  if (!adapter) {
+    showDiagnostic('navigator.gpu.requestAdapter() returned null (no compatible GPU/Vulkan driver found).');
+    return;
+  }
+
+  let adapterInfo = adapter.info;
+  if (!adapterInfo && typeof adapter.requestAdapterInfo === 'function') {
+    try { adapterInfo = await adapter.requestAdapterInfo(); } catch {}
+  }
+  const parts = [adapterInfo?.description, adapterInfo?.device, adapterInfo?.vendor, adapterInfo?.architecture]
+    .filter((x) => x && x.trim().length > 0);
+  state.adapterLabel = parts[0] || 'WebGPU Adapter';
+  if (parts.length > 1 && !state.adapterLabel.toLowerCase().includes(parts[1].toLowerCase())) {
+    state.adapterLabel = `${parts[0]} (${parts[1]})`;
+  }
+  $('hudGpu').textContent = state.adapterLabel;
+
+  let device = null;
+  try {
+    device = await adapter.requestDevice();
+  } catch (e) {
+    showDiagnostic(`requestDevice() failed: ${e.message || e}`);
+    return;
+  }
+  state.device = device;
+  device.lost.then((info) => {
+    showDiagnostic(`WebGPU device lost (${info.reason || 'unknown'}): ${info.message || 'Please reload page.'}`);
+  });
+
+  state.ctx = canvas.getContext('webgpu');
+  if (!state.ctx) {
+    showDiagnostic('canvas.getContext("webgpu") returned null.');
+    return;
+  }
+  state.canvasFormat = navigator.gpu.getPreferredCanvasFormat();
+  state.ctx.configure({
+    device,
+    format: state.canvasFormat,
+    alphaMode: 'opaque',
+  });
+
+  // Explicit shared bind group layout matching HoneySpeak WGSL contract (Uniform 96 B)
+  state.computeBGL = device.createBindGroupLayout({
+    label: 'HoneySpeakComputeBGL',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+    ],
+  });
+
+  // Explicit shared bind group layout matching HoneySpeak ESFR 3-Pass Indirect contract (128 B)
+  state.esfrUniformStride = Math.max(256, device.limits?.minUniformBufferOffsetAlignment || 256);
+  esfrUniformAllAB = new ArrayBuffer(ESFR_UNIFORM_SLOTS * state.esfrUniformStride);
+  esfrUniformAllU8 = new Uint8Array(esfrUniformAllAB);
+  state.esfrBGL = device.createBindGroupLayout({
+    label: 'HoneySpeakEsfrBGL',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: ESFR_UNIFORMS_BYTE_SIZE } },
+      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+      { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 4, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+    ],
+  });
+
+  state.presentBGL = device.createBindGroupLayout({
+    label: 'PresentBGL',
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+
+  const presentMod = device.createShaderModule({ label: 'PresentShader', code: PRESENT_WGSL });
+  state.presentPipeline = device.createRenderPipeline({
+    label: 'PresentPipeline',
+    layout: device.createPipelineLayout({ bindGroupLayouts: [state.presentBGL] }),
+    vertex: { module: presentMod, entryPoint: 'vs' },
+    fragment: {
+      module: presentMod,
+      entryPoint: 'fs',
+      targets: [{ format: state.canvasFormat }],
+    },
+    primitive: { topology: 'triangle-list' },
+  });
+
+  state.uniformBuf = device.createBuffer({
+    label: 'HoneySpeakUniforms96B',
+    size: UNIFORMS_BYTE_SIZE,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+  state.presentUniformBuf = device.createBuffer({
+    label: 'PresentUniforms',
+    size: 16,
+    usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  });
+
+  allocateLiveBuffers(state.liveW, state.liveH);
+  await compileComputeShader(DEFAULT_WGSL, 'Built-in HoneySpeak PBR');
+
+  state.lastFrameTs = performance.now();
+  requestAnimationFrame(renderLoop);
+}
+
+// ============================================================================
+// Live 60 fps Render Loop (Uniform Raster & ESFR Single-Submission Indirect)
+// ============================================================================
+function fmtCompactCount(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
+  return String(n);
+}
+
+function renderLoop(now) {
+  requestAnimationFrame(renderLoop);
+
+  const dtMs = Math.max(0.1, Math.min(250, now - state.lastFrameTs));
+  state.lastFrameTs = now;
+  const dtSec = dtMs * 0.001;
+
+  if (state.capturing || !state.device) {
+    return;
+  }
+
+  const isEsfr = state.mode === 'esfr';
+  if (isEsfr) {
+    if (!state.esfrSeedPipeline || !state.esfrRefinePipeline || !state.esfrPrepPipeline || !state.esfrBuffersReady) {
+      return;
+    }
+  } else if (!state.computePipeline) {
+    return;
+  }
+
+  stepFlyKeys(dtSec);
+
+  if (state.playing) {
+    state.timeF += dtSec;
+  }
+
+  const enc = state.device.createCommandEncoder({ label: isEsfr ? 'LiveEsfrFrame' : 'LiveUniformFrame' });
+  let copyStatsThisFrame = false;
+
+  if (isEsfr) {
+    // Upload all stage uniforms (k = 0..max_stage) in ONE buffer write; ZERO CPU readback between stages!
+    const maxStage = state.esfr.maxStage;
+    const stride = state.esfrUniformStride;
+    const uploadBytes = packEsfrUniformsAllStages(state.liveW, state.liveH);
+    state.device.queue.writeBuffer(state.esfrUniformBuf, 0, esfrUniformAllU8, 0, uploadBytes);
+
+    // Clear per-frame telemetry, indirect args, and ping-pong queues
+    enc.clearBuffer(state.esfrStatsBuf, 0, ESFR_STATS_BYTES);
+    enc.clearBuffer(state.esfrIndirectA, 0, ESFR_INDIRECT_BYTES);
+    enc.clearBuffer(state.esfrIndirectB, 0, ESFR_INDIRECT_BYTES);
+    enc.clearBuffer(state.esfrQueueA);
+    enc.clearBuffer(state.esfrQueueB);
+
+    // Stage 0: esfr_seed (60x34 root cells -> queueA + indirectA)
+    {
+      const spass = enc.beginComputePass({ label: 'esfr_seed' });
+      spass.setPipeline(state.esfrSeedPipeline);
+      spass.setBindGroup(0, state.esfrBG_B2A, [0]);
+      spass.dispatchWorkgroups(
+        Math.ceil(ESFR_ROOT_W / state.esfrSeedWgX),
+        Math.ceil(ESFR_ROOT_H / state.esfrSeedWgY),
+        1
+      );
+      spass.end();
+    }
+    // Prepare indirectA for stage 1
+    {
+      const ppass = enc.beginComputePass({ label: 'esfr_prep_0' });
+      ppass.setPipeline(state.esfrPrepPipeline);
+      ppass.setBindGroup(0, state.esfrBG_B2A, [0]);
+      ppass.dispatchWorkgroups(1, 1, 1);
+      ppass.end();
+    }
+
+    // Stages k = 1..max_stage: ping-pong indirect refinement inside ONE GPU submission!
+    for (let k = 1; k <= maxStage; k++) {
+      const isOdd = (k & 1) === 1;
+      const bg = isOdd ? state.esfrBG_A2B : state.esfrBG_B2A;
+      const indirectIn = isOdd ? state.esfrIndirectA : state.esfrIndirectB;
+      const indirectOut = isOdd ? state.esfrIndirectB : state.esfrIndirectA;
+      const dynOff = k * stride;
+
+      if (k < maxStage) {
+        enc.clearBuffer(indirectOut, 0, ESFR_INDIRECT_BYTES);
+      }
+
+      const rpass = enc.beginComputePass({ label: `esfr_refine_${k}` });
+      rpass.setPipeline(state.esfrRefinePipeline);
+      rpass.setBindGroup(0, bg, [dynOff]);
+      rpass.dispatchWorkgroupsIndirect(indirectIn, 0);
+      rpass.end();
+
+      if (k < maxStage) {
+        const ppass = enc.beginComputePass({ label: `esfr_prep_${k}` });
+        ppass.setPipeline(state.esfrPrepPipeline);
+        ppass.setBindGroup(0, bg, [dynOff]);
+        ppass.dispatchWorkgroups(1, 1, 1);
+        ppass.end();
+      }
+    }
+
+    // Non-blocking async telemetry readback (~8 Hz, never stalls GPU render loop)
+    if (!state.esfrStatsMapping && (now - state.lastEsfrStatsTs > 120)) {
+      enc.copyBufferToBuffer(state.esfrStatsBuf, 0, state.esfrStatsReadback, 0, ESFR_STATS_BYTES);
+      copyStatsThisFrame = true;
+    }
+  } else {
+    packUniforms(state.liveW, state.liveH, 0, 0, state.liveW, state.liveH);
+    state.device.queue.writeBuffer(state.uniformBuf, 0, uniformAB);
+
+    const cpass = enc.beginComputePass({ label: 'uniform_main' });
+    cpass.setPipeline(state.computePipeline);
+    cpass.setBindGroup(0, state.liveComputeBG);
+    cpass.dispatchWorkgroups(
+      Math.ceil(state.liveW / state.wgX),
+      Math.ceil(state.liveH / state.wgY),
+      1
+    );
+    cpass.end();
+  }
+
+  const view = state.ctx.getCurrentTexture().createView();
+  const rpass = enc.beginRenderPass({
+    colorAttachments: [{
+      view,
+      loadOp: 'clear',
+      storeOp: 'store',
+      clearValue: { r: 0, g: 0, b: 0, a: 1 },
+    }],
+  });
+  rpass.setPipeline(state.presentPipeline);
+  rpass.setBindGroup(0, state.livePresentBG);
+  rpass.draw(3);
+  rpass.end();
+
+  state.device.queue.submit([enc.finish()]);
+
+  if (copyStatsThisFrame && state.esfrStatsReadback) {
+    state.esfrStatsMapping = true;
+    state.lastEsfrStatsTs = now;
+    const rb = state.esfrStatsReadback;
+    rb.mapAsync(GPUMapMode.READ).then(() => {
+      if (state.esfrStatsReadback !== rb) return;
+      const arr = new Uint32Array(rb.getMappedRange());
+      state.esfrStats.evaluatedCells  = arr[0] >>> 0;
+      state.esfrStats.decidedSky      = arr[1] >>> 0;
+      state.esfrStats.decidedInterior = arr[2] >>> 0;
+      state.esfrStats.decidedCoc      = arr[3] >>> 0;
+      state.esfrStats.frontEscalated  = arr[4] >>> 0;
+      state.esfrStats.overflowWalled  = arr[5] >>> 0;
+      rb.unmap();
+    }).catch(() => {}).finally(() => {
+      state.esfrStatsMapping = false;
+    });
+  }
+
+  // Smooth FPS & HUD updates (~10 Hz to avoid DOM churn)
+  state.msSmooth = state.msSmooth * 0.9 + dtMs * 0.1;
+  state.fpsSmooth = 1000 / Math.max(0.1, state.msSmooth);
+
+  if (now - state.lastHudUpdateTs > 100) {
+    state.lastHudUpdateTs = now;
+    const mpix = (state.liveW * state.liveH * state.fpsSmooth) / 1e6;
+    $('hudFps').textContent = `${state.fpsSmooth.toFixed(1)} fps (${state.msSmooth.toFixed(1)} ms)`;
+    $('hudMpix').textContent = isEsfr
+      ? `${(( (ESFR_ROOT_W << state.esfr.maxStage) * (ESFR_ROOT_H << state.esfr.maxStage) * state.fpsSmooth ) / 1e9).toFixed(2)} GPix/s eff`
+      : `${mpix.toFixed(1)} MPix/s`;
+    const c = state.cam;
+    $('hudEye').textContent = `(${c.eye[0].toFixed(1)}, ${c.eye[1].toFixed(1)}, ${c.eye[2].toFixed(1)})`;
+    $('hudTarget').textContent = `(${c.target[0].toFixed(1)}, ${c.target[1].toFixed(1)}, ${c.target[2].toFixed(1)})`;
+    const apTxt = c.apertureF10 < 0.5 ? 'Pinhole' : `f/${(c.apertureF10 / 10).toFixed(1)}`;
+    $('hudOptics').textContent = `${c.focalMm.toFixed(0)}mm · ${apTxt} · t=${state.timeF.toFixed(2)}`;
+    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+    if (document.activeElement !== $('numTime')) {
+      $('numTime').value = state.timeF < 1000 ? state.timeF.toFixed(2) : Math.round(state.timeF);
+    }
+    if (state.timeF >= 0 && state.timeF <= 120) {
+      $('sldTime').value = state.timeF;
+    }
+
+    if (isEsfr) {
+      const s = state.esfrStats;
+      const virtW = ESFR_ROOT_W << state.esfr.maxStage;
+      const virtH = ESFR_ROOT_H << state.esfr.maxStage;
+      const virtPx = virtW * virtH;
+      const evalN = s.evaluatedCells;
+      const prunedPct = evalN > 0 ? Math.max(0, (1 - evalN / Math.max(1, virtPx)) * 100) : 0;
+      const mult = evalN > 0 ? (virtPx / evalN) : 0;
+      const tag = ESFR_ACUITY_LABELS[state.esfr.maxStage] || `k${state.esfr.maxStage}`;
+      $('hudEsfrAcuity').textContent = `${tag} (${virtW}×${virtH})`;
+      $('hudEsfrEval').textContent = evalN.toLocaleString();
+      $('hudEsfrPruned').textContent = evalN > 0
+        ? `${prunedPct.toFixed(2)}% (${mult >= 100 ? Math.round(mult) : mult.toFixed(1)}×)`
+        : '--%';
+      $('hudEsfrDecided').textContent = `${fmtCompactCount(s.decidedSky)} / ${fmtCompactCount(s.decidedInterior)} / ${fmtCompactCount(s.decidedCoc)}`;
+      $('hudEsfrFront').textContent = s.frontEscalated.toLocaleString();
+      const ovEl = $('hudEsfrOverflow');
+      ovEl.textContent = s.overflowWalled > 0 ? `${s.overflowWalled.toLocaleString()} WALLED` : '0 (clean)';
+      ovEl.className = s.overflowWalled > 0 ? 'hud-v amber' : 'hud-v green';
+    }
+  }
+  if (now - state.lastSnapUpdateTs > 350) {
+    state.lastSnapUpdateTs = now;
+    $('uniformsBox').textContent = formatUniformsSnapshot();
+  }
+}
+
+// ============================================================================
+// Bounded-VRAM Tiled 1080p / 4K / 8K / 16K Capture Engine
+// Strictly reuses ONE 1024x1024 storage buffer (4 MiB) + ONE 4 MiB staging buffer = 8 MiB VRAM!
+// ============================================================================
+function updateCaptureMeta() {
+  const w = state.capW;
+  const h = state.capH;
+  const tilesX = Math.ceil(w / TILE_DIM);
+  const tilesY = Math.ceil(h / TILE_DIM);
+  const totalTiles = tilesX * tilesY;
+  const mp = ((w * h) / 1e6).toFixed(1);
+  const label = w >= 15360 ? '16K' : w >= 7680 ? '8K' : w >= 3840 ? '4K' : '1080p';
+
+  const fmtSel = $('capFormat');
+  const hint = $('capFormatHint');
+  const streamRow = $('streamDiskRow');
+
+  if (w >= 15360) {
+    // 16K (15360x8640 = 132.7M pixels) exceeds browser <canvas> area limits — lock to streaming P6 PPM
+    fmtSel.value = 'ppm';
+    state.capFormat = 'ppm';
+    fmtSel.options[0].disabled = true;
+    hint.style.display = 'block';
+    hint.textContent = '16K (132.7 MP) streams directly into binary P6 PPM (zero <canvas> limit, exact 24-bit HoneySpeak RGB).';
+  } else {
+    fmtSel.options[0].disabled = false;
+    state.capFormat = fmtSel.value;
+    hint.style.display = 'none';
+  }
+
+  streamRow.style.display = (state.capFormat === 'ppm' && typeof window.showSaveFilePicker === 'function') ? 'flex' : 'none';
+  $('capMetaText').textContent = `${label} · ${w}×${h} (${mp} MP) · ${totalTiles} tiles`;
+  $('btnCapture').textContent = `Capture Tiled ${label} (${state.capFormat.toUpperCase()})`;
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function runTiledCapture() {
+  if (state.mode !== 'uniform' || !state.device || !state.computePipeline || state.capturing) return;
+
+  const resX = state.capW;
+  const resY = state.capH;
+  const label = resX >= 15360 ? '16K' : resX >= 7680 ? '8K' : resX >= 3840 ? '4K' : '1080p';
+  let format = state.capFormat;
+  if (resX >= 15360) format = 'ppm';
+
+  const tilesX = Math.ceil(resX / TILE_DIM);
+  const tilesY = Math.ceil(resY / TILE_DIM);
+  const totalTiles = tilesX * tilesY;
+  const totalPixels = resX * resY;
+
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const filename = `honeyspeak_${label}_${resX}x${resY}_${stamp}.${format}`;
+
+  // Optional direct-to-disk File System Access streaming for P6 PPM (keeps peak CPU RAM ~47 MB even at 16K!)
+  let diskWritable = null;
+  if (format === 'ppm' && $('chkStreamDisk').checked && typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: 'Portable Pixmap (P6 PPM)', accept: { 'image/x-portable-pixmap': ['.ppm'] } }],
+      });
+      diskWritable = await handle.createWritable();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // User cancelled save dialog
+      diskWritable = null;
+    }
+  }
+
+  state.capturing = true;
+  state.abortCapture = false;
+  const overlay = $('captureOverlay');
+  overlay.classList.add('visible');
+  $('capTitle').textContent = `Capturing ${label} (${resX}×${resY}) · ${format.toUpperCase()}`;
+  $('capPct').textContent = '0%';
+  $('capBar').style.width = '0%';
+  $('capRate').textContent = '-- MPix/s';
+
+  // Preview canvas (tiny 480x270 thumbnail showing tile-by-tile progress)
+  const prevCanvas = $('capturePreviewCanvas');
+  const prevCtx = prevCanvas.getContext('2d');
+  prevCtx.fillStyle = '#07090d';
+  prevCtx.fillRect(0, 0, prevCanvas.width, prevCanvas.height);
+
+  // Allocate SINGLE fixed 1024x1024 tile storage (4 MiB) + staging readback (4 MiB) = 8.00 MiB VRAM!
+  const tileStorageBuf = state.device.createBuffer({
+    label: 'TiledCaptureStorage4MiB',
+    size: TILE_BYTES,
+    usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+  });
+  const tileStagingBuf = state.device.createBuffer({
+    label: 'TiledCaptureStaging4MiB',
+    size: TILE_BYTES,
+    usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+  });
+  const tileBindGroup = state.device.createBindGroup({
+    layout: state.computeBGL,
+    entries: [
+      { binding: 0, resource: { buffer: state.uniformBuf } },
+      { binding: 1, resource: { buffer: tileStorageBuf } },
+    ],
+  });
+
+  // Update live VRAM HUD (reflecting exact +8.00 MiB tile pair)
+  updateVramMetrics(TILE_BYTES * 2);
+  $('capVramNote').textContent =
+    `Tile VRAM: 8.00 MiB (4+4) · Total GPU: ${(state.activeVramBytes / 1048576).toFixed(2)} MiB (≤16 MiB)`;
+
+  // Prepare output sink (PNG canvas OR streaming P6 PPM row-bands)
+  let outCanvas = null;
+  let outCtx = null;
+  let ppmChunks = null;
+
+  if (format === 'png') {
+    try {
+      outCanvas = document.createElement('canvas');
+      outCanvas.width = resX;
+      outCanvas.height = resY;
+      outCtx = outCanvas.getContext('2d');
+      if (!outCtx) throw new Error('2D context unavailable');
+    } catch {
+      format = 'ppm';
+      $('capTitle').textContent = `Capturing ${label} (${resX}×${resY}) · P6 PPM (Canvas Fallback)`;
+    }
+  }
+
+  if (format === 'ppm') {
+    const header = new TextEncoder().encode(`P6\n${resX} ${resY}\n255\n`);
+    if (diskWritable) {
+      await diskWritable.write(header);
+    } else {
+      ppmChunks = [header];
+    }
+  }
+
+  const tStart = performance.now();
+  let doneTiles = 0;
+  let donePixels = 0;
+
+  try {
+    for (let ty = 0; ty < resY; ty += TILE_DIM) {
+      const th = Math.min(TILE_DIM, resY - ty);
+      // For P6 PPM: allocate one scanline band (resX * th * 3 bytes); flush after band completes
+      const bandRgb = format === 'ppm' ? new Uint8Array(resX * th * 3) : null;
+
+      for (let tx = 0; tx < resX; tx += TILE_DIM) {
+        if (state.abortCapture) break;
+        const tw = Math.min(TILE_DIM, resX - tx);
+        const tilePixels = tw * th;
+        const copyBytes = tilePixels * 4;
+
+        packUniforms(resX, resY, tx, ty, tw, th);
+        state.device.queue.writeBuffer(state.uniformBuf, 0, uniformAB);
+
+        const enc = state.device.createCommandEncoder({ label: `Tile_${tx}_${ty}` });
+        const pass = enc.beginComputePass();
+        pass.setPipeline(state.computePipeline);
+        pass.setBindGroup(0, tileBindGroup);
+        pass.dispatchWorkgroups(
+          Math.ceil(tw / state.wgX),
+          Math.ceil(th / state.wgY),
+          1
+        );
+        pass.end();
+        enc.copyBufferToBuffer(tileStorageBuf, 0, tileStagingBuf, 0, copyBytes);
+        state.device.queue.submit([enc.finish()]);
+
+        await tileStagingBuf.mapAsync(GPUMapMode.READ, 0, copyBytes);
+        const mappedU32 = new Uint32Array(tileStagingBuf.getMappedRange(0, copyBytes));
+
+        if (format === 'png') {
+          const tileImg = outCtx.createImageData(tw, th);
+          const dst = tileImg.data;
+          for (let i = 0; i < tilePixels; i++) {
+            const p = mappedU32[i];
+            const o = i << 2;
+            dst[o]     = p & 0xFF;
+            dst[o + 1] = (p >>> 8) & 0xFF;
+            dst[o + 2] = (p >>> 16) & 0xFF;
+            dst[o + 3] = 255;
+          }
+          outCtx.putImageData(tileImg, tx, ty);
+        } else {
+          // Endian-safe ABGR8 -> RGB24 into band buffer
+          for (let row = 0; row < th; row++) {
+            const srcRow = row * tw;
+            let dstOff = (row * resX + tx) * 3;
+            for (let col = 0; col < tw; col++) {
+              const p = mappedU32[srcRow + col];
+              bandRgb[dstOff]     = p & 0xFF;
+              bandRgb[dstOff + 1] = (p >>> 8) & 0xFF;
+              bandRgb[dstOff + 2] = (p >>> 16) & 0xFF;
+              dstOff += 3;
+            }
+          }
+        }
+
+        // Downsample this tile into the 480x270 live capture preview thumbnail
+        const px0 = Math.floor((tx / resX) * prevCanvas.width);
+        const py0 = Math.floor((ty / resY) * prevCanvas.height);
+        const px1 = Math.max(px0 + 1, Math.ceil(((tx + tw) / resX) * prevCanvas.width));
+        const py1 = Math.max(py0 + 1, Math.ceil(((ty + th) / resY) * prevCanvas.height));
+        const pw = px1 - px0;
+        const ph = py1 - py0;
+        const thumb = prevCtx.createImageData(pw, ph);
+        const td = thumb.data;
+        for (let y = 0; y < ph; y++) {
+          const sy = Math.min(th - 1, Math.floor(((y + 0.5) / ph) * th));
+          for (let x = 0; x < pw; x++) {
+            const sx = Math.min(tw - 1, Math.floor(((x + 0.5) / pw) * tw));
+            const p = mappedU32[sy * tw + sx];
+            const o = (y * pw + x) << 2;
+            td[o]     = p & 0xFF;
+            td[o + 1] = (p >>> 8) & 0xFF;
+            td[o + 2] = (p >>> 16) & 0xFF;
+            td[o + 3] = 255;
+          }
+        }
+        prevCtx.putImageData(thumb, px0, py0);
+
+        tileStagingBuf.unmap();
+
+        doneTiles++;
+        donePixels += tilePixels;
+        const elapsedSec = Math.max(0.001, (performance.now() - tStart) / 1000);
+        const mpixSec = (donePixels / 1e6) / elapsedSec;
+        const pct = (donePixels / totalPixels) * 100;
+
+        $('capPct').textContent = `${pct.toFixed(1)}%`;
+        $('capBar').style.width = `${pct.toFixed(1)}%`;
+        $('capRate').textContent = `${mpixSec.toFixed(1)} MPix/s`;
+        $('capDetail').textContent =
+          `Tile ${doneTiles}/${totalTiles} (${tx},${ty} ${tw}×${th}) · ${elapsedSec.toFixed(1)}s`;
+
+        // Yield to UI event loop so Cancel & progress bar stay responsive
+        await new Promise((r) => setTimeout(r, 0));
+      }
+
+      if (state.abortCapture) break;
+
+      if (format === 'ppm') {
+        if (diskWritable) {
+          await diskWritable.write(bandRgb);
+        } else {
+          ppmChunks.push(bandRgb);
+        }
+      }
+    }
+
+    if (!state.abortCapture) {
+      $('capDetail').textContent = `Encoding & saving ${filename}…`;
+      await new Promise((r) => setTimeout(r, 10));
+
+      if (format === 'png') {
+        const blob = await new Promise((resolve) => outCanvas.toBlob(resolve, 'image/png'));
+        if (blob) triggerBlobDownload(blob, filename);
+      } else if (diskWritable) {
+        await diskWritable.close();
+        diskWritable = null;
+      } else {
+        const blob = new Blob(ppmChunks, { type: 'image/x-portable-pixmap' });
+        triggerBlobDownload(blob, filename);
+      }
+    } else if (diskWritable) {
+      try { await diskWritable.abort(); } catch {}
+      diskWritable = null;
+    }
+  } catch (err) {
+    console.error('Tiled capture error:', err);
+    alert(`Tiled capture error: ${err.message || err}`);
+    if (diskWritable) {
+      try { await diskWritable.abort(); } catch {}
+    }
+  } finally {
+    tileStorageBuf.destroy();
+    tileStagingBuf.destroy();
+    updateVramMetrics(0);
+    state.capturing = false;
+    state.abortCapture = false;
+    overlay.classList.remove('visible');
+  }
+}
+
+// ============================================================================
+// UI Synchronization & Event Listeners
+// ============================================================================
+function syncCameraControlsToUI() {
+  const c = state.cam;
+  $('selProj').value = String(c.projKind);
+  $('sldFocal').value = String(c.focalMm);
+  $('valFocal').textContent = `${c.focalMm.toFixed(0)} mm`;
+
+  $('sldAperture').value = String(c.apertureF10);
+  $('valAperture').textContent = c.apertureF10 < 0.5
+    ? 'Pinhole (0)'
+    : `f/${(c.apertureF10 / 10).toFixed(1)} (${Math.round(c.apertureF10)})`;
+  document.querySelectorAll('#apQuickButtons button').forEach((b) => {
+    b.classList.toggle('btn-active', Number(b.dataset.ap) === Math.round(c.apertureF10));
+  });
+
+  $('chkAutofocus').checked = c.autofocus;
+  $('sldFocus').value = String(Math.min(400, Math.max(5, c.focusDist)));
+  $('valFocus').textContent = c.focusDist.toFixed(1);
+
+  $('valDof').textContent = `${c.dofSamples} tap${c.dofSamples > 1 ? 's' : ''}`;
+  document.querySelectorAll('#dofButtons button').forEach((b) => {
+    b.classList.toggle('btn-active', Number(b.dataset.dof) === c.dofSamples);
+  });
+
+  $('sldRoll').value = String(c.rollDeg);
+  $('valRoll').textContent = `${c.rollDeg.toFixed(0)}°`;
+
+  $('sldK1').value = String(c.k1);
+  $('valK1').textContent = c.k1.toFixed(2);
+
+  $('sldEv').value = String(c.ev);
+  const evStops = Math.log2(Math.max(0.01, c.ev));
+  $('valEv').textContent = `${c.ev.toFixed(2)}× (${evStops >= 0 ? '+' : ''}${evStops.toFixed(2)} EV)`;
+
+  $('sldVig').value = String(c.vignette);
+  $('valVig').textContent = c.vignette.toFixed(2);
+
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+}
+
+function applySanskritLensPreset(name) {
+  const c = state.cam;
+  if (name === 'wide') {
+    c.projKind = 0; c.focalMm = 24; c.apertureF10 = 40; c.k1 = 0.0; c.vignette = 0.12; c.ev = 1.0;
+  } else if (name === 'std') {
+    c.projKind = 0; c.focalMm = 50; c.apertureF10 = 20; c.k1 = 0.0; c.vignette = 0.15; c.ev = 1.0; c.dofSamples = 4;
+  } else if (name === 'tele') {
+    c.projKind = 0; c.focalMm = 135; c.apertureF10 = 20; c.k1 = 0.0; c.vignette = 0.20; c.ev = 1.0; c.dofSamples = 4;
+  } else if (name === 'cinema') {
+    c.projKind = 4; c.focalMm = 35; c.apertureF10 = 20; c.k1 = -0.06; c.vignette = 0.24; c.ev = 1.05; c.dofSamples = 4;
+  } else if (name === 'fisheye') {
+    c.projKind = 2; c.focalMm = 16; c.apertureF10 = 0; c.k1 = 0.0; c.vignette = 0.25; c.ev = 1.0; c.dofSamples = 1;
+  } else if (name === 'vr') {
+    c.projKind = 3; c.focalMm = 18; c.apertureF10 = 0; c.k1 = 0.0; c.vignette = 0.0; c.ev = 1.0; c.dofSamples = 1;
+  }
+  syncAutofocus();
+  syncCameraControlsToUI();
+}
+
+function resetCamera() {
+  state.cam = structuredClone(DEFAULT_CAMERA);
+  syncAutofocus();
+  syncCameraControlsToUI();
+}
+
+// Mouse / Wheel / Keyboard interaction on Canvas (including ESFR Live Gaze Fovea)
+function updateGazeFromMouseEvent(e) {
+  const rect = canvas.getBoundingClientRect();
+  const imgAspect = state.liveW / Math.max(1, state.liveH);
+  const boxAspect = rect.width / Math.max(1, rect.height);
+  let drawW = rect.width;
+  let drawH = rect.height;
+  let offX = rect.left;
+  let offY = rect.top;
+  if (boxAspect > imgAspect) {
+    drawW = drawH * imgAspect;
+    offX += (rect.width - drawW) * 0.5;
+  } else {
+    drawH = drawW / imgAspect;
+    offY += (rect.height - drawH) * 0.5;
+  }
+  state.esfr.gazeU = Math.max(0, Math.min(1, (e.clientX - offX) / Math.max(1, drawW)));
+  state.esfr.gazeV = Math.max(0, Math.min(1, (e.clientY - offY) / Math.max(1, drawH)));
+  updateFoveaReticle();
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  state.dragging = true;
+  state.dragMode = (e.shiftKey || e.button === 1) ? 'pan' : 'orbit';
+  state.lastMouseX = e.clientX;
+  state.lastMouseY = e.clientY;
+});
+canvas.addEventListener('mousemove', (e) => {
+  if (state.mode === 'esfr' && state.esfr.fovea) {
+    updateGazeFromMouseEvent(e);
+  }
+});
+window.addEventListener('resize', updateFoveaReticle);
+window.addEventListener('mouseup', () => { state.dragging = false; });
+window.addEventListener('mousemove', (e) => {
+  if (!state.dragging) return;
+  const dx = e.clientX - state.lastMouseX;
+  const dy = e.clientY - state.lastMouseY;
+  state.lastMouseX = e.clientX;
+  state.lastMouseY = e.clientY;
+  if (state.dragMode === 'pan') panCamera(dx, dy);
+  else orbitCamera(dx, dy);
+});
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  dollyCamera(e.deltaY);
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  const tag = document.activeElement?.tagName;
+  if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') {
+    if (tag === 'TEXTAREA' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      compileShaderAuto($('wgslEditor').value, 'Edited WGSL');
+    }
+    return;
+  }
+  if (e.code === 'KeyR') {
+    resetCamera();
+    return;
+  }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    state.playing = !state.playing;
+    $('btnPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+    return;
+  }
+  state.keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => { state.keys.delete(e.code); });
+
+// Mode Switcher & ESFR Stage-Front Controls
+$('btnModeUniform').addEventListener('click', () => { setStudioMode('uniform'); });
+$('btnModeEsfr').addEventListener('click', () => { setStudioMode('esfr'); });
+
+$('sldEsfrStage').addEventListener('input', (e) => {
+  state.esfr.maxStage = Math.max(4, Math.min(10, parseInt(e.target.value, 10) || 8));
+  syncEsfrControlsToUI();
+});
+document.querySelectorAll('#esfrStageButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.esfr.maxStage = Math.max(4, Math.min(10, Number(btn.dataset.kmax)));
+    syncEsfrControlsToUI();
+  });
+});
+$('chkEsfrHeatmap').addEventListener('change', (e) => {
+  state.esfr.heatmap = e.target.checked;
+  syncEsfrControlsToUI();
+});
+$('chkEsfrCoc').addEventListener('change', (e) => {
+  state.esfr.cocCap = e.target.checked;
+  syncEsfrControlsToUI();
+});
+$('chkEsfrFovea').addEventListener('change', (e) => {
+  state.esfr.fovea = e.target.checked;
+  syncEsfrControlsToUI();
+});
+$('chkEsfrQcAa').addEventListener('change', (e) => {
+  state.esfr.qcAa = e.target.checked;
+  syncEsfrControlsToUI();
+});
+$('sldEsfrThresh').addEventListener('input', (e) => {
+  state.esfr.colorThresh = parseFloat(e.target.value) || 0.04;
+  syncEsfrControlsToUI();
+});
+
+// Capture Panel Controls
+document.querySelectorAll('#capResButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [w, h] = btn.dataset.cap.split('x').map(Number);
+    state.capW = w;
+    state.capH = h;
+    document.querySelectorAll('#capResButtons button').forEach((b) => b.classList.toggle('btn-active', b === btn));
+    updateCaptureMeta();
+  });
+});
+$('capFormat').addEventListener('change', () => {
+  state.capFormat = $('capFormat').value;
+  updateCaptureMeta();
+});
+$('btnCapture').addEventListener('click', runTiledCapture);
+$('btnCancelCapture').addEventListener('click', () => { state.abortCapture = true; });
+
+// Live Viewport Resolution Presets
+document.querySelectorAll('#liveResButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const [w, h] = btn.dataset.res.split('x').map(Number);
+    document.querySelectorAll('#liveResButtons button').forEach((b) => b.classList.toggle('btn-active', b === btn));
+    allocateLiveBuffers(w, h);
+  });
+});
+
+// Time Controls & O(1) Jumps
+$('btnPlayPause').addEventListener('click', () => {
+  state.playing = !state.playing;
+  $('btnPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+});
+$('sldTime').addEventListener('input', (e) => {
+  state.timeF = parseFloat(e.target.value) || 0;
+  $('numTime').value = state.timeF.toFixed(2);
+  $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+});
+$('numTime').addEventListener('change', (e) => {
+  const v = parseFloat(e.target.value);
+  if (Number.isFinite(v)) {
+    state.timeF = v;
+    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+  }
+});
+document.querySelectorAll('[data-tjump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.timeF = Number(btn.dataset.tjump);
+    $('numTime').value = String(state.timeF);
+    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+    if (state.timeF >= 0 && state.timeF <= 120) $('sldTime').value = String(state.timeF);
+    $('uniformsBox').textContent = formatUniformsSnapshot();
+  });
+});
+
+// Cinema Camera Controls
+$('selProj').addEventListener('change', (e) => {
+  state.cam.projKind = parseInt(e.target.value, 10);
+  syncCameraControlsToUI();
+});
+document.querySelectorAll('#lensPresetButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => applySanskritLensPreset(btn.dataset.preset));
+});
+$('sldFocal').addEventListener('input', (e) => {
+  state.cam.focalMm = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+$('sldAperture').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  state.cam.apertureF10 = v < 10 ? 0 : v;
+  if (state.cam.apertureF10 > 0 && state.cam.dofSamples === 1) state.cam.dofSamples = 4;
+  syncCameraControlsToUI();
+});
+document.querySelectorAll('#apQuickButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.cam.apertureF10 = Number(btn.dataset.ap);
+    if (state.cam.apertureF10 > 0 && state.cam.dofSamples === 1) state.cam.dofSamples = 4;
+    if (state.cam.apertureF10 === 0) state.cam.dofSamples = 1;
+    syncCameraControlsToUI();
+  });
+});
+$('sldFocus').addEventListener('input', (e) => {
+  state.cam.autofocus = false;
+  state.cam.focusDist = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+$('chkAutofocus').addEventListener('change', (e) => {
+  state.cam.autofocus = e.target.checked;
+  syncAutofocus();
+  syncCameraControlsToUI();
+});
+document.querySelectorAll('#dofButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.cam.dofSamples = Number(btn.dataset.dof);
+    if (state.cam.dofSamples > 1 && state.cam.apertureF10 === 0) state.cam.apertureF10 = 20;
+    syncCameraControlsToUI();
+  });
+});
+$('sldRoll').addEventListener('input', (e) => {
+  state.cam.rollDeg = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+$('sldK1').addEventListener('input', (e) => {
+  state.cam.k1 = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+$('sldEv').addEventListener('input', (e) => {
+  state.cam.ev = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+$('sldVig').addEventListener('input', (e) => {
+  state.cam.vignette = parseFloat(e.target.value);
+  syncCameraControlsToUI();
+});
+
+// Uniforms Snapshot Panel
+$('btnSnapJson').addEventListener('click', () => {
+  state.snapMode = 'json';
+  $('btnSnapJson').classList.add('btn-active');
+  $('btnSnapHex').classList.remove('btn-active');
+  $('btnCopyUniforms').textContent = 'Copy JSON';
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+});
+$('btnSnapHex').addEventListener('click', () => {
+  state.snapMode = 'hex';
+  $('btnSnapHex').classList.add('btn-active');
+  $('btnSnapJson').classList.remove('btn-active');
+  $('btnCopyUniforms').textContent = 'Copy Hex';
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+});
+$('btnCopyUniforms').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(formatUniformsSnapshot());
+    $('btnCopyUniforms').textContent = 'Copied!';
+    setTimeout(() => { $('btnCopyUniforms').textContent = state.snapMode === 'hex' ? 'Copy Hex' : 'Copy JSON'; }, 1200);
+  } catch {}
+});
+
+// Topbar & Editor Drawer Controls
+$('btnResetCam').addEventListener('click', resetCamera);
+$('btnLoadWgsl').addEventListener('click', () => $('wgslFileInput').click());
+$('btnToggleEditor').addEventListener('click', () => $('editorDrawer').classList.toggle('visible'));
+$('btnCloseEditor').addEventListener('click', () => $('editorDrawer').classList.remove('visible'));
+$('btnDiagOpenEditor').addEventListener('click', () => $('editorDrawer').classList.add('visible'));
+$('btnCompileShader').addEventListener('click', () => compileShaderAuto($('wgslEditor').value, 'Edited WGSL'));
+$('btnRestoreDefault').addEventListener('click', () => {
+  if (state.mode === 'esfr') {
+    $('wgslEditor').value = DEFAULT_ESFR_WGSL;
+    compileEsfrShader(DEFAULT_ESFR_WGSL, 'Built-in HoneySpeak ESFR');
+  } else {
+    $('wgslEditor').value = DEFAULT_WGSL;
+    compileComputeShader(DEFAULT_WGSL, 'Built-in HoneySpeak PBR');
+  }
+});
+$('btnDownloadWgsl').addEventListener('click', () => {
+  const blob = new Blob([$('wgslEditor').value], { type: 'text/plain;charset=utf-8' });
+  triggerBlobDownload(blob, state.mode === 'esfr' ? 'honeyspeak_esfr.wgsl' : 'honeyspeak_scene.wgsl');
+});
+
+async function loadWgslFile(file) {
+  if (!file) return;
+  const text = await file.text();
+  $('wgslEditor').value = text;
+  const ok = await compileShaderAuto(text, file.name);
+  if (!ok) {
+    $('editorDrawer').classList.add('visible');
+  }
+}
+
+$('wgslFileInput').addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (file) loadWgslFile(file);
+  e.target.value = '';
+});
+
+// Global Drag-and-Drop .wgsl Support
+let dragDepth = 0;
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragDepth++;
+  $('dropOverlay').classList.add('visible');
+});
+window.addEventListener('dragover', (e) => { e.preventDefault(); });
+window.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) $('dropOverlay').classList.remove('visible');
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $('dropOverlay').classList.remove('visible');
+  const file = e.dataTransfer?.files?.[0];
+  if (file) loadWgslFile(file);
+});
+
+// Boot
+syncAutofocus();
+syncCameraControlsToUI();
+syncEsfrControlsToUI();
+updateModeUI();
+updateCaptureMeta();
+initWebGPU();
+</script>
+</body>
+</html>

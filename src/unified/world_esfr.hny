@@ -1,0 +1,250 @@
+-- HONEYSPEAK UNIFIED LIBRARY #44: EPISTEMIC STAGE-FRONT RESOLUTION (ESFR)
+-- SPARSE DYADIC STAGE-TOWER, OPTICAL DEFOCUS & FOVEA STAGE CAPS,
+-- 8-FOLD QUASICRYSTAL SUB-SAMPLER & 3-PASS INDIRECT WEBGPU WGSL EMITTER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/world_esfr.hny
+--
+-- Pure Honey Lang 2 (`~/bin/hny 1.0.0`) — ZERO Python.
+-- Joins as Library #44 right after Libraries #1-#43 (`world_physics`, `world_pbr`,
+-- `world_scene_graph`, `world_camera`, `world_export`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers start with `ef_` or `EF_` (zero collisions with Libs #1-#43).
+-- Depends on: `gfx.hny` (`g_abs`, `g_pos`, `g_top`, `g_low`, `g_clamp`, `g_pick`, `g_rgb`, `g_red`, `g_green`,
+--             `g_blue`, `g_mixrgb`, `g_wrap`, `g_place8`, `g_depth8`),
+--             `native_media.hny` (`nm_sha256_hex`),
+--             `native_sound_agent.hny` (`nsa_sounds`),
+--             `world_pbr.hny` (`pm_len16_s`, `pm_pk3_q10`, `pm_upk_a`, `pm_upk_b`, `pm_upk_c`, `pm_sun_pk`,
+--             `pm_rgb_pk`, `pm_pk_oi`),
+--             `world_scene_graph.hny` (`sg_check`, `sg_compile_fast`, `sg_eval_sdf`, `sg_nrm_q8`, `sg_len2_s`,
+--             `sg_pk_omc`, `sg_pk_p3`, `sg_fast_sdf_s`, `sg_upk_d_s`, `sg_fst16_s`, `sg_fpri_ev_s`),
+--             `world_camera.hny` (`cm_check`, `cm_coc_radius`, `cm_basis`),
+--             `world_export.hny` (`WE_NL`, `WE_Q`, `we_cam_fdist`, `we_w_consts`, `WE_W_MATS`, `WE_W_SDF1`,
+--             `WE_W_SDF2`, `WE_W_CSG`, `we_w_scene_fn`, `WE_W_PBR1`, `WE_W_PBR2`, `WE_W_TRACE`, `WE_W_SHADE`).
+
+-- =============================================================================
+-- PART A: ESFR CONFIGURATION, VIRTUAL ACUITY & LAW-L1 VALIDATOR
+-- =============================================================================
+EF_FLAG_HEATMAP = 1
+EF_FLAG_COC = 2
+EF_FLAG_FOVEA = 4
+EF_FLAG_QC_AA = 8
+EF_POW2 = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096]
+
+ef_pow2(k) = EF_POW2 at [g_clamp(k, 0, 12)]
+ef_cfg(root_w, root_h, max_stage, color_thresh, max_cells, fovea_u_q8, fovea_v_q8, fovea_rad_q8, flags) = [root_w, root_h, max_stage, color_thresh, max_cells, fovea_u_q8, fovea_v_q8, fovea_rad_q8, flags]
+ef_effective_w(cfg) = (cfg at [0]) * ef_pow2(cfg at [2])
+ef_effective_h(cfg) = (cfg at [1]) * ef_pow2(cfg at [2])
+
+-- Law-L1 standing validator: `"decided"` or exact `"a wall: ..."` diagnostic
+EF_CHK_STAGE = "a wall: invalid stage depth (must be 0..12)"
+EF_CHK_GRID = "a wall: non-positive root grid or cell budget"
+ef_chk_sg_cm(sg_st, cm_st) = [sg_st, cm_st] at [sg_st == "decided"]
+ef_chk_grid_ok(rw, rh, mc) = (rw > 0) * (rh > 0) * (mc > 0) * (mc >= (rw * rh))
+ef_chk_go(rw, rh, ms, mc, sg_st, cm_st) = [EF_CHK_STAGE, [EF_CHK_GRID, ef_chk_sg_cm(sg_st, cm_st)] at [ef_chk_grid_ok(rw, rh, mc)]] at [(ms >= 0) * (ms <= 12)]
+ef_check(cfg, G, cam) = ef_chk_go(cfg at [0], cfg at [1], cfg at [2], cfg at [4], sg_check(G), cm_check(cam))
+
+-- =============================================================================
+-- PART B: CORE ESFR EXACT INTEGER PRIMITIVES & SPARSE DYADIC STAGE TOWER
+-- =============================================================================
+-- Exact integer floor(log2(n)) via `until` halving (0 for n <= 1)
+ef_l2_s(v, k) = [v div 2, k + 1]
+ef_l2_d(v, k) = v <= 1
+ef_ilog2(n) = [0, until(ef_l2_s(n, 0), ef_l2_d) at 1] at [n > 1]
+
+-- 1. Optical Defocus-as-Stage-Cap: strictly monotonic in defocus & aperture width
+ef_coc_px(coc, virt_w, sw) = (coc * g_top(1, virt_w)) div g_top(1, 160 * g_top(1, sw))
+ef_coc_cap_c(coc, max_stage, virt_w, sw) = g_pick(coc <= 0, max_stage, g_clamp(max_stage - ef_ilog2(ef_coc_px(coc, virt_w, sw)), 0, max_stage))
+ef_coc_stage_cap_raw(dist, focus_dist, focal_mm, ap_f10, sw, max_stage, virt_w) = g_pick((ap_f10 <= 0) + (focal_mm <= 0) > 0, max_stage, ef_coc_cap_c(cm_coc_radius(dist, focus_dist, focal_mm, ap_f10), max_stage, virt_w, sw))
+ef_coc_stage_cap(dist, cam, max_stage, virt_w) = ef_coc_stage_cap_raw(dist, we_cam_fdist(cam), cam at [7], cam at [10], cam at [8], max_stage, virt_w)
+
+-- 2. Foveated Gaze-Cone Stage Cap: full max_stage inside fovea_rad_q8, -1 stage per ring outside
+ef_fov_drop(d_q8, rad) = g_pick(d_q8 <= rad, 0, (d_q8 - 1) div g_top(1, rad))
+ef_fov_raw(u_q8, v_q8, fu, fv, rad, flags, max_stage) = g_pick((((flags div 4) mod 2) * (rad > 0)) > 0, g_clamp(max_stage - ef_fov_drop(sg_len2_s(u_q8 - fu, v_q8 - fv), rad), 0, max_stage), max_stage)
+ef_fovea_stage_cap(u_q8, v_q8, cfg) = ef_fov_raw(u_q8, v_q8, cfg at [5], cfg at [6], cfg at [7], cfg at [8], cfg at [2])
+
+-- 3. Aperiodic 8-Fold Quasicrystal Front Sub-Sampler (`gfx.hny` `g_place8` / `g_depth8`, HE-QPO-07)
+ef_qc_offset_x(idx, span_q8) = g_pick(span_q8 > 0, g_wrap(g_place8(idx, span_q8) + (span_q8 div 2), g_top(1, span_q8)), 0)
+ef_qc_offset_y(idx, span_q8) = g_pick(span_q8 > 0, g_clamp(((g_depth8(idx) * span_q8) div 49) - (span_q8 div 2), 0 - (span_q8 div 2), span_q8 div 2), 0)
+
+-- 4. Cone-SDF `decided` Sky Pruner (general arbitrary DAG via `sg_eval_sdf`)
+-- Returns 1 (`decided` empty sky) iff d_q4 > r_cone_q4 at every step until dist >= max_dist; else 0 (`a choice`)
+ef_cn_st2(G, root, ox, oy, oz, dx, dy, dz, ct, md_q4, t, dist_q4, step, d_q4, rc_q4) = [G, root, ox, oy, oz, dx, dy, dz, ct, md_q4, t, g_pick(d_q4 <= rc_q4, dist_q4, dist_q4 + g_top(8, ((d_q4 - rc_q4) * 256) div (256 + g_pos(ct)))), step + 1, d_q4 <= rc_q4]
+ef_cn_st(G, root, ox, oy, oz, dx, dy, dz, ct, md_q4, t, dist_q4, step, gr) = ef_cn_st2(G, root, ox, oy, oz, dx, dy, dz, ct, md_q4, t, dist_q4, step, sg_eval_sdf(G, root, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256), t) at [0], (dist_q4 * g_pos(ct)) div 256)
+ef_cn_dn(G, root, ox, oy, oz, dx, dy, dz, ct, md_q4, t, dist_q4, step, gr) = gr + (step >= 16) + (dist_q4 >= md_q4)
+ef_cn_fin(r, md_q4) = (1 - (r at 13)) * ((r at 11) >= md_q4)
+ef_cn_go(G, root, ex, ey, ez, dvec, ct, md, t) = ef_cn_fin(until(ef_cn_st(G, root, ex * 16, ey * 16, ez * 16, dvec at [0], dvec at [1], dvec at [2], g_pos(ct), g_top(1, md) * 16, t, 0, 0, 0), ef_cn_dn), g_top(1, md) * 16)
+ef_cone_decided(G, root, ex, ey, ez, dx, dy, dz, cell_tan_q8, max_dist, t) = ef_cn_go(G, root, ex, ey, ez, sg_nrm_q8(dx, dy, dz), cell_tan_q8, max_dist, t)
+
+-- Fast linear-AST 2D/3D Euclidean lengths (zero nested `ef_oct2`)
+ef_l2(a, b) = sg_len2_s(a, b)
+ef_l3(x, y, z) = sg_len3_s(x, y, z)
+
+-- Shared-r_xz ultra-lean 7-primitive evaluator (computes r_xz ONCE; ZERO ef_oct3 or nested ef_oct2!)
+ef_oct2_p(a, b) = (15 * g_top(a, b) + 6 * g_low(a, b)) div 16
+ef_pf_inner(op, ax, ay, az, rxz, y, p0, p1, p2) = [SG_INF * 16, ef_oct2_p(rxz, ay) - p0 * 16, g_top(ax - p0 * 16, g_top(ay - p1 * 16, az - p2 * 16)), g_top(rxz - p0 * 16, ay - p1 * 16), ef_oct2_p(g_abs(rxz - p0 * 16), ay) - p1 * 16, g_top(rxz - ((p0 * g_pos(p1 * 16 - y)) div g_top(1, p1)), g_top(0 - y, y - p1 * 16)), y - p0 * 16, ef_oct2_p(rxz, g_abs(y - g_clamp(y, 0 - p1 * 16, p1 * 16))) - p0 * 16] at [g_clamp(op, 0, 7)]
+ef_pf_abs(op, ax, ay, az, y, p0, p1, p2) = ef_pf_inner(op, ax, ay, az, ef_oct2_p(ax, az), y, p0, p1, p2)
+ef_prim_fast(op, x, y, z, p0, p1, p2) = ef_pf_abs(op, g_abs(x), g_abs(y), g_abs(z), y, p0, p1, p2)
+
+-- Fast 4-slot compiled scene SDF via list-carrying `until` (zero AST blowup)
+ef_fs_comb(i, cop, ck, d0, m0, d1, m1) = [[d1, m1], [sg_csg_d_s(cop, ck, d0, d1), sg_csg_m_s(cop, d0, m0, d1, m1)]] at [i > 0]
+ef_fs_step_d(C, x, y, z, i, d0, m0, om, ps, pr, d1) = ef_fs_comb(i, (om div 128) mod 16, om div 2048, d0, m0, d1, (om div 8) mod 16)
+ef_fs_apply(C, x, y, z, i, d0, m0, om, ps, pr) = [[d0, m0], ef_fs_step_d(C, x, y, z, i, d0, m0, om, ps, pr, ef_prim_fast(om mod 8, x - pm_upk_a(ps) * 16, y - pm_upk_b(ps) * 16, z - pm_upk_c(ps) * 16, pm_upk_r(pr) - 256, pm_upk_hy(pr), pm_upk_hz(pr)))] at [(om mod 8) > 0]
+ef_fs_put(C, x, y, z, i, dm) = [C, x, y, z, i + 1, dm at [0], dm at [1]]
+ef_fs_st(C, x, y, z, i, d0, m0) = ef_fs_put(C, x, y, z, i, ef_fs_apply(C, x, y, z, i, d0, m0, C at [25 + 3 * i], C at [26 + 3 * i], C at [27 + 3 * i]))
+ef_fs_dn(C, x, y, z, i, d0, m0) = i >= 4
+ef_fs_fin(r) = [r at 5, r at 6]
+ef_fast_sdf(C, x, y, z) = ef_fs_fin(until(ef_fs_st(C, x, y, z, 0, SG_INF * 16, 0), ef_fs_dn))
+
+-- Fast scalar-compiled Cone-SDF `decided` Sky Pruner (used inside `ef_eval_tower`; lazy-guarded)
+ef_cf_st2(C, ox, oy, oz, dx, dy, dz, ct, md_q4, dist_q4, step, d_q4, rc_q4) = [C, ox, oy, oz, dx, dy, dz, ct, md_q4, g_pick(d_q4 <= rc_q4, dist_q4, dist_q4 + g_top(64, ((d_q4 - rc_q4) * 256) div (256 + ct))), step + 1, d_q4 <= rc_q4]
+ef_cf_st(C, ox, oy, oz, dx, dy, dz, ct, md_q4, dist_q4, step, gr) = ef_cf_st2(C, ox, oy, oz, dx, dy, dz, ct, md_q4, dist_q4, step, ef_fast_sdf(C, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256)) at [0], (dist_q4 * ct) div 256)
+ef_cf_dn(C, ox, oy, oz, dx, dy, dz, ct, md_q4, dist_q4, step, gr) = gr + (step >= 20) + (dist_q4 >= md_q4)
+ef_cf_fin(r, md_q4) = (1 - (r at 11)) * ((r at 9) >= md_q4)
+ef_cone_fast_s(C, dx, dy, dz, ct, act) = [0, ef_cf_fin(until(ef_cf_st(C, C at [9], C at [10], C at [11], dx, dy, dz, g_pos(ct), C at [17], 0, 0, 1 - act), ef_cf_dn), C at [17])] at [act]
+
+-- 5. 4-Corner Epistemic Standing Judge: 0 = `decided`, 1 = `a choice` (active front)
+ef_ch_span4(a, b, c, d) = g_top(g_top(a, b), g_top(c, d)) - g_low(g_low(a, b), g_low(c, d))
+ef_rgb_span4(c0, c1, c2, c3) = g_top(ef_ch_span4(g_red(c0), g_red(c1), g_red(c2), g_red(c3)), g_top(ef_ch_span4(g_green(c0), g_green(c1), g_green(c2), g_green(c3)), ef_ch_span4(g_blue(c0), g_blue(c1), g_blue(c2), g_blue(c3))))
+ef_cell_standing(c00, c10, c01, c11, m00, m10, m01, m11, thresh) = 1 - ((m00 == m10) * (m00 == m01) * (m00 == m11) * (ef_rgb_span4(c00, c10, c01, c11) <= thresh))
+
+-- Epistemic Standing Heatmap colorizer: 0=green (decided sky/interior), 2=blue (CoC-capped), 1=gold->red (front)
+ef_hm_ratio(stage, max_stage) = (g_clamp(stage, 0, g_top(1, max_stage)) * 256) div g_top(1, max_stage)
+ef_hm_front(stage, max_stage) = g_mixrgb(g_rgb(245, 200, 48), g_rgb(240, 42, 32), ef_hm_ratio(stage, max_stage))
+ef_hm_dec(stage, max_stage) = g_rgb(32, g_clamp(160 + ((90 * ef_hm_ratio(stage, max_stage)) div 256), 0, 255), 72)
+ef_hm_coc(stage, max_stage) = g_rgb(40, g_clamp(128 + ((64 * ef_hm_ratio(stage, max_stage)) div 256), 0, 255), 235)
+ef_cell_heatmap_rgb(standing, stage, max_stage) = g_pick(standing == 0, ef_hm_dec(stage, max_stage), g_pick(standing == 2, ef_hm_coc(stage, max_stage), ef_hm_front(stage, max_stage)))
+
+-- 6. Sparse Dyadic Stage-Tower Evaluator (`ef_eval_tower`)
+-- Context layout `C` (41 ints):
+--   0..8:   root_w, root_h, max_stage, color_thresh, max_cells, fu, fv, frad, flags
+--   9..11:  ex_q4, ey_q4, ez_q4
+--   12..14: f_pk, r_pk, u_pk
+--   15..16: htan_x_q8, htan_y_q8
+--   17..19: far_clip_q4, s_pk, srgb
+--   20..24: p1x, p1y, p1z, p1rgb, p1oi
+--   25..36: om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3
+--   37..40: virt_w, focus_dist, focal_mm, ap_f10, sensor_w (42 ints total: 0..41)
+ef_htx_base(cam) = (128 * g_top(1, cam at [8])) div g_top(1, cam at [7])
+ef_htx_eff(cam) = g_pick((cam at [14]) == 4, (ef_htx_base(cam) * 458) div 256, ef_htx_base(cam))
+ef_hty_eff(cam, rw, rh) = g_top(1, (ef_htx_base(cam) * g_top(1, rh)) div g_top(1, rw))
+
+ef_tw_ctx2(cfg, cam, B, cf, sun_dir, sun_rgb, pt1) = [cfg at [0], cfg at [1], cfg at [2], cfg at [3], cfg at [4], cfg at [5], cfg at [6], cfg at [7], cfg at [8], (cam at [0]) * 16, (cam at [1]) * 16, (cam at [2]) * 16, pm_pk3_q10(B at [0], B at [1], B at [2]), pm_pk3_q10(B at [3], B at [4], B at [5]), pm_pk3_q10(B at [6], B at [7], B at [8]), ef_htx_eff(cam), ef_hty_eff(cam, cfg at [0], cfg at [1]), g_top(1, cam at [13]) * 16, pm_sun_pk(sun_dir), pm_rgb_pk(sun_rgb), pt1 at [1], pt1 at [2], pt1 at [3], g_rgb(g_clamp(pt1 at [4], 0, 255), g_clamp(pt1 at [5], 0, 255), g_clamp(pt1 at [6], 0, 255)), pm_pk_oi(pt1), sg_pk_omc(cf at [0], cf at [1], cf at [8], cf at [9]), pm_pk3_q10(cf at [2], cf at [3], cf at [4]), sg_pk_p3(cf at [5], cf at [6], cf at [7]), sg_pk_omc(cf at [10], cf at [11], cf at [18], cf at [19]), pm_pk3_q10(cf at [12], cf at [13], cf at [14]), sg_pk_p3(cf at [15], cf at [16], cf at [17]), sg_pk_omc(cf at [20], cf at [21], cf at [28], cf at [29]), pm_pk3_q10(cf at [22], cf at [23], cf at [24]), sg_pk_p3(cf at [25], cf at [26], cf at [27]), sg_pk_omc(cf at [30], cf at [31], cf at [38], cf at [39]), pm_pk3_q10(cf at [32], cf at [33], cf at [34]), sg_pk_p3(cf at [35], cf at [36], cf at [37]), ef_effective_w(cfg), we_cam_fdist(cam), cam at [7], cam at [10], cam at [8]]
+ef_tw_ctx(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t) = ef_tw_ctx2(cfg, cam, cm_basis(cam), sg_compile_fast(G, root, t), sun_dir, sun_rgb, pt1)
+
+-- Seed stage-0 worklist cons-stack of `[cx, cy]` for all `rw * rh` root cells
+ef_sd_st(rw, i, q) = [rw, i - 1, [[i mod rw, i div rw], q]]
+ef_sd_dn(rw, i, q) = i < 0
+ef_seed_q(rw, rh) = until(ef_sd_st(rw, (rw * rh) - 1, []), ef_sd_dn) at 2
+
+-- Camera ray Q8 unit direction `[dx, dy, dz]` for Q8 screen coords `(u_q8, v_q8)` in `[0, 256]`
+ef_nrm3_l(gx, gy, gz, l) = [(gx * 256) div l, (gy * 256) div l, (gz * 256) div l]
+ef_nrm3(gx, gy, gz) = ef_nrm3_l(gx, gy, gz, g_top(1, ef_l3(gx, gy, gz)))
+ef_ray_d2(fx, fy, fz, rx, ry, rz, ux, uy, uz, kx, ky) = ef_nrm3(fx + ((rx * kx + ux * ky) div 256), fy + ((ry * kx + uy * ky) div 256), fz + ((rz * kx + uz * ky) div 256))
+ef_ray_dir(C, u_q8, v_q8) = ef_ray_d2(pm_upk_a(C at [12]), pm_upk_b(C at [12]), pm_upk_c(C at [12]), pm_upk_a(C at [13]), pm_upk_b(C at [13]), pm_upk_c(C at [13]), pm_upk_a(C at [14]), pm_upk_b(C at [14]), pm_upk_c(C at [14]), ((2 * u_q8 - 256) * (C at [15])) div 256, ((256 - 2 * v_q8) * (C at [16])) div 256)
+
+-- Fast short-circuiting scalar sphere tracer (`until`, exits immediately on hit or far_clip)
+-- Returns packed word: `dist_q4 + 65536 * mat + 1048576 * hit`
+ef_tf_st2(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, d_q4, mat) = [C, ox, oy, oz, dx, dy, dz, md_q4, g_pick(d_q4 <= 8, dist_q4, dist_q4 + g_top(24, d_q4)), step + 1, d_q4 <= 8, mat]
+ef_tf_st1(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, dm) = ef_tf_st2(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, dm at [0], dm at [1])
+ef_tf_st(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, hit, mat) = ef_tf_st1(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, ef_fast_sdf(C, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256)))
+ef_tf_dn(C, ox, oy, oz, dx, dy, dz, md_q4, dist_q4, step, hit, mat) = hit + (step >= 14) + (dist_q4 >= md_q4)
+ef_tf_fin(r) = g_clamp(r at 8, 0, 65535) + 65536 * g_pick(r at 10, r at 11, 0) + 1048576 * (r at 10)
+ef_tr_only(C, dv) = ef_tf_fin(until(ef_tf_st(C, C at [9], C at [10], C at [11], dv at [0], dv at [1], dv at [2], C at [17], 0, 0, 0, 0), ef_tf_dn))
+
+-- Fast surface/sky corner shader (3-sample forward-diff normal + exact Lib #40 PBR direct sun + ambient)
+ef_sh_surf3(mid, dx, dy, dz, nx, ny, nz, sx, sy, sz, srgb) = pm_rgb_add_s(pm_amb_s(pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_metal_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), ny), pm_brdf_light_s(pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb), 256))
+ef_sh_surf2(mid, dx, dy, dz, gx, gy, gz, l16, sx, sy, sz, srgb) = ef_sh_surf3(mid, dx, dy, dz, (gx * 256) div l16, (gy * 256) div l16, (gz * 256) div l16, sx, sy, sz, srgb)
+ef_sh_g3(mid, dx, dy, dz, gx, gy, gz, sx, sy, sz, srgb) = ef_sh_surf2(mid, dx, dy, dz, gx, gy, gz, g_top(1, ef_l3(gx, gy, gz)), sx, sy, sz, srgb)
+ef_sh_hit_d(C, mid, hx, hy, hz, dx, dy, dz, d0) = ef_sh_g3(mid, dx, dy, dz, (ef_fast_sdf(C, hx + 2, hy, hz) at [0]) - d0, (ef_fast_sdf(C, hx, hy + 2, hz) at [0]) - d0, (ef_fast_sdf(C, hx, hy, hz + 2) at [0]) - d0, pm_upk_a(C at [18]), pm_upk_b(C at [18]), pm_upk_c(C at [18]), C at [19])
+ef_sh_hit_p(C, mid, hx, hy, hz, dx, dy, dz) = ef_sh_hit_d(C, mid, hx, hy, hz, dx, dy, dz, ef_fast_sdf(C, hx, hy, hz) at [0])
+ef_sh_corner_hit(C, dv, st) = ef_sh_hit_p(C, (st div 65536) mod 16, (C at [9]) + (((dv at [0]) * (st mod 65536)) div 256), (C at [10]) + (((dv at [1]) * (st mod 65536)) div 256), (C at [11]) + (((dv at [2]) * (st mod 65536)) div 256), dv at [0], dv at [1], dv at [2])
+ef_sh_corner_sky(C, dv) = pm_sky_s(dv at [0], dv at [1], dv at [2], pm_upk_a(C at [18]), pm_upk_b(C at [18]), pm_upk_c(C at [18]), g_red(C at [19]), g_green(C at [19]), g_blue(C at [19]))
+ef_sh_c_s(C, dv, st, res, d) = [C, dv, st, ef_sh_corner_hit(C, dv, st), 1]
+ef_sh_c_d(C, dv, st, res, d) = d
+ef_sh_corner(C, dv, st) = [ef_sh_corner_sky(C, dv), until(ef_sh_c_s(C, dv, st, 0, 1 - (st div 1048576)), ef_sh_c_d) at 3] at [st div 1048576]
+
+-- Lazy center-ray trace (ONLY evaluated when `cone_sky == 0`)
+ef_lctr_s(C, dv, res, d) = [C, dv, ef_tr_only(C, dv), 1]
+ef_lctr_d(C, dv, res, d) = d
+ef_lazy_ctr(C, dv, act) = until(ef_lctr_s(C, dv, 0, 1 - act), ef_lctr_d) at 2
+
+-- Lazy 4-corner standing judge with early material-mismatch short-circuit (skips all shading if mats differ!)
+ef_4c_sh_s(C, d00, d10, d01, d11, t00, t10, t01, t11, m00, res, d) = [C, d00, d10, d01, d11, t00, t10, t01, t11, m00, ef_cell_standing(ef_sh_corner(C, d00, t00), ef_sh_corner(C, d10, t10), ef_sh_corner(C, d01, t01), ef_sh_corner(C, d11, t11), m00, m00, m00, m00, C at [3]), 1]
+ef_4c_sh_d(C, d00, d10, d01, d11, t00, t10, t01, t11, m00, res, d) = d
+ef_4c_tr(C, d00, d10, d01, d11, t00, t10, t01, t11) = until(ef_4c_sh_s(C, d00, d10, d01, d11, t00, t10, t01, t11, (t00 div 65536) mod 16, 1, 1 - (((((t00 div 65536) mod 16) == ((t10 div 65536) mod 16)) * (((t00 div 65536) mod 16) == ((t01 div 65536) mod 16)) * (((t00 div 65536) mod 16) == ((t11 div 65536) mod 16))))), ef_4c_sh_d) at 10
+ef_4c_dirs(C, d00, d10, d01, d11) = ef_4c_tr(C, d00, d10, d01, d11, ef_tr_only(C, d00), ef_tr_only(C, d10), ef_tr_only(C, d01), ef_tr_only(C, d11))
+ef_4c_eval(C, cx, cy, sw, sh) = ef_4c_dirs(C, ef_ray_dir(C, ((4 * cx + 1) * 64) div g_top(1, sw), ((4 * cy + 1) * 64) div g_top(1, sh)), ef_ray_dir(C, ((4 * cx + 3) * 64) div g_top(1, sw), ((4 * cy + 1) * 64) div g_top(1, sh)), ef_ray_dir(C, ((4 * cx + 1) * 64) div g_top(1, sw), ((4 * cy + 3) * 64) div g_top(1, sh)), ef_ray_dir(C, ((4 * cx + 3) * 64) div g_top(1, sw), ((4 * cy + 3) * 64) div g_top(1, sh)))
+ef_l4c_s(C, cx, cy, sw, sh, res, d) = [C, cx, cy, sw, sh, ef_4c_eval(C, cx, cy, sw, sh), 1]
+ef_l4c_d(C, cx, cy, sw, sh, res, d) = d
+ef_lazy_4c(C, cx, cy, sw, sh, act) = until(ef_l4c_s(C, cx, cy, sw, sh, 0, 1 - act), ef_l4c_d) at 5
+
+-- Push 4 dyadic children of `(cx, cy)` onto `nxt_q`
+ef_push4(cx, cy, nq) = [[2 * cx, 2 * cy], [[2 * cx + 1, 2 * cy], [[2 * cx, 2 * cy + 1], [[2 * cx + 1, 2 * cy + 1], nq]]]]
+
+-- Cell classifier & BFS state transition:
+--   outcome 0 = decided_sky, 1 = decided_coc, 2 = decided_interior, 3 = front_escalated
+--   Terminal-stage fast path: when `stage >= fov_cap` (including `stage == max_stage`),
+--   no subdivision is possible so we skip cone-sky, center-ray, and 4-corner traces (exact)!
+ef_tw_out(C, stage, cx, cy, rest, nq, ev, dsky, dint, dcoc, fesc, outc) = [C, stage, rest, [nq, ef_push4(cx, cy, nq)] at [outc == 3], ev + 1, dsky + (outc == 0), dint + (outc == 2), dcoc + (outc == 1), fesc + (outc == 3)]
+ef_tw_c3(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, coc_cap, fov_cap, eff_cap) = ef_tw_out(C, stage, cx, cy, rest, nq, ev, dsky, dint, dcoc, fesc, g_pick(csky > 0, 0, g_pick((stage >= coc_cap) * (coc_cap < (C at [2])) * (coc_cap <= fov_cap), 1, g_pick(stage >= eff_cap, 2, g_pick(ef_lazy_4c(C, cx, cy, sw, sh, (1 - csky) * (stage < eff_cap)) > 0, 3, 2)))))
+ef_tw_c2b(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, coc_cap, fov_cap) = ef_tw_c3(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, coc_cap, fov_cap, g_low(fov_cap, coc_cap))
+ef_tw_c2(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, ctr_st, fov_cap) = ef_tw_c2b(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, g_pick(((((C at [8]) div 2) mod 2) * (ctr_st div 1048576)) > 0, ef_coc_stage_cap_raw(((ctr_st mod 65536) + 8) div 16, C at [38], C at [39], C at [40], C at [41], C at [2], C at [37]), C at [2]), fov_cap)
+ef_tw_c1(C, stage, cx, cy, sw, sh, dv, csky, fov_cap, rest, nq, ev, dsky, dint, dcoc, fesc) = ef_tw_c2(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc, csky, ef_lazy_ctr(C, dv, (1 - csky) * (stage < fov_cap) * (((C at [8]) div 2) mod 2) * ((C at [40]) > 0)), fov_cap)
+ef_tw_c0(C, stage, cx, cy, sw, sh, dv, fov_cap, rest, nq, ev, dsky, dint, dcoc, fesc) = ef_tw_c1(C, stage, cx, cy, sw, sh, dv, ef_cone_fast_s(C, dv at [0], dv at [1], dv at [2], g_top(1, ef_l2((C at [15]) div g_top(1, sw), (C at [16]) div g_top(1, sh)) + 2), stage < fov_cap), fov_cap, rest, nq, ev, dsky, dint, dcoc, fesc)
+ef_tw_cu(C, stage, cx, cy, sw, sh, u_q8, v_q8, rest, nq, ev, dsky, dint, dcoc, fesc) = ef_tw_c0(C, stage, cx, cy, sw, sh, ef_ray_dir(C, u_q8, v_q8), ef_fov_raw(u_q8, v_q8, C at [5], C at [6], C at [7], C at [8], C at [2]), rest, nq, ev, dsky, dint, dcoc, fesc)
+ef_tw_cell(C, stage, cx, cy, sw, sh, rest, nq, ev, dsky, dint, dcoc, fesc) = ef_tw_cu(C, stage, cx, cy, sw, sh, ((2 * cx + 1) * 128) div g_top(1, sw), ((2 * cy + 1) * 128) div g_top(1, sh), rest, nq, ev, dsky, dint, dcoc, fesc)
+
+-- Lazy-guarded BFS step so empty `cur_q` stage advances never touch `ef_tw_cell`
+ef_tw_pop_s(C, stage, cq, nq, ev, dsky, dint, dcoc, fesc, res, d) = [C, stage, cq, nq, ev, dsky, dint, dcoc, fesc, ef_tw_cell(C, stage, (cq at [0]) at [0], (cq at [0]) at [1], (C at [0]) * ef_pow2(stage), (C at [1]) * ef_pow2(stage), cq at [1], nq, ev, dsky, dint, dcoc, fesc), 1]
+ef_tw_pop_d(C, stage, cq, nq, ev, dsky, dint, dcoc, fesc, res, d) = d
+ef_tw_step(C, stage, cq, nq, ev, dsky, dint, dcoc, fesc) = [[C, stage + 1, nq, [], ev, dsky, dint, dcoc, fesc], until(ef_tw_pop_s(C, stage, cq, nq, ev, dsky, dint, dcoc, fesc, [C, stage, cq, nq, ev, dsky, dint, dcoc, fesc], length(cq) == 0), ef_tw_pop_d) at 9] at [length(cq) > 0]
+ef_tw_done(C, stage, cq, nq, ev, dsky, dint, dcoc, fesc) = (stage > (C at [2])) + (ev >= (C at [4])) + ((length(cq) == 0) * (length(nq) == 0))
+
+ef_tw_fin(r, vp) = [r at 4, r at 5, r at 6, r at 7, r at 8, vp, ((vp - (r at 4)) * 100) div g_top(1, vp)]
+ef_tw_run(C, vp) = ef_tw_fin(until(ef_tw_step(C, 0, ef_seed_q(C at [0], C at [1]), [], 0, 0, 0, 0, 0), ef_tw_done), vp)
+ef_eval_tower(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t) = ef_tw_run(ef_tw_ctx(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t), ef_effective_w(cfg) * ef_effective_h(cfg))
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT ESFR DISPATCHER (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- 1 = स्तरावधिः / starāvadhiḥ     (stage depth)
+-- 2 = अग्रसीमा / agrasīmā          (active front)
+-- 3 = दृष्टिकेन्द्रम् / dṛṣṭikendram (gaze fovea)
+-- 4 = कणजालम् / kaṇajālam          (quasicrystal lattice)
+-- 5 = संकोचः / सङ्कोचः / saṃkocaḥ / saṅkocaḥ (pruning savings, Pāṇini 8.4.58 parasavarṇa parity)
+EF_W_STARAVADHI = nsa_sounds("स्तरावधिः")
+EF_W_AGRASIMA   = nsa_sounds("अग्रसीमा")
+EF_W_DRSTIKENDRA = nsa_sounds("दृष्टिकेन्द्रम्")
+EF_W_KANAJALA   = nsa_sounds("कणजालम्")
+EF_W_SANKOCA1   = nsa_sounds("संकोचः")
+EF_W_SANKOCA2   = nsa_sounds("सङ्कोचः")
+
+ef_term_key(s) = 1 * (s == EF_W_STARAVADHI) + 2 * (s == EF_W_AGRASIMA) + 3 * (s == EF_W_DRSTIKENDRA) + 4 * (s == EF_W_KANAJALA) + 5 * (((s == EF_W_SANKOCA1) + (s == EF_W_SANKOCA2)) > 0)
+ef_term_id(w) = ef_term_key(nsa_sounds(w))
+
+-- =============================================================================
+-- PART D: PURE-HONEY 3-PASS INDIRECT GPU ESFR WGSL EMITTER (128-BYTE CONTRACT)
+-- =============================================================================
+EF_W_HDR = text(["// HoneySpeak Lib #44 Exported 3-Pass Indirect GPU ESFR WGSL Compute Module", WE_NL, "struct EsfrUniforms {", WE_NL, "    virt_w: u32, virt_h: u32, root_w: u32, root_h: u32,", WE_NL, "    out_w: u32, out_h: u32, stage: u32, max_stage: u32,", WE_NL, "    max_queue: u32, flags: u32, time_f: f32, proj_kind: u32,", WE_NL, "    eye: vec4<f32>,", WE_NL, "    look_at: vec4<f32>,", WE_NL, "    sensor: vec4<f32>,", WE_NL, "    optics: vec4<f32>,", WE_NL, "    fovea: vec4<f32>,", WE_NL, "};", WE_NL, "struct CellEntry { packed_xy: u32, stage_meta: u32 };", WE_NL, "struct IndirectArgs { x: atomic<u32>, y: u32, z: u32, count: atomic<u32> };", WE_NL, "struct EsfrStats { evaluated_cells: atomic<u32>, decided_sky: atomic<u32>, decided_interior: atomic<u32>, decided_coc: atomic<u32>, front_escalated: atomic<u32>, overflow_walled: atomic<u32> };", WE_NL, "@group(0) @binding(0) var<uniform> u: EsfrUniforms;", WE_NL, "@group(0) @binding(1) var<storage, read> queue_in: array<CellEntry>;", WE_NL, "@group(0) @binding(2) var<storage, read_write> queue_out: array<CellEntry>;", WE_NL, "@group(0) @binding(3) var<storage, read_write> indirect_out: IndirectArgs;", WE_NL, "@group(0) @binding(4) var<storage, read_write> pixels: array<u32>;", WE_NL, "@group(0) @binding(5) var<storage, read_write> stats: EsfrStats;", WE_NL, WE_NL])
+
+EF_W_HELP1 = text(["struct EsfrRay { ro: vec3<f32>, rd: vec3<f32>, right: vec3<f32>, up: vec3<f32>, r2: f32 };", WE_NL, "fn aces_tonemap(c: vec3<f32>, ev: f32) -> vec3<f32> {", WE_NL, "    let x = max(c * ev, vec3<f32>(0.0));", WE_NL, "    let num = x * (2.51 * x + vec3<f32>(0.03));", WE_NL, "    let den = x * (2.43 * x + vec3<f32>(0.59)) + vec3<f32>(0.14);", WE_NL, "    return clamp(num / max(den, vec3<f32>(0.0001)), vec3<f32>(0.0), vec3<f32>(1.0));", WE_NL, "}", WE_NL, "fn qc_offset8(idx: u32) -> vec2<f32> {", WE_NL, "    let n = idx + 1u;", WE_NL, "    let p70 = 70u * n;", WE_NL, "    let q99 = (p70 + 49u) / 99u;", WE_NL, "    let px_raw = (p70 + 99u * q99) % 99u;", WE_NL, "    let dy_raw = select(p70 - 99u * q99, 99u * q99 - p70, 99u * q99 >= p70);", WE_NL, "    return vec2<f32>((f32(px_raw) / 99.0) - 0.5, (f32(dy_raw) / 49.0) - 0.5);", WE_NL, "}", WE_NL, "fn esfr_cone_sky(ro: vec3<f32>, rd: vec3<f32>, cell_tan: f32, max_dist: f32) -> bool {", WE_NL, "    var t_cur: f32 = 0.0;", WE_NL, "    for (var i: i32 = 0i; i < 16i; i = i + 1i) {", WE_NL, "        let d = scene_sdf(ro + rd * t_cur).x;", WE_NL, "        let r_cone = t_cur * cell_tan;", WE_NL, "        if (d <= r_cone) { return false; }", WE_NL, "        t_cur = t_cur + max(0.08, (d - r_cone) / (1.0 + cell_tan));", WE_NL, "        if (t_cur >= max_dist) { return true; }", WE_NL, "    }", WE_NL, "    return false;", WE_NL, "}", WE_NL])
+
+EF_W_HELP2 = text(["fn esfr_cam_ray(u_norm: f32, v_norm: f32) -> EsfrRay {", WE_NL, "    let w = max(1.0, f32(u.virt_w));", WE_NL, "    let h = max(1.0, f32(u.virt_h));", WE_NL, "    let uv_x = 2.0 * u_norm - 1.0;", WE_NL, "    let uv_y = 1.0 - 2.0 * v_norm;", WE_NL, "    let eye_p = u.eye.xyz;", WE_NL, "    let aim_p = u.look_at.xyz;", WE_NL, "    let fwd = safe_norm(aim_p - eye_p);", WE_NL, "    let hl = length(vec2<f32>(fwd.x, fwd.z));", WE_NL, "    let r0 = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(fwd.z, 0.0, -fwd.x) / max(0.0001, hl), hl > 0.0001);", WE_NL, "    let u0 = cross(fwd, r0);", WE_NL, "    let roll_rad = u.eye.w * 0.0174532925;", WE_NL, "    let cr = cos(roll_rad);", WE_NL, "    let sr = sin(roll_rad);", WE_NL, "    let right = r0 * cr + u0 * sr;", WE_NL, "    let up = u0 * cr - r0 * sr;", WE_NL, "    let sw = select(DEFAULT_SENSOR.x, u.sensor.x, u.sensor.x > 0.0);", WE_NL, "    let sh = sw * (h / w);", WE_NL, "    let fmm = select(DEFAULT_TARGET.w, u.look_at.w, u.look_at.w > 0.0);", WE_NL, "    let r2 = uv_x * uv_x + uv_y * uv_y;", WE_NL, "    let dist_f = clamp(1.0 - u.optics.x * r2, 0.25, 3.0);", WE_NL, "    let dx_n = uv_x * dist_f;", WE_NL, "    let dy_n = uv_y * dist_f;", WE_NL, "    var ro = eye_p;", WE_NL, "    var rd = fwd;", WE_NL, "    if (u.proj_kind == 1u) {", WE_NL, "        let ow = CAM_ORTHO_W;", WE_NL, "        let oh = ow * (h / w);", WE_NL, "        ro = eye_p + right * (dx_n * ow) + up * (dy_n * oh);", WE_NL, "        rd = fwd;", WE_NL, "    } else if (u.proj_kind == 2u) {", WE_NL, "        let fx_n = dx_n * (w / h);", WE_NL, "        let rr = length(vec2<f32>(fx_n, dy_n));", WE_NL, "        let theta = clamp(rr * 1.57079632, 0.0, 3.13);", WE_NL, "        if (rr > 0.0001) { rd = safe_norm((right * (fx_n / rr) + up * (dy_n / rr)) * sin(theta) + fwd * cos(theta)); }", WE_NL, "    } else if (u.proj_kind == 3u) {", WE_NL, "        let lon = uv_x * 3.14159265;", WE_NL, "        let lat = uv_y * 1.57079632;", WE_NL, "        rd = safe_norm(right * (cos(lat) * sin(lon)) + up * sin(lat) + fwd * (cos(lat) * cos(lon)));", WE_NL, "    } else if (u.proj_kind == 4u) {", WE_NL, "        rd = safe_norm(right * (dx_n * 0.5 * sw * 1.7902 / fmm) + up * (dy_n * 0.5 * sh / fmm) + fwd);", WE_NL, "    } else {", WE_NL, "        rd = safe_norm(right * (dx_n * 0.5 * sw / fmm) + up * (dy_n * 0.5 * sh / fmm) + fwd);", WE_NL, "    }", WE_NL, "    return EsfrRay(ro, rd, right, up, r2);", WE_NL, "}", WE_NL])
+
+EF_W_HELP3 = text(["fn esfr_post_pack(raw_col: vec3<f32>, r2: f32) -> u32 {", WE_NL, "    let ev = select(DEFAULT_OPTICS.y, u.optics.y, u.optics.y > 0.0);", WE_NL, "    var col = aces_tonemap(raw_col, ev);", WE_NL, "    let vig = clamp(1.0 - clamp(u.optics.z, 0.0, 1.0) * min(r2, 2.0) * 0.5, 0.0, 1.0);", WE_NL, "    col = col * vig;", WE_NL, "    let r_u = u32(clamp(col.x * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    let g_u = u32(clamp(col.y * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    let b_u = u32(clamp(col.z * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    return 0xFF000000u | (b_u << 16u) | (g_u << 8u) | r_u;", WE_NL, "}", WE_NL, "fn esfr_heat_pack(kind: u32, stg: u32) -> u32 {", WE_NL, "    let ms = max(1.0, f32(u.max_stage));", WE_NL, "    let sf = clamp(f32(stg) / ms, 0.0, 1.0);", WE_NL, "    var col = vec3<f32>(0.08, 0.58, 0.28);", WE_NL, "    if (kind == 1u) { col = mix(vec3<f32>(0.12, 0.72, 0.34), vec3<f32>(0.38, 0.92, 0.45), sf); }", WE_NL, "    else if (kind == 2u) { col = mix(vec3<f32>(0.15, 0.48, 0.92), vec3<f32>(0.25, 0.78, 0.98), sf); }", WE_NL, "    else if (kind == 3u) { col = mix(vec3<f32>(0.96, 0.78, 0.18), vec3<f32>(0.94, 0.16, 0.12), sf); }", WE_NL, "    let r_u = u32(clamp(col.x * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    let g_u = u32(clamp(col.y * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    let b_u = u32(clamp(col.z * 255.0 + 0.5, 0.0, 255.0));", WE_NL, "    return 0xFF000000u | (b_u << 16u) | (g_u << 8u) | r_u;", WE_NL, "}", WE_NL, "fn esfr_splat(cx: u32, cy: u32, sw: u32, sh: u32, rgba: u32) {", WE_NL, "    let x0 = (cx * u.out_w) / sw;", WE_NL, "    let x1 = max(x0 + 1u, min(u.out_w, ((cx + 1u) * u.out_w + sw - 1u) / sw));", WE_NL, "    let y0 = (cy * u.out_h) / sh;", WE_NL, "    let y1 = max(y0 + 1u, min(u.out_h, ((cy + 1u) * u.out_h + sh - 1u) / sh));", WE_NL, "    let plen = arrayLength(&pixels);", WE_NL, "    for (var py: u32 = y0; py < y1; py = py + 1u) {", WE_NL, "        for (var px: u32 = x0; px < x1; px = px + 1u) {", WE_NL, "            let pidx = py * u.out_w + px;", WE_NL, "            if (pidx < plen) { pixels[pidx] = rgba; }", WE_NL, "        }", WE_NL, "    }", WE_NL, "}", WE_NL, "fn esfr_enqueue(nx: u32, ny: u32, next_stg: u32) {", WE_NL, "    let slot = atomicAdd(&indirect_out.count, 1u);", WE_NL, "    if (slot < u.max_queue && slot < arrayLength(&queue_out)) {", WE_NL, "        queue_out[slot] = CellEntry(((ny & 0xFFFFu) << 16u) | (nx & 0xFFFFu), next_stg);", WE_NL, "    } else {", WE_NL, "        atomicAdd(&stats.overflow_walled, 1u);", WE_NL, "    }", WE_NL, "}", WE_NL])
+
+EF_W_PROC1 = text(["fn esfr_shade_terminal(cx: u32, cy: u32, sw: u32, sh: u32, u_c: f32, v_c: f32, r_c: EsfrRay) -> vec3<f32> {", WE_NL, "    if ((u.flags & 8u) == 0u) {", WE_NL, "        return shade_ray(r_c.ro, r_c.rd);", WE_NL, "    }", WE_NL, "    let du = 1.0 / f32(sw);", WE_NL, "    let dv = 1.0 / f32(sh);", WE_NL, "    var acc = vec3<f32>(0.0);", WE_NL, "    let base_i = (cx * 7u + cy * 13u) & 31u;", WE_NL, "    let use_dof = ((u.flags & 2u) != 0u) && (u.sensor.z > 0.0) && (u.proj_kind != 1u) && (u.proj_kind != 3u);", WE_NL, "    let fmm = select(DEFAULT_TARGET.w, u.look_at.w, u.look_at.w > 0.0);", WE_NL, "    let fdist = select(length(u.look_at.xyz - u.eye.xyz), u.sensor.w, u.sensor.w > 0.0);", WE_NL, "    let ap_r = clamp((fmm * 0.5) / max(0.5, u.sensor.z), 0.1, 4.0);", WE_NL, "    for (var si: u32 = 0u; si < 4u; si = si + 1u) {", WE_NL, "        let q = qc_offset8(base_i + si);", WE_NL, "        let sr = esfr_cam_ray(u_c + q.x * du, v_c + q.y * dv);", WE_NL, "        if (use_dof) {", WE_NL, "            let pf = sr.ro + sr.rd * fdist;", WE_NL, "            let tro = sr.ro + sr.right * (q.x * ap_r * 2.0) + sr.up * (q.y * ap_r * 2.0);", WE_NL, "            acc = acc + shade_ray(tro, safe_norm(pf - tro));", WE_NL, "        } else {", WE_NL, "            acc = acc + shade_ray(sr.ro, sr.rd);", WE_NL, "        }", WE_NL, "    }", WE_NL, "    return acc * 0.25;", WE_NL, "}", WE_NL])
+
+EF_W_PROC2 = text(["fn esfr_process_cell(cx: u32, cy: u32, stg: u32) {", WE_NL, "    atomicAdd(&stats.evaluated_cells, 1u);", WE_NL, "    let sw = u.root_w << stg;", WE_NL, "    let sh = u.root_h << stg;", WE_NL, "    let u_c = (f32(cx) + 0.5) / f32(sw);", WE_NL, "    let v_c = (f32(cy) + 0.5) / f32(sh);", WE_NL, "    let rc = esfr_cam_ray(u_c, v_c);", WE_NL, "    let sw_mm = select(DEFAULT_SENSOR.x, u.sensor.x, u.sensor.x > 0.0);", WE_NL, "    let fmm = select(DEFAULT_TARGET.w, u.look_at.w, u.look_at.w > 0.0);", WE_NL, "    let htan_x = 0.5 * sw_mm * select(1.0, 1.7902, u.proj_kind == 4u) / fmm;", WE_NL, "    let htan_y = 0.5 * sw_mm * (f32(u.virt_h) / max(1.0, f32(u.virt_w))) / fmm;", WE_NL, "    let cell_tan = length(vec2<f32>(htan_x / f32(sw), htan_y / f32(sh))) * 1.15;", WE_NL, "    if (u.proj_kind != 1u && esfr_cone_sky(rc.ro, rc.rd, cell_tan, CAM_FAR)) {", WE_NL, "        atomicAdd(&stats.decided_sky, 1u);", WE_NL, "        let px_col = select(esfr_post_pack(sky_color(rc.rd), rc.r2), esfr_heat_pack(0u, stg), (u.flags & 1u) != 0u);", WE_NL, "        esfr_splat(cx, cy, sw, sh, px_col);", WE_NL, "        return;", WE_NL, "    }", WE_NL, "    let ctr = sphere_trace(rc.ro, rc.rd, 64i, CAM_FAR);", WE_NL, "    var coc_cap = u.max_stage;", WE_NL, "    if (((u.flags & 2u) != 0u) && (u.sensor.z > 0.0) && (ctr.x > 0.5)) {", WE_NL, "        let fdist = select(length(u.look_at.xyz - u.eye.xyz), u.sensor.w, u.sensor.w > 0.0);", WE_NL, "        let coc_mm = (fmm / max(0.5, u.sensor.z)) * abs(ctr.y - fdist) / max(1.0, ctr.y + fdist);", WE_NL, "        let coc_px = (coc_mm / max(1.0, sw_mm)) * f32(u.virt_w) * 0.1;", WE_NL, "        if (coc_px >= 2.0) {", WE_NL, "            let blur_st = u32(floor(log2(coc_px)));", WE_NL, "            coc_cap = select(0u, u.max_stage - blur_st, u.max_stage > blur_st);", WE_NL, "        }", WE_NL, "    }", WE_NL, "    var fov_cap = u.max_stage;", WE_NL, "    if (((u.flags & 4u) != 0u) && (u.fovea.z > 0.0)) {", WE_NL, "        let df = length(vec2<f32>(u_c - u.fovea.x, v_c - u.fovea.y));", WE_NL, "        if (df > u.fovea.z) {", WE_NL, "            let drop = u32(ceil((df - u.fovea.z) / u.fovea.z));", WE_NL, "            fov_cap = select(0u, u.max_stage - drop, u.max_stage > drop);", WE_NL, "        }", WE_NL, "    }", WE_NL, "    let eff_cap = min(coc_cap, fov_cap);", WE_NL])
+
+EF_W_PROC3 = text(["    if (stg >= eff_cap) {", WE_NL, "        let is_coc = (stg >= coc_cap) && (coc_cap < u.max_stage) && (coc_cap <= fov_cap);", WE_NL, "        if (is_coc) { atomicAdd(&stats.decided_coc, 1u); } else { atomicAdd(&stats.decided_interior, 1u); }", WE_NL, "        let raw_c = esfr_shade_terminal(cx, cy, sw, sh, u_c, v_c, rc);", WE_NL, "        let hkind = select(select(1u, 3u, stg >= u.max_stage), 2u, is_coc);", WE_NL, "        let px_col = select(esfr_post_pack(raw_c, rc.r2), esfr_heat_pack(hkind, stg), (u.flags & 1u) != 0u);", WE_NL, "        esfr_splat(cx, cy, sw, sh, px_col);", WE_NL, "        return;", WE_NL, "    }", WE_NL, "    let r00 = esfr_cam_ray((f32(cx) + 0.25) / f32(sw), (f32(cy) + 0.25) / f32(sh));", WE_NL, "    let r10 = esfr_cam_ray((f32(cx) + 0.75) / f32(sw), (f32(cy) + 0.25) / f32(sh));", WE_NL, "    let r01 = esfr_cam_ray((f32(cx) + 0.25) / f32(sw), (f32(cy) + 0.75) / f32(sh));", WE_NL, "    let r11 = esfr_cam_ray((f32(cx) + 0.75) / f32(sw), (f32(cy) + 0.75) / f32(sh));", WE_NL, "    let t00 = sphere_trace(r00.ro, r00.rd, 64i, CAM_FAR);", WE_NL, "    let t10 = sphere_trace(r10.ro, r10.rd, 64i, CAM_FAR);", WE_NL, "    let t01 = sphere_trace(r01.ro, r01.rd, 64i, CAM_FAR);", WE_NL, "    let t11 = sphere_trace(r11.ro, r11.rd, 64i, CAM_FAR);", WE_NL, "    let m00 = select(0i, i32(t00.z + 0.5), t00.x > 0.5);", WE_NL, "    let m10 = select(0i, i32(t10.z + 0.5), t10.x > 0.5);", WE_NL, "    let m01 = select(0i, i32(t01.z + 0.5), t01.x > 0.5);", WE_NL, "    let m11 = select(0i, i32(t11.z + 0.5), t11.x > 0.5);", WE_NL, "    let same_m = (m00 == m10) && (m00 == m01) && (m00 == m11);", WE_NL, "    var nrm_ok = true;", WE_NL, "    if (same_m && m00 > 0i) {", WE_NL, "        let n00 = calc_normal(r00.ro + r00.rd * t00.y);", WE_NL, "        let n10 = calc_normal(r10.ro + r10.rd * t10.y);", WE_NL, "        let n01 = calc_normal(r01.ro + r01.rd * t01.y);", WE_NL, "        let n11 = calc_normal(r11.ro + r11.rd * t11.y);", WE_NL, "        nrm_ok = (dot(n00, n10) > 0.92) && (dot(n00, n01) > 0.92) && (dot(n00, n11) > 0.92);", WE_NL, "    }", WE_NL, "    let c00 = shade_ray(r00.ro, r00.rd);", WE_NL, "    let c10 = shade_ray(r10.ro, r10.rd);", WE_NL, "    let c01 = shade_ray(r01.ro, r01.rd);", WE_NL, "    let c11 = shade_ray(r11.ro, r11.rd);", WE_NL, "    let cmax = max(max(c00, c10), max(c01, c11));", WE_NL, "    let cmin = min(min(c00, c10), min(c01, c11));", WE_NL, "    let cdiff = cmax - cmin;", WE_NL, "    let max_d = max(cdiff.x, max(cdiff.y, cdiff.z));", WE_NL, "    let thresh = select(0.05, u.fovea.w, u.fovea.w > 0.0);", WE_NL, "    let avg_c = (c00 + c10 + c01 + c11) * 0.25;", WE_NL, "    if (same_m && nrm_ok && (max_d <= thresh)) {", WE_NL, "        atomicAdd(&stats.decided_interior, 1u);", WE_NL, "        let px_col = select(esfr_post_pack(avg_c, rc.r2), esfr_heat_pack(1u, stg), (u.flags & 1u) != 0u);", WE_NL, "        esfr_splat(cx, cy, sw, sh, px_col);", WE_NL, "        return;", WE_NL, "    }", WE_NL, "    atomicAdd(&stats.front_escalated, 1u);", WE_NL, "    let pre_col = select(esfr_post_pack(avg_c, rc.r2), esfr_heat_pack(3u, stg), (u.flags & 1u) != 0u);", WE_NL, "    esfr_splat(cx, cy, sw, sh, pre_col);", WE_NL, "    let nstg = stg + 1u;", WE_NL, "    esfr_enqueue(cx * 2u, cy * 2u, nstg);", WE_NL, "    esfr_enqueue(cx * 2u + 1u, cy * 2u, nstg);", WE_NL, "    esfr_enqueue(cx * 2u, cy * 2u + 1u, nstg);", WE_NL, "    esfr_enqueue(cx * 2u + 1u, cy * 2u + 1u, nstg);", WE_NL, "}", WE_NL, WE_NL])
+
+EF_W_ENTRY = text(["@compute @workgroup_size(8, 8, 1)", WE_NL, "fn esfr_seed(@builtin(global_invocation_id) gid: vec3<u32>) {", WE_NL, "    if (gid.x >= u.root_w || gid.y >= u.root_h) { return; }", WE_NL, "    esfr_process_cell(gid.x, gid.y, 0u);", WE_NL, "}", WE_NL, "@compute @workgroup_size(256, 1, 1)", WE_NL, "fn esfr_refine(@builtin(global_invocation_id) gid: vec3<u32>) {", WE_NL, "    if (gid.x >= u.max_queue || gid.x >= arrayLength(&queue_in)) { return; }", WE_NL, "    let ent = queue_in[gid.x];", WE_NL, "    let stg = ent.stage_meta & 0xFFu;", WE_NL, "    if (ent.stage_meta == 0xFFFFFFFFu || stg != u.stage) { return; }", WE_NL, "    let cx = ent.packed_xy & 0xFFFFu;", WE_NL, "    let cy = (ent.packed_xy >> 16u) & 0xFFFFu;", WE_NL, "    esfr_process_cell(cx, cy, stg);", WE_NL, "}", WE_NL, "@compute @workgroup_size(1, 1, 1)", WE_NL, "fn esfr_prep_indirect(@builtin(global_invocation_id) gid: vec3<u32>) {", WE_NL, "    if (gid.x > 0u) { return; }", WE_NL, "    let cnt = min(atomicLoad(&indirect_out.count), u.max_queue);", WE_NL, "    let wg_x = (cnt + 255u) / 256u;", WE_NL, "    atomicStore(&indirect_out.x, wg_x);", WE_NL, "    indirect_out.y = 1u;", WE_NL, "    indirect_out.z = 1u;", WE_NL, "    let pad_end = min(wg_x * 256u, arrayLength(&queue_out));", WE_NL, "    for (var pi: u32 = cnt; pi < pad_end; pi = pi + 1u) {", WE_NL, "        queue_out[pi].stage_meta = 0xFFFFFFFFu;", WE_NL, "    }", WE_NL, "}", WE_NL])
+
+ef_wgsl_cf(cf, cam, sun_dir, sun_rgb, pt1) = text([EF_W_HDR, we_w_consts(cam, sun_dir, sun_rgb, pt1), WE_W_MATS, WE_W_SDF1, WE_W_SDF2, WE_W_CSG, we_w_scene_fn(cf), WE_W_PBR1, WE_W_PBR2, WE_W_TRACE, WE_W_SHADE, EF_W_HELP1, EF_W_HELP2, EF_W_HELP3, EF_W_PROC1, EF_W_PROC2, EF_W_PROC3, EF_W_ENTRY])
+ef_emit_esfr_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t) = ef_wgsl_cf(sg_compile_fast(G, root, t), cam, sun_dir, sun_rgb, pt1)
+ef_emit_esfr_sha256(G, root, cam, sun_dir, sun_rgb, pt1, t) = nm_sha256_hex(ef_emit_esfr_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t))
+
+ef_ec_ls(G, root, cam, sd, sr, pt1, t, res, d) = [G, root, cam, sd, sr, pt1, t, ef_emit_esfr_wgsl(G, root, cam, sd, sr, pt1, t), 1]
+ef_ec_ld(G, root, cam, sd, sr, pt1, t, res, d) = d
+ef_ec_go(chk, G, root, cam, sd, sr, pt1, t) = [chk, until(ef_ec_ls(G, root, cam, sd, sr, pt1, t, "", chk != "decided"), ef_ec_ld) at 7] at [chk == "decided"]
+ef_emit_esfr_checked(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t) = ef_ec_go(ef_check(cfg, G, cam), G, root, cam, sun_dir, sun_rgb, pt1, t)

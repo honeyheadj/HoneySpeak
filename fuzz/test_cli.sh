@@ -202,5 +202,20 @@ else
   fail "export/libs43 check failed: $sha_ex_d vs $sha_ex_i"
 fi
 
+# 18. esfr (Layer 12f 3-pass indirect ESFR WGSL Deva == IAST bit-for-bit SHA-256 + 44 libs in :libs)
+"$CLI" esfr "$ROOT/fuzz/out/r39_cli_deva.wgsl" "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 >/dev/null
+"$CLI" esfr "$ROOT/fuzz/out/r39_cli_iast.wgsl" "kaṅkaṇam" "suvarṇena" "madhyamaḥ" 0 >/dev/null
+sha_ef_d="$(sha256sum "$ROOT/fuzz/out/r39_cli_deva.wgsl" | awk '{print $1}')"
+sha_ef_i="$(sha256sum "$ROOT/fuzz/out/r39_cli_iast.wgsl" | awk '{print $1}')"
+if [[ "$sha_ef_d" == "$sha_ef_i" ]] \
+  && grep -q "fn esfr_seed(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
+  && grep -q "fn esfr_refine(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
+  && grep -q "fn esfr_prep_indirect(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
+  && printf "%s\n" "$libs40_out" | grep -q "44. src/unified/world_esfr.hny"; then
+  ok "esfr 3-pass indirect WGSL Deva == IAST ($sha_ef_d) + 44 libs in :libs"
+else
+  fail "esfr/libs44 check failed: $sha_ef_d vs $sha_ef_i"
+fi
+
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 [ "$FAIL" -eq 0 ]
