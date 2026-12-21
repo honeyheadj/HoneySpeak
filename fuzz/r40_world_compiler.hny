@@ -1,0 +1,105 @@
+-- ROUND 40 VERIFICATION SUITE: Declarative N-Node World-to-GPU & 4D-ESFR Compiler
+-- Tests `world_export.hny` (`we_world_*`, `we_shape_id`, `we_mat_style_id`, `we_compile_world_wgsl`)
+-- and `world_esfr.hny` (`ef_compile_world_esfr`) with 0 walls, 0 choices, and `--orders 4` invariance.
+
+-- Pure-Honey substring scanner & exact occurrence counter (lazy-guarded 1st-byte prefilter)
+r40_eq_s(h, n, i, ln, res, d) = [h, n, i, ln, (h at [i, i + ln]) == n, 1]
+r40_eq_d(h, n, i, ln, res, d) = d
+r40_eq_at(h, n, i, ln, b0) = until(r40_eq_s(h, n, i, ln, 0, (h at i) != b0), r40_eq_d) at 4
+
+r40_has_s(h, n, i, lh, ln, b0, fd) = [h, n, i + 1, lh, ln, b0, fd + r40_eq_at(h, n, i, ln, b0)]
+r40_has_d(h, n, i, lh, ln, b0, fd) = (fd > 0) + ((i + ln) > lh)
+r40_has(h, n) = [0, (until(r40_has_s(h, n, 0, length(h), length(n), n at 0, 0), r40_has_d) at 6) > 0] at [(length(n) > 0) * (length(h) >= length(n))]
+
+r40_cnt_s(h, n, i, lh, ln, b0, acc) = [h, n, i + 1, lh, ln, b0, acc + r40_eq_at(h, n, i, ln, b0)]
+r40_cnt_d(h, n, i, lh, ln, b0, acc) = (i + ln) > lh
+r40_count(h, n) = [0, until(r40_cnt_s(h, n, 0, length(h), length(n), n at 0, 0), r40_cnt_d) at 6] at [(length(n) > 0) * (length(h) >= length(n))]
+
+-- =============================================================================
+-- P40.1: BILINGUAL SANSKRIT DEVA == IAST PARITY (12 SHAPES & 18 MATERIALS)
+-- =============================================================================
+R40_T_SHAPES = (we_shape_id("गोलः") == 1) * (we_shape_id("golaḥ") == 1) * (we_shape_id("घनः") == 2) * (we_shape_id("ghanaḥ") == 2) * (we_shape_id("स्तम्भः") == 3) * (we_shape_id("stambhaḥ") == 3) * (we_shape_id("वलयः") == 4) * (we_shape_id("valayaḥ") == 4) * (we_shape_id("शङ्कुः") == 5) * (we_shape_id("śaṅkuḥ") == 5) * (we_shape_id("तलम्") == 6) * (we_shape_id("talam") == 6) * (we_shape_id("संपुटः") == 7) * (we_shape_id("saṃpuṭaḥ") == 7) * (we_shape_id("कलशः") == 8) * (we_shape_id("kalaśaḥ") == 8) * (we_shape_id("दण्डः") == 9) * (we_shape_id("daṇḍaḥ") == 9) * (we_shape_id("धारा") == 10) * (we_shape_id("dhārā") == 10) * (we_shape_id("तरङ्गः") == 11) * (we_shape_id("taraṅgaḥ") == 11) * (we_shape_id("भित्तिः") == 12) * (we_shape_id("bhittiḥ") == 12) * (we_shape_id("अज्ञातम्") == 0)
+
+R40_T_MATS = (we_mat_style_id("सुवर्णम्") == 1) * (we_mat_style_id("suvarṇam") == 1) * (we_mat_style_id("रजतम्") == 2) * (we_mat_style_id("rajatam") == 2) * (we_mat_style_id("शिला") == 8) * (we_mat_style_id("śilā") == 8) * (we_mat_style_id("अग्निः") == 11) * (we_mat_style_id("agniḥ") == 11) * (we_mat_style_id("मृत्तिका") == 13) * (we_mat_style_id("mṛttikā") == 13) * (we_mat_style_id("स्वच्छजलम्") == 14) * (we_mat_style_id("svacchajalam") == 14) * (we_mat_style_id("काचः") == 15) * (we_mat_style_id("kācaḥ") == 15) * (we_mat_style_id("काष्ठपीठम्") == 16) * (we_mat_style_id("kāṣṭhapīṭham") == 16) * (we_mat_style_id("सुधाभित्तिः") == 17) * (we_mat_style_id("sudhābhittiḥ") == 17) * (we_mat_style_id("इन्द्रधनुष्पात्रम्") == 18) * (we_mat_style_id("indradhanuṣpātram") == 18) * (we_mat_style_id("अज्ञातम्") == 0)
+
+R40_P1_PASS = R40_T_SHAPES * R40_T_MATS
+
+-- =============================================================================
+-- P40.2: 7-NODE (N>4) DECLARATIVE WORLD IR, DEVA==IAST PARITY & LAW-L1 CHECKS
+-- =============================================================================
+R40_WD0 = we_world_add(we_world_empty, we_node_skt("तलम्", "काष्ठपीठम्", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_WD1 = we_world_add(R40_WD0, we_node_skt("भित्तिः", "सुधाभित्तिः", 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_WD2 = we_world_add(R40_WD1, we_node_skt("कलशः", "मृत्तिका", 1, 0 - 11, 22, 0, 74, 119, 60, 192, 36, 50, 20, 10, 0, 9))
+R40_WD3 = we_world_add(R40_WD2, we_node_skt("दण्डः", "मृत्तिका", 1, 0 - 11, 22, 0, 13, 160, 147, 0 - 93, 36, 10, 18, 13, 14, 0))
+R40_WD4 = we_world_add(R40_WD3, we_node_skt("धारा", "स्वच्छजलम्", 1, 2, 28, 0, 11, 2, 0, 14, 128, 10, 16, 13, 8, 0))
+R40_WD5 = we_world_add(R40_WD4, we_node_skt("कलशः", "काचः", 0, 11, 7, 0, 66, 72, 79, 115, 0, 0, 11, 10, 0, 5))
+R40_WD  = we_world_add(R40_WD5, we_node_skt("तरङ्गः", "स्वच्छजलम्", 1, 11, 0, 0, 79, 228, 38, 230, 112, 1, 18, 13, 6, 0))
+
+R40_WI0 = we_world_add(we_world_empty, we_node_skt("talam", "kāṣṭhapīṭham", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_WI1 = we_world_add(R40_WI0, we_node_skt("bhittiḥ", "sudhābhittiḥ", 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_WI2 = we_world_add(R40_WI1, we_node_skt("kalaśaḥ", "mṛttikā", 1, 0 - 11, 22, 0, 74, 119, 60, 192, 36, 50, 20, 10, 0, 9))
+R40_WI3 = we_world_add(R40_WI2, we_node_skt("daṇḍaḥ", "mṛttikā", 1, 0 - 11, 22, 0, 13, 160, 147, 0 - 93, 36, 10, 18, 13, 14, 0))
+R40_WI4 = we_world_add(R40_WI3, we_node_skt("dhārā", "svacchajalam", 1, 2, 28, 0, 11, 2, 0, 14, 128, 10, 16, 13, 8, 0))
+R40_WI5 = we_world_add(R40_WI4, we_node_skt("kalaśaḥ", "kācaḥ", 0, 11, 7, 0, 66, 72, 79, 115, 0, 0, 11, 10, 0, 5))
+R40_WI  = we_world_add(R40_WI5, we_node_skt("taraṅgaḥ", "svacchajalam", 1, 11, 0, 0, 79, 228, 38, 230, 112, 1, 18, 13, 6, 0))
+
+-- Static alabaster world (no dynamic nodes, env_kind=2)
+R40_WA0 = we_world_add(we_world_empty, we_node_skt("तलम्", "शिला", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_WA  = we_world_add(R40_WA0, we_node_skt("कलशः", "इन्द्रधनुष्पात्रम्", 0, 0, 14, 0, 74, 128, 56, 192, 0, 40, 20, 10, 0, 9))
+
+R40_CAM = cm_cam(0 - 2, 22, 0 - 104, 0, 16, 0, 0, 50, 36, 24, 28, 104, 1, 240, 0, 42, 0, 180, 287, 31)
+R40_CAM_BAD = cm_cam(5, 5, 5, 5, 5, 5, 0, 50, 36, 24, 28, 104, 1, 240, 0, 42, 0, 180, 287, 31)
+R40_SUN = [0 - 68, 64, 0 - 36]
+R40_SRGB = [255, 217, 169]
+
+R40_W_BAD_SH = we_world_add(we_world_empty, we_node(0, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0))
+R40_W_BAD_MT = we_world_add(we_world_empty, we_node(1, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 12, 10, 0, 0))
+
+R40_T_L1 = (we_world_len(R40_WD) == 7) * (we_world_len(R40_WI) == 7) * (cm_check(R40_CAM) == "decided") * (we_world_check(R40_WD, R40_CAM) == "decided") * (we_world_check(we_world_empty, R40_CAM) == "a wall: empty declarative world") * (we_world_check(R40_W_BAD_SH, R40_CAM) == "a wall: invalid world node shape id") * (we_world_check(R40_W_BAD_MT, R40_CAM) == "a wall: invalid world node material id") * (we_world_check(R40_WD, R40_CAM_BAD) == "a wall: degenerate camera (eye == target)") * (ef_compile_world_esfr_checked(we_world_empty, R40_CAM, R40_SUN, R40_SRGB, 0) == "a wall: empty declarative world")
+
+R40_WGSL_D = we_compile_world_wgsl(R40_WD, R40_CAM, R40_SUN, R40_SRGB, 0)
+R40_WGSL_I = we_compile_world_wgsl(R40_WI, R40_CAM, R40_SUN, R40_SRGB, 0)
+R40_ESFR_D = ef_compile_world_esfr(R40_WD, R40_CAM, R40_SUN, R40_SRGB, 0)
+R40_ESFR_I = ef_compile_world_esfr(R40_WI, R40_CAM, R40_SUN, R40_SRGB, 0)
+R40_WGSL_A = we_compile_world_wgsl(R40_WA, R40_CAM, R40_SUN, R40_SRGB, 2)
+
+R40_SHA_WD = nm_sha256_hex(R40_WGSL_D)
+R40_SHA_WI = nm_sha256_hex(R40_WGSL_I)
+R40_SHA_ED = nm_sha256_hex(R40_ESFR_D)
+R40_SHA_EI = nm_sha256_hex(R40_ESFR_I)
+R40_SHA_WA = nm_sha256_hex(R40_WGSL_A)
+
+R40_T_PARITY = (R40_WGSL_D == R40_WGSL_I) * (R40_SHA_WD == R40_SHA_WI) * (R40_ESFR_D == R40_ESFR_I) * (R40_SHA_ED == R40_SHA_EI) * (length(R40_SHA_WD) == 64) * (length(R40_SHA_ED) == 64) * (R40_SHA_WD != R40_SHA_ED) * (R40_SHA_WD != R40_SHA_WA)
+
+R40_P2_PASS = R40_T_L1 * R40_T_PARITY
+
+-- =============================================================================
+-- P40.3: 96-BYTE WGSL STRUCTURE, N=7 NODE CODEGEN & AUTO-GENERATED 4D ENVELOPE
+-- =============================================================================
+R40_T_WGSL = r40_has(R40_WGSL_D, "struct Uniforms") * r40_has(R40_WGSL_D, "look_at: vec4<f32>,") * r40_has(R40_WGSL_D, "const DEFAULT_EYE: vec4<f32>") * r40_has(R40_WGSL_D, "const DEFAULT_TARGET: vec4<f32>") * r40_has(R40_WGSL_D, "const DEFAULT_SENSOR: vec4<f32>") * r40_has(R40_WGSL_D, "const DEFAULT_OPTICS: vec4<f32>") * r40_has(R40_WGSL_D, "fn map_opaque(p: vec3<f32>)") * r40_has(R40_WGSL_D, "fn map_scene(p: vec3<f32>)") * r40_has(R40_WGSL_D, "sd_kalasha(") * r40_has(R40_WGSL_D, "sd_danda_handle(") * r40_has(R40_WGSL_D, "sd_dhara_stream(") * r40_has(R40_WGSL_D, "sd_taranga_pool(") * r40_has(R40_WGSL_D, "sd_bhitti_wall(") * r40_has(R40_WGSL_D, "fn cell_hits_dynamic_4d(ro: vec3<f32>, rd: vec3<f32>, cone_tan: f32) -> bool") * r40_has(R40_WGSL_D, "fn ray_hits_dynamic_4d(ro: vec3<f32>, rd: vec3<f32>) -> bool") * r40_has(R40_WGSL_D, "cone_hits_sphere(") * r40_has(R40_WGSL_D, "cone_hits_capsule(") * r40_has(R40_WGSL_D, "if (u.proj_kind == 16u)") * r40_has(R40_WGSL_D, "0x00000000u") * r40_has(R40_WGSL_D, "fn shade_dielectric(") * r40_has(R40_WGSL_D, "fn shade_opaque(") * r40_has(R40_WGSL_D, "fn sunlit_env(") * r40_has(R40_WGSL_D, "bd_6") * (1 - r40_has(R40_WGSL_D, text([92]))) * (1 - r40_has(R40_WGSL_D, "u.target")) * (1 - r40_has(R40_WGSL_D, "target:"))
+
+-- Static alabaster world has 0 dynamic nodes -> zero `cone_hits_sphere(ro, rd, vec3` inside `cell_hits_dynamic_4d`!
+R40_T_STATIC_4D = r40_has(R40_WGSL_A, "const ENV_KIND: u32 = 2u;") * r40_has(R40_WGSL_A, "const HAS_POOL: bool = false;") * (1 - r40_has(R40_WGSL_A, "cone_hits_sphere(ro, rd, vec3"))
+
+R40_P3_PASS = R40_T_WGSL * R40_T_STATIC_4D
+
+-- =============================================================================
+-- P40.4: 128-BYTE 1-CALL-SITE 3-PASS INDIRECT 4D-ESFR WGSL STRUCTURE
+-- =============================================================================
+R40_TAS_TOTAL = r40_count(R40_ESFR_D, "trace_and_shade(")
+R40_TAS_CALLS = r40_count(R40_ESFR_D, "= trace_and_shade(")
+R40_T_ESFR = r40_has(R40_ESFR_D, "struct EsfrUniforms") * r40_has(R40_ESFR_D, "struct EsfrStats") * r40_has(R40_ESFR_D, "decided_temporal: atomic<u32>") * r40_has(R40_ESFR_D, "@compute @workgroup_size(8, 8, 1)") * r40_has(R40_ESFR_D, "fn esfr_seed(") * r40_has(R40_ESFR_D, "@compute @workgroup_size(256, 1, 1)") * r40_has(R40_ESFR_D, "fn esfr_refine(") * r40_has(R40_ESFR_D, "@compute @workgroup_size(1, 1, 1)") * r40_has(R40_ESFR_D, "fn esfr_prep_indirect(") * r40_has(R40_ESFR_D, "for (var ri: u32 = 0u; ri < n_rays; ri = ri + 1u)") * r40_has(R40_ESFR_D, "cell_hits_dynamic_4d(rc.ro, rc.rd, cell_tan)") * (R40_TAS_TOTAL == 2) * (R40_TAS_CALLS == 1) * (1 - r40_has(R40_ESFR_D, text([92]))) * (1 - r40_has(R40_ESFR_D, "u.target")) * (1 - r40_has(R40_ESFR_D, "target:"))
+
+R40_P4_PASS = R40_T_ESFR
+R40_ALL_PASS = R40_P1_PASS * R40_P2_PASS * R40_P3_PASS * R40_P4_PASS
+
+ask bytes(text(["R40_WGSL_BYTES:     ", text(length(R40_WGSL_D), 10)]))
+ask bytes(text(["R40_WGSL_SHA256:    ", R40_SHA_WD]))
+ask bytes(text(["R40_ESFR_BYTES:     ", text(length(R40_ESFR_D), 10)]))
+ask bytes(text(["R40_ESFR_SHA256:    ", R40_SHA_ED]))
+ask bytes(text(["R40_ESFR_TAS_CALLS: ", text(R40_TAS_CALLS, 10)]))
+ask ["R40_P1_PASS", R40_P1_PASS]
+ask ["R40_P2_PASS", R40_P2_PASS]
+ask ["R40_P3_PASS", R40_P3_PASS]
+ask ["R40_P4_PASS", R40_P4_PASS]
+ask ["R40_ALL_PASS", R40_ALL_PASS]

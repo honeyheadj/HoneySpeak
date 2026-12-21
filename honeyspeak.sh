@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HoneySpeak v1.4 Interactive CLI Wrapper & REPL
-# Pure bash + stock Honey Lang 2 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
+# Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils (+ Node.js for `studio` HTTP).
 # Zero computation in bash: merges all 44 unified HoneySpeak libraries with your query and runs `hny`.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 44 unified libraries.
 
@@ -56,8 +56,8 @@ LIBS44=(
   "$ROOT/src/unified/world_esfr.hny"
 )
 
-# Encode an arbitrary UTF-8 string into a safe Honey Lang 2 text expression.
-# Honey Lang 2 forbids `\` and raw `"`/`\n` inside `"..."` literals; encode them via text(34)/text(92)/text(10).
+# Encode an arbitrary UTF-8 string into a safe Honey V1 (`hny`) text expression.
+# Honey V1 forbids `\` and raw `"`/`\n` inside `"..."` literals; encode them via text(34)/text(92)/text(10).
 hny_quote() {
   local s="$1"
   local nl=$'\n'
@@ -164,9 +164,132 @@ run_bytes_to_file() {
   echo "wrote $out_path ($sz bytes, sha256: $sha)"
 }
 
+# Locate the native Honey V1 GPU renderer binary (`hny_gpu`).
+find_hny_gpu() {
+  if [[ -n "${HNY_GPU:-}" && -x "${HNY_GPU}" ]]; then
+    printf '%s\n' "$HNY_GPU"
+    return 0
+  fi
+  local p
+  for p in \
+    "$HOME/HoneyDev/Honey Lang2/honey/target/release/hny_gpu" \
+    "$HOME/HoneyDev/Honey Lang2/honey/target/debug/hny_gpu"; do
+    if [[ -x "$p" ]]; then
+      printf '%s\n' "$p"
+      return 0
+    fi
+  done
+  if p="$(command -v hny_gpu 2>/dev/null)" && [[ -x "$p" ]]; then
+    printf '%s\n' "$p"
+    return 0
+  fi
+  cat >&2 <<'EOF'
+error: hny_gpu binary not found.
+Build it in the Honey V1 (`hny`) runtime crate with:
+  cargo build --release --features gpu --bin hny_gpu
+Or set HNY_GPU=/path/to/hny_gpu in your environment.
+EOF
+  return 1
+}
+
+# Emit WGSL from a `.hny` scene file (auto-detecting the WGSL symbol) or pass through `.wgsl` directly.
+# Usage: emit_wgsl_from_hny <file.hny|shader.wgsl> <out.wgsl> [explicit_sym] [prefer_esfr]
+emit_wgsl_from_hny() {
+  local in_file="$1"
+  local out_wgsl="$2"
+  local explicit_sym="${3:-}"
+  local prefer_esfr="${4:-0}"
+
+  [[ -f "$in_file" ]] || { echo "error: input file not found: $in_file" >&2; return 1; }
+
+  if [[ "$in_file" == *.wgsl ]]; then
+    local wgsl_sz
+    wgsl_sz="$(wc -c < "$in_file" | tr -d ' ')"
+    if (( wgsl_sz == 0 )); then
+      echo "error: WGSL file is empty: $in_file" >&2
+      return 1
+    fi
+    if [[ -n "$out_wgsl" && "$out_wgsl" != "-" && "$in_file" != "$out_wgsl" ]]; then
+      mkdir -p "$(dirname "$out_wgsl")"
+      cp -- "$in_file" "$out_wgsl"
+    fi
+    return 0
+  fi
+
+  if [[ "$in_file" != *.hny ]]; then
+    echo "error: expected a .hny or .wgsl input file, got: $in_file" >&2
+    return 1
+  fi
+
+  local sym="$explicit_sym"
+  local cand
+  if [[ -z "$sym" && "$prefer_esfr" == "1" ]]; then
+    for cand in dw_esfr_wgsl wp_emit_esfr_wgsl ef_emit_esfr_wgsl; do
+      if grep -qE "^[[:space:]]*${cand}[[:space:]]*=" "$in_file"; then
+        sym="$cand"
+        break
+      fi
+    done
+    if [[ -z "$sym" ]]; then
+      sym="$(grep -E '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*_esfr_wgsl[[:space:]]*=' "$in_file" \
+        | head -n 1 \
+        | sed -E 's/^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\1/' || true)"
+    fi
+  fi
+
+  if [[ -z "$sym" ]]; then
+    for cand in dw_wgsl wp_emit_wgsl vr_emit_wgsl we_emit_wgsl; do
+      if grep -qE "^[[:space:]]*${cand}[[:space:]]*=" "$in_file"; then
+        sym="$cand"
+        break
+      fi
+    done
+    if [[ -z "$sym" ]]; then
+      sym="$(grep -E '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*_wgsl[[:space:]]*=' "$in_file" \
+        | grep -vE '_esfr_wgsl[[:space:]]*=' \
+        | head -n 1 \
+        | sed -E 's/^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\1/' || true)"
+    fi
+    if [[ -z "$sym" ]]; then
+      sym="$(grep -E '^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*_wgsl[[:space:]]*=' "$in_file" \
+        | head -n 1 \
+        | sed -E 's/^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=.*/\1/' || true)"
+    fi
+  fi
+
+  if [[ -z "$sym" ]]; then
+    echo "error: could not auto-detect a WGSL symbol in '$in_file' (specify --expr <SYM>)" >&2
+    return 1
+  fi
+
+  mkdir -p "$(dirname "$out_wgsl")"
+  local tmp_hny
+  tmp_hny="$(mktemp /tmp/honeyspeak_wgsl_src.XXXXXX.hny)"
+  grep -vE '^[[:space:]]*ask[[:space:]]+' "$in_file" > "$tmp_hny" || true
+  printf '\nask bytes(%s)\n' "$sym" >> "$tmp_hny"
+
+  local rc=0
+  "$HNY" merge "${LIBS44[@]}" "$tmp_hny" | "$HNY" run - --bytes > "$out_wgsl" || rc=$?
+  rm -f "$tmp_hny"
+  if (( rc != 0 )); then
+    rm -f "$out_wgsl"
+    echo "error: Honey V1 (hny) failed to emit WGSL symbol '$sym' from '$in_file' (exit $rc)" >&2
+    return "$rc"
+  fi
+
+  local sz
+  sz="$(wc -c < "$out_wgsl" | tr -d ' ')"
+  if (( sz <= 1000 )); then
+    rm -f "$out_wgsl"
+    echo "error: emitted WGSL from '$in_file' (symbol '$sym') too small ($sz bytes <= 1000)" >&2
+    return 1
+  fi
+  return 0
+}
+
 print_help() {
   cat <<'EOF'
-HoneySpeak v1.4 Interactive CLI Wrapper (44 unified libraries, 12 layers, stock hny 1.0.0)
+HoneySpeak v1.4 Interactive CLI Wrapper (44 unified libraries, 12 layers, stock Honey V1 hny 1.0.0)
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
@@ -186,6 +309,16 @@ Usage:
   ./honeyspeak.sh cam <preset> <out.ppm> [tick=0] [--dof]  Cinema camera preset render (मध्यमः/चित्रपटः/गोलनेत्रम्/...)
   ./honeyspeak.sh export <wgsl|glsl|usda|sanskrit> <out> [shape] [mat] [preset] [tick=0]  Export GPU shader/USD
   ./honeyspeak.sh esfr <out.wgsl> [shape] [mat] [preset] [tick=0]  Export 3-pass indirect ESFR WebGPU WGSL
+  ./honeyspeak.sh render <scene.hny|shader.wgsl> <out.png|out.ppm> [flags]
+      GPU still render via hny_gpu: --hd|--1080p|--4k|--8k|--16k|--32k | --w W --h H
+      --aa N (default 4 <=4K, 1 >=16K) --t T --expr SYM --eye X,Y,Z --look X,Y,Z --focal F --ev E --crop SPEC
+  ./honeyspeak.sh video <scene.hny|shader.wgsl> <out.mp4> [flags]
+      4D Temporal-ESFR GPU video via hny_gpu: --720p|--1080p|--4k|--8k|--16k | --w W --h H
+      --fps F (default 60 <=4K, 24 >=8K) --dur S --frames N --aa N --t0 T --no-temporal --audio WAV --expr SYM --eye ... --look ...
+  ./honeyspeak.sh validate-esfr <scene.hny|shader_esfr.wgsl> [--expr SYM] [flags]
+      Validate 4D-ESFR WGSL shader via hny_gpu validate
+  ./honeyspeak.sh studio [scene.hny|shader_esfr.wgsl] [--port P] [--no-open] [--check]
+      Launch local Node.js static server for the live WebGPU 4D-ESFR Studio (viewer/index.html)
   ./honeyspeak.sh libs                                     List all 44 unified libraries in merge order
   ./honeyspeak.sh help                                     Show this help
 
@@ -194,6 +327,7 @@ REPL colon commands:
   :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text> | :film <out.ppm> <sent>
   :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick] | :cam <preset> <out.ppm> [tick] [--dof]
   :export <fmt> <out> [shape] [mat] [preset] [tick] | :esfr <out.wgsl> [shape] [mat] [preset] [tick]
+  :render <in> <out> [flags] | :video <in> <out.mp4> [flags] | :validate-esfr <in> [flags] | :studio [in] [flags]
   :values on|off | :libs | :help | :quit
 EOF
 }
@@ -425,6 +559,468 @@ hs_ef_cam = cm_lens_preset($qpre, [0, 26, 0 - 108], [0, 26, 0])
 ask bytes(ef_emit_esfr_wgsl(hs_ef_g8, 8, hs_ef_cam, [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], $tick))" "$out"
 }
 
+cmd_render() {
+  (( $# >= 2 )) || {
+    echo "usage: honeyspeak.sh render <scene.hny|shader.wgsl> <out.png|out.ppm> [--hd|--1080p|--4k|--8k|--16k|--32k|--w W --h H] [--aa N] [--t T] [--expr SYM] [--eye X,Y,Z] [--look X,Y,Z] [--focal F] [--ev E] [--crop SPEC]" >&2
+    return 1
+  }
+  local src="$1" out="$2"
+  shift 2
+  [[ -f "$src" ]] || { echo "error: input file not found: $src" >&2; return 1; }
+
+  local w=1920 h=1080 aa="" t="0.0" expr_sym=""
+  local eye="" look="" focal="" ev=""
+  local -a crops=() extra=()
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --hd|--720p) w=1280; h=720; shift ;;
+      --1080p)     w=1920; h=1080; shift ;;
+      --4k|--4K)   w=3840; h=2160; shift ;;
+      --8k|--8K)   w=7680; h=4320; shift ;;
+      --16k|--16K) w=15360; h=8640; shift ;;
+      --32k|--32K) w=30720; h=17280; shift ;;
+      --w)
+        (( $# >= 2 )) || { echo "error: --w requires an integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --w must be a positive integer, got: $2" >&2; return 1; }
+        w="$2"; shift 2 ;;
+      --h)
+        (( $# >= 2 )) || { echo "error: --h requires an integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --h must be a positive integer, got: $2" >&2; return 1; }
+        h="$2"; shift 2 ;;
+      --aa)
+        (( $# >= 2 )) || { echo "error: --aa requires an integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --aa must be a positive integer, got: $2" >&2; return 1; }
+        aa="$2"; shift 2 ;;
+      --t)
+        (( $# >= 2 )) || { echo "error: --t requires a number" >&2; return 1; }
+        [[ "$2" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { echo "error: --t must be numeric, got: $2" >&2; return 1; }
+        t="$2"; shift 2 ;;
+      --expr)
+        (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
+        expr_sym="$2"; shift 2 ;;
+      --eye)
+        (( $# >= 2 )) || { echo "error: --eye requires X,Y,Z" >&2; return 1; }
+        eye="$2"; shift 2 ;;
+      --look)
+        (( $# >= 2 )) || { echo "error: --look requires X,Y,Z" >&2; return 1; }
+        look="$2"; shift 2 ;;
+      --focal)
+        (( $# >= 2 )) || { echo "error: --focal requires a number" >&2; return 1; }
+        focal="$2"; shift 2 ;;
+      --ev)
+        (( $# >= 2 )) || { echo "error: --ev requires a number" >&2; return 1; }
+        ev="$2"; shift 2 ;;
+      --no-gate)
+        extra+=(--no-gate); shift ;;
+      --crop)
+        (( $# >= 2 )) || { echo "error: --crop requires a crop spec" >&2; return 1; }
+        crops+=(--crop "$2"); shift 2 ;;
+      --)
+        shift
+        extra+=("$@")
+        break ;;
+      *)
+        echo "error: unknown render option: $1" >&2
+        return 1 ;;
+    esac
+  done
+
+  if [[ -z "$aa" ]]; then
+    if (( w <= 3840 )); then
+      aa=4
+    else
+      aa=1
+    fi
+  fi
+
+  local gpu_bin
+  gpu_bin="$(find_hny_gpu)" || return 1
+
+  local wgsl_path="" tmp_wgsl=""
+  if [[ "$src" == *.wgsl ]]; then
+    emit_wgsl_from_hny "$src" "-" "" 0 || return 1
+    wgsl_path="$src"
+  else
+    tmp_wgsl="$(mktemp /tmp/honeyspeak_render.XXXXXX.wgsl)"
+    if ! emit_wgsl_from_hny "$src" "$tmp_wgsl" "$expr_sym" 0; then
+      rm -f "$tmp_wgsl"
+      return 1
+    fi
+    wgsl_path="$tmp_wgsl"
+  fi
+
+  mkdir -p "$(dirname "$out")"
+  local -a gpu_args=(render "$wgsl_path" "$out" --w "$w" --h "$h" --aa "$aa" --t "$t")
+  [[ -n "$eye" ]]   && gpu_args+=(--eye "$eye")
+  [[ -n "$look" ]]  && gpu_args+=(--look "$look")
+  [[ -n "$focal" ]] && gpu_args+=(--focal "$focal")
+  [[ -n "$ev" ]]    && gpu_args+=(--ev "$ev")
+  (( ${#crops[@]} > 0 )) && gpu_args+=("${crops[@]}")
+  (( ${#extra[@]} > 0 )) && gpu_args+=("${extra[@]}")
+
+  local rc=0
+  "$gpu_bin" "${gpu_args[@]}" || rc=$?
+  [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+  return "$rc"
+}
+
+cmd_video() {
+  (( $# >= 2 )) || {
+    echo "usage: honeyspeak.sh video <scene.hny|shader.wgsl> <out.mp4> [--720p|--1080p|--4k|--8k|--16k|--w W --h H] [--fps F] [--dur S|--frames N] [--aa N] [--t0 T] [--no-temporal] [--audio WAV] [--expr SYM] [--eye X,Y,Z] [--look X,Y,Z]" >&2
+    return 1
+  }
+  local src="$1" out="$2"
+  shift 2
+  [[ -f "$src" ]] || { echo "error: input file not found: $src" >&2; return 1; }
+
+  local w=1920 h=1080 fps="" dur="10.0" dur_set=0 frames="" aa=1 t0=""
+  local temporal="" audio="" expr_sym="" eye="" look="" focal="" ev=""
+  local -a extra=()
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --720p|--hd) w=1280; h=720; shift ;;
+      --1080p)     w=1920; h=1080; shift ;;
+      --4k|--4K)   w=3840; h=2160; shift ;;
+      --8k|--8K)   w=7680; h=4320; shift ;;
+      --16k|--16K) w=15360; h=8640; shift ;;
+      --w)
+        (( $# >= 2 )) || { echo "error: --w requires an integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --w must be a positive integer, got: $2" >&2; return 1; }
+        w="$2"; shift 2 ;;
+      --h)
+        (( $# >= 2 )) || { echo "error: --h requires an integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --h must be a positive integer, got: $2" >&2; return 1; }
+        h="$2"; shift 2 ;;
+      --fps)
+        (( $# >= 2 )) || { echo "error: --fps requires a positive integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --fps must be a positive integer, got: $2" >&2; return 1; }
+        fps="$2"; shift 2 ;;
+      --dur)
+        (( $# >= 2 )) || { echo "error: --dur requires a number" >&2; return 1; }
+        [[ "$2" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "error: --dur must be a non-negative number, got: $2" >&2; return 1; }
+        dur="$2"; dur_set=1; shift 2 ;;
+      --frames)
+        (( $# >= 2 )) || { echo "error: --frames requires a positive integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --frames must be a positive integer, got: $2" >&2; return 1; }
+        frames="$2"; shift 2 ;;
+      --aa)
+        (( $# >= 2 )) || { echo "error: --aa requires a positive integer" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] || { echo "error: --aa must be a positive integer, got: $2" >&2; return 1; }
+        aa="$2"; shift 2 ;;
+      --t0)
+        (( $# >= 2 )) || { echo "error: --t0 requires a number" >&2; return 1; }
+        [[ "$2" =~ ^-?[0-9]+(\.[0-9]+)?$ ]] || { echo "error: --t0 must be numeric, got: $2" >&2; return 1; }
+        t0="$2"; shift 2 ;;
+      --no-temporal)
+        temporal="0"; shift ;;
+      --temporal)
+        (( $# >= 2 )) || { echo "error: --temporal requires 0 or 1" >&2; return 1; }
+        temporal="$2"; shift 2 ;;
+      --audio)
+        (( $# >= 2 )) || { echo "error: --audio requires a WAV path" >&2; return 1; }
+        [[ -f "$2" ]] || { echo "error: audio file not found: $2" >&2; return 1; }
+        audio="$2"; shift 2 ;;
+      --expr)
+        (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
+        expr_sym="$2"; shift 2 ;;
+      --eye)
+        (( $# >= 2 )) || { echo "error: --eye requires X,Y,Z" >&2; return 1; }
+        eye="$2"; shift 2 ;;
+      --look)
+        (( $# >= 2 )) || { echo "error: --look requires X,Y,Z" >&2; return 1; }
+        look="$2"; shift 2 ;;
+      --focal)
+        (( $# >= 2 )) || { echo "error: --focal requires a number" >&2; return 1; }
+        focal="$2"; shift 2 ;;
+      --ev)
+        (( $# >= 2 )) || { echo "error: --ev requires a number" >&2; return 1; }
+        ev="$2"; shift 2 ;;
+      --no-gate)
+        extra+=(--no-gate); shift ;;
+      --)
+        shift
+        extra+=("$@")
+        break ;;
+      *)
+        echo "error: unknown video option: $1" >&2
+        return 1 ;;
+    esac
+  done
+
+  if [[ -z "$fps" ]]; then
+    if (( w <= 3840 )); then
+      fps=60
+    else
+      fps=24
+    fi
+  fi
+
+  local gpu_bin
+  gpu_bin="$(find_hny_gpu)" || return 1
+
+  local wgsl_path="" tmp_wgsl=""
+  if [[ "$src" == *.wgsl ]]; then
+    emit_wgsl_from_hny "$src" "-" "" 0 || return 1
+    wgsl_path="$src"
+  else
+    tmp_wgsl="$(mktemp /tmp/honeyspeak_video.XXXXXX.wgsl)"
+    if ! emit_wgsl_from_hny "$src" "$tmp_wgsl" "$expr_sym" 0; then
+      rm -f "$tmp_wgsl"
+      return 1
+    fi
+    wgsl_path="$tmp_wgsl"
+  fi
+
+  mkdir -p "$(dirname "$out")"
+  local -a gpu_args=(video "$wgsl_path" "$out" --w "$w" --h "$h" --fps "$fps" --aa "$aa")
+  if [[ -n "$frames" ]]; then
+    gpu_args+=(--frames "$frames")
+    (( dur_set )) && gpu_args+=(--dur "$dur")
+  else
+    gpu_args+=(--dur "$dur")
+  fi
+  [[ -n "$t0" ]]       && gpu_args+=(--t0 "$t0")
+  [[ -n "$temporal" ]] && gpu_args+=(--temporal "$temporal")
+  [[ -n "$audio" ]]    && gpu_args+=(--audio "$audio")
+  [[ -n "$eye" ]]      && gpu_args+=(--eye "$eye")
+  [[ -n "$look" ]]     && gpu_args+=(--look "$look")
+  [[ -n "$focal" ]]    && gpu_args+=(--focal "$focal")
+  [[ -n "$ev" ]]       && gpu_args+=(--ev "$ev")
+  (( ${#extra[@]} > 0 )) && gpu_args+=("${extra[@]}")
+
+  local rc=0
+  "$gpu_bin" "${gpu_args[@]}" || rc=$?
+  [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+  return "$rc"
+}
+
+cmd_validate_esfr() {
+  (( $# >= 1 )) || {
+    echo "usage: honeyspeak.sh validate-esfr <scene.hny|shader_esfr.wgsl> [--expr SYM] [flags]" >&2
+    return 1
+  }
+  local src="$1"
+  shift
+  [[ -f "$src" ]] || { echo "error: input file not found: $src" >&2; return 1; }
+
+  local expr_sym=""
+  local -a fwd=()
+  while (( $# > 0 )); do
+    case "$1" in
+      --expr)
+        (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
+        expr_sym="$2"; shift 2 ;;
+      *)
+        fwd+=("$1"); shift ;;
+    esac
+  done
+
+  local gpu_bin
+  gpu_bin="$(find_hny_gpu)" || return 1
+
+  local wgsl_path="" tmp_wgsl=""
+  if [[ "$src" == *.wgsl ]]; then
+    emit_wgsl_from_hny "$src" "-" "" 1 || return 1
+    wgsl_path="$src"
+  else
+    tmp_wgsl="$(mktemp /tmp/honeyspeak_esfr.XXXXXX.wgsl)"
+    if ! emit_wgsl_from_hny "$src" "$tmp_wgsl" "$expr_sym" 1; then
+      rm -f "$tmp_wgsl"
+      return 1
+    fi
+    wgsl_path="$tmp_wgsl"
+  fi
+
+  local rc=0
+  "$gpu_bin" validate "$wgsl_path" "${fwd[@]}" || rc=$?
+  [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+  return "$rc"
+}
+
+cmd_studio() {
+  local src="" port="8080" no_open=0 check_only=0 expr_sym=""
+
+  while (( $# > 0 )); do
+    case "$1" in
+      --port)
+        (( $# >= 2 )) || { echo "error: --port requires a port number" >&2; return 1; }
+        [[ "$2" =~ ^[1-9][0-9]*$ ]] && (( $2 >= 1 && $2 <= 65535 )) || {
+          echo "error: --port must be an integer in 1..65535, got: $2" >&2
+          return 1
+        }
+        port="$2"; shift 2 ;;
+      --no-open)
+        no_open=1; shift ;;
+      --check)
+        check_only=1; shift ;;
+      --expr)
+        (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
+        expr_sym="$2"; shift 2 ;;
+      --*)
+        echo "error: unknown studio option: $1" >&2
+        return 1 ;;
+      *)
+        if [[ -z "$src" ]]; then
+          src="$1"; shift
+        else
+          echo "error: unexpected extra argument for studio: $1" >&2
+          return 1
+        fi ;;
+    esac
+  done
+
+  if ! command -v node >/dev/null 2>&1; then
+    echo "error: 'node' is required for './honeyspeak.sh studio' local HTTP serving" >&2
+    return 1
+  fi
+
+  if [[ -n "$src" ]]; then
+    local live_wgsl="$ROOT/fuzz/out/studio_live_esfr.wgsl"
+    emit_wgsl_from_hny "$src" "$live_wgsl" "$expr_sym" 1 || return 1
+    local live_sz
+    live_sz="$(wc -c < "$live_wgsl" | tr -d ' ')"
+    echo "studio live WGSL: $live_wgsl ($live_sz bytes)"
+  fi
+
+  local url="http://127.0.0.1:${port}/viewer/index.html"
+  local server_js
+  server_js="$(cat <<'NODEJS'
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const rootDir = path.resolve(process.env.HS_STUDIO_ROOT || process.cwd());
+const rootPrefix = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
+const port = Number(process.env.HS_STUDIO_PORT || '8080');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.wgsl': 'text/plain; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.ppm': 'image/x-portable-pixmap',
+  '.mp4': 'video/mp4',
+  '.wav': 'audio/wav',
+  '.txt': 'text/plain; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
+};
+
+const server = http.createServer((req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Method Not Allowed\n');
+    return;
+  }
+  let pathname = '/';
+  try {
+    const parsed = new URL(req.url || '/', 'http://127.0.0.1');
+    pathname = decodeURIComponent(parsed.pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request\n');
+    return;
+  }
+  if (pathname === '/' || pathname === '/viewer' || pathname === '/viewer/') {
+    res.writeHead(302, { Location: '/viewer/index.html' });
+    res.end();
+    return;
+  }
+  const rel = pathname.replace(/^\/+/, '');
+  const resolved = path.resolve(rootDir, rel);
+  if (resolved !== rootDir && !resolved.startsWith(rootPrefix)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden\n');
+    return;
+  }
+  fs.stat(resolved, (err, st) => {
+    if (err || !st.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found\n');
+      return;
+    }
+    const ext = path.extname(resolved).toLowerCase();
+    const ct = MIME[ext] || 'application/octet-stream';
+    const range = req.headers.range;
+    if (range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(range);
+      if (m) {
+        const start = m[1] === '' ? 0 : parseInt(m[1], 10);
+        const end = m[2] === '' ? st.size - 1 : Math.min(parseInt(m[2], 10), st.size - 1);
+        if (start <= end && start < st.size) {
+          res.writeHead(206, {
+            'Content-Type': ct,
+            'Content-Length': end - start + 1,
+            'Content-Range': `bytes ${start}-${end}/${st.size}`,
+            'Accept-Ranges': 'bytes',
+            'Cache-Control': 'no-store',
+          });
+          if (req.method === 'HEAD') { res.end(); return; }
+          fs.createReadStream(resolved, { start, end }).pipe(res);
+          return;
+        }
+      }
+    }
+    res.writeHead(200, {
+      'Content-Type': ct,
+      'Content-Length': st.size,
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-store',
+    });
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(resolved).pipe(res);
+  });
+});
+
+process.on('SIGINT', () => server.close(() => process.exit(0)));
+process.on('SIGTERM', () => server.close(() => process.exit(0)));
+
+server.listen(port, '127.0.0.1', () => {
+  console.log(`HoneySpeak 4D-ESFR Studio ready: http://127.0.0.1:${port}/viewer/index.html`);
+  console.log(`Serving root: ${rootDir} (Ctrl+C to stop)`);
+});
+NODEJS
+)"
+
+  if (( check_only )); then
+    local tmp_js
+    tmp_js="$(mktemp /tmp/honeyspeak_studio_chk.XXXXXX.js)"
+    printf '%s\n' "$server_js" > "$tmp_js"
+    local rc=0
+    node --check "$tmp_js" || rc=$?
+    rm -f "$tmp_js"
+    if (( rc != 0 )); then
+      echo "error: studio node server syntax check failed" >&2
+      return "$rc"
+    fi
+    echo "HoneySpeak 4D-ESFR Studio ready (check-only): $url"
+    return 0
+  fi
+
+  if (( ! no_open )); then
+    local opener=""
+    if command -v google-chrome >/dev/null 2>&1; then
+      opener="google-chrome"
+    elif command -v chromium >/dev/null 2>&1; then
+      opener="chromium"
+    elif command -v xdg-open >/dev/null 2>&1; then
+      opener="xdg-open"
+    fi
+    if [[ -n "$opener" ]]; then
+      (sleep 0.3 && "$opener" "$url" >/dev/null 2>&1) &
+    fi
+  fi
+
+  HS_STUDIO_ROOT="$ROOT" HS_STUDIO_PORT="$port" node -e "$server_js"
+}
+
 run_repl() {
   local val_mode=0
   local interactive=0
@@ -508,6 +1104,28 @@ run_repl() {
         read -r -a efparts <<< "${line#:esfr }"
         cmd_esfr "${efparts[@]}" || true
         ;;
+      ":render "*)
+        local -a rparts=()
+        read -r -a rparts <<< "${line#:render }"
+        cmd_render "${rparts[@]}" || true
+        ;;
+      ":video "*)
+        local -a vparts=()
+        read -r -a vparts <<< "${line#:video }"
+        cmd_video "${vparts[@]}" || true
+        ;;
+      ":validate-esfr "*)
+        local -a veparts=()
+        read -r -a veparts <<< "${line#:validate-esfr }"
+        cmd_validate_esfr "${veparts[@]}" || true
+        ;;
+      ":studio"|":studio "*)
+        local -a sparts=()
+        if [[ "$line" == ":studio "* ]]; then
+          read -r -a sparts <<< "${line#:studio }"
+        fi
+        cmd_studio "${sparts[@]}" || true
+        ;;
       :*) echo "unknown command: $line (try :help)" >&2 ;;
       *) cmd_parse "$line" || true ;;
     esac
@@ -536,9 +1154,13 @@ case "$sub" in
   shape)  cmd_shape "$@" ;;
   world)  cmd_world "$@" ;;
   cam)    cmd_cam "$@" ;;
-  export) cmd_export "$@" ;;
-  esfr)   cmd_esfr "$@" ;;
-  libs)   print_libs ;;
+  export)        cmd_export "$@" ;;
+  esfr)          cmd_esfr "$@" ;;
+  render)        cmd_render "$@" ;;
+  video)         cmd_video "$@" ;;
+  validate-esfr) cmd_validate_esfr "$@" ;;
+  studio)        cmd_studio "$@" ;;
+  libs)          print_libs ;;
   help|-h|--help) print_help ;;
   *) echo "error: unknown subcommand '$sub' (run './honeyspeak.sh help')" >&2; exit 1 ;;
 esac

@@ -217,5 +217,121 @@ else
   fail "esfr/libs44 check failed: $sha_ef_d vs $sha_ef_i"
 fi
 
+# 19. help lists render, video, validate-esfr, studio
+help_out="$("$CLI" help)"
+if printf "%s\n" "$help_out" | grep -q "honeyspeak.sh render " \
+  && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh video " \
+  && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh validate-esfr " \
+  && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh studio "; then
+  ok "help lists render, video, validate-esfr, and studio subcommands"
+else
+  fail "help missing one or more GPU/studio subcommands"
+fi
+
+# 20. studio --check --no-open (standalone + direct .wgsl copy + .hny ESFR auto-emit)
+st_base="$("$CLI" studio --no-open --check)"
+if printf "%s\n" "$st_base" | grep -q "http://127.0.0.1:8080/viewer/index.html"; then
+  ok "studio --no-open --check passes node --check and reports default URL"
+else
+  fail "studio --no-open --check failed: $st_base"
+fi
+
+st_wgsl="$("$CLI" studio "$ROOT/fuzz/out/r39_cli_deva.wgsl" --port 8199 --no-open --check)"
+sha_live_w="$(sha256sum "$ROOT/fuzz/out/studio_live_esfr.wgsl" | awk '{print $1}')"
+if printf "%s\n" "$st_wgsl" | grep -q "http://127.0.0.1:8199/viewer/index.html" \
+  && [[ "$sha_live_w" == "$sha_ef_d" ]]; then
+  ok "studio <shader.wgsl> --port 8199 --no-open --check copies WGSL directly without re-emit"
+else
+  fail "studio .wgsl check failed: $st_wgsl (sha=$sha_live_w vs $sha_ef_d)"
+fi
+
+st_hny="$("$CLI" studio "$ROOT/examples/19_realistic_water_pour.hny" --port 8123 --no-open --check)"
+sz_live_h="$(wc -c < "$ROOT/fuzz/out/studio_live_esfr.wgsl" | tr -d ' ')"
+if printf "%s\n" "$st_hny" | grep -q "http://127.0.0.1:8123/viewer/index.html" \
+  && (( sz_live_h > 1000 )) \
+  && grep -q "fn esfr_seed(" "$ROOT/fuzz/out/studio_live_esfr.wgsl"; then
+  ok "studio <scene.hny> auto-emits 4D-ESFR WGSL ($sz_live_h B) and passes --check"
+else
+  fail "studio .hny check failed: $st_hny (sz=$sz_live_h)"
+fi
+
+# 21. CLI flag validation for render, video, validate-esfr, studio
+if ! "$CLI" render >/dev/null 2>&1 \
+  && ! "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/bad.ppm" --bogus-flag >/dev/null 2>&1 \
+  && ! "$CLI" video >/dev/null 2>&1 \
+  && ! "$CLI" video "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/bad.mp4" --bogus-flag >/dev/null 2>&1 \
+  && ! "$CLI" validate-esfr >/dev/null 2>&1 \
+  && ! "$CLI" studio --port 99999 --check --no-open >/dev/null 2>&1; then
+  ok "render/video/validate-esfr/studio reject missing args & invalid flags cleanly"
+else
+  fail "one or more invalid GPU/studio CLI invocations unexpectedly succeeded"
+fi
+
+# 22. Flag shortcuts & WGSL dispatch verification via temporary HNY_GPU stub
+tmp_stub="$(mktemp /tmp/hs_cli_gpu_stub.XXXXXX.sh)"
+cat > "$tmp_stub" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+sub="$1"
+wgsl="$2"
+[[ -f "$wgsl" && -s "$wgsl" ]] || { echo "STUB_MISSING_WGSL:$wgsl" >&2; exit 2; }
+printf 'SUB=%s WGSL=%s SZ=%s' "$sub" "$wgsl" "$(wc -c < "$wgsl" | tr -d ' ')"
+shift 2
+for a in "$@"; do
+  printf ' |%s|' "$a"
+done
+printf '\n'
+STUB
+chmod +x "$tmp_stub"
+
+r4k_out="$(HNY_GPU="$tmp_stub" "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_4k.png" --4k --t 2.5 --eye 1,2,3 --look 4,5,6 --focal 50 --ev 1.2 --crop 0,0,64,64)"
+r16k_out="$(HNY_GPU="$tmp_stub" "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_16k.ppm" --16k)"
+r32k_out="$(HNY_GPU="$tmp_stub" "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_32k.ppm" --32k)"
+v8k_out="$(HNY_GPU="$tmp_stub" "$CLI" video "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_8k.mp4" --8k --frames 12 --t0 1.5 --no-temporal --audio "$ROOT/fuzz/out/r33_cli_deva.wav")"
+val_out="$(HNY_GPU="$tmp_stub" "$CLI" validate-esfr "$ROOT/examples/19_realistic_water_pour.hny")"
+rm -f "$tmp_stub"
+
+if [[ "$r4k_out" == *"SUB=render WGSL=$ROOT/fuzz/out/r38_cli_deva.wgsl"* ]] \
+  && [[ "$r4k_out" == *"|--w| |3840| |--h| |2160| |--aa| |4| |--t| |2.5| |--eye| |1,2,3| |--look| |4,5,6| |--focal| |50| |--ev| |1.2| |--crop| |0,0,64,64|"* ]] \
+  && [[ "$r16k_out" == *"|--w| |15360| |--h| |8640| |--aa| |1|"* ]] \
+  && [[ "$r32k_out" == *"|--w| |30720| |--h| |17280| |--aa| |1|"* ]] \
+  && [[ "$v8k_out" == *"SUB=video WGSL=$ROOT/fuzz/out/r38_cli_deva.wgsl"* ]] \
+  && [[ "$v8k_out" == *"|--w| |7680| |--h| |4320| |--fps| |24| |--aa| |1| |--frames| |12| |--t0| |1.5| |--temporal| |0| |--audio| |$ROOT/fuzz/out/r33_cli_deva.wav|"* ]] \
+  && [[ "$val_out" == *"SUB=validate "* ]]; then
+  ok "render (--4k/--16k/--32k), video (--8k/--no-temporal/--audio), validate-esfr (.hny emit) dispatch verified"
+else
+  fail "GPU stub dispatch mismatch: r4k=$r4k_out | r16k=$r16k_out | v8k=$v8k_out | val=$val_out"
+fi
+
+# 23. Live hny_gpu render smoke check (if hny_gpu binary exists) or graceful missing-binary guidance
+real_gpu=""
+if [[ -n "${HNY_GPU:-}" && -x "${HNY_GPU}" ]]; then
+  real_gpu="$HNY_GPU"
+elif [[ -x "$HOME/HoneyDev/Honey Lang2/honey/target/release/hny_gpu" ]]; then
+  real_gpu="$HOME/HoneyDev/Honey Lang2/honey/target/release/hny_gpu"
+elif [[ -x "$HOME/HoneyDev/Honey Lang2/honey/target/debug/hny_gpu" ]]; then
+  real_gpu="$HOME/HoneyDev/Honey Lang2/honey/target/debug/hny_gpu"
+elif command -v hny_gpu >/dev/null 2>&1; then
+  real_gpu="$(command -v hny_gpu)"
+fi
+
+if [[ -n "$real_gpu" ]]; then
+  gpu_smoke_out="$ROOT/fuzz/out/r40_cli_gpu_smoke.ppm"
+  rm -f "$gpu_smoke_out"
+  if "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$gpu_smoke_out" --w 128 --h 72 --aa 1 >/dev/null 2>&1 \
+    && [[ -s "$gpu_smoke_out" ]]; then
+    ok "live hny_gpu render smoke check (128x72 -> $gpu_smoke_out)"
+  else
+    fail "live hny_gpu render smoke check failed (binary: $real_gpu)"
+  fi
+else
+  miss_err="$("$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/r40_cli_gpu_smoke.ppm" --w 128 --h 72 2>&1 || true)"
+  if printf "%s\n" "$miss_err" | grep -q "cargo build --release --features gpu --bin hny_gpu"; then
+    ok "missing hny_gpu prints crisp cargo build command and exits non-zero cleanly"
+  else
+    fail "missing hny_gpu message unexpected: $miss_err"
+  fi
+fi
+
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 [ "$FAIL" -eq 0 ]

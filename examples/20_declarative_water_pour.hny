@@ -1,0 +1,38 @@
+-- Example 20 (Layer 12g): Declarative N-Node World-to-GPU & 4D-ESFR Compiler Showcase
+-- ZERO hand-written WGSL strings! Pure declarative Sanskrit world compiled to BOTH:
+--   1. Photorealistic 96-byte Uniforms WGSL (dense 4K/16K/32K + proj_kind==16u 4D fast path)
+--   2. 1-call-site 128-byte 3-pass indirect 4D-ESFR WGSL (auto-generated cell_hits_dynamic_4d)
+
+-- 7-Node Sunlit Stoneware Pitcher Pouring Crystal-Clear Water World (N=7 > 4 cap!)
+dw_n0 = we_node_skt("तलम्", "काष्ठपीठम्", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0)
+dw_n1 = we_node_skt("भित्तिः", "सुधाभित्तिः", 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 10, 0, 0)
+dw_n2 = we_node_skt("कलशः", "मृत्तिका", 1, 0 - 11, 22, 0, 74, 119, 60, 192, 36, 50, 20, 10, 0, 9)
+dw_n3 = we_node_skt("दण्डः", "मृत्तिका", 1, 0 - 11, 22, 0, 13, 160, 147, 0 - 93, 36, 10, 18, 13, 14, 0)
+dw_n4 = we_node_skt("धारा", "स्वच्छजलम्", 1, 2, 28, 0, 11, 2, 0, 14, 128, 10, 16, 13, 8, 0)
+dw_n5 = we_node_skt("कलशः", "काचः", 0, 11, 7, 0, 66, 72, 79, 115, 0, 0, 11, 10, 0, 5)
+dw_n6 = we_node_skt("तरङ्गः", "स्वच्छजलम्", 1, 11, 0, 0, 79, 228, 38, 230, 112, 1, 18, 13, 6, 0)
+
+dw_w0 = we_world_add(we_world_empty, dw_n0)
+dw_w1 = we_world_add(dw_w0, dw_n1)
+dw_w2 = we_world_add(dw_w1, dw_n2)
+dw_w3 = we_world_add(dw_w2, dw_n3)
+dw_w4 = we_world_add(dw_w3, dw_n4)
+dw_w5 = we_world_add(dw_w4, dw_n5)
+dw_world = we_world_add(dw_w5, dw_n6)
+
+-- Law-L1 validated 50mm cinema camera & sunlit Mediterranean studio lighting
+dw_cam = cm_cam(0 - 2, 22, 0 - 104, 0, 16, 0, 0, 50, 36, 24, 28, 104, 1, 240, 0, 42, 0, 180, 287, 31)
+dw_sun = [0 - 68, 64, 0 - 36]
+dw_srgb = [255, 217, 169]
+
+-- Compile declarative world to BOTH 96-byte Uniforms WGSL and 128-byte 1-call-site 4D-ESFR WGSL
+dw_wgsl = we_compile_world_wgsl(dw_world, dw_cam, dw_sun, dw_srgb, 0)
+dw_esfr_wgsl = ef_compile_world_esfr(dw_world, dw_cam, dw_sun, dw_srgb, 0)
+
+dw_wgsl_sha = nm_sha256_hex(dw_wgsl)
+dw_esfr_sha = nm_sha256_hex(dw_esfr_wgsl)
+dw_ok = (we_world_len(dw_world) == 7) * (we_world_check(dw_world, dw_cam) == "decided") * (cm_check(dw_cam) == "decided") * (length(dw_wgsl) > 10000) * (length(dw_esfr_wgsl) > 14000) * (length(dw_wgsl_sha) == 64) * (length(dw_esfr_sha) == 64) * (dw_wgsl_sha != dw_esfr_sha)
+
+ask ["EX20_DECLARATIVE_WORLD_OK", dw_ok]
+ask ["EX20_WGSL_SHA256", dw_wgsl_sha]
+ask ["EX20_ESFR_SHA256", dw_esfr_sha]
