@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>HoneySpeak WebGPU Studio — Uniform 16K + ESFR 64K Viewport</title>
+<title>HoneySpeak 4D-ESFR Live WebGPU Studio — Uniform 16K + 4D-ESFR 64K</title>
 <style>
   :root {
     --bg-0: #0b0d11;
@@ -290,6 +290,110 @@
     border-radius: 50%;
     margin-right: 4px;
     vertical-align: middle;
+  }
+  .scene-loader-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+  }
+  .scene-loader-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .btn-cyan {
+    background: rgba(72, 202, 228, 0.14);
+    border-color: rgba(72, 202, 228, 0.45);
+    color: var(--cyan);
+    font-weight: 600;
+  }
+  .btn-cyan:hover:not(:disabled) {
+    background: rgba(72, 202, 228, 0.24);
+    border-color: var(--cyan);
+  }
+  .esfr-telemetry-card {
+    background: var(--bg-0);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .tel-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tel-k { color: var(--text-2); }
+  .tel-v { color: var(--text-0); font-weight: 600; text-align: right; }
+  .tel-v.cyan { color: var(--cyan); }
+  .tel-v.green { color: var(--green); }
+  .tel-v.gold { color: var(--gold); }
+  .temporal-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid rgba(72, 202, 228, 0.4);
+    background: rgba(72, 202, 228, 0.12);
+    color: var(--cyan);
+    margin-left: auto;
+  }
+  .temporal-pill.priming {
+    border-color: rgba(251, 191, 36, 0.45);
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--amber);
+  }
+  .temporal-pill.off {
+    border-color: var(--border);
+    background: var(--bg-0);
+    color: var(--text-2);
+  }
+  .studio-toast {
+    position: absolute;
+    bottom: 48px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: rgba(15, 20, 29, 0.94);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-hi);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--text-0);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    z-index: 25;
+    max-width: min(680px, 92%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    cursor: pointer;
+  }
+  .studio-toast.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) translateY(0);
+  }
+  .studio-toast.warn {
+    border-color: rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+  }
+  .studio-toast.ok {
+    border-color: rgba(72, 202, 228, 0.6);
+    color: #bae6fd;
+  }
+  .studio-toast code {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--gold);
   }
   .fovea-reticle {
     position: absolute;
@@ -688,7 +792,7 @@
     <div class="brand">
       <div class="brand-hex"></div>
       <div>
-        <div class="brand-title">HoneySpeak WebGPU Studio <span class="brand-sub">· विश्वयन्त्रम् · UNIFORM 16K · ESFR 64K</span></div>
+        <div class="brand-title">HoneySpeak 4D-ESFR Studio <span class="brand-sub">· विश्वयन्त्रम् · 4D TEMPORAL-SPATIAL · ≤32 MiB</span></div>
       </div>
     </div>
     <div class="topbar-actions">
@@ -718,9 +822,11 @@
         <div class="hud-sep"></div>
         <div class="hud-row"><span class="hud-k">Effective Acuity</span><span class="hud-v cyan" id="hudEsfrAcuity">16K (15360×8704)</span></div>
         <div class="hud-row"><span class="hud-k">Evaluated Cells</span><span class="hud-v" id="hudEsfrEval">--</span></div>
-        <div class="hud-row"><span class="hud-k">Pruned % (Decided)</span><span class="hud-v green" id="hudEsfrPruned">--%</span></div>
+        <div class="hud-row"><span class="hud-k">4D Temporal Cached</span><span class="hud-v cyan" id="hudEsfrTemporal">0 (0.0%)</span></div>
+        <div class="hud-row"><span class="hud-k">Spatial Pruned</span><span class="hud-v green" id="hudEsfrSpatial">0 (0.0%)</span></div>
+        <div class="hud-row"><span class="hud-k">Pruned % (Virt)</span><span class="hud-v green" id="hudEsfrPruned">--%</span></div>
         <div class="hud-row"><span class="hud-k">Decided Sky/Int/CoC</span><span class="hud-v" id="hudEsfrDecided">-- / -- / --</span></div>
-        <div class="hud-row"><span class="hud-k">Front Escalated</span><span class="hud-v gold" id="hudEsfrFront">--</span></div>
+        <div class="hud-row"><span class="hud-k">Active Front</span><span class="hud-v gold" id="hudEsfrFront">--</span></div>
         <div class="hud-row"><span class="hud-k">Overflow Walls</span><span class="hud-v green" id="hudEsfrOverflow">0</span></div>
         <div class="hud-row"><span class="hud-k">Active ESFR VRAM</span><span class="hud-v cyan" id="hudEsfrVram">-- MiB (≤32 MiB)</span></div>
       </div>
@@ -733,6 +839,8 @@
     <div class="hud-bl">
       <kbd>Drag</kbd> Orbit &nbsp;·&nbsp; <kbd>Shift+Drag</kbd> Pan &nbsp;·&nbsp; <kbd>Wheel</kbd> Dolly &nbsp;·&nbsp; <kbd>WASD</kbd>/<kbd>QE</kbd> Fly &nbsp;·&nbsp; <kbd>Space</kbd> Play &nbsp;·&nbsp; <kbd>R</kbd> Reset &nbsp;·&nbsp; Drop <b>.wgsl</b> anywhere
     </div>
+
+    <div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
 
     <!-- Tiled Capture Progress Overlay -->
     <div class="capture-overlay" id="captureOverlay">
@@ -790,8 +898,28 @@
           </button>
           <button class="mode-btn" id="btnModeEsfr" type="button">
             ESFR Stage-Front
-            <small>Native HoneySpeak · 64K</small>
+            <small>Native HoneySpeak · 4D-64K</small>
           </button>
+        </div>
+
+        <div class="scene-loader-bar">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Live Scene Presets</span>
+            <span class="ctrl-val" style="color:var(--cyan);">Zero-MP4 Live</span>
+          </div>
+          <div class="scene-loader-grid">
+            <button class="btn btn-sm btn-cyan" id="btnScenePourEsfr" type="button" title="Load fuzz/out/realistic_water_pour_esfr.wgsl in 4D Temporal-Spatial ESFR mode with 10s pour-to-overflow loop">
+              Water Pour 10s (4D-ESFR)
+            </button>
+            <div class="btn-grid-2">
+              <button class="btn btn-sm" id="btnSceneBuiltinEsfr" type="button" title="Switch to built-in PBR Temple scene in 4D-ESFR mode">
+                Built-in ESFR Scene
+              </button>
+              <button class="btn btn-sm" id="btnScenePourUniform" type="button" title="Load fuzz/out/realistic_water_pour.wgsl in Uniform Raster mode with 10s loop">
+                Water Pour 10s (Uniform)
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -818,14 +946,20 @@
         </div>
 
         <label class="checkbox-row">
+          <input type="checkbox" id="chkEsfrTemporal" checked>
+          <span><strong>4D Temporal Reuse (<code>कालस्थैर्यम्</code>)</strong></span>
+          <span class="temporal-pill priming" id="valEsfrTemporalState">Priming</span>
+        </label>
+
+        <label class="checkbox-row">
           <input type="checkbox" id="chkEsfrHeatmap">
           <span><strong>Epistemic Standing Heatmap</strong></span>
         </label>
         <div class="esfr-legend" id="esfrHeatmapLegend">
-          <span><i class="esfr-dot" style="background:#34d399;"></i>Decided Sky/Int</span>
+          <span><i class="esfr-dot" style="background:#22d3ee;"></i>4D Temporal Cached</span>
+          <span><i class="esfr-dot" style="background:#34d399;"></i>Spatial Decided</span>
           <span><i class="esfr-dot" style="background:#3b82f6;"></i>CoC Defocus</span>
-          <span><i class="esfr-dot" style="background:#fbbf24;"></i>Mid Front</span>
-          <span><i class="esfr-dot" style="background:#f87171;"></i>Max Front</span>
+          <span><i class="esfr-dot" style="background:linear-gradient(90deg,#fbbf24,#f87171);"></i>Active Front</span>
         </div>
 
         <label class="checkbox-row">
@@ -849,6 +983,13 @@
             <span class="ctrl-val" id="valEsfrThresh">0.040</span>
           </div>
           <input type="range" id="sldEsfrThresh" min="0.01" max="0.15" step="0.005" value="0.04">
+        </div>
+
+        <div class="esfr-telemetry-card" id="esfrTelemetryCard">
+          <div class="tel-row"><span class="tel-k">Live FPS / Frame</span><span class="tel-v green" id="telEsfrFps">-- fps (-- ms)</span></div>
+          <div class="tel-row"><span class="tel-k">Temporal Cached</span><span class="tel-v cyan" id="telEsfrTemporal">0 (0.0%)</span></div>
+          <div class="tel-row"><span class="tel-k">Spatial Pruned</span><span class="tel-v green" id="telEsfrSpatial">0 (0.0%)</span></div>
+          <div class="tel-row"><span class="tel-k">Active Front</span><span class="tel-v gold" id="telEsfrFront">0</span></div>
         </div>
 
         <div class="esfr-vram-badge">
@@ -917,9 +1058,22 @@
             <span class="ctrl-val" id="valTime">0.00 s</span>
           </div>
           <div class="ctrl-row">
-            <button class="btn btn-sm" id="btnPlayPause" style="min-width:68px;">Pause</button>
+            <button class="btn btn-sm" id="btnPlayPause" style="min-width:60px;" title="Play / Pause (Space)">Pause</button>
+            <button class="btn btn-sm" id="btnResetTime" title="Reset timeline to 0.0s">↺ 0.0s</button>
             <input type="range" id="sldTime" min="0" max="120" step="0.05" value="0">
-            <input type="number" id="numTime" step="any" value="0" style="width:86px;font-family:var(--mono);font-size:11px;">
+            <input type="number" id="numTime" step="any" value="0" style="width:74px;font-family:var(--mono);font-size:11px;">
+          </div>
+          <div class="ctrl-row" style="margin-top:2px;">
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkLoop10s">
+              <span><strong>Loop 0–10s</strong></span>
+            </label>
+            <div class="btn-grid" id="speedButtons" style="width:176px;">
+              <button class="btn btn-sm" data-speed="0.25">0.25×</button>
+              <button class="btn btn-sm" data-speed="0.5">0.5×</button>
+              <button class="btn btn-sm btn-active" data-speed="1">1×</button>
+              <button class="btn btn-sm" data-speed="2">2×</button>
+            </div>
           </div>
           <div class="btn-grid">
             <button class="btn btn-sm" data-tjump="0">t = 0</button>
@@ -1100,7 +1254,8 @@ const ESFR_ROOT_H = 34;              // 34 << 8 = 8704  (16K), 34 << 10 = 34816 
 const ESFR_MAX_QUEUE = 1048576;      // 1,048,576 entries x 8 B = 8.00 MiB per queue -> 16.00 MiB pair
 const ESFR_QUEUE_BYTES = ESFR_MAX_QUEUE * 8;
 const ESFR_INDIRECT_BYTES = 16;      // 4 x u32 = 16 B (x, y, z, count)
-const ESFR_STATS_BYTES = 24;         // 6 x atomic<u32> = 24 B
+const ESFR_STATS_BYTES = 28;         // 7 x atomic<u32> = 28 B (6 spatial + decided_temporal)
+const ESFR_STATS_ALLOC_BYTES = 32;   // 32 B GPU allocation so both 24 B (6-field) and 28 B (7-field) shaders bind cleanly
 const ESFR_UNIFORM_SLOTS = 16;       // 16 slots x 256 B dynamic stride = 4 KiB (covers k = 0..10 in 1 submission)
 
 const ESFR_ACUITY_LABELS = {
@@ -1573,18 +1728,19 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
-// Embedded Default HoneySpeak ESFR Stage-Front WGSL Compute Shader (3-Pass Indirect Contract)
-// Matches exact 128-byte EsfrUniforms, CellEntry (8 B), IndirectArgs (16 B), EsfrStats (24 B),
-// and @group(0) @binding(0..5) shared with Agent 1's `ef_emit_esfr_wgsl`.
+// Embedded Default HoneySpeak 4D-ESFR Stage-Front WGSL Compute Shader (3-Pass Indirect Contract)
+// Matches exact 128-byte EsfrUniforms, CellEntry (8 B), IndirectArgs (16 B), EsfrStats (28 B, 7 fields),
+// and @group(0) @binding(0..5) shared with `ef_emit_esfr_wgsl`.
 // Zero WGSL reserved keywords. Features:
+//   - 4D Temporal-Spatial Standing Certification (decided_temporal, flags bit 4 = 16u)
 //   - Epistemic Cone-SDF Sky Early-Out (decided_sky)
 //   - 4-Corner Standing Judge (decided_interior vs front_escalated)
 //   - Physical CoC Defocus-as-Stage-Cap (decided_coc, flags bit 1)
 //   - Live Mouse Gaze Fovea (flags bit 2)
 //   - 8-Fold Quasicrystal Front Anti-Aliasing via 70/99 silver-ratio lattice g_place8 (flags bit 3)
-//   - Epistemic Standing Heatmap (flags bit 0)
+//   - Epistemic Standing Heatmap with Cyan=4D Temporal Cached (flags bit 0)
 //   - All 5 Optical Projections (Lib #42) on the exact same PBR temple world
-const DEFAULT_ESFR_WGSL = `// HoneySpeak Default ESFR Stage-Front Compute Shader (3-Pass Indirect Contract v1.0)
+const DEFAULT_ESFR_WGSL = `// HoneySpeak Default 4D-ESFR Stage-Front Compute Shader (3-Pass Indirect Contract v1.1)
 // Exact 128-byte EsfrUniforms layout shared with ./honeyspeak.sh export esfr-wgsl
 struct EsfrUniforms {
     virt_w: u32,        // offset   0..3   root_w << max_stage (60 << 8 = 15360 for 16K)
@@ -1596,7 +1752,7 @@ struct EsfrUniforms {
     stage: u32,         // offset  24..27  current refinement stage k (0..max_stage)
     max_stage: u32,     // offset  28..31  4..10 (default 8 = 16K effective acuity)
     max_queue: u32,     // offset  32..35  hard cap per queue (default 1048576 = 8 MiB/queue)
-    flags: u32,         // offset  36..39  bit0: heatmap, bit1: CoC cap, bit2: fovea, bit3: QC 8-fold AA
+    flags: u32,         // offset  36..39  bit0: heatmap, bit1: CoC cap, bit2: fovea, bit3: QC 8-fold AA, bit4: 4D temporal reuse
     time_f: f32,        // offset  40..43  O(1) periodic animation time
     proj_kind: u32,     // offset  44..47  0=Persp, 1=Ortho, 2=Fisheye, 3=VR, 4=Anamorphic
     eye: vec4<f32>,     // offset  48..63  xyz = eye, w = roll_deg
@@ -1625,6 +1781,7 @@ struct EsfrStats {
     decided_coc: atomic<u32>,
     front_escalated: atomic<u32>,
     overflow_walled: atomic<u32>,
+    decided_temporal: atomic<u32>,
 };
 
 @group(0) @binding(0) var<uniform> u: EsfrUniforms;
@@ -2036,9 +2193,38 @@ fn pack_abgr8(rgb: vec3<f32>) -> u32 {
     return 0xFF000000u | (b << 16u) | (g << 8u) | r;
 }
 
+fn esfr_heat_pack(kind: u32, stg: u32) -> u32 {
+    // kind: 0=decided_sky (green), 1=decided_interior (lime-green), 2=decided_coc (blue),
+    //       3=active_front (gold->red), 4=decided_temporal (cyan), 5=overflow_walled (magenta)
+    let ms = max(1.0, f32(u.max_stage));
+    let sf = clamp(f32(stg) / ms, 0.0, 1.0);
+    var col = vec3<f32>(0.08, 0.58, 0.28);
+    if (kind == 1u) {
+        col = mix(vec3<f32>(0.12, 0.72, 0.34), vec3<f32>(0.38, 0.92, 0.45), sf);
+    } else if (kind == 2u) {
+        col = mix(vec3<f32>(0.15, 0.48, 0.92), vec3<f32>(0.25, 0.78, 0.98), sf);
+    } else if (kind == 3u) {
+        col = mix(vec3<f32>(0.96, 0.78, 0.18), vec3<f32>(0.94, 0.16, 0.12), sf);
+    } else if (kind == 4u) {
+        col = mix(vec3<f32>(0.00, 0.76, 0.92), vec3<f32>(0.24, 0.96, 1.00), sf);
+    } else if (kind == 5u) {
+        col = vec3<f32>(0.96, 0.18, 0.86);
+    }
+    return pack_abgr8(col);
+}
+
+fn splat_solid(px0: u32, px1: u32, py0: u32, py1: u32, rgba: u32) {
+    for (var py: u32 = py0; py < py1; py = py + 1u) {
+        let row_off = py * u.out_w;
+        for (var px: u32 = px0; px < px1; px = px + 1u) {
+            pixels[row_off + px] = rgba;
+        }
+    }
+}
+
 fn heatmap_tint(base_rgb: vec3<f32>, kind: u32, stg: u32) -> vec3<f32> {
     // kind: 1=decided_sky (green), 2=decided_interior (lime-green), 3=decided_coc (blue),
-    //       4=high-stage front (gold->red), 5=overflow_walled (magenta)
+    //       4=high-stage front (gold->red), 5=overflow_walled (magenta), 6=decided_temporal (cyan)
     let luma = dot(base_rgb, vec3<f32>(0.299, 0.587, 0.114));
     let frac = clamp(f32(stg) / f32(max(1u, u.max_stage)), 0.0, 1.0);
     var tint = vec3<f32>(0.2, 0.8, 0.4);
@@ -2055,6 +2241,8 @@ fn heatmap_tint(base_rgb: vec3<f32>, kind: u32, stg: u32) -> vec3<f32> {
             let hot = clamp(f32(stg - 3u) / f32(max(1u, u.max_stage - 3u)), 0.0, 1.0);
             tint = mix(vec3<f32>(1.00, 0.78, 0.12), vec3<f32>(1.00, 0.14, 0.12), hot);
         }
+    } else if (kind == 6u) {
+        tint = mix(vec3<f32>(0.00, 0.76, 0.92), vec3<f32>(0.24, 0.96, 1.00), frac);
     } else {
         tint = vec3<f32>(0.96, 0.18, 0.86);
     }
@@ -2234,9 +2422,29 @@ fn evaluate_cell(cx: u32, cy: u32) {
     let zero_mask = (ri_00.mask < 0.01) && (ri_10.mask < 0.01) && (ri_01.mask < 0.01) && (ri_11.mask < 0.01);
 
     if (zero_mask) {
+        if ((u.flags & 16u) != 0u) {
+            atomicAdd(&stats.decided_temporal, 1u);
+            if (is_hm) {
+                splat_solid(px0, px1, py0, py1, esfr_heat_pack(4u, u.stage));
+            }
+            return;
+        }
         atomicAdd(&stats.decided_sky, 1u);
         splat_bilinear(px0, px1, py0, py1, u0, u1, v0, v1, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), 1u);
         return;
+    }
+
+    // 0. 4D Temporal-Spatial Standing Certification (flags & 16u):
+    // Cells outside the entire 4D dynamic motion envelope preserve cached pixels in esfrPixBuf with ZERO shading!
+    if (((u.flags & 16u) != 0u) && misses_floor && full_mask) {
+        let misses_dyn_env = cone_misses_sphere(ri_c.ro, ri_c.rd, cone_sin, ortho_pad, vec3<f32>(0.0, 24.0, 0.0), 62.0);
+        if (misses_dyn_env) {
+            atomicAdd(&stats.decided_temporal, 1u);
+            if (is_hm) {
+                splat_solid(px0, px1, py0, py1, esfr_heat_pack(4u, u.stage));
+            }
+            return;
+        }
     }
 
     if (misses_floor && full_mask) {
@@ -2432,20 +2640,39 @@ const DEFAULT_CAMERA = {
   dofSamples: 1,
 };
 
+const WATER_POUR_CAMERA = {
+  eye: [-2.0, 22.0, -104.0],
+  target: [0.0, 16.0, 0.0],
+  rollDeg: 0.0,
+  focalMm: 50.0,
+  sensorW: 36.0,
+  apertureF10: 0.0,
+  focusDist: 104.19,
+  autofocus: true,
+  projKind: 0,
+  k1: 0.0,
+  ev: 1.0,
+  vignette: 0.15,
+  dofSamples: 1,
+};
+
 const state = {
   mode: 'uniform', // 'uniform' | 'esfr'
   cam: structuredClone(DEFAULT_CAMERA),
+  sceneDefaultCam: structuredClone(DEFAULT_CAMERA),
   esfr: {
-    maxStage: 8,        // 4..10 (default 8 = 16K effective acuity)
-    heatmap: false,     // flags bit 0
-    cocCap: true,       // flags bit 1
-    fovea: false,       // flags bit 2
-    qcAa: true,         // flags bit 3
-    colorThresh: 0.04,  // optics.w
-    gazeU: 0.5,         // fovea.x (0..1)
-    gazeV: 0.5,         // fovea.y (0..1)
-    innerRad: 0.14,     // fovea.z
-    outerRad: 0.36,     // fovea.w
+    maxStage: 8,             // 4..10 (default 8 = 16K effective acuity)
+    heatmap: false,          // flags bit 0
+    cocCap: true,            // flags bit 1
+    fovea: false,            // flags bit 2
+    qcAa: true,              // flags bit 3
+    temporalReuse: true,     // flags bit 4 (16u): 4D Temporal-Spatial Standing
+    temporalCacheValid: false,
+    colorThresh: 0.04,       // optics.w
+    gazeU: 0.5,              // fovea.x (0..1)
+    gazeV: 0.5,              // fovea.y (0..1)
+    innerRad: 0.14,          // fovea.z
+    outerRad: 0.36,          // fovea.w
   },
   liveW: 960,
   liveH: 540,
@@ -2454,13 +2681,17 @@ const state = {
   capFormat: 'png',
   timeF: 0.0,
   playing: true,
+  loopEnabled: false,
+  loopDuration: 10.0,
+  playbackSpeed: 1.0,
+  toastTimer: null,
   lastFrameTs: performance.now(),
   fpsSmooth: 60.0,
   msSmooth: 16.6,
   snapMode: 'json',
   shaderName: 'Built-in HoneySpeak PBR',
   shaderSource: DEFAULT_WGSL,
-  esfrShaderName: 'Built-in HoneySpeak ESFR',
+  esfrShaderName: 'Built-in HoneySpeak 4D-ESFR',
   esfrShaderSource: DEFAULT_ESFR_WGSL,
   wgX: 16,
   wgY: 16,
@@ -2512,6 +2743,7 @@ const state = {
     decidedCoc: 0,
     frontEscalated: 0,
     overflowWalled: 0,
+    decidedTemporal: 0,
   },
   activeVramBytes: 0,
   peakVramBytes: 0,
@@ -2535,6 +2767,66 @@ const esfrSingleF32 = new Float32Array(esfrSingleAB);
 // DOM references
 const $ = (id) => document.getElementById(id);
 const canvas = $('gpuCanvas');
+
+function showToast(htmlMsg, variant = 'ok', durationMs = 5500) {
+  const el = $('studioToast');
+  if (!el) return;
+  el.innerHTML = htmlMsg;
+  el.className = `studio-toast visible ${variant}`;
+  if (state.toastTimer) clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => {
+    el.classList.remove('visible');
+    state.toastTimer = null;
+  }, durationMs);
+}
+
+function updateTemporalStatusPill() {
+  const el = $('valEsfrTemporalState');
+  if (!el) return;
+  if (!state.esfr.temporalReuse) {
+    el.textContent = 'Off';
+    el.className = 'temporal-pill off';
+  } else if (state.esfr.temporalCacheValid) {
+    el.textContent = '4D Active';
+    el.className = 'temporal-pill';
+  } else {
+    el.textContent = 'Priming';
+    el.className = 'temporal-pill priming';
+  }
+}
+
+function invalidateTemporalCache() {
+  state.esfr.temporalCacheValid = false;
+  updateTemporalStatusPill();
+}
+
+function syncTimeControlsToUI() {
+  const sld = $('sldTime');
+  if (state.loopEnabled) {
+    sld.min = '0';
+    sld.max = String(state.loopDuration);
+    sld.step = '0.01';
+  } else {
+    sld.min = '0';
+    sld.max = '120';
+    sld.step = '0.05';
+  }
+  $('chkLoop10s').checked = state.loopEnabled;
+  $('btnPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+  $('valTime').textContent = state.loopEnabled
+    ? `${state.timeF.toFixed(2)} / ${state.loopDuration.toFixed(2)} s`
+    : `${state.timeF.toFixed(2)} s`;
+  if (document.activeElement !== $('numTime')) {
+    $('numTime').value = state.timeF < 1000 ? state.timeF.toFixed(2) : String(Math.round(state.timeF));
+  }
+  const maxSlider = state.loopEnabled ? state.loopDuration : 120;
+  if (state.timeF >= 0 && state.timeF <= maxSlider) {
+    sld.value = String(state.timeF);
+  }
+  document.querySelectorAll('#speedButtons button').forEach((b) => {
+    b.classList.toggle('btn-active', Math.abs(Number(b.dataset.speed) - state.playbackSpeed) < 1e-6);
+  });
+}
 
 // ============================================================================
 // Vector Math & Camera Controls (Right/Up match HoneySpeak Lib #42 cm_basis)
@@ -2592,6 +2884,7 @@ function orbitCamera(dx, dy) {
     cam.target[2] + radius * cp * Math.cos(yaw),
   ];
   syncAutofocus();
+  invalidateTemporalCache();
 }
 
 function panCamera(dx, dy) {
@@ -2600,6 +2893,7 @@ function panCamera(dx, dy) {
   const shift = vAdd(vScale(right, -dx * scale), vScale(up, dy * scale));
   state.cam.eye = vAdd(state.cam.eye, shift);
   state.cam.target = vAdd(state.cam.target, shift);
+  invalidateTemporalCache();
 }
 
 function dollyCamera(deltaY) {
@@ -2610,6 +2904,7 @@ function dollyCamera(deltaY) {
   const nextDist = Math.max(4.0, Math.min(2000.0, dist * factor));
   cam.eye = vAdd(cam.target, vScale(vNorm(offset), nextDist));
   syncAutofocus();
+  invalidateTemporalCache();
 }
 
 function stepFlyKeys(dtSec) {
@@ -2627,6 +2922,7 @@ function stepFlyKeys(dtSec) {
     state.cam.eye = vAdd(state.cam.eye, move);
     state.cam.target = vAdd(state.cam.target, move);
     syncAutofocus();
+    invalidateTemporalCache();
   }
 }
 
@@ -2669,17 +2965,18 @@ function packUniforms(resX, resY, tileX, tileY, tileW, tileH) {
 }
 
 // ============================================================================
-// Exact 128-Byte EsfrUniforms Packing (matches Agent 1 `ef_emit_esfr_wgsl`)
+// Exact 128-Byte EsfrUniforms Packing (matches `ef_emit_esfr_wgsl` + 4D bit 4)
 // ============================================================================
-function getEsfrFlags() {
+function getEsfrFlags(useTemporal = (state.esfr.temporalReuse && state.esfr.temporalCacheValid)) {
   const e = state.esfr;
   return ((e.heatmap ? 1 : 0)
     | (e.cocCap ? 2 : 0)
     | (e.fovea ? 4 : 0)
-    | (e.qcAa ? 8 : 0)) >>> 0;
+    | (e.qcAa ? 8 : 0)
+    | (useTemporal ? 16 : 0)) >>> 0;
 }
 
-function packEsfrUniformsSingle(stage, outW, outH) {
+function packEsfrUniformsSingle(stage, outW, outH, useTemporal = (state.esfr.temporalReuse && state.esfr.temporalCacheValid)) {
   const c = state.cam;
   const e = state.esfr;
   const virtW = (ESFR_ROOT_W << e.maxStage) >>> 0;
@@ -2696,7 +2993,7 @@ function packEsfrUniformsSingle(stage, outW, outH) {
   esfrSingleU32[6]  = stage >>> 0;
   esfrSingleU32[7]  = e.maxStage >>> 0;
   esfrSingleU32[8]  = ESFR_MAX_QUEUE >>> 0;
-  esfrSingleU32[9]  = getEsfrFlags();
+  esfrSingleU32[9]  = getEsfrFlags(useTemporal);
   esfrSingleF32[10] = state.timeF;
   esfrSingleU32[11] = c.projKind >>> 0;
   // Offsets 48..63: eye.xyz, roll_deg
@@ -2727,12 +3024,12 @@ function packEsfrUniformsSingle(stage, outW, outH) {
   return esfrSingleAB;
 }
 
-function packEsfrUniformsAllStages(outW, outH) {
+function packEsfrUniformsAllStages(outW, outH, useTemporal) {
   const stride = state.esfrUniformStride;
   const stages = state.esfr.maxStage + 1;
   const singleU8 = new Uint8Array(esfrSingleAB);
   for (let k = 0; k < stages; k++) {
-    packEsfrUniformsSingle(k, outW, outH);
+    packEsfrUniformsSingle(k, outW, outH, useTemporal);
     esfrUniformAllU8.set(singleU8, k * stride);
   }
   return stages * stride;
@@ -2815,7 +3112,7 @@ function getEsfrWorkingVramBytes() {
   return (ESFR_QUEUE_BYTES * 2)
     + (ESFR_INDIRECT_BYTES * 2)
     + (ESFR_UNIFORM_SLOTS * state.esfrUniformStride)
-    + (ESFR_STATS_BYTES * 2);
+    + (ESFR_STATS_ALLOC_BYTES * 2);
 }
 
 function updateVramMetrics(extraBytes = 0) {
@@ -2901,13 +3198,13 @@ function ensureEsfrBuffers() {
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   state.esfrStatsBuf = state.device.createBuffer({
-    label: 'EsfrStats_24B',
-    size: ESFR_STATS_BYTES,
+    label: 'EsfrStats_32B_7u32',
+    size: ESFR_STATS_ALLOC_BYTES,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
   });
   state.esfrStatsReadback = state.device.createBuffer({
-    label: 'EsfrStatsReadback_24B',
-    size: ESFR_STATS_BYTES,
+    label: 'EsfrStatsReadback_32B_7u32',
+    size: ESFR_STATS_ALLOC_BYTES,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
 
@@ -2985,6 +3282,7 @@ function allocateLiveBuffers(w, h) {
     rebuildEsfrBindGroups();
   }
 
+  invalidateTemporalCache();
   updateVramMetrics(0);
 }
 
@@ -3080,6 +3378,7 @@ async function compileEsfrShader(code, label = 'Custom ESFR WGSL') {
   state.esfrShaderName = label;
   state.esfrSeedWgX = swx;
   state.esfrSeedWgY = swy;
+  invalidateTemporalCache();
 
   const warnText = warnings.length
     ? '\n' + warnings.map((w) => `WARN [line ${w.lineNum}:${w.linePos}]: ${w.message}`).join('\n')
@@ -3153,6 +3452,8 @@ function syncEsfrControlsToUI() {
     b.classList.toggle('btn-active', Number(b.dataset.kmax) === e.maxStage);
   });
 
+  $('chkEsfrTemporal').checked = e.temporalReuse;
+  updateTemporalStatusPill();
   $('chkEsfrHeatmap').checked = e.heatmap;
   $('chkEsfrCoc').checked = e.cocCap;
   $('chkEsfrFovea').checked = e.fovea;
@@ -3183,6 +3484,7 @@ function updateModeUI() {
 async function setStudioMode(nextMode, opts = {}) {
   if (state.capturing) return;
   state.mode = nextMode;
+  invalidateTemporalCache();
   if (nextMode === 'esfr') {
     ensureEsfrBuffers();
     if (!opts.skipCompileDefault) {
@@ -3266,6 +3568,7 @@ async function compileComputeShader(code, label = 'Custom WGSL') {
   state.shaderName = label;
   state.wgX = wgX;
   state.wgY = wgY;
+  invalidateTemporalCache();
 
   const warnText = warnings.length
     ? '\n' + warnings.map((w) => `WARN [line ${w.lineNum}:${w.linePos}]: ${w.message}`).join('\n')
@@ -3430,21 +3733,40 @@ function renderLoop(now) {
   stepFlyKeys(dtSec);
 
   if (state.playing) {
-    state.timeF += dtSec;
+    state.timeF += dtSec * state.playbackSpeed;
+    if (state.loopEnabled && state.loopDuration > 0) {
+      if (state.timeF >= state.loopDuration) {
+        state.timeF = state.timeF % state.loopDuration;
+        invalidateTemporalCache();
+      } else if (state.timeF < 0) {
+        state.timeF = 0;
+        invalidateTemporalCache();
+      }
+    }
   }
 
   const enc = state.device.createCommandEncoder({ label: isEsfr ? 'LiveEsfrFrame' : 'LiveUniformFrame' });
   let copyStatsThisFrame = false;
+  let primedTemporalThisFrame = false;
 
   if (isEsfr) {
+    // 4D Temporal-Spatial ESFR:
+    // - If temporalCacheValid == false: render with flags &= ~16u so full ESFR populates livePixelBuf, then set valid=true.
+    // - On subsequent static-camera frames with temporalReuse ON: pass flags |= 16u so static cells skip shading!
+    const useTemporalThisFrame = state.esfr.temporalReuse && state.esfr.temporalCacheValid;
+    if (!state.esfr.temporalCacheValid) {
+      primedTemporalThisFrame = true;
+    }
+
     // Upload all stage uniforms (k = 0..max_stage) in ONE buffer write; ZERO CPU readback between stages!
     const maxStage = state.esfr.maxStage;
     const stride = state.esfrUniformStride;
-    const uploadBytes = packEsfrUniformsAllStages(state.liveW, state.liveH);
+    const uploadBytes = packEsfrUniformsAllStages(state.liveW, state.liveH, useTemporalThisFrame);
     state.device.queue.writeBuffer(state.esfrUniformBuf, 0, esfrUniformAllU8, 0, uploadBytes);
 
-    // Clear per-frame telemetry, indirect args, and ping-pong queues
-    enc.clearBuffer(state.esfrStatsBuf, 0, ESFR_STATS_BYTES);
+    // Clear per-frame telemetry (32 B covers both 24 B and 28 B shaders), indirect args, and ping-pong queues.
+    // livePixelBuf is NEVER cleared so cached 4D static pixels persist cleanly on GPU!
+    enc.clearBuffer(state.esfrStatsBuf, 0, ESFR_STATS_ALLOC_BYTES);
     enc.clearBuffer(state.esfrIndirectA, 0, ESFR_INDIRECT_BYTES);
     enc.clearBuffer(state.esfrIndirectB, 0, ESFR_INDIRECT_BYTES);
     enc.clearBuffer(state.esfrQueueA);
@@ -3500,7 +3822,7 @@ function renderLoop(now) {
 
     // Non-blocking async telemetry readback (~8 Hz, never stalls GPU render loop)
     if (!state.esfrStatsMapping && (now - state.lastEsfrStatsTs > 120)) {
-      enc.copyBufferToBuffer(state.esfrStatsBuf, 0, state.esfrStatsReadback, 0, ESFR_STATS_BYTES);
+      enc.copyBufferToBuffer(state.esfrStatsBuf, 0, state.esfrStatsReadback, 0, ESFR_STATS_ALLOC_BYTES);
       copyStatsThisFrame = true;
     }
   } else {
@@ -3534,6 +3856,11 @@ function renderLoop(now) {
 
   state.device.queue.submit([enc.finish()]);
 
+  if (isEsfr && primedTemporalThisFrame) {
+    state.esfr.temporalCacheValid = true;
+    updateTemporalStatusPill();
+  }
+
   if (copyStatsThisFrame && state.esfrStatsReadback) {
     state.esfrStatsMapping = true;
     state.lastEsfrStatsTs = now;
@@ -3541,12 +3868,13 @@ function renderLoop(now) {
     rb.mapAsync(GPUMapMode.READ).then(() => {
       if (state.esfrStatsReadback !== rb) return;
       const arr = new Uint32Array(rb.getMappedRange());
-      state.esfrStats.evaluatedCells  = arr[0] >>> 0;
-      state.esfrStats.decidedSky      = arr[1] >>> 0;
-      state.esfrStats.decidedInterior = arr[2] >>> 0;
-      state.esfrStats.decidedCoc      = arr[3] >>> 0;
-      state.esfrStats.frontEscalated  = arr[4] >>> 0;
-      state.esfrStats.overflowWalled  = arr[5] >>> 0;
+      state.esfrStats.evaluatedCells  = (arr[0] || 0) >>> 0;
+      state.esfrStats.decidedSky      = (arr[1] || 0) >>> 0;
+      state.esfrStats.decidedInterior = (arr[2] || 0) >>> 0;
+      state.esfrStats.decidedCoc      = (arr[3] || 0) >>> 0;
+      state.esfrStats.frontEscalated  = (arr[4] || 0) >>> 0;
+      state.esfrStats.overflowWalled  = (arr[5] || 0) >>> 0;
+      state.esfrStats.decidedTemporal = (arr[6] || 0) >>> 0;
       rb.unmap();
     }).catch(() => {}).finally(() => {
       state.esfrStatsMapping = false;
@@ -3560,7 +3888,8 @@ function renderLoop(now) {
   if (now - state.lastHudUpdateTs > 100) {
     state.lastHudUpdateTs = now;
     const mpix = (state.liveW * state.liveH * state.fpsSmooth) / 1e6;
-    $('hudFps').textContent = `${state.fpsSmooth.toFixed(1)} fps (${state.msSmooth.toFixed(1)} ms)`;
+    const fpsText = `${state.fpsSmooth.toFixed(1)} fps (${state.msSmooth.toFixed(1)} ms)`;
+    $('hudFps').textContent = fpsText;
     $('hudMpix').textContent = isEsfr
       ? `${(( (ESFR_ROOT_W << state.esfr.maxStage) * (ESFR_ROOT_H << state.esfr.maxStage) * state.fpsSmooth ) / 1e9).toFixed(2)} GPix/s eff`
       : `${mpix.toFixed(1)} MPix/s`;
@@ -3569,11 +3898,14 @@ function renderLoop(now) {
     $('hudTarget').textContent = `(${c.target[0].toFixed(1)}, ${c.target[1].toFixed(1)}, ${c.target[2].toFixed(1)})`;
     const apTxt = c.apertureF10 < 0.5 ? 'Pinhole' : `f/${(c.apertureF10 / 10).toFixed(1)}`;
     $('hudOptics').textContent = `${c.focalMm.toFixed(0)}mm · ${apTxt} · t=${state.timeF.toFixed(2)}`;
-    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+    $('valTime').textContent = state.loopEnabled
+      ? `${state.timeF.toFixed(2)} / ${state.loopDuration.toFixed(2)} s`
+      : `${state.timeF.toFixed(2)} s`;
     if (document.activeElement !== $('numTime')) {
       $('numTime').value = state.timeF < 1000 ? state.timeF.toFixed(2) : Math.round(state.timeF);
     }
-    if (state.timeF >= 0 && state.timeF <= 120) {
+    const maxSlider = state.loopEnabled ? state.loopDuration : 120;
+    if (state.timeF >= 0 && state.timeF <= maxSlider) {
       $('sldTime').value = state.timeF;
     }
 
@@ -3583,19 +3915,36 @@ function renderLoop(now) {
       const virtH = ESFR_ROOT_H << state.esfr.maxStage;
       const virtPx = virtW * virtH;
       const evalN = s.evaluatedCells;
+      const evalDenom = Math.max(1, evalN);
+      const temporalN = s.decidedTemporal || 0;
+      const spatialN = s.decidedSky + s.decidedInterior + s.decidedCoc;
+      const temporalPct = evalN > 0 ? (temporalN / evalDenom) * 100 : 0;
+      const spatialPct = evalN > 0 ? (spatialN / evalDenom) * 100 : 0;
       const prunedPct = evalN > 0 ? Math.max(0, (1 - evalN / Math.max(1, virtPx)) * 100) : 0;
       const mult = evalN > 0 ? (virtPx / evalN) : 0;
       const tag = ESFR_ACUITY_LABELS[state.esfr.maxStage] || `k${state.esfr.maxStage}`;
+      const tempText = `${temporalN.toLocaleString()} (${temporalPct.toFixed(1)}%)`;
+      const spatText = `${spatialN.toLocaleString()} (${spatialPct.toFixed(1)}%)`;
+      const frontText = s.frontEscalated.toLocaleString();
+
       $('hudEsfrAcuity').textContent = `${tag} (${virtW}×${virtH})`;
       $('hudEsfrEval').textContent = evalN.toLocaleString();
+      $('hudEsfrTemporal').textContent = tempText;
+      $('hudEsfrSpatial').textContent = spatText;
       $('hudEsfrPruned').textContent = evalN > 0
         ? `${prunedPct.toFixed(2)}% (${mult >= 100 ? Math.round(mult) : mult.toFixed(1)}×)`
         : '--%';
       $('hudEsfrDecided').textContent = `${fmtCompactCount(s.decidedSky)} / ${fmtCompactCount(s.decidedInterior)} / ${fmtCompactCount(s.decidedCoc)}`;
-      $('hudEsfrFront').textContent = s.frontEscalated.toLocaleString();
+      $('hudEsfrFront').textContent = frontText;
       const ovEl = $('hudEsfrOverflow');
       ovEl.textContent = s.overflowWalled > 0 ? `${s.overflowWalled.toLocaleString()} WALLED` : '0 (clean)';
       ovEl.className = s.overflowWalled > 0 ? 'hud-v amber' : 'hud-v green';
+
+      $('telEsfrFps').textContent = fpsText;
+      $('telEsfrTemporal').textContent = tempText;
+      $('telEsfrSpatial').textContent = spatText;
+      $('telEsfrFront').textContent = frontText;
+      updateTemporalStatusPill();
     }
   }
   if (now - state.lastSnapUpdateTs > 350) {
@@ -3955,12 +4304,92 @@ function applySanskritLensPreset(name) {
   }
   syncAutofocus();
   syncCameraControlsToUI();
+  invalidateTemporalCache();
 }
 
 function resetCamera() {
-  state.cam = structuredClone(DEFAULT_CAMERA);
+  state.cam = structuredClone(state.sceneDefaultCam);
   syncAutofocus();
   syncCameraControlsToUI();
+  invalidateTemporalCache();
+}
+
+// ============================================================================
+// Live Scene Presets (Built-in 4D-ESFR & 10-Second Pour-to-Overflow)
+// ============================================================================
+async function loadBuiltinEsfrScene() {
+  state.sceneDefaultCam = structuredClone(DEFAULT_CAMERA);
+  state.cam = structuredClone(DEFAULT_CAMERA);
+  state.loopEnabled = false;
+  state.timeF = 0.0;
+  state.playing = true;
+  state.esfr.temporalReuse = true;
+  syncAutofocus();
+  syncCameraControlsToUI();
+  syncTimeControlsToUI();
+  await setStudioMode('esfr', { skipCompileDefault: true });
+  $('wgslEditor').value = DEFAULT_ESFR_WGSL;
+  const ok = await compileEsfrShader(DEFAULT_ESFR_WGSL, 'Built-in HoneySpeak 4D-ESFR');
+  syncEsfrControlsToUI();
+  invalidateTemporalCache();
+  if (ok) {
+    showToast('Loaded <b>Built-in 4D-ESFR Scene</b> — 4D Temporal Reuse active (≤32 MiB VRAM).', 'ok', 3500);
+  }
+}
+
+async function loadWaterPourScene(targetMode) {
+  const isEsfr = targetMode === 'esfr';
+  const relFile = isEsfr ? 'realistic_water_pour_esfr.wgsl' : 'realistic_water_pour.wgsl';
+  const url = `../fuzz/out/${relFile}`;
+  const label = isEsfr ? 'Water Pour 10s (4D-ESFR)' : 'Water Pour 10s (Uniform)';
+
+  let wgslCode = null;
+  try {
+    const resp = await fetch(url, { cache: 'no-store' });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    wgslCode = await resp.text();
+  } catch (err) {
+    const isFileProto = window.location.protocol === 'file:';
+    const tip = isFileProto
+      ? `Browser blocked <code>file://</code> fetch — drag-and-drop <code>fuzz/out/${relFile}</code> onto the viewport, or run <code>busybox httpd -p 8080 -h ..</code>`
+      : `Could not load <code>${url}</code> (${err.message || 'fetch failed'}) — drag-and-drop <code>fuzz/out/${relFile}</code> onto the viewport, or run <code>busybox httpd -p 8080 -h ..</code>`;
+    showToast(tip, 'warn', 8000);
+    return;
+  }
+
+  state.sceneDefaultCam = structuredClone(WATER_POUR_CAMERA);
+  state.cam = structuredClone(WATER_POUR_CAMERA);
+  state.loopDuration = 10.0;
+  state.loopEnabled = true;
+  state.timeF = 0.0;
+  state.playing = true;
+  if (isEsfr) {
+    state.esfr.temporalReuse = true;
+  }
+  syncAutofocus();
+  syncCameraControlsToUI();
+  syncTimeControlsToUI();
+
+  await setStudioMode(targetMode, { skipCompileDefault: true });
+  $('wgslEditor').value = wgslCode;
+  const ok = isEsfr
+    ? await compileEsfrShader(wgslCode, label)
+    : await compileComputeShader(wgslCode, label);
+  syncEsfrControlsToUI();
+  invalidateTemporalCache();
+
+  if (ok) {
+    showToast(
+      `Live Playback: <b>${label}</b> · 10.0s loop · eye=(-2, 22, -104), 50mm${isEsfr ? ' · 4D Temporal Reuse ON' : ''}`,
+      'ok',
+      4500
+    );
+  } else {
+    $('editorDrawer').classList.add('visible');
+    showToast(`Shader compile issue in <code>${relFile}</code> — inspect WGSL Editor diagnostics.`, 'warn', 6500);
+  }
 }
 
 // Mouse / Wheel / Keyboard interaction on Canvas (including ESFR Live Gaze Fovea)
@@ -3979,8 +4408,13 @@ function updateGazeFromMouseEvent(e) {
     drawH = drawW / imgAspect;
     offY += (rect.height - drawH) * 0.5;
   }
-  state.esfr.gazeU = Math.max(0, Math.min(1, (e.clientX - offX) / Math.max(1, drawW)));
-  state.esfr.gazeV = Math.max(0, Math.min(1, (e.clientY - offY) / Math.max(1, drawH)));
+  const nextU = Math.max(0, Math.min(1, (e.clientX - offX) / Math.max(1, drawW)));
+  const nextV = Math.max(0, Math.min(1, (e.clientY - offY) / Math.max(1, drawH)));
+  if (Math.abs(nextU - state.esfr.gazeU) > 1e-4 || Math.abs(nextV - state.esfr.gazeV) > 1e-4) {
+    state.esfr.gazeU = nextU;
+    state.esfr.gazeV = nextV;
+    invalidateTemporalCache();
+  }
   updateFoveaReticle();
 }
 
@@ -4034,38 +4468,56 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { state.keys.delete(e.code); });
 
-// Mode Switcher & ESFR Stage-Front Controls
+// Mode Switcher, Scene Presets & ESFR Stage-Front Controls
+$('studioToast').addEventListener('click', () => {
+  $('studioToast').classList.remove('visible');
+});
 $('btnModeUniform').addEventListener('click', () => { setStudioMode('uniform'); });
 $('btnModeEsfr').addEventListener('click', () => { setStudioMode('esfr'); });
+$('btnSceneBuiltinEsfr').addEventListener('click', () => { loadBuiltinEsfrScene(); });
+$('btnScenePourEsfr').addEventListener('click', () => { loadWaterPourScene('esfr'); });
+$('btnScenePourUniform').addEventListener('click', () => { loadWaterPourScene('uniform'); });
 
 $('sldEsfrStage').addEventListener('input', (e) => {
   state.esfr.maxStage = Math.max(4, Math.min(10, parseInt(e.target.value, 10) || 8));
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 document.querySelectorAll('#esfrStageButtons button').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.esfr.maxStage = Math.max(4, Math.min(10, Number(btn.dataset.kmax)));
+    invalidateTemporalCache();
     syncEsfrControlsToUI();
   });
 });
+$('chkEsfrTemporal').addEventListener('change', (e) => {
+  state.esfr.temporalReuse = e.target.checked;
+  invalidateTemporalCache();
+  syncEsfrControlsToUI();
+});
 $('chkEsfrHeatmap').addEventListener('change', (e) => {
   state.esfr.heatmap = e.target.checked;
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 $('chkEsfrCoc').addEventListener('change', (e) => {
   state.esfr.cocCap = e.target.checked;
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 $('chkEsfrFovea').addEventListener('change', (e) => {
   state.esfr.fovea = e.target.checked;
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 $('chkEsfrQcAa').addEventListener('change', (e) => {
   state.esfr.qcAa = e.target.checked;
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 $('sldEsfrThresh').addEventListener('input', (e) => {
   state.esfr.colorThresh = parseFloat(e.target.value) || 0.04;
+  invalidateTemporalCache();
   syncEsfrControlsToUI();
 });
 
@@ -4095,29 +4547,56 @@ document.querySelectorAll('#liveResButtons button').forEach((btn) => {
   });
 });
 
-// Time Controls & O(1) Jumps
+// Time Controls, Loop 0-10s, Speed Selector & O(1) Jumps
 $('btnPlayPause').addEventListener('click', () => {
   state.playing = !state.playing;
-  $('btnPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+  syncTimeControlsToUI();
+});
+$('btnResetTime').addEventListener('click', () => {
+  state.timeF = 0.0;
+  invalidateTemporalCache();
+  syncTimeControlsToUI();
+  $('uniformsBox').textContent = formatUniformsSnapshot();
+});
+$('chkLoop10s').addEventListener('change', (e) => {
+  state.loopEnabled = e.target.checked;
+  if (state.loopEnabled && (state.timeF < 0 || state.timeF >= state.loopDuration)) {
+    state.timeF = Math.max(0, state.timeF % state.loopDuration);
+  }
+  invalidateTemporalCache();
+  syncTimeControlsToUI();
+});
+document.querySelectorAll('#speedButtons button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.playbackSpeed = Number(btn.dataset.speed) || 1.0;
+    syncTimeControlsToUI();
+  });
 });
 $('sldTime').addEventListener('input', (e) => {
   state.timeF = parseFloat(e.target.value) || 0;
-  $('numTime').value = state.timeF.toFixed(2);
-  $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+  invalidateTemporalCache();
+  syncTimeControlsToUI();
 });
 $('numTime').addEventListener('change', (e) => {
   const v = parseFloat(e.target.value);
   if (Number.isFinite(v)) {
     state.timeF = v;
-    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
+    if (state.loopEnabled && (v < 0 || v > state.loopDuration)) {
+      state.loopEnabled = false;
+    }
+    invalidateTemporalCache();
+    syncTimeControlsToUI();
   }
 });
 document.querySelectorAll('[data-tjump]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    state.timeF = Number(btn.dataset.tjump);
-    $('numTime').value = String(state.timeF);
-    $('valTime').textContent = `${state.timeF.toFixed(2)} s`;
-    if (state.timeF >= 0 && state.timeF <= 120) $('sldTime').value = String(state.timeF);
+    const tVal = Number(btn.dataset.tjump);
+    state.timeF = tVal;
+    if (tVal > state.loopDuration) {
+      state.loopEnabled = false;
+    }
+    invalidateTemporalCache();
+    syncTimeControlsToUI();
     $('uniformsBox').textContent = formatUniformsSnapshot();
   });
 });
@@ -4125,6 +4604,7 @@ document.querySelectorAll('[data-tjump]').forEach((btn) => {
 // Cinema Camera Controls
 $('selProj').addEventListener('change', (e) => {
   state.cam.projKind = parseInt(e.target.value, 10);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 document.querySelectorAll('#lensPresetButtons button').forEach((btn) => {
@@ -4132,12 +4612,14 @@ document.querySelectorAll('#lensPresetButtons button').forEach((btn) => {
 });
 $('sldFocal').addEventListener('input', (e) => {
   state.cam.focalMm = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 $('sldAperture').addEventListener('input', (e) => {
   const v = parseFloat(e.target.value);
   state.cam.apertureF10 = v < 10 ? 0 : v;
   if (state.cam.apertureF10 > 0 && state.cam.dofSamples === 1) state.cam.dofSamples = 4;
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 document.querySelectorAll('#apQuickButtons button').forEach((btn) => {
@@ -4145,40 +4627,48 @@ document.querySelectorAll('#apQuickButtons button').forEach((btn) => {
     state.cam.apertureF10 = Number(btn.dataset.ap);
     if (state.cam.apertureF10 > 0 && state.cam.dofSamples === 1) state.cam.dofSamples = 4;
     if (state.cam.apertureF10 === 0) state.cam.dofSamples = 1;
+    invalidateTemporalCache();
     syncCameraControlsToUI();
   });
 });
 $('sldFocus').addEventListener('input', (e) => {
   state.cam.autofocus = false;
   state.cam.focusDist = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 $('chkAutofocus').addEventListener('change', (e) => {
   state.cam.autofocus = e.target.checked;
   syncAutofocus();
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 document.querySelectorAll('#dofButtons button').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.cam.dofSamples = Number(btn.dataset.dof);
     if (state.cam.dofSamples > 1 && state.cam.apertureF10 === 0) state.cam.apertureF10 = 20;
+    invalidateTemporalCache();
     syncCameraControlsToUI();
   });
 });
 $('sldRoll').addEventListener('input', (e) => {
   state.cam.rollDeg = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 $('sldK1').addEventListener('input', (e) => {
   state.cam.k1 = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 $('sldEv').addEventListener('input', (e) => {
   state.cam.ev = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 $('sldVig').addEventListener('input', (e) => {
   state.cam.vignette = parseFloat(e.target.value);
+  invalidateTemporalCache();
   syncCameraControlsToUI();
 });
 
@@ -4215,7 +4705,7 @@ $('btnCompileShader').addEventListener('click', () => compileShaderAuto($('wgslE
 $('btnRestoreDefault').addEventListener('click', () => {
   if (state.mode === 'esfr') {
     $('wgslEditor').value = DEFAULT_ESFR_WGSL;
-    compileEsfrShader(DEFAULT_ESFR_WGSL, 'Built-in HoneySpeak ESFR');
+    compileEsfrShader(DEFAULT_ESFR_WGSL, 'Built-in HoneySpeak 4D-ESFR');
   } else {
     $('wgslEditor').value = DEFAULT_WGSL;
     compileComputeShader(DEFAULT_WGSL, 'Built-in HoneySpeak PBR');
@@ -4267,6 +4757,7 @@ window.addEventListener('drop', (e) => {
 syncAutofocus();
 syncCameraControlsToUI();
 syncEsfrControlsToUI();
+syncTimeControlsToUI();
 updateModeUI();
 updateCaptureMeta();
 initWebGPU();

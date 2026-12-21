@@ -11,6 +11,7 @@ r39_has_d(h, n, i, lh, ln, b0, fd) = (fd > 0) + ((i + ln) > lh)
 r39_has(h, n) = [0, (until(r39_has_s(h, n, 0, length(h), length(n), n at 0, 0), r39_has_d) at 6) > 0] at [(length(n) > 0) * (length(h) >= length(n))]
 
 r39_tw_txt(tw) = text([text(tw at [0], 10), ",", text(tw at [1], 10), ",", text(tw at [2], 10), ",", text(tw at [3], 10), ",", text(tw at [4], 10), ",", text(tw at [5], 10), ",", text(tw at [6], 10)])
+r39_tw4_txt(tw) = text([text(tw at [0], 10), ",", text(tw at [1], 10), ",", text(tw at [2], 10), ",", text(tw at [3], 10), ",", text(tw at [4], 10), ",", text(tw at [5], 10), ",", text(tw at [6], 10), ",", text(tw at [7], 10)])
 r39_tw_eq(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2])) * ((a at [3]) == (b at [3])) * ((a at [4]) == (b at [4])) * ((a at [5]) == (b at [5])) * ((a at [6]) == (b at [6]))
 
 -- =============================================================================
@@ -133,20 +134,41 @@ R39_SHA_ALT = ef_emit_esfr_sha256(R39_GD_ALT, 8, R39_CAM_D, R39_SUN, R39_SRGB, R
 R39_TW_SHA_D = nm_sha256_hex(r39_tw_txt(R39_TW_F14))
 R39_TW_SHA_I = nm_sha256_hex(r39_tw_txt(R39_TW_F14_I))
 
-R39_T_WGSL = r39_has(R39_WGSL_D, "struct EsfrUniforms") * r39_has(R39_WGSL_D, "struct CellEntry { packed_xy: u32, stage_meta: u32 };") * r39_has(R39_WGSL_D, "struct IndirectArgs { x: atomic<u32>, y: u32, z: u32, count: atomic<u32> };") * r39_has(R39_WGSL_D, "struct EsfrStats") * r39_has(R39_WGSL_D, "@group(0) @binding(0) var<uniform> u: EsfrUniforms;") * r39_has(R39_WGSL_D, "@group(0) @binding(1) var<storage, read> queue_in: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(2) var<storage, read_write> queue_out: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(3) var<storage, read_write> indirect_out: IndirectArgs;") * r39_has(R39_WGSL_D, "@group(0) @binding(4) var<storage, read_write> pixels: array<u32>;") * r39_has(R39_WGSL_D, "@group(0) @binding(5) var<storage, read_write> stats: EsfrStats;") * r39_has(R39_WGSL_D, "@compute @workgroup_size(8, 8, 1)") * r39_has(R39_WGSL_D, "fn esfr_seed(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(256, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_refine(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(1, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_prep_indirect(") * r39_has(R39_WGSL_D, "esfr_cone_sky") * r39_has(R39_WGSL_D, "qc_offset8") * r39_has(R39_WGSL_D, "overflow_walled") * r39_has(R39_WGSL_D, "esfr_heat_pack") * (1 - r39_has(R39_WGSL_D, text([92]))) * (1 - r39_has(R39_WGSL_D, "u.target"))
+R39_T_WGSL = r39_has(R39_WGSL_D, "struct EsfrUniforms") * r39_has(R39_WGSL_D, "struct CellEntry { packed_xy: u32, stage_meta: u32 };") * r39_has(R39_WGSL_D, "struct IndirectArgs { x: atomic<u32>, y: u32, z: u32, count: atomic<u32> };") * r39_has(R39_WGSL_D, "struct EsfrStats") * r39_has(R39_WGSL_D, "decided_temporal: atomic<u32>") * r39_has(R39_WGSL_D, "@group(0) @binding(0) var<uniform> u: EsfrUniforms;") * r39_has(R39_WGSL_D, "@group(0) @binding(1) var<storage, read> queue_in: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(2) var<storage, read_write> queue_out: array<CellEntry>;") * r39_has(R39_WGSL_D, "@group(0) @binding(3) var<storage, read_write> indirect_out: IndirectArgs;") * r39_has(R39_WGSL_D, "@group(0) @binding(4) var<storage, read_write> pixels: array<u32>;") * r39_has(R39_WGSL_D, "@group(0) @binding(5) var<storage, read_write> stats: EsfrStats;") * r39_has(R39_WGSL_D, "@compute @workgroup_size(8, 8, 1)") * r39_has(R39_WGSL_D, "fn esfr_seed(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(256, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_refine(") * r39_has(R39_WGSL_D, "@compute @workgroup_size(1, 1, 1)") * r39_has(R39_WGSL_D, "fn esfr_prep_indirect(") * r39_has(R39_WGSL_D, "esfr_cone_sky") * r39_has(R39_WGSL_D, "qc_offset8") * r39_has(R39_WGSL_D, "overflow_walled") * r39_has(R39_WGSL_D, "esfr_heat_pack(4u, stg)") * r39_has(R39_WGSL_D, "(u.flags & 16u) != 0u") * (1 - r39_has(R39_WGSL_D, text([92]))) * (1 - r39_has(R39_WGSL_D, "u.target"))
 
 R39_T_PARITY = r39_tw_eq(R39_TW_F14, R39_TW_F14_I) * (R39_TW_SHA_D == R39_TW_SHA_I) * (R39_WGSL_D == R39_WGSL_I) * (R39_SHA_D == R39_SHA_I) * (length(R39_SHA_D) == 64) * (R39_SHA_D != R39_SHA_ALT)
 
 R39_P3_PASS = R39_T_QC * R39_T_WALLS * R39_T_SANS * R39_T_WGSL * R39_T_PARITY
-R39_ALL_PASS = R39_P1_PASS * R39_P2_PASS * R39_P3_PASS
+
+-- =============================================================================
+-- P39.4: 4D TEMPORAL-SPATIAL ESFR (LIPSCHITZ CERTIFICATE, CONE REUSE, SANSKRIT #6, CYAN HEATMAP)
+-- =============================================================================
+R39_T_TEMP_CERT = (EF_FLAG_TEMPORAL == 16) * (ef_temp_disp_q4(16, 8) == 8) * (ef_temp_disp_q4(0, 16) == 0) * (ef_temp_decided(30, 20, 16, 8, 1) == 1) * (ef_temp_decided(28, 20, 16, 8, 1) == 0) * (ef_temp_decided(25, 20, 16, 8, 1) == 0) * (ef_temp_decided(30, 20, 16, 8, 0) == 0) * (ef_temp_decided(21, 20, 0, 16, 1) == 1)
+
+R39_T_TEMP_SANSKRIT = (ef_term_id("कालस्थैर्यम्") == 6) * (ef_term_id("kālasthairyam") == 6)
+
+R39_CFG_4D = ef_cfg(6, 4, 4, 24, 4000, 128, 128, 48, 22)
+R39_TW_4D_DYN  = ef_eval_tower_4d(R39_CFG_4D, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0, 8, 4, 1)
+R39_TW_4D_STAT = ef_eval_tower_4d(R39_CFG_4D, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0, 0, 16, 1)
+R39_TW_4D_MOV  = ef_eval_tower_4d(R39_CFG_4D, R39_GD8, 8, R39_CAM_F14, R39_SUN, R39_SRGB, R39_PT1, 0, 8, 4, 0)
+
+R39_T_TOWER_4D = (length(R39_TW_4D_DYN) == 8) * ((R39_TW_4D_DYN at [4]) > 0) * ((R39_TW_4D_DYN at [0]) <= (R39_TW_FOV at [0])) * ((R39_TW_4D_DYN at [0]) == ((R39_TW_4D_DYN at [1]) + (R39_TW_4D_DYN at [2]) + (R39_TW_4D_DYN at [3]) + (R39_TW_4D_DYN at [4]) + (R39_TW_4D_DYN at [5]))) * ((R39_TW_4D_STAT at [4]) == 24) * ((R39_TW_4D_STAT at [0]) == 24) * ((R39_TW_4D_STAT at [0]) < (R39_TW_FOV at [0])) * ((R39_TW_4D_MOV at [4]) == 0) * ((R39_TW_4D_MOV at [0]) == (R39_TW_FOV at [0]))
+
+R39_T_HEATMAP_4D = ef_cell_heatmap_rgb(3, 2, 6) == g_rgb(36, 212, 232)
+
+R39_P4_PASS = R39_T_TEMP_CERT * R39_T_TEMP_SANSKRIT * R39_T_TOWER_4D * R39_T_HEATMAP_4D
+R39_ALL_PASS = R39_P1_PASS * R39_P2_PASS * R39_P3_PASS * R39_P4_PASS
 
 ask bytes(text(["R39_PINHOLE_TOWER: ", r39_tw_txt(R39_TW_PIN)]))
 ask bytes(text(["R39_F14_TOWER:     ", r39_tw_txt(R39_TW_F14)]))
 ask bytes(text(["R39_F14_FOV_TOWER: ", r39_tw_txt(R39_TW_FOV)]))
+ask bytes(text(["R39_4D_DYN_TOWER:  ", r39_tw4_txt(R39_TW_4D_DYN)]))
+ask bytes(text(["R39_4D_STAT_TOWER: ", r39_tw4_txt(R39_TW_4D_STAT)]))
 ask bytes(text(["R39_TW_SHA256:     ", R39_TW_SHA_D]))
 ask bytes(text(["R39_WGSL_BYTES:    ", text(length(R39_WGSL_D), 10)]))
 ask bytes(text(["R39_WGSL_SHA256:   ", R39_SHA_D]))
 ask ["R39_P1_PASS", R39_P1_PASS]
 ask ["R39_P2_PASS", R39_P2_PASS]
 ask ["R39_P3_PASS", R39_P3_PASS]
+ask ["R39_P4_PASS", R39_P4_PASS]
 ask ["R39_ALL_PASS", R39_ALL_PASS]
