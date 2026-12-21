@@ -26,12 +26,25 @@ HoneySpeak `v1.0` is a complete, collision-free **38-library, 11-layer** single-
 
 ---
 
-## One-Command Verification
+## Interactive CLI & One-Command Verification
 
 ```bash
 cd /home/kingchipo/AGDEV/honeyspeak
-./verify_all.sh --quick   # ~40 s: structural audit, 0 collisions, R30 & R31 masters, --orders 12, binary SHA-256, 32/32 pred hashes
-./verify_all.sh --full    # ~10 min: all 23 unified suites (r9..r31) on all 38 libraries + everything in --quick
+
+# Interactive REPL or one-shot Sanskrit/HoneySpeak commands across all 38 libraries
+./honeyspeak.sh                                          # Open interactive honeyspeak> REPL
+./honeyspeak.sh parse "रामः वनम् गच्छति"                 # Bilingual kāraka & word analysis
+./honeyspeak.sh sandhi "इति" "अपि"                       # External Pāṇinian sandhi (Deva & IAST)
+./honeyspeak.sh meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"  # 16-syllable Anuṣṭubh check
+./honeyspeak.sh next 1 1 2 3 5                           # 4-form modular rule induction
+./honeyspeak.sh wav "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" out.wav
+./honeyspeak.sh film "सूर्यः पर्वतम् गच्छति" out.ppm --1080p
+./honeyspeak.sh ask 'ph_mul420(17, 10 ^ 30)' --values
+
+# Automated verification
+./fuzz/test_cli.sh        # ~70 s: all 16 CLI, REPL & Deva==IAST binary media checks
+./verify_all.sh --quick   # ~35 s: structural audit, 0 collisions, R30 & R31 masters, --orders 12, binary SHA-256, 33/33 pred hashes
+./verify_all.sh --full    # ~8 min: all 23 unified suites (r9..r31) on all 38 libraries + everything in --quick
 ```
 
 See [HONEYSPEAK_SPEC.md](file:///home/kingchipo/AGDEV/honeyspeak/spec/HONEYSPEAK_SPEC.md), [HONEYSPEAK_API_REFERENCE.md](file:///home/kingchipo/AGDEV/honeyspeak/spec/HONEYSPEAK_API_REFERENCE.md), and [UPSTREAM_HANDOFF_MANIFEST.md](file:///home/kingchipo/AGDEV/honeyspeak/UPSTREAM_HANDOFF_MANIFEST.md).

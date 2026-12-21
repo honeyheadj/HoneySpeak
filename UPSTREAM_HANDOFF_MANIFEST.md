@@ -53,9 +53,10 @@ Merge order (verified 0 collisions, `7,704` source lines, `--orders 12` verified
 37. `src/unified/im_plant_measure.hny` (220 lines, `im_`/`IM_`)
 38. `src/unified/im_memory_near.hny` (227 lines, `in_`/`IN_`)
 
-## 3. Verification Harness, Specifications, Reports & Immutable Audit Trail
+## 3. Interactive CLI, Verification Harness, Specifications, Reports & Immutable Audit Trail
+- `honeyspeak.sh` — pure-bash interactive CLI & REPL over all 38 unified libraries (`fuzz/test_cli.sh`: 16/16 PASS).
 - `verify_all.sh` — one-command verification runner (`--quick` and `--full`), pure bash + `~/bin/hny` + coreutils, zero Python.
-- `spec/HONEYSPEAK_SPEC.md` (`v1.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (38 libraries auto-extracted), `spec/MODEL_ANSWERS.md`.
-- `tests/01_*.md` through `tests/32_v1_release.md` + all 32 immutable `.pred.md` / `.pred.sha256` pre-run prediction pairs.
+- `spec/HONEYSPEAK_SPEC.md` (`v1.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (38 libraries auto-extracted), `spec/CLI_DEVELOPMENT_PLAN.md`, `spec/MODEL_ANSWERS.md`.
+- `tests/01_*.md` through `tests/33_cli_wrapper.md` + all 33 immutable `.pred.md` / `.pred.sha256` pre-run prediction pairs.
 - `fuzz/r9_*.hny` through `fuzz/r31_*.hny` + standalone agent test suites + verified binary outputs in `fuzz/out/` (`r25_film_1080p.ppm`, `r25_tour3d_1080p.ppm`, `r26_clip3d_f{00,36,71}.ppm`, `r28_csg_solid.ppm`, `r30_sanskrit_tone.wav`).
 - `checklist/` — per-round verification records through `2026-12-20_honeyspeak_v1_release_record.md`.

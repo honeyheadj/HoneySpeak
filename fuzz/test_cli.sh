@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Automated Verification Suite for HoneySpeak Interactive CLI Wrapper (`honeyspeak.sh`)
+# Pure bash + ~/bin/hny + coreutils ONLY — ZERO Python.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+CLI="$ROOT/honeyspeak.sh"
+PASS=0
+FAIL=0
+
+ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
+fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
+
+echo "=== Round 33 Automated CLI Verification (honeyspeak.sh) ==="
+
+# 1. ask + --values + --orders 12  ((17 * 10^30) mod 420 == 80: 2 mod 3, 0 mod 4, 0 mod 5, 3 mod 7)
+v1="$("$CLI" ask 'ph_mul420(17, 10 ^ 30)' --values | tail -n 1)"
+if [[ "$v1" == *"80"* ]]; then ok "ask --values ph_mul420(17, 10^30) == 80"; else fail "ask --values got: $v1"; fi
+
+v1_full="$("$CLI" ask 'ph_add420(250, 311)')"
+if printf "%s\n" "$v1_full" | grep -q "decided  141"; then ok "ask standing decided 141"; else fail "ask standing got: $v1_full"; fi
+
+v1_ord="$("$CLI" ask 'ph_add420(250, 311)' --orders 12)"
+if printf "%s\n" "$v1_ord" | grep -q "The same answers in 12 other orders"; then ok "ask --orders 12 invariant"; else fail "ask --orders 12 failed"; fi
+
+# 2. run <file.hny>
+tmp_prog="$(mktemp /tmp/hs_cli_prog.XXXXXX.hny)"
+trap 'rm -f "$tmp_prog"' EXIT
+printf 'ask in_mod_dist(2, 99, 100)\n' > "$tmp_prog"
+v2="$("$CLI" run "$tmp_prog" --values)"
+if [[ "$v2" == *"3"* ]]; then ok "run <file.hny> merged with 38 libs"; else fail "run <file.hny> got: $v2"; fi
+
+# 3. word (Deva == IAST)
+w_d="$("$CLI" word "गच्छति")"
+w_i="$("$CLI" word "gacchati")"
+if [[ -n "$w_d" && "$w_d" == "$w_i" ]]; then ok "word Deva == IAST (gacchati)"; else fail "word Deva != IAST"; fi
+
+# 4. parse (Deva == IAST) + >8 word refusal
+p_d="$("$CLI" parse "रामः वनम् गच्छति")"
+p_i="$("$CLI" parse "rāmaḥ vanam gacchati")"
+if [[ -n "$p_d" && "$p_d" == "$p_i" ]]; then ok "parse Deva == IAST"; else fail "parse Deva != IAST"; fi
+
+if "$CLI" parse "w1 w2 w3 w4 w5 w6 w7 w8 w9" >/dev/null 2>&1; then
+  fail "parse 9-word sentence should have been refused"
+else
+  ok "parse refuses >8 words cleanly (no silent truncation)"
+fi
+
+# 5. sandhi (Deva == IAST)
+s_d="$("$CLI" sandhi "इति" "अपि")"
+s_i="$("$CLI" sandhi "iti" "api")"
+if [[ "$s_d" == "$s_i" && "$s_d" == *"इत्यपि"* && "$s_d" == *"ityapi"* ]]; then
+  ok "sandhi Deva == IAST (इत्यपि / ityapi)"
+else
+  fail "sandhi mismatch: $s_d vs $s_i"
+fi
+
+# 6. meter (BG 1.1 Deva == IAST + planted unmetrical fault)
+m_d="$("$CLI" meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values)"
+m_i="$("$CLI" meter "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ" --values)"
+m_bad="$("$CLI" meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सुः" --values)"
+if [[ "$m_d" == "$m_i" ]] && printf "%s\n" "$m_d" | grep -q "16" && printf "%s\n" "$m_bad" | grep -q ", 0\]"; then
+  ok "meter BG 1.1 Deva == IAST + planted fault caught"
+else
+  fail "meter check failed"
+fi
+
+# 7. next (Fibonacci lean + ambiguous [1,2,4] even)
+n_fib="$("$CLI" next 1 1 2 3 5 --values)"
+n_amb="$("$CLI" next 1 2 4 --values)"
+if printf "%s\n" "$n_fib" | grep -q "8" && printf "%s\n" "$n_amb" | grep -q ", 0, 2, 2"; then
+  ok "next Fibonacci -> 8 (lean) & [1,2,4] -> even (2 distinct)"
+else
+  fail "next check failed: fib=$n_fib amb=$n_amb"
+fi
+
+# 8. stem
+st1="$("$CLI" stem "Isaac")"
+st2="$("$CLI" stem "Honey")"
+if [[ "$st1" == "isāka" && "$st2" == "honeya" ]]; then
+  ok "stem Isaac -> isāka & Honey -> honeya"
+else
+  fail "stem got: '$st1' / '$st2'"
+fi
+
+# 9. wav export (Deva == IAST bit-for-bit SHA-256 == e9514136...)
+"$CLI" wav "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" "$ROOT/fuzz/out/r33_cli_deva.wav" 2000 8000 >/dev/null
+"$CLI" wav "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ" "$ROOT/fuzz/out/r33_cli_iast.wav" 2000 8000 >/dev/null
+sha_wd="$(sha256sum "$ROOT/fuzz/out/r33_cli_deva.wav" | awk '{print $1}')"
+sha_wi="$(sha256sum "$ROOT/fuzz/out/r33_cli_iast.wav" | awk '{print $1}')"
+if [[ "$sha_wd" == "$sha_wi" && "$sha_wd" == "e95141361ae5b314a29ae399efbfd120c58c76eb5990e8238fb4bb6598c7138e" ]]; then
+  ok "wav Deva == IAST bit-for-bit SHA-256 ($sha_wd)"
+else
+  fail "wav SHA-256 mismatch: $sha_wd vs $sha_wi"
+fi
+
+# 10. film --480p export (Deva == IAST bit-for-bit SHA-256)
+"$CLI" film "सूर्यः पर्वतम् गच्छति" "$ROOT/fuzz/out/r33_cli_film_deva.ppm" --480p 36 >/dev/null
+"$CLI" film "sūryaḥ parvatam gacchati" "$ROOT/fuzz/out/r33_cli_film_iast.ppm" --480p 36 >/dev/null
+sha_fd="$(sha256sum "$ROOT/fuzz/out/r33_cli_film_deva.ppm" | awk '{print $1}')"
+sha_fi="$(sha256sum "$ROOT/fuzz/out/r33_cli_film_iast.ppm" | awk '{print $1}')"
+sz_fd="$(wc -c < "$ROOT/fuzz/out/r33_cli_film_deva.ppm" | tr -d ' ')"
+if [[ "$sha_fd" == "$sha_fi" && "$sz_fd" -eq 388815 ]]; then
+  ok "film --480p Deva == IAST bit-for-bit SHA-256 ($sz_fd B, $sha_fd)"
+else
+  fail "film mismatch: sz=$sz_fd, $sha_fd vs $sha_fi"
+fi
+
+# 11. shape export (गोलः == golaḥ bit-for-bit SHA-256)
+"$CLI" shape "गोलः" "$ROOT/fuzz/out/r33_cli_shape_deva.ppm" 0 >/dev/null
+"$CLI" shape "golaḥ" "$ROOT/fuzz/out/r33_cli_shape_iast.ppm" 0 >/dev/null
+sha_sd="$(sha256sum "$ROOT/fuzz/out/r33_cli_shape_deva.ppm" | awk '{print $1}')"
+sha_si="$(sha256sum "$ROOT/fuzz/out/r33_cli_shape_iast.ppm" | awk '{print $1}')"
+sz_sd="$(wc -c < "$ROOT/fuzz/out/r33_cli_shape_deva.ppm" | tr -d ' ')"
+if [[ "$sha_sd" == "$sha_si" && "$sz_sd" -eq 129615 ]]; then
+  ok "shape गोलः == golaḥ bit-for-bit SHA-256 ($sz_sd B, $sha_sd)"
+else
+  fail "shape mismatch: sz=$sz_sd, $sha_sd vs $sha_si"
+fi
+
+# 12. Piped interactive REPL test
+repl_out="$(printf ':values on\n:sandhi इति अपि\n= ph_add420(250, 311)\n:stem Noah\n:libs\n:quit\n' | "$CLI")"
+if printf "%s\n" "$repl_out" | grep -q "इत्यपि" \
+  && printf "%s\n" "$repl_out" | grep -q "141" \
+  && printf "%s\n" "$repl_out" | grep -q "noha" \
+  && printf "%s\n" "$repl_out" | grep -q "38. src/unified/im_memory_near.hny"; then
+  ok "interactive REPL (:values, :sandhi, = expr, :stem, :libs, :quit)"
+else
+  fail "REPL output unexpected"
+fi
+
+# 13. Quote/backslash safety test (hny_quote encodes " and \ without syntax errors)
+q_out="$("$CLI" ask 'length(text([text(34), "ok", text(92)]))' --values)"
+q_stem="$("$CLI" stem 'A"B\C')"
+if [[ "$q_out" == *"4"* && -n "$q_stem" ]]; then
+  ok "quote & backslash safety (hny_quote handles \" and \\ cleanly)"
+else
+  fail "quote safety failed: q_out=$q_out q_stem=$q_stem"
+fi
+
+echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
+[ "$FAIL" -eq 0 ]
