@@ -7,7 +7,7 @@
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
 #
 # Usage:
-#   ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--verbose]
+#   ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--measure] [--verbose]
 # Exit codes:
 #   0 = ADMITTED
 #   1 = REFUSED (<reason>)
@@ -17,56 +17,20 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
 
-LIBS45=(
-  "$ROOT/src/unified/core.hny"
-  "$ROOT/src/unified/sandhi_tools.hny"
-  "$ROOT/src/unified/rupa_engine.hny"
-  "$ROOT/src/vcheck.hny"
-  "$ROOT/src/speak.hny"
-  "$ROOT/src/scene.hny"
-  "$ROOT/src/tour.hny"
-  "$ROOT/src/unified/gfx.hny"
-  "$ROOT/src/unified/film.hny"
-  "$ROOT/src/unified/tour3d.hny"
-  "$ROOT/src/unified/native_crystal.hny"
-  "$ROOT/src/unified/native_media.hny"
-  "$ROOT/src/unified/native_sound_agent.hny"
-  "$ROOT/src/unified/native_frontier.hny"
-  "$ROOT/src/unified/native_physics.hny"
-  "$ROOT/src/unified/api_object_closure.hny"
-  "$ROOT/src/unified/api_ganita_proofs.hny"
-  "$ROOT/src/unified/api_algebra_dynamics.hny"
-  "$ROOT/src/unified/api_primes_spectral.hny"
-  "$ROOT/src/unified/api_panini_discover.hny"
-  "$ROOT/src/unified/api_panini_compile.hny"
-  "$ROOT/src/unified/hx_trust_laws.hny"
-  "$ROOT/src/unified/hx_movers_exact.hny"
-  "$ROOT/src/unified/hx_crystal_memory.hny"
-  "$ROOT/src/unified/hx_solids_waves.hny"
-  "$ROOT/src/unified/mem_geom_ntt.hny"
-  "$ROOT/src/unified/mem_curve_interval.hny"
-  "$ROOT/src/unified/mem_rank_plan.hny"
-  "$ROOT/src/unified/snd_pcm_dict.hny"
-  "$ROOT/src/unified/lt_engine_clocks.hny"
-  "$ROOT/src/unified/pc_light_circuits.hny"
-  "$ROOT/src/unified/bp_save_audit.hny"
-  "$ROOT/src/unified/im_plane_search.hny"
-  "$ROOT/src/unified/im_context_tower.hny"
-  "$ROOT/src/unified/im_flow_epistemic.hny"
-  "$ROOT/src/unified/im_rule_induce.hny"
-  "$ROOT/src/unified/im_plant_measure.hny"
-  "$ROOT/src/unified/im_memory_near.hny"
-  "$ROOT/src/unified/world_physics.hny"
-  "$ROOT/src/unified/world_pbr.hny"
-  "$ROOT/src/unified/world_scene_graph.hny"
-  "$ROOT/src/unified/world_camera.hny"
-  "$ROOT/src/unified/world_export.hny"
-  "$ROOT/src/unified/world_esfr.hny"
-  "$ROOT/src/unified/world_audio.hny"
-)
+# Load canonical 45-library manifest (`libs.list`) — single source of truth
+LIBS_MANIFEST="$ROOT/libs.list"
+if [[ ! -f "$LIBS_MANIFEST" ]]; then
+  echo "REFUSED (missing-manifest): $LIBS_MANIFEST not found" >&2
+  exit 1
+fi
+LIBS45=()
+while IFS= read -r line; do
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  LIBS45+=("$ROOT/$line")
+done < "$LIBS_MANIFEST"
 
 if (( $# < 1 )); then
-  echo "usage: ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--verbose]" >&2
+  echo "usage: ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--measure] [--verbose]" >&2
   exit 1
 fi
 
@@ -75,6 +39,8 @@ shift
 ORDERS=12
 PURE_LIB=0
 ASSERT_PASS=0
+ASSERT_ALL=0
+DO_MEASURE=0
 VERBOSE=0
 
 while (( $# > 0 )); do
@@ -86,6 +52,8 @@ while (( $# > 0 )); do
       ;;
     --pure-lib)    PURE_LIB=1 ;;
     --assert-pass) ASSERT_PASS=1 ;;
+    --assert-all)  ASSERT_ALL=1 ;;
+    --measure)     DO_MEASURE=1 ;;
     --verbose)     VERBOSE=1 ;;
     *) echo "REFUSED (bad-args): unknown option $1" >&2; exit 1 ;;
   esac
@@ -112,7 +80,7 @@ dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS45[@]}" "$CAN
 if (( dups > 0 )); then
   dup_list=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS45[@]}" "$CAND" \
     | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | tr '\n' ' ')
-  echo "REFUSED (symbol-collision): collides with 45-library stack: $dup_list"
+  echo "REFUSED (symbol-collision): collides with ${#LIBS45[@]}-library stack: $dup_list"
   exit 1
 fi
 
@@ -186,6 +154,21 @@ if (( ASSERT_PASS )); then
     printf "%s\n" "$run_out" | grep -A 1 -E 'ask.*(_PASS|_OK)'
     exit 1
   fi
+fi
+
+# 6c. Optional --assert-all: strict check — EVERY decided ask must be non-zero (refuses any 0 or [..., 0])
+if (( ASSERT_ALL )); then
+  if printf "%s\n" "$run_out" | grep -qE '^[[:space:]]+decided[[:space:]]+(\[[^]]*,[[:space:]]*0\]|0([[:space:]]|$))'; then
+    echo "REFUSED (assertion-zero): $CAND had an ask evaluate to 0 under --assert-all"
+    printf "%s\n" "$run_out" | grep -B 1 -E '^[[:space:]]+decided[[:space:]]+(\[[^]]*,[[:space:]]*0\]|0([[:space:]]|$))'
+    exit 1
+  fi
+fi
+
+# 6d. Optional --measure: print Honey's own yield/locality/invariance metrics
+if (( DO_MEASURE )); then
+  meas_out=$("$HNY" measure "$tmp_merged" 2>&1 || true)
+  printf "%s\n" "$meas_out" | head -n 12
 fi
 
 # 7. Order-independence audit (--orders N) when N > 0

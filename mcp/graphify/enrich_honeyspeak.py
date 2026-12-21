@@ -49,6 +49,13 @@ UNIFIED_LIBS = [
     ("src/unified/im_rule_induce.hny", "L11 HoneyMind", 18),
     ("src/unified/im_plant_measure.hny", "L11 HoneyMind", 18),
     ("src/unified/im_memory_near.hny", "L11 HoneyMind", 18),
+    ("src/unified/world_physics.hny", "L12 World Engine", 19),
+    ("src/unified/world_pbr.hny", "L12 World Engine", 19),
+    ("src/unified/world_scene_graph.hny", "L12 World Engine", 19),
+    ("src/unified/world_camera.hny", "L12 World Engine", 19),
+    ("src/unified/world_export.hny", "L12 World Engine", 19),
+    ("src/unified/world_esfr.hny", "L12 World Engine", 19),
+    ("src/unified/world_audio.hny", "L12 World Engine", 19),
 ]
 
 # Honey V1 keywords / builtins (not HoneySpeak library calls)

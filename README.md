@@ -1,22 +1,22 @@
 # HoneySpeak
 
-**HoneySpeak v1.5.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
+**HoneySpeak v1.6.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
 
-Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the core language and skill architecture. This repository ships the complete **45-library, 12-layer** HoneySpeak stack — including the **Layer 12 Declarative N-Node World-to-4D-ESFR Compiler**, **Coupled Physics & Unified Multimodal World Audio**, native `hny_gpu` production GPU rendering/video/live-playback integration, the **Unified 6-Skill Architecture**, and all **3 MCP Servers** (`honey`, `graphify-local`, `memory`).
+Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the core language and skill architecture. This repository ships the complete **45-library, 12-layer** HoneySpeak stack (`libs.list` canonical manifest) — including the **Layer 12 Sanskrit Sentence-to-World & N-Node Multi-Backend Compiler (WGSL, 4D-ESFR, GLSL 450, OpenUSD)**, **General Coupled Mechanics & 8-Mode Multimodal World Audio**, hardened Law-L1 `--assert-all` gate, portable `~/bin/hny_gpu` production GPU integration, the **Unified 6-Skill Architecture**, and all **3 MCP Servers** (`honey`, `graphify-local`, `memory`).
 
 ---
 
-## What's New in v1.5.0 — Layer 12 World Engine (#39–#45)
+## What's New in v1.6.0 — Layer 12 World Engine (#39–#45) & Hardened Tooling
 
 | # | Library | Layer 12 Capability |
 |---:|---|---|
-| 39 | `src/unified/world_physics.hny` | $O(1)$ exact kinematics, collisions, pure-scalar ray-marcher, and **Q4 coupled stream-to-vessel collision & containment physics** (`ph_fall_time_q4`, `ph_stream_landing_x_q4`, `ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`) |
+| 39 | `src/unified/world_physics.hny` | $O(1)$ exact kinematics, collisions, Q4 stream-to-vessel containment (`ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`), and **general coupled mechanics**: rigid drop/elastic bounce (`ph_impact_time_q4`, `ph_impact_vel_q4`, `ph_bounce_height_q4`), harmonic oscillators (`ph_osc_pos_q4`, `ph_osc_vel_q4`), and Archimedes buoyancy (`ph_buoyancy_submerge_q4`) |
 | 40 | `src/unified/world_pbr.hny` | Q8 microfacet PBR, optical materials (glass/water/crystal/metals), multi-light cast shadows, 1-bounce reflections, and Sanskrit *karaṇa*/*viśeṣaṇa* material grammar |
 | 41 | `src/unified/world_scene_graph.hny` | Open composable 3D CSG SDF Scene Graph DAG, instancing, automatic AABB bounds, surgical edits, and fast scalar-compiled sphere tracer |
-| 42 | `src/unified/world_camera.hny` | Physical cinema camera (5 projections, 6-plane AABB frustum culling, $O(1)$ choreography, ACES filmic curve, vignetting, and deterministic 4-tap thin-lens DoF) |
-| 43 | `src/unified/world_export.hny` | **Declarative N-Node World Compiler** (`we_node_skt`, `we_compile_world_wgsl` — 12 shapes & 18 procedural optical materials, zero hand-written WGSL) plus WGSL, GLSL 450, and Pixar OpenUSD (`#usda 1.0`) exporters |
+| 42 | `src/unified/world_camera.hny` | Physical cinema camera (5 projections, 6-plane AABB frustum culling, $O(1)$ choreography, ACES filmic curve, DoF) + **ergonomic 3-arg studio builders** (`cm_look`, `cm_studio_cam`) |
+| 43 | `src/unified/world_export.hny` | **Declarative N-Node World Compiler** with typed builders (`we_sphere`..`we_pool`, `we_world_from_list`), **natural-language Sanskrit sentence-to-world compiler** (`we_clause_node`, `we_sentences_world`), and unified N-node backends (`we_compile_world_wgsl`, `we_compile_world_glsl`, `we_compile_world_usda`, `we_compile_world_word`) |
 | 44 | `src/unified/world_esfr.hny` | **4D Temporal-Spatial ESFR** (`कालस्थैर्यम्`, `ef_eval_tower_4d`) & 1-call-site 3-pass indirect WebGPU WGSL compiler (`ef_compile_world_esfr`, $\le 32\text{ MiB}$ VRAM, up to 64K virtual acuity) |
-| 45 | `src/unified/world_audio.hny` | **Unified Multimodal World Audio** — physics-coupled Helmholtz cavity resonance (`wa_helmholtz_hz`), Minnaert bubble chirps, and pure-Honey 16-bit PCM RIFF/WAVE synthesis (`wa_pour_wav`, `wa_mode_wav`) driven by the same clock as the visual world |
+| 45 | `src/unified/world_audio.hny` | **8-Mode Unified Multimodal World Audio** — Helmholtz pouring (`wa_pour_wav`), rigid-body drop/impact strikes (`आघातः`/`wa_impact_wav`), swirling wind (`पवननादः`), pendulum Doppler resonance (`दोलननादः`), and multi-event soundscape (`समवायः`/`wa_world_wav`) |
 
 ---
 
@@ -25,23 +25,25 @@ Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the co
 ```
 HoneySpeak/
 ├── README.md                    # This guide
-├── VERSION                      # v1.5.0
+├── VERSION                      # v1.6.0
+├── libs.list                    # Single canonical 45-library merge manifest (12 layers)
 ├── CLAUDE.md                    # HoneySpeak-primary workspace rules
-├── install.sh                   # Non-destructive installer (skills, CLI links, .mcp.json, verification)
-├── honeyspeak.sh                # Interactive CLI & REPL (auto-merges all 45 libs + native hny_gpu commands)
-├── honeyspeak_gate.sh           # Law L1 Epistemic Gate (hny check + hny run + --orders 12)
-├── verify_all.sh                # Verification runner (--quick / --full)
+├── install.sh                   # Non-destructive installer (skills, CLI + hny_gpu links, .mcp.json, verification)
+├── honeyspeak.sh                # Interactive CLI & REPL (sources libs.list + native hny_gpu & world-wav commands)
+├── honeyspeak_gate.sh           # Law L1 Epistemic Gate (--orders 12, --assert-pass, strict --assert-all, --measure)
+├── verify_all.sh                # Consolidated verification runner (--quick / --full: core + skills + gate + GPU)
 ├── RELEASE_v1.0.md              # v1.0 release notes
-├── UPSTREAM_HANDOFF_MANIFEST.md # Upstream integration manifest
-├── src/                         # 45 collision-free unified pure-Honey libraries (12 layers, 9,726 lines, 5,756 symbols)
-├── examples/                    # 20 verified natural-language Sanskrit programs (01..20)
+├── UPSTREAM_HANDOFF_MANIFEST.md # v1.6.0 upstream integration manifest (incl. honeymcp/post/ unification plan)
+├── src/                         # 45 collision-free unified pure-Honey libraries (12 layers, 9,922 lines)
+├── examples/                    # 21 verified natural-language Sanskrit programs (01..21)
 │   ├── 18_vessel_living_rainbow.hny   # The Vessel of the Living Rainbow (photorealistic 96-byte WGSL world)
 │   ├── 19_realistic_water_pour.hny    # Sunlit stoneware pitcher pouring crystal-clear water (96B + 4D-ESFR)
-│   └── 20_declarative_water_pour.hny  # 38-line zero-WGSL declarative N-node water pour (96B + 128B 4D-ESFR)
+│   ├── 20_declarative_water_pour.hny  # 38-line zero-WGSL declarative N-node water pour (96B + 128B 4D-ESFR)
+│   └── 21_sanskrit_world_symphony.hny # Natural-language Sanskrit 5-node world -> WGSL/4D-ESFR/GLSL/USD + impact WAV
 ├── viewer/                      # Zero-dependency WebGPU Studio: 4D-ESFR Stage-Front (<= 32 MiB) & Tiled 4K/8K/16K
-├── spec/                        # HONEYSPEAK_SPEC.md & HONEYSPEAK_API_REFERENCE.md (v1.5.0, all 45 libs)
-├── tests/                       # 39 pre-run prediction SHA-256 sheets + R41 coupled physics/audio verification
-├── fuzz/                        # Verification suites (r9..r41) & CLI test suite (test_cli.sh)
+├── spec/                        # HONEYSPEAK_SPEC.md & HONEYSPEAK_API_REFERENCE.md (v1.6.0, all 45 libs)
+├── tests/                       # 42 pre-run prediction SHA-256 sheets + R40..R44 verification reports
+├── fuzz/                        # Verification suites (r9..r42), CLI suite (test_cli.sh) & gate suite (test_gate.sh)
 ├── skills/                      # Complete Unified 6-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (16/16 checks)
@@ -99,6 +101,8 @@ HoneySpeak/
 ./honeyspeak.sh play examples/20_declarative_water_pour.hny               # native X11/Vulkan live player
 ./honeyspeak.sh studio examples/20_declarative_water_pour.hny             # live 4D-ESFR WebGPU Studio
 ./honeyspeak.sh pour-wav pour.wav                                         # pure-Honey Helmholtz pouring WAV
+./honeyspeak.sh world-wav "आघातः" impact.wav 1 8000 128 160 440 1          # 8-mode bilingual Sanskrit world WAV
+./honeyspeak_gate.sh examples/21_sanskrit_world_symphony.hny --assert-pass # natural Sanskrit 5-node world -> 4 backends
 
 # 4. Install skills (Antigravity + Claude), CLI symlinks, and portable .mcp.json
 ./install.sh --dry-run

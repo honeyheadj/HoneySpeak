@@ -51,3 +51,4 @@
   - Output: `32,044` bytes (`RIFF (little-endian) data, WAVE audio, Microsoft PCM, 16 bit, mono 8000 Hz`)
   - SHA-256: `9ed4d36f412421911ecdc7aa1325a8a227b3397c5a9e5f5bbedeed2e6d985956`
 - **Regression Check (`./verify_all.sh --quick`):** `HONEYSPEAK v1.4 VERIFICATION: ALL CHECKS PASSED` (`R30=1, R31=1, R35=1, R36=1, R37=1, R38=1, R39=1`, `--orders 12` invariant across 5804 lines, `PRED_SHA256 OK=39 FAIL=0`).
+- **Phase 2 Audit Note (2026-12-21):** The regression banner above was recorded before the `VERSION` bump to `v1.5.0`; R41 was subsequently promoted into `v1.5.0` (`4b7a8b4`) and re-verified on `v1.6.0` (`verify_all.sh --quick`, `R41=1`). Note that no pre-run `.pred.md`/`.sha256` was committed prior to R41; pre-run `.pred.sha256` enforcement in `verify_all.sh` begins at R42.

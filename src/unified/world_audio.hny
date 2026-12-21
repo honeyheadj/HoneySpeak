@@ -23,18 +23,27 @@ WA_BASE_HZ = 320
 --   2 = पूरणस्वरः     / pūraṇasvaraḥ    (rising Helmholtz glass fill resonance)
 --   3 = प्रवाहध्वनिः  / pravāhadhvaniḥ  (overflow rim cascade & tabletop splash)
 --   4 = स्थिरमौनम्    / sthiramaunam    (ambient room silence)
+--   5 = आघातः         / āghātaḥ         (physics-coupled rigid-body impact strike)
+--   6 = पवननादः       / pavananādaḥ     (band-filtered swirling atmospheric wind)
+--   7 = दोलननादः      / dolananādaḥ     (harmonic pendulum/spring Doppler resonance)
+--   8 = समवायः        / samavāyaḥ       (general multi-event world soundscape mixer)
 WA_S_JALANADA     = nsa_sounds("jalanādaḥ")
 WA_S_PURANASVARA  = nsa_sounds("pūraṇasvaraḥ")
 WA_S_PRAVAHADHV   = nsa_sounds("pravāhadhvaniḥ")
 WA_S_STHIRAMAUNAM = nsa_sounds("sthiramaunam")
+WA_S_AGHATA       = nsa_sounds("āghātaḥ")
+WA_S_PAVANANADA   = nsa_sounds("pavananādaḥ")
+WA_S_DOLANANADA   = nsa_sounds("dolananādaḥ")
+WA_S_SAMAVAYA     = nsa_sounds("samavāyaḥ")
 
-WA_TERMS_DEVA = ["", "जलनादः", "पूरणस्वरः", "प्रवाहध्वनिः", "स्थिरमौनम्"]
-WA_TERMS_IAST = ["", "jalanādaḥ", "pūraṇasvaraḥ", "pravāhadhvaniḥ", "sthiramaunam"]
+WA_TERMS_DEVA = ["", "जलनादः", "पूरणस्वरः", "प्रवाहध्वनिः", "स्थिरमौनम्", "आघातः", "पवननादः", "दोलननादः", "समवायः"]
+WA_TERMS_IAST = ["", "jalanādaḥ", "pūraṇasvaraḥ", "pravāhadhvaniḥ", "sthiramaunam", "āghātaḥ", "pavananādaḥ", "dolananādaḥ", "samavāyaḥ"]
 
-wa_sound_id_s(s) = (s == WA_S_JALANADA) + 2 * (s == WA_S_PURANASVARA) + 3 * (s == WA_S_PRAVAHADHV) + 4 * (s == WA_S_STHIRAMAUNAM)
-wa_sound_id(w) = wa_sound_id_s(nsa_sounds(w))
-wa_sound_deva(k) = WA_TERMS_DEVA at [cl(k, 4)]
-wa_sound_iast(k) = WA_TERMS_IAST at [cl(k, 4)]
+wa_sound_id_lo(s) = (s == WA_S_JALANADA) + 2 * (s == WA_S_PURANASVARA) + 3 * (s == WA_S_PRAVAHADHV) + 4 * (s == WA_S_STHIRAMAUNAM)
+wa_sound_id_hi(s) = 5 * (s == WA_S_AGHATA) + 6 * (s == WA_S_PAVANANADA) + 7 * (s == WA_S_DOLANANADA) + 8 * (s == WA_S_SAMAVAYA)
+wa_sound_id(w) = wa_sound_id_lo(nsa_sounds(w)) + wa_sound_id_hi(nsa_sounds(w))
+wa_sound_deva(k) = WA_TERMS_DEVA at [cl(k, 8)]
+wa_sound_iast(k) = WA_TERMS_IAST at [cl(k, 8)]
 
 -- Law-L1 validator -> `"decided"` or exact `"a wall: ..."` diagnostic string
 WA_CHK_MSGS = ["decided", "a wall: non-positive sample count", "a wall: non-positive sample rate", "a wall: non-positive vessel rim height"]
@@ -110,3 +119,40 @@ wa_mode_r(u, mid, n, hz, rim_h, h_start, rate, hits) = [0 * u + wa_mode_sample_i
 wa_mode_holding(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = (wa_mode_r(holding(square(2), [g_top(1, n_samples), 1], 0), wa_sound_id(mode_w), g_top(1, n_samples), g_top(1, hz), rim_h_q4, h_start_q4, rate_q4, hits_vessel) after 1) at 0
 wa_mode_wav(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = sd_wav_encode(wa_mode_holding(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel), g_top(1, n_samples), g_top(1, hz))
 wa_mode_wav_sha256(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = nm_sha256_hex(wa_mode_wav(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel))
+
+-- =============================================================================
+-- PART 5: GENERAL MULTIMODAL WORLD AUDIO (MODES 5..8 — IMPACT, WIND, OSCILLATOR, MIX)
+-- =============================================================================
+-- Mode 5 (आघातः / āghātaḥ): Physics-coupled rigid-body drop/impact strike driven by
+--   `ph_cp_isqrt_s` ballistic drop time `t_imp_q4 = sqrt(512 * h0 / g)` and impact speed `v_imp`.
+--   Strictly 0 before impact (`i < i_imp`); damped 3-partial metallic/ceramic strike + transient after impact!
+wa_imp_tick(hz_s, h0_q4, g_q4) = (ph_cp_isqrt_s((512 * g_pos(h0_q4)) div g_top(1, g_pos(g_q4))) * hz_s) div 16
+wa_imp_decay(dt, span) = (256 * span) div g_top(1, span + dt * 4)
+wa_imp_tone(dt, hz_s, f_hz) = g_arc(((dt * f_hz * 1024) div hz_s), 1024) + (g_arc(((dt * ((f_hz * 275) div 100) * 1024) div hz_s), 1024) div 2) + (g_arc(((dt * ((f_hz * 54) div 10) * 1024) div hz_s), 1024) div 4)
+wa_imp_eval(dt, hz_s, f_hz, amp_s) = (dt >= 0) * (((((wa_imp_tone(g_pos(dt), hz_s, f_hz) * wa_imp_decay(g_pos(dt), hz_s div 2)) div 256) * amp_s) div 4) + (((g_pos(dt) < (hz_s div 60)) * wa_noise(g_pos(dt) * 7 + 13) * amp_s) div 4))
+wa_impact_sample_i16(i, n_samples, hz, h0_q4, g_q4, pitch_hz) = g_clamp((wa_imp_eval(g_pos(i) - wa_imp_tick(g_top(1, hz), h0_q4, g_q4), g_top(1, hz), g_top(80, pitch_hz), g_clamp(ph_cp_isqrt_s(2 * g_pos(g_q4) * g_pos(h0_q4)), 64, 256)) * wa_env(g_pos(i), g_top(1, n_samples), g_top(1, hz))) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP)
+
+-- Mode 6 (पवननादः / pavananādaḥ): Swirling band-filtered atmospheric wind / breeze with slow LFO gust
+wa_wind_lfo(i, hz_s) = 128 + (g_arc(((i * 512) div g_top(1, hz_s * 2)), 1024) div 3)
+wa_wind_lp(i) = (wa_noise(i) + 2 * wa_noise(i + 1) + 3 * wa_noise(i + 2) + 3 * wa_noise(i + 3) + 2 * wa_noise(i + 4) + wa_noise(i + 5)) div 12
+wa_wind_sample_i16(i, n_samples, hz, strength) = g_clamp(((((wa_wind_lp(g_pos(i)) * wa_wind_lfo(g_pos(i), g_top(1, hz))) div 256) * g_clamp(strength, 16, 256)) * wa_env(g_pos(i), g_top(1, n_samples), g_top(1, hz))) div 1024, 0 - WA_MAX_AMP, WA_MAX_AMP)
+
+-- Mode 7 (दोलननादः / dolananādaḥ): Harmonic pendulum/spring Doppler-modulated resonance (`ph_osc_vel_q4`)
+wa_osc_ph(i, hz_s, f_hz, period_q4) = ((i * f_hz * 1024) div hz_s) + (ph_osc_vel_q4((i * 16) div hz_s, 48, g_top(8, period_q4), 0) * 6)
+wa_osc_sample_i16(i, n_samples, hz, period_q4, pitch_hz) = g_clamp((((g_arc(wa_osc_ph(g_pos(i), g_top(1, hz), g_top(80, pitch_hz), period_q4), 1024) + (g_arc(2 * wa_osc_ph(g_pos(i), g_top(1, hz), g_top(80, pitch_hz), period_q4), 1024) div 3)) * 56) * wa_env(g_pos(i), g_top(1, n_samples), g_top(1, hz))) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP)
+
+-- Mode 8 (समवायः / samavāyaḥ): General multi-event world soundscape (impact + pendulum resonance + gentle breeze)
+wa_samavaya_sample_i16(i, n_samples, hz, h0_q4, g_q4, pitch_hz) = g_clamp((wa_impact_sample_i16(i, n_samples, hz, h0_q4, g_q4, pitch_hz) * 2 + wa_osc_sample_i16(i, n_samples, hz, 32, pitch_hz div 2) + wa_wind_sample_i16(i, n_samples, hz, 128)) div 3, 0 - WA_MAX_AMP, WA_MAX_AMP)
+
+-- Unified 8-mode world sample synthesizer (modes 1..4 = water/Helmholtz/silence; modes 5..8 = impact/wind/osc/mix)
+wa_world_sample_i16(mode_id, i, n_samples, hz, p0, p1, p2, p3) = g_pick(mode_id <= 4, wa_mode_sample_i16(mode_id, i, n_samples, hz, p0, p1, p2, p3), g_pick(mode_id == 5, wa_impact_sample_i16(i, n_samples, hz, p0, p1, p2), g_pick(mode_id == 6, wa_wind_sample_i16(i, n_samples, hz, p0), g_pick(mode_id == 7, wa_osc_sample_i16(i, n_samples, hz, p0, p1), wa_samavaya_sample_i16(i, n_samples, hz, p0, p1, p2)))))
+
+-- Parallel `[n_samples, 1]` holding exporters for impact WAV and unified 8-mode bilingual Sanskrit WAV
+wa_imp_r(u, n, hz, h0, g, f) = [0 * u + wa_impact_sample_i16(here at 0, n, hz, h0, g, f), n, hz, h0, g, f]
+wa_impact_holding(n_samples, hz, h0_q4, g_q4, pitch_hz) = (wa_imp_r(holding(square(2), [g_top(1, n_samples), 1], 0), g_top(1, n_samples), g_top(1, hz), h0_q4, g_q4, pitch_hz) after 1) at 0
+wa_impact_wav(n_samples, hz, h0_q4, g_q4, pitch_hz) = sd_wav_encode(wa_impact_holding(n_samples, hz, h0_q4, g_q4, pitch_hz), g_top(1, n_samples), g_top(1, hz))
+
+wa_wld_r(u, mid, n, hz, p0, p1, p2, p3) = [0 * u + wa_world_sample_i16(mid, here at 0, n, hz, p0, p1, p2, p3), mid, n, hz, p0, p1, p2, p3]
+wa_world_holding(mode_w, n_samples, hz, p0, p1, p2, p3) = (wa_wld_r(holding(square(2), [g_top(1, n_samples), 1], 0), wa_sound_id(mode_w), g_top(1, n_samples), g_top(1, hz), p0, p1, p2, p3) after 1) at 0
+wa_world_wav(mode_w, n_samples, hz, p0, p1, p2, p3) = sd_wav_encode(wa_world_holding(mode_w, n_samples, hz, p0, p1, p2, p3), g_top(1, n_samples), g_top(1, hz))
+wa_world_wav_sha256(mode_w, n_samples, hz, p0, p1, p2, p3) = nm_sha256_hex(wa_world_wav(mode_w, n_samples, hz, p0, p1, p2, p3))

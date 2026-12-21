@@ -1,0 +1,63 @@
+-- Round 42 Verification Suite: Phase 1 — Sanskrit Layer 12 Ergonomics,
+-- Unified Multi-Backend N-Node Compiler (WGSL/4D-ESFR/GLSL/OpenUSD),
+-- General Coupled Physics & General 8-Mode World Audio.
+-- Merges after all 45 unified HoneySpeak libraries.
+
+-- 1. General Coupled Mechanics (world_physics.hny Part 6)
+r42_t_imp = (ph_impact_time_q4(128, 160) == 20) * (ph_impact_vel_q4(128, 160) == 202)
+r42_t_bnc = (ph_bounce_height_q4(0, 128, 160, 192) == 128) * (ph_bounce_height_q4(20, 128, 160, 192) == 0) * (ph_bounce_height_q4(30, 128, 160, 192) > 0) * (ph_bounce_height_q4(80, 128, 160, 192) == 0)
+r42_t_osc = (ph_osc_pos_q4(0, 64, 64, 0) == 0) * (g_abs(ph_osc_pos_q4(16, 64, 64, 0)) == 64) * (g_abs(ph_osc_vel_q4(0, 64, 64, 0)) == 64) * (ph_osc_vel_q4(16, 64, 64, 0) == 0)
+r42_t_buoy = (ph_buoyancy_submerge_q4(500, 1000, 128) == 64) * (ph_buoyancy_submerge_q4(2000, 1000, 128) == 128) * (ph_buoyancy_submerge_q4(500, 0, 128) == 0)
+r42_t_phys = r42_t_imp * r42_t_bnc * r42_t_osc * r42_t_buoy
+
+-- 2. Ergonomic Camera Builders (world_camera.hny Part F)
+r42_c_look = cm_look([0, 18, 0 - 80], [0, 10, 0], 50)
+r42_c_d = cm_studio_cam("यथादृष्टिः", [0, 18, 0 - 80], [0, 10, 0])
+r42_c_i = cm_studio_cam("yathādṛṣṭiḥ", [0, 18, 0 - 80], [0, 10, 0])
+r42_c_an = cm_studio_cam("चित्रपटः", [0, 18, 0 - 80], [0, 10, 0])
+r42_t_cam = (cm_check(r42_c_look) == "decided") * (cm_check(r42_c_d) == "decided") * (cm_check(r42_c_an) == "decided") * mr_list_eq(r42_c_d, r42_c_i) * ((r42_c_an at [14]) == 4)
+
+-- 3. Typed World Builders & Sanskrit Sentence-to-World Compiler (world_export.hny Part G1-G2)
+r42_w_typed = we_world_from_list([we_floor("काष्ठपीठम्", 0), we_with_dyn(we_sphere("सुवर्णेन", 0, 10, 0, 6), 1), we_with_csg(we_torus("काचः", 12, 8, 0, 5, 2), "सन्धिः", 4), we_box("शिलया", 0 - 12, 4, 0, 4, 4, 4), we_cone("ताम्रेण", 0, 4, 14, 4, 9)])
+r42_t_typed = (we_world_len(r42_w_typed) == 5) * (we_world_check(r42_w_typed, r42_c_look) == "decided")
+
+r42_sd = [["काष्ठपीठम्", "तलम्", "अधः", "अस्ति", "", "", "", ""], ["सुवर्णेन", "बृहत्", "गोलः", "उपरि", "पतति", "", "", ""], ["काचः", "वलयः", "दक्षिणे", "मध्ये", "तिष्ठति", "", "", ""], ["शिलया", "घनः", "वामे", "मध्ये", "तिष्ठति", "", "", ""], ["ताम्रेण", "शङ्कुः", "पृष्ठे", "मध्ये", "तिष्ठति", "", "", ""]]
+r42_si = [["kāṣṭhapīṭham", "talam", "adhaḥ", "asti", "", "", "", ""], ["suvarṇena", "bṛhat", "golaḥ", "upari", "patati", "", "", ""], ["kācaḥ", "valayaḥ", "dakṣiṇe", "madhye", "tiṣṭhati", "", "", ""], ["śilayā", "ghanaḥ", "vāme", "madhye", "tiṣṭhati", "", "", ""], ["tāmreṇa", "śaṅkuḥ", "pṛṣṭhe", "madhye", "tiṣṭhati", "", "", ""]]
+r42_wd = we_sentences_world(r42_sd)
+r42_wi = we_sentences_world(r42_si)
+
+-- 4. Unified N-Node Multi-Backend Compilation (WGSL, 4D-ESFR, GLSL 450, OpenUSD — Deva == IAST!)
+r42_sun = [0 - 50, 68, 0 - 40]
+r42_srgb = [255, 224, 182]
+r42_wgsl_d = we_compile_world_word("जालचित्रम्", r42_wd, r42_c_d, r42_sun, r42_srgb, 0)
+r42_wgsl_i = we_compile_world_word("jālacitram", r42_wi, r42_c_i, r42_sun, r42_srgb, 0)
+r42_glsl_d = we_compile_world_word("तेजःसूत्रम्", r42_wd, r42_c_d, r42_sun, r42_srgb, 0)
+r42_glsl_i = we_compile_world_word("tejaḥsūtram", r42_wi, r42_c_i, r42_sun, r42_srgb, 0)
+r42_usda_d = we_compile_world_word("विश्वलेखः", r42_wd, r42_c_d, r42_sun, r42_srgb, 0)
+r42_usda_i = we_compile_world_word("viśvalekhaḥ", r42_wi, r42_c_i, r42_sun, r42_srgb, 0)
+r42_esfr_d = ef_compile_world_esfr(r42_wd, r42_c_d, r42_sun, r42_srgb, 0)
+r42_esfr_i = ef_compile_world_esfr(r42_wi, r42_c_i, r42_sun, r42_srgb, 0)
+
+r42_t_export = (we_world_len(r42_wd) == 5) * (length(r42_wgsl_d) > 10000) * (length(r42_glsl_d) > 5000) * (length(r42_usda_d) > 1200) * (length(r42_esfr_d) > 14000) * (nm_sha256_hex(r42_wgsl_d) == nm_sha256_hex(r42_wgsl_i)) * (nm_sha256_hex(r42_glsl_d) == nm_sha256_hex(r42_glsl_i)) * (nm_sha256_hex(r42_usda_d) == nm_sha256_hex(r42_usda_i)) * (nm_sha256_hex(r42_esfr_d) == nm_sha256_hex(r42_esfr_i)) * (we_compile_world_word("अज्ञातम्", r42_wd, r42_c_d, r42_sun, r42_srgb, 0) == "a wall: unknown export format")
+
+-- 5. General 8-Mode World Audio (world_audio.hny Part 5)
+r42_t_au_ids = (wa_sound_id("आघातः") == 5) * (wa_sound_id("āghātaḥ") == 5) * (wa_sound_id("पवननादः") == 6) * (wa_sound_id("pavananādaḥ") == 6) * (wa_sound_id("दोलननादः") == 7) * (wa_sound_id("dolananādaḥ") == 7) * (wa_sound_id("समवायः") == 8) * (wa_sound_id("samavāyaḥ") == 8) * (wa_sound_deva(5) == "आघातः") * (wa_sound_iast(8) == "samavāyaḥ")
+
+-- Impact tick for h0=16, g=160 -> t_imp = sqrt(512*16/160) = sqrt(51) = 7 Q4 -> tick = (7*8000)/16 = 3500;
+-- With h0=2, g=160 -> sqrt(6) = 2 Q4 -> tick = 1000 at 8000 Hz, or at 800 Hz tick = 100!
+r42_t_imp_sil = (wa_impact_sample_i16(50, 800, 800, 2, 160, 220) == 0) * (g_abs(wa_impact_sample_i16(102, 800, 800, 2, 160, 220)) > 0)
+r42_wav_imp_d = wa_world_wav("आघातः", 800, 8000, 128, 160, 440, 1)
+r42_wav_imp_i = wa_world_wav("āghātaḥ", 800, 8000, 128, 160, 440, 1)
+r42_wav_wnd = wa_world_wav("पवननादः", 800, 8000, 160, 0, 0, 0)
+r42_wav_osc = wa_world_wav("दोलननादः", 800, 8000, 32, 330, 0, 0)
+r42_wav_sam = wa_world_wav("समवायः", 800, 8000, 16, 160, 440, 0)
+r42_t_audio = r42_t_au_ids * r42_t_imp_sil * (length(r42_wav_imp_d) == 1644) * (nm_sha256_hex(r42_wav_imp_d) == nm_sha256_hex(r42_wav_imp_i)) * (length(r42_wav_wnd) == 1644) * (length(r42_wav_osc) == 1644) * (length(r42_wav_sam) == 1644)
+
+R42_ALL_PASS = r42_t_phys * r42_t_cam * r42_t_typed * r42_t_export * r42_t_audio
+
+ask ["R42_T_PHYS", r42_t_phys]
+ask ["R42_T_CAM", r42_t_cam]
+ask ["R42_T_TYPED", r42_t_typed]
+ask ["R42_T_EXPORT", r42_t_export]
+ask ["R42_T_AUDIO", r42_t_audio]
+ask ["R42_ALL_PASS", R42_ALL_PASS]

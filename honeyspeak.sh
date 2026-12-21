@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.5.0 Interactive CLI Wrapper & REPL
+# HoneySpeak v1.6.0 Interactive CLI Wrapper & REPL
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils (+ Node.js for `studio` HTTP).
-# Zero computation in bash: merges all 45 unified HoneySpeak libraries with your query and runs `hny`.
+# Zero computation in bash: merges all 45 unified HoneySpeak libraries (`libs.list`) with your query and runs `hny`.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 45 unified libraries.
 
 set -euo pipefail
@@ -9,53 +9,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
 
-LIBS45=(
-  "$ROOT/src/unified/core.hny"
-  "$ROOT/src/unified/sandhi_tools.hny"
-  "$ROOT/src/unified/rupa_engine.hny"
-  "$ROOT/src/vcheck.hny"
-  "$ROOT/src/speak.hny"
-  "$ROOT/src/scene.hny"
-  "$ROOT/src/tour.hny"
-  "$ROOT/src/unified/gfx.hny"
-  "$ROOT/src/unified/film.hny"
-  "$ROOT/src/unified/tour3d.hny"
-  "$ROOT/src/unified/native_crystal.hny"
-  "$ROOT/src/unified/native_media.hny"
-  "$ROOT/src/unified/native_sound_agent.hny"
-  "$ROOT/src/unified/native_frontier.hny"
-  "$ROOT/src/unified/native_physics.hny"
-  "$ROOT/src/unified/api_object_closure.hny"
-  "$ROOT/src/unified/api_ganita_proofs.hny"
-  "$ROOT/src/unified/api_algebra_dynamics.hny"
-  "$ROOT/src/unified/api_primes_spectral.hny"
-  "$ROOT/src/unified/api_panini_discover.hny"
-  "$ROOT/src/unified/api_panini_compile.hny"
-  "$ROOT/src/unified/hx_trust_laws.hny"
-  "$ROOT/src/unified/hx_movers_exact.hny"
-  "$ROOT/src/unified/hx_crystal_memory.hny"
-  "$ROOT/src/unified/hx_solids_waves.hny"
-  "$ROOT/src/unified/mem_geom_ntt.hny"
-  "$ROOT/src/unified/mem_curve_interval.hny"
-  "$ROOT/src/unified/mem_rank_plan.hny"
-  "$ROOT/src/unified/snd_pcm_dict.hny"
-  "$ROOT/src/unified/lt_engine_clocks.hny"
-  "$ROOT/src/unified/pc_light_circuits.hny"
-  "$ROOT/src/unified/bp_save_audit.hny"
-  "$ROOT/src/unified/im_plane_search.hny"
-  "$ROOT/src/unified/im_context_tower.hny"
-  "$ROOT/src/unified/im_flow_epistemic.hny"
-  "$ROOT/src/unified/im_rule_induce.hny"
-  "$ROOT/src/unified/im_plant_measure.hny"
-  "$ROOT/src/unified/im_memory_near.hny"
-  "$ROOT/src/unified/world_physics.hny"
-  "$ROOT/src/unified/world_pbr.hny"
-  "$ROOT/src/unified/world_scene_graph.hny"
-  "$ROOT/src/unified/world_camera.hny"
-  "$ROOT/src/unified/world_export.hny"
-  "$ROOT/src/unified/world_esfr.hny"
-  "$ROOT/src/unified/world_audio.hny"
-)
+LIBS_MANIFEST="$ROOT/libs.list"
+if [[ ! -f "$LIBS_MANIFEST" ]]; then
+  echo "error: missing library manifest $LIBS_MANIFEST" >&2
+  exit 1
+fi
+LIBS45=()
+while IFS= read -r _lib_line; do
+  [[ -z "$_lib_line" || "$_lib_line" == \#* ]] && continue
+  LIBS45+=("$ROOT/$_lib_line")
+done < "$LIBS_MANIFEST"
 
 # Encode an arbitrary UTF-8 string into a safe Honey V1 (`hny`) text expression.
 # Honey V1 forbids `\` and raw `"`/`\n` inside `"..."` literals; encode them via text(34)/text(92)/text(10).
@@ -199,6 +162,7 @@ find_hny_gpu() {
   fi
   local p
   for p in \
+    "$HOME/bin/hny_gpu" \
     "$HOME/HoneyDev/Honey Lang2/honey/target/release/hny_gpu" \
     "$HOME/HoneyDev/Honey Lang2/honey/target/debug/hny_gpu"; do
     if [[ -x "$p" ]]; then
@@ -482,6 +446,25 @@ EOF
   n_samples="$(dur_hz_to_samples "$dur_s" "$hz")" || return 1
   mkdir -p "$(dirname "$out")"
   run_bytes_to_file "ask bytes(wa_pour_wav($n_samples, $hz, 232, 38, 28, $hits))" "$out"
+}
+
+cmd_world_wav() {
+  if (( $# >= 1 )) && [[ "$1" == "--help" || "$1" == "-h" ]]; then
+    cat <<'EOF'
+usage: honeyspeak.sh world-wav <sanskrit_mode> <out.wav> [dur_s=2] [hz=8000] [p0=128] [p1=160] [p2=440] [p3=1]
+Synthesize pure-Honey physics-coupled 16-bit PCM WAV across all 8 bilingual Sanskrit modes (Lib #45 `wa_world_wav`):
+  1: जलनादः/jalanādaḥ      2: पूरणस्वरः/pūraṇasvaraḥ    3: प्रवाहध्वनिः/pravāhadhvaniḥ  4: स्थिरमौनम्/sthiramaunam
+  5: आघातः/āghātaḥ         6: पवननादः/pavananādaḥ      7: दोलननादः/dolananādaḥ         8: समवायः/samavāyaḥ
+EOF
+    return 0
+  fi
+  (( $# >= 2 )) || { echo "usage: honeyspeak.sh world-wav <sanskrit_mode> <out.wav> [dur_s=2] [hz=8000] [p0=128] [p1=160] [p2=440] [p3=1]" >&2; return 1; }
+  local mode="$1" out="$2" dur_s="${3:-2}" hz="${4:-8000}" p0="${5:-128}" p1="${6:-160}" p2="${7:-440}" p3="${8:-1}"
+  local n_samples qm
+  n_samples="$(dur_hz_to_samples "$dur_s" "$hz")" || return 1
+  qm="$(hny_quote "$mode")"
+  mkdir -p "$(dirname "$out")"
+  run_bytes_to_file "ask bytes(wa_world_wav($qm, $n_samples, $hz, $p0, $p1, $p2, $p3))" "$out"
 }
 
 cmd_film() {
@@ -1309,8 +1292,9 @@ case "$sub" in
   next)   cmd_next "$@" ;;
   stem)   cmd_stem "$@" ;;
   mat)      cmd_mat "$@" ;;
-  wav)      cmd_wav "$@" ;;
-  pour-wav) cmd_pour_wav "$@" ;;
+  wav)       cmd_wav "$@" ;;
+  pour-wav)  cmd_pour_wav "$@" ;;
+  world-wav) cmd_world_wav "$@" ;;
   film)     cmd_film "$@" ;;
   shape)    cmd_shape "$@" ;;
   world)    cmd_world "$@" ;;

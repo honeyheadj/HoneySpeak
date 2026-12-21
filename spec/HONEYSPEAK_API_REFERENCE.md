@@ -459,3 +459,14 @@ All 20 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `-
 | `examples/18_vessel_living_rainbow.hny` | 12a–12e | *The Vessel of the Living Rainbow* (`जीवेंद्रधनुषः कलशः`): Law-L1 materials/camera/DAG + 96-byte tiled 4K/8K/16K WGSL |
 | `examples/19_realistic_water_pour.hny` | 12a–12f | *Sunlit Stoneware Pitcher Pouring Water* (`शुद्धजलधारा घटः`): Snell glass/water refraction, 96-byte WGSL + 128-byte 4D-ESFR |
 | `examples/20_declarative_water_pour.hny` | 12e–12g | 38-line zero-WGSL declarative 7-node water pour (`we_node_skt`, `we_compile_world_wgsl`, `ef_compile_world_esfr`) |
+| `examples/21_sanskrit_world_symphony.hny` | 12a–12h | Natural-language Sanskrit 5-node non-water world (`we_sentences_world`, `cm_studio_cam`, WGSL/4D-ESFR/GLSL/OpenUSD + `आघातः` impact WAV) |
+
+---
+
+## 7. v1.6.0 Additions (Rounds 42–44 — Source-Verified Public Signatures)
+
+- **Library #39 (`world_physics.hny` Part 6 — General Coupled Mechanics):** `ph_impact_time_q4(h0_q4, g_q4)`, `ph_impact_vel_q4(h0_q4, g_q4)`, `ph_bounce_height_q4(t_q4, h0_q4, g_q4, rest_q8)`, `ph_osc_pos_q4(t_q4, amp_q4, period_q4, phase_q4)`, `ph_osc_vel_q4(t_q4, amp_q4, period_q4, phase_q4)`, `ph_buoyancy_submerge_q4(body_rho, fluid_rho, height_q4)`.
+- **Library #42 (`world_camera.hny` Part F — Ergonomic 3-Arg Studio Cameras):** `cm_look(eye3, tgt3, focal_mm)`, `cm_studio_cam(w, eye3, tgt3)` *(bilingual lens preset or projection word, Deva == IAST)*.
+- **Library #43 (`world_export.hny` Part G — Typed Builders, Sanskrit Sentence-to-World Compiler & N-Node Multi-Backend Export):** `we_floor`, `we_wall`, `we_sphere`, `we_box`, `we_cylinder`, `we_torus`, `we_cone`, `we_capsule`, `we_kalasha`, `we_handle`, `we_stream`, `we_pool`, `we_with_dyn`, `we_with_csg`, `we_with_bounds`, `we_world_from_list(L)`, `we_clause_node(W8)`, `we_sentences_world(S_list)`, `we_compile_world_glsl(W, cam, sun_dir, sun_rgb, env_kind)`, `we_compile_world_usda(W, cam, sun_dir, sun_rgb)`, `we_compile_world_word(fmt_w, W, cam, sun_dir, sun_rgb, env_kind)`, `we_compile_world_word_sha256(...)`.
+- **Library #45 (`world_audio.hny` Part 5 — 8-Mode General Multimodal World Audio):** Modes `5 = आघातः/āghātaḥ`, `6 = पवननादः/pavananādaḥ`, `7 = दोलननादः/dolananādaḥ`, `8 = समवायः/samavāyaḥ`; `wa_impact_sample_i16`, `wa_wind_sample_i16`, `wa_osc_sample_i16`, `wa_samavaya_sample_i16`, `wa_world_sample_i16`, `wa_impact_wav`, `wa_world_wav`, `wa_world_wav_sha256`.
+- **CLI & Hardened Gate (`libs.list`, `honeyspeak.sh`, `honeyspeak_gate.sh`):** Single canonical 45-library manifest `libs.list`; `./honeyspeak.sh world-wav <mode_word> <out.wav> [dur_s] [hz] [p0..p3]`; `./honeyspeak_gate.sh <file> --assert-all [--measure]`; portable `~/bin/hny_gpu` discovery.

@@ -270,3 +270,15 @@ cm_dof_plane(SC, cam, t) = cm_dpln_u(cm_pack(SC, cam, t))
 cm_render_dof_ppm(SC, cam, t) = nm_join_raw(HS_HDR, text(read(cm_dof_plane(SC, cam, t), 2, 24)), HS_BYTES)
 cm_render_dof_digest(SC, cam, t) = digest(cm_render_dof_ppm(SC, cam, t))
 cm_render_dof_sha256(SC, cam, t) = nm_digest_hex(cm_render_dof_digest(SC, cam, t))
+
+-- =============================================================================
+-- PART F: ERGONOMIC 3-ARGUMENT STUDIO CAMERA BUILDERS (ZERO 20-INT BOILERPLATE)
+-- =============================================================================
+-- `cm_look(eye3, tgt3, focal_mm)`: full-frame 36x24mm cinema camera with auto focus, f/2.8, soft vignette
+cm_look(eye3, tgt3, focal_mm) = cm_cam(eye3 at [0], eye3 at [1], eye3 at [2], tgt3 at [0], tgt3 at [1], tgt3 at [2], 0, g_clamp(focal_mm, 12, 400), 36, 24, 28, 0, 1, 400, 0, 80, 0, 180, 272, 32)
+
+-- `cm_studio_cam(w, eye3, tgt3)`: accepts ANY Sanskrit lens preset (`विस्तारः`..`विश्वचक्षुः`) OR projection mode
+-- (`यथादृष्टिः`..`विस्तृतदृष्टिः`, Devanagari == IAST via `nsa_sounds`), defaulting to 50mm studio perspective.
+cm_sc_proj(pid, ex, ey, ez, tx, ty, tz) = [cm_cam(ex, ey, ez, tx, ty, tz, 0, 50, 36, 24, 28, 0, 1, 400, 0, 80, 0, 180, 272, 32), cm_cam(ex, ey, ez, tx, ty, tz, 0, 50, 36, 24, 0, 0, 1, 400, 1, 60, 0, 180, 272, 16), cm_cam(ex, ey, ez, tx, ty, tz, 0, 16, 36, 24, 28, 0, 1, 400, 2, 80, 0, 180, 272, 48), cm_cam(ex, ey, ez, tx, ty, tz, 0, 18, 36, 24, 0, 0, 1, 400, 3, 80, 0, 180, 272, 0), cm_cam(ex, ey, ez, tx, ty, tz, 0, 35, 36, 24, 28, 0, 1, 400, 4, 80, 0 - 12, 180, 272, 44)] at [g_clamp(pid, 0, 4)]
+cm_sc_sel(lid, pid, eye3, tgt3) = [cm_sc_proj(g_pos(pid), eye3 at [0], eye3 at [1], eye3 at [2], tgt3 at [0], tgt3 at [1], tgt3 at [2]), cm_lp_mk(lid, eye3 at [0], eye3 at [1], eye3 at [2], tgt3 at [0], tgt3 at [1], tgt3 at [2])] at [lid > 0]
+cm_studio_cam(w, eye3, tgt3) = cm_sc_sel(cm_preset_id(w), cm_proj_id(w), eye3, tgt3)

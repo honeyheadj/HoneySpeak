@@ -348,3 +348,117 @@ WE_CW_MAIN = text(["@compute @workgroup_size(16, 16, 1)", WE_NL, "fn main(@built
 
 we_compile_world_wgsl(W, cam, sun_dir, sun_rgb, env_kind) = text([WE_W_HDR, we_cw_body(W, cam, sun_dir, sun_rgb, env_kind), WE_CW_MAIN])
 we_compile_world_sha256(W, cam, sun_dir, sun_rgb, env_kind) = nm_sha256_hex(we_compile_world_wgsl(W, cam, sun_dir, sun_rgb, env_kind))
+
+-- =============================================================================
+-- PART G: ERGONOMIC TYPED WORLD BUILDERS, SANSKRIT SENTENCE-TO-WORLD COMPILER,
+--         AND UNIFIED N-NODE GLSL 450 & PIXAR OPENUSD (#usda 1.0) EXPORTERS
+-- =============================================================================
+-- ---- G1. Typed Ergonomic Node Constructors (replaces 16 positional integers!)
+we_floor(mat_w, y) = we_node_skt("तलम्", mat_w, 0, 0, y, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0)
+we_wall(mat_w, z) = we_node_skt("भित्तिः", mat_w, 0, 0, 0, z, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0)
+we_sphere(mat_w, x, y, z, r) = we_node_skt("गोलः", mat_w, 0, x, y, z, g_top(1, r), 0, 0, 0, 0, 0, g_top(1, r) + 3, 10, 0, 0)
+we_box(mat_w, x, y, z, hx, hy, hz) = we_node_skt("घनः", mat_w, 0, x, y, z, g_top(1, hx), g_top(1, hy), g_top(1, hz), 0, 0, 0, g_top(hx, g_top(hy, hz)) * 2 + 2, 10, 0, 0)
+we_cylinder(mat_w, x, y, z, r, hh) = we_node_skt("स्तम्भः", mat_w, 0, x, y, z, g_top(1, r), g_top(1, hh), 0, 0, 0, 0, g_top(r, hh) * 2 + 2, 10, 0, 0)
+we_torus(mat_w, x, y, z, big_r, sm_r) = we_node_skt("वलयः", mat_w, 0, x, y, z, g_top(2, big_r), g_top(1, sm_r), 0, 0, 0, 0, big_r + sm_r + 3, 10, 0, 0)
+we_cone(mat_w, x, y, z, r, h) = we_node_skt("शङ्कुः", mat_w, 0, x, y, z, g_top(1, r), g_top(1, h), 0, 0, 0, 0, g_top(r, h) + 3, 10, 0, 0)
+we_capsule(mat_w, x, y, z, r, hh) = we_node_skt("संपुटः", mat_w, 0, x, y, z, g_top(1, r), g_top(1, hh), 0, 0, 0, 0, r + hh + 3, 10, 0, 0)
+we_kalasha(mat_w, x, y, z, rf_q4, rb_q4, rn_q4, hh_q4, tilt, spout_q4, wall_q4, dyn) = we_node_skt("कलशः", mat_w, dyn > 0, x, y, z, rf_q4, rb_q4, rn_q4, hh_q4, tilt, spout_q4, g_top(8, (hh_q4 div 16) + 8), 10, 0, wall_q4)
+we_handle(mat_w, x, y, z, rt_q4, span_q4, top_q4, bot_q4, tilt, dyn) = we_node_skt("दण्डः", mat_w, dyn > 0, x, y, z, rt_q4, span_q4, top_q4, bot_q4, tilt, 10, 18, 13, 14, 0)
+we_stream(mat_w, sx, sy, sz, tx, ty, tz, r0_q4, grav, drops, dyn) = we_node_skt("धारा", mat_w, dyn > 0, sx, sy, sz, tx, ty, tz, r0_q4, grav, drops, 16, 13, 8, 0)
+we_pool(mat_w, x, y, z, r_q4, h_q4, hs_q4, he_q4, fsec_q4, ov, dyn) = we_node_skt("तरङ्गः", mat_w, dyn > 0, x, y, z, r_q4, h_q4, hs_q4, he_q4, fsec_q4, ov > 0, 18, 13, 6, 0)
+
+-- Node modifiers (dynamic flag, bilingual Sanskrit CSG combinator, explicit bounding radius)
+WE_COP_U = nsa_sounds("योगः")
+WE_COP_I = nsa_sounds("छेदः")
+WE_COP_D = nsa_sounds("अन्तरम्")
+WE_COP_S = nsa_sounds("सन्धिः")
+we_cop_id_s(s) = g_pick(s == WE_COP_I, 11, g_pick(s == WE_COP_D, 12, g_pick(s == WE_COP_S, 13, 10)))
+we_cop_id(w) = we_cop_id_s(nsa_sounds(w))
+
+we_with_dyn(nd, is_dyn) = [nd at [0], nd at [1], is_dyn > 0, nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], nd at [10], nd at [11], nd at [12], nd at [13], nd at [14], nd at [15]]
+we_with_csg(nd, cop_w, ck_q4) = [nd at [0], nd at [1], nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], nd at [10], nd at [11], nd at [12], we_cop_id(cop_w), g_pos(ck_q4), nd at [15]]
+we_with_bounds(nd, brad) = [nd at [0], nd at [1], nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], nd at [10], nd at [11], g_pos(brad), nd at [13], nd at [14], nd at [15]]
+
+-- Build an N-node world from an ordinary list `[n0, n1, ..., nk]` in ONE call (zero boilerplate!)
+we_wfl_s(L, i, n, acc) = [L, i + 1, n, we_world_add(acc, L at [i])]
+we_wfl_d(L, i, n, acc) = i >= n
+we_world_from_list(L) = until(we_wfl_s(L, 0, length(L), we_world_empty), we_wfl_d) at 3
+
+-- ---- G2. Natural-Language Sanskrit Sentence-to-World Compiler (Deva == IAST, HE-1)
+-- Parses an 8-slot Sanskrit clause W[0..7] into a full declarative world node:
+--   Shapes:   any of the 12 bilingual Sanskrit shapes (`गोलः`..`भित्तिः`)
+--   Materials:any of the 18 bilingual optical/PBR materials (`सुवर्णेन`, `काचः`, `काष्ठपीठम्`, ...)
+--   Location: `उपरि` (y=14), `अधः` (y=0), `वामे` (x=-12), `दक्षिणे` (x=12), `अग्रे` (z=-10), `पृष्ठे` (z=18), `मध्ये` (y=8)
+--   Size:     `बृहत्`/`महान्` (r=10), `लघु`/`अल्पम्` (r=4), default (r=6)
+--   Motion:   `चलति`/`पतति`/`भ्रमति`/`प्रवहति` -> dynamic (1); `तिष्ठति`/`अस्ति` -> static (0)
+WE_LOC_UPARI  = nsa_sounds("उपरि")
+WE_LOC_ADHAH  = nsa_sounds("अधः")
+WE_LOC_VAME   = nsa_sounds("वामे")
+WE_LOC_DAKS   = nsa_sounds("दक्षिणे")
+WE_LOC_AGRE   = nsa_sounds("अग्रे")
+WE_LOC_PRSTHE = nsa_sounds("पृष्ठे")
+WE_LOC_MADHYE = nsa_sounds("मध्ये")
+WE_SZ_BIG1    = nsa_sounds("बृहत्")
+WE_SZ_BIG2    = nsa_sounds("महान्")
+WE_SZ_SM1     = nsa_sounds("लघु")
+WE_SZ_SM2     = nsa_sounds("अल्पम्")
+WE_V_CALATI   = nsa_sounds("चलति")
+WE_V_PATATI   = nsa_sounds("पतति")
+WE_V_BHRAMATI = nsa_sounds("भ्रमति")
+WE_V_PRAVAH   = nsa_sounds("प्रवहति")
+
+we_cl_loc_x(s) = (0 - 12) * (s == WE_LOC_VAME) + 12 * (s == WE_LOC_DAKS)
+we_cl_loc_y(s) = 14 * (s == WE_LOC_UPARI) + 8 * (s == WE_LOC_MADHYE)
+we_cl_loc_z(s) = (0 - 10) * (s == WE_LOC_AGRE) + 18 * (s == WE_LOC_PRSTHE)
+we_cl_size(s) = 10 * we_eq2(s, WE_SZ_BIG1, WE_SZ_BIG2) + 4 * we_eq2(s, WE_SZ_SM1, WE_SZ_SM2)
+we_cl_dyn(s) = ((s == WE_V_CALATI) + (s == WE_V_PATATI) + (s == WE_V_BHRAMATI) + (s == WE_V_PRAVAH)) > 0
+
+we_cl_scan_w(st, w) = we_cl_scan_s(st, w, nsa_sounds(w), we_shape_id(w), we_mat_style_id(w))
+we_cl_scan_s(st, w, s, sh, mt) = [g_pick((st at [0]) > 0, st at [0], sh), g_pick((st at [1]) > 0, st at [1], mt), g_pick((st at [2]) > 0, 1, we_cl_dyn(s)), (st at [3]) + we_cl_loc_x(s), g_pick(we_cl_loc_y(s) > 0, we_cl_loc_y(s), st at [4]), (st at [5]) + we_cl_loc_z(s), g_pick(we_cl_size(s) > 0, we_cl_size(s), st at [6]), g_pick(s == WE_LOC_ADHAH, 1, st at [7])]
+we_cl_step(W8, i, st) = [W8, i + 1, we_cl_scan_w(st, W8 at [i])]
+we_cl_done(W8, i, st) = i >= 8
+we_cl_fin(st) = we_cl_build(g_pick((st at [0]) > 0, st at [0], 1), g_pick((st at [1]) > 0, st at [1], 8), st at [2], st at [3], g_pick((st at [7]) > 0, 0, g_pick((st at [4]) > 0, st at [4], g_pick((st at [0]) == 6, 0, 6))), g_pick(((st at [0]) == 12) * ((st at [5]) == 0), 36, st at [5]), g_pick((st at [6]) > 0, st at [6], 6))
+we_cl_build(sh, mt, dyn, cx, cy, cz, sz) = [we_node(1, mt, dyn, cx, cy, cz, sz, 0, 0, 0, 0, 0, sz + 3, 10, 0, 0), we_node(1, mt, dyn, cx, cy, cz, sz, 0, 0, 0, 0, 0, sz + 3, 10, 0, 0), we_node(2, mt, dyn, cx, cy, cz, sz, sz, sz, 0, 0, 0, sz * 2 + 2, 10, 0, 0), we_node(3, mt, dyn, cx, cy, cz, sz, sz + 2, 0, 0, 0, 0, sz * 2 + 4, 10, 0, 0), we_node(4, mt, dyn, cx, cy, cz, sz, g_top(1, sz div 3), 0, 0, 0, 0, sz + (sz div 3) + 3, 10, 0, 0), we_node(5, mt, dyn, cx, cy, cz, sz, sz * 2, 0, 0, 0, 0, sz * 2 + 3, 10, 0, 0), we_node(6, mt, 0, 0, cy, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0), we_node(7, mt, dyn, cx, cy, cz, g_top(2, sz div 2), sz, 0, 0, 0, 0, sz * 2 + 3, 10, 0, 0), we_node(8, mt, dyn, cx, cy, cz, 74, 119, 60, 192, 0, 0, 16, 10, 0, 8), we_node(9, mt, dyn, cx, cy, cz, 13, 160, 147, 0 - 93, 0, 10, 18, 13, 14, 0), we_node(10, mt, 1, cx, cy, cz, cx + 10, 0, cz, 14, 128, 8, 16, 13, 8, 0), we_node(11, mt, 1, cx, cy, cz, 79, 228, 38, 230, 112, 1, 18, 13, 6, 0), we_node(12, mt, 0, 0, 0, cz, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0)] at [g_clamp(sh, 0, 12)]
+we_clause_node(W8) = we_cl_fin(until(we_cl_step(W8, 0, [0, 0, 0, 0, 0, 0, 0, 0]), we_cl_done) at 2)
+
+we_sw_s(SL, i, n, acc) = [SL, i + 1, n, we_world_add(acc, we_clause_node(SL at [i]))]
+we_sw_d(SL, i, n, acc) = i >= n
+we_sentences_world(S_list) = until(we_sw_s(S_list, 0, length(S_list), we_world_empty), we_sw_d) at 3
+
+-- ---- G3. Unified N-Node GLSL 450 Compute Shader Compiler (`we_compile_world_glsl`)
+-- Compiles ANY arbitrary-length N-node world `W` (NO 4-primitive cap!) into `#version 450` GLSL!
+we_cg_expr_lo(sh, cx, cy, cz, p0, p1, p2) = ["100000.0", text(["sd_sphere(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ")"]), text(["sd_box(p - vec3", we_v3_f(cx, cy, cz, 1), ", vec3", we_v3_f(p0, p1, p2, 1), ")"]), text(["sd_cyl_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ", ", we_f2(p1, 1), ")"]), text(["sd_torus_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ", ", we_f2(p1, 1), ")"]), text(["sd_cone_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ", ", we_f2(p1, 1), ")"]), text(["sd_plane_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ")"]), text(["sd_capsule_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(p0, 1), ", ", we_f2(p1, 1), ")"])] at [g_clamp(sh, 0, 7)]
+we_cg_expr_hi(sh, cx, cy, cz, p0, p1, p2, p3) = ["100000.0", text(["sd_cyl_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(g_top(16, p1), 16), ", ", we_f2(g_top(16, p3), 16), ")"]), text(["sd_torus_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(g_top(16, p1), 16), ", ", we_f2(g_top(4, p0), 16), ")"]), text(["sd_capsule_y(p - vec3", we_v3_f((cx + p0) div 2, (cy + p1) div 2, (cz + p2) div 2, 1), ", ", we_f2(g_top(4, p3), 16), ", ", we_f2(g_top(2, g_abs(cy - p1) div 2), 1), ")"]), text(["sd_cyl_y(p - vec3", we_v3_f(cx, cy, cz, 1), ", ", we_f2(g_top(16, p0), 16), ", ", we_f2(g_top(8, p2), 16), ")"]), text(["(", we_f2(cz + p0, 1), " - p.z)"])] at [g_clamp(sh - 7, 0, 5)]
+we_cg_expr(nd) = [we_cg_expr_lo(nd at [0], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8]), we_cg_expr_hi(nd at [0], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9])] at [(nd at [0]) >= 8]
+
+-- Map extended procedural material IDs 13..18 cleanly to canonical PBR 1..12 for GLSL/USDA fallback
+we_mat_canon(mid) = g_pick(mid <= 12, g_clamp(mid, 1, 12), [8, 8, 6, 7, 11, 12, 5] at [g_clamp(mid - 12, 0, 6)])
+we_cg_node_stmt(k, nd) = text(["    float d_", text(k, 10), " = ", we_cg_expr(nd), ";", WE_NL, "    res = csg_combine(res, d_", text(k, 10), ", ", we_f2(we_mat_canon(nd at [1]), 1), ", ", text(g_pick((nd at [13]) > 0, nd at [13], 10), 10), ", ", we_f2(g_top(1, nd at [14]), 16), ");", WE_NL])
+
+we_cg_s(cur, k, acc) = [cur at [1], k + 1, text([acc, we_cg_node_stmt(k, cur at [0])])]
+we_cg_d(cur, k, acc) = length(cur) == 0
+we_cg_scene_fn(W_ord) = text(["vec2 scene_sdf(vec3 p) {", WE_NL, "    vec2 res = vec2(100000.0, 0.0);", WE_NL, until(we_cg_s(W_ord, 0, ""), we_cg_d) at 2, "    return res;", WE_NL, "}", WE_NL, WE_NL])
+we_compile_world_glsl(W, cam, sun_dir, sun_rgb, env_kind) = text([WE_G_HDR, we_g_consts(cam, sun_dir, sun_rgb, [0, 0, 0, 0, 0, 0, 0, 0]), WE_G_MATS, WE_G_SDF1, WE_G_SDF2, WE_G_CSG, we_cg_scene_fn(we_world_rev(W)), WE_G_PBR1, WE_G_PBR2, WE_G_TRACE, WE_G_SHADE, WE_G_MAIN1, WE_G_MAIN2, WE_G_MAIN3])
+
+-- ---- G4. Unified N-Node Pixar OpenUSD (#usda 1.0) Compiler (`we_compile_world_usda`)
+-- Compiles ANY arbitrary-length N-node world `W` (NO 4-primitive cap!) into valid `#usda 1.0`!
+we_cu_type(sh) = ["Xform", "Sphere", "Cube", "Cylinder", "Sphere", "Cone", "Plane", "Capsule", "Cylinder", "Sphere", "Capsule", "Cylinder", "Plane"] at [g_clamp(sh, 0, 12)]
+we_cu_attrs(sh, p0, p1, p2, p3) = [we_u_attrs(sh, p0, p1, p2), text(["            uniform token axis = ", WE_Q, "Y", WE_Q, WE_NL, "            double radius = ", we_f2(g_top(1, p0 div 16), 1), WE_NL, "            double height = ", we_f2(g_top(2, (p3 div 8)), 1), WE_NL, "            custom int honey:extShape = ", text(sh, 10), WE_NL])] at [sh >= 8]
+we_cu_node(k, nd) = text(["        def ", we_cu_type(nd at [0]), " ", we_u_q(text(["Node_", text(k, 10)])), " (", WE_NL, "            prepend apiSchemas = [", WE_Q, "MaterialBindingAPI", WE_Q, "]", WE_NL, "        )", WE_NL, "        {", WE_NL, we_cu_attrs(nd at [0], nd at [6], nd at [7], nd at [8], nd at [9]), "            double3 xformOp:translate = ", we_v3_f(nd at [3], nd at [4], nd at [5], 1), WE_NL, "            uniform token[] xformOpOrder = ", we_u_xord(g_low(nd at [0], 7)), WE_NL, "            rel material:binding = </World/Materials/Mat_", text(we_mat_canon(nd at [1]), 10), ">", WE_NL, "            custom int honey:isDynamic = ", text((nd at [2]) > 0, 10), WE_NL, "            custom int honey:csgOp = ", text(nd at [13], 10), WE_NL, "            custom float honey:csgBlend = ", we_f2(nd at [14], 16), WE_NL, "        }", WE_NL])
+we_cu_s(cur, k, acc) = [cur at [1], k + 1, text([acc, we_cu_node(k, cur at [0])])]
+we_cu_d(cur, k, acc) = length(cur) == 0
+we_cu_geom(W_ord) = text(["    def Scope ", WE_Q, "Geometry", WE_Q, WE_NL, "    {", WE_NL, until(we_cu_s(W_ord, 0, ""), we_cu_d) at 2, "    }", WE_NL, WE_NL])
+we_compile_world_usda(W, cam, sun_dir, sun_rgb) = text([WE_U_HDR, WE_U_MATS, we_cu_geom(we_world_rev(W)), we_u_lights(sun_dir, sun_rgb, [0, 0, 0, 0, 0, 0, 0, 0]), we_u_cam(cam)])
+
+-- ---- G5. Bilingual Unified N-Node World Compiler Dispatcher (`Deva == IAST`, lazy `until`)
+--   "जालचित्रम्" / "jālacitram"  -> 96-byte dense WGSL (`we_compile_world_wgsl`)
+--   "तेजःसूत्रम्" / "tejaḥsūtram" -> GLSL 450 (`we_compile_world_glsl`)
+--   "विश्वलेखः" / "viśvalekhaḥ"  -> OpenUSD `#usda 1.0` (`we_compile_world_usda`)
+we_cw1_s(W, cam, sd, sr, ek, res, d) = [W, cam, sd, sr, ek, we_compile_world_wgsl(W, cam, sd, sr, ek), 1]
+we_cw2_s(W, cam, sd, sr, ek, res, d) = [W, cam, sd, sr, ek, we_compile_world_glsl(W, cam, sd, sr, ek), 1]
+we_cw3_s(W, cam, sd, sr, ek, res, d) = [W, cam, sd, sr, ek, we_compile_world_usda(W, cam, sd, sr), 1]
+we_cw_dn(W, cam, sd, sr, ek, res, d) = d
+we_cw_lazy(fid, W, cam, sd, sr, ek) = ["a wall: unknown export format", until(we_cw1_s(W, cam, sd, sr, ek, "", fid != 1), we_cw_dn) at 5, until(we_cw2_s(W, cam, sd, sr, ek, "", fid != 2), we_cw_dn) at 5, until(we_cw3_s(W, cam, sd, sr, ek, "", fid != 3), we_cw_dn) at 5] at [g_clamp(fid, 0, 3)]
+we_cw_chk(chk, fid, W, cam, sd, sr, ek) = [chk, we_cw_lazy(fid, W, cam, sd, sr, ek)] at [chk == "decided"]
+we_compile_world_word(fmt_w, W, cam, sun_dir, sun_rgb, env_kind) = we_cw_chk(we_world_check(W, cam), we_format_id(fmt_w), W, cam, sun_dir, sun_rgb, env_kind)
+we_compile_world_word_sha256(fmt_w, W, cam, sun_dir, sun_rgb, env_kind) = nm_sha256_hex(we_compile_world_word(fmt_w, W, cam, sun_dir, sun_rgb, env_kind))

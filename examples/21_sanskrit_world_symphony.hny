@@ -1,0 +1,42 @@
+-- Example 21 (Layer 12h): Natural-Language Sanskrit World & Coupled Physics-Audio Symphony
+-- ZERO hand-written WGSL strings! ZERO 16-int or 20-int positional boilerplate!
+-- Demonstrates:
+--   1. Plain Sanskrit sentences (Devanagari & IAST) compiled directly into a 5-node 3D world (`we_sentences_world`)
+--   2. Ergonomic 3-arg studio camera (`cm_studio_cam`) & typed builders (`we_world_from_list`)
+--   3. Unified N-node compilation to ALL 4 targets: WGSL, 4D-ESFR WGSL, GLSL 450, and Pixar OpenUSD (#usda 1.0)
+--   4. General non-water coupled physics (`ph_bounce_height_q4`, `ph_osc_pos_q4`, `ph_buoyancy_submerge_q4`)
+--      and physics-coupled rigid-body impact WAV synthesis (`wa_world_wav` mode `आघातः` / `āghātaḥ`)
+
+-- 5-Node Non-Water Architectural Still-Life described in Natural Sanskrit (Devanagari & IAST — HE-1 identical!)
+sw_sents_deva = [["काष्ठपीठम्", "तलम्", "अधः", "अस्ति", "", "", "", ""], ["सुवर्णेन", "बृहत्", "गोलः", "उपरि", "पतति", "", "", ""], ["काचः", "वलयः", "दक्षिणे", "मध्ये", "तिष्ठति", "", "", ""], ["शिलया", "घनः", "वामे", "मध्ये", "तिष्ठति", "", "", ""], ["ताम्रेण", "शङ्कुः", "पृष्ठे", "मध्ये", "तिष्ठति", "", "", ""]]
+sw_sents_iast = [["kāṣṭhapīṭham", "talam", "adhaḥ", "asti", "", "", "", ""], ["suvarṇena", "bṛhat", "golaḥ", "upari", "patati", "", "", ""], ["kācaḥ", "valayaḥ", "dakṣiṇe", "madhye", "tiṣṭhati", "", "", ""], ["śilayā", "ghanaḥ", "vāme", "madhye", "tiṣṭhati", "", "", ""], ["tāmreṇa", "śaṅkuḥ", "pṛṣṭhe", "madhye", "tiṣṭhati", "", "", ""]]
+
+sw_world_deva = we_sentences_world(sw_sents_deva)
+sw_world_iast = we_sentences_world(sw_sents_iast)
+
+-- Ergonomic 3-argument bilingual studio camera (zero 20-int boilerplate!)
+sw_cam_d = cm_studio_cam("यथादृष्टिः", [0, 18, 0 - 80], [0, 8, 0])
+sw_cam_i = cm_studio_cam("yathādṛṣṭiḥ", [0, 18, 0 - 80], [0, 8, 0])
+sw_sun = [0 - 50, 68, 0 - 40]
+sw_srgb = [255, 224, 182]
+
+-- Compile the same 5-node world to ALL 4 targets: WGSL, 4D-ESFR WGSL, GLSL 450, and OpenUSD
+sw_wgsl_d = we_compile_world_word("जालचित्रम्", sw_world_deva, sw_cam_d, sw_sun, sw_srgb, 0)
+sw_wgsl_i = we_compile_world_word("jālacitram", sw_world_iast, sw_cam_i, sw_sun, sw_srgb, 0)
+sw_glsl_d = we_compile_world_word("तेजःसूत्रम्", sw_world_deva, sw_cam_d, sw_sun, sw_srgb, 0)
+sw_glsl_i = we_compile_world_word("tejaḥsūtram", sw_world_iast, sw_cam_i, sw_sun, sw_srgb, 0)
+sw_usda_d = we_compile_world_word("विश्वलेखः", sw_world_deva, sw_cam_d, sw_sun, sw_srgb, 0)
+sw_usda_i = we_compile_world_word("viśvalekhaḥ", sw_world_iast, sw_cam_i, sw_sun, sw_srgb, 0)
+sw_esfr_d = ef_compile_world_esfr(sw_world_deva, sw_cam_d, sw_sun, sw_srgb, 0)
+sw_esfr_i = ef_compile_world_esfr(sw_world_iast, sw_cam_i, sw_sun, sw_srgb, 0)
+
+-- Coupled non-water physics & rigid-body impact audio (Deva == IAST SHA-256 identical!)
+sw_imp_t = ph_impact_time_q4(128, 160)
+sw_wav_d = wa_world_wav("आघातः", 800, 8000, 128, 160, 440, 1)
+sw_wav_i = wa_world_wav("āghātaḥ", 800, 8000, 128, 160, 440, 1)
+
+sw_ok = (we_world_len(sw_world_deva) == 5) * (we_world_check(sw_world_deva, sw_cam_d) == "decided") * (cm_check(sw_cam_d) == "decided") * (nm_sha256_hex(sw_wgsl_d) == nm_sha256_hex(sw_wgsl_i)) * (nm_sha256_hex(sw_glsl_d) == nm_sha256_hex(sw_glsl_i)) * (nm_sha256_hex(sw_usda_d) == nm_sha256_hex(sw_usda_i)) * (nm_sha256_hex(sw_esfr_d) == nm_sha256_hex(sw_esfr_i)) * (length(sw_wgsl_d) > 10000) * (length(sw_glsl_d) > 5000) * (length(sw_usda_d) > 1200) * (length(sw_esfr_d) > 14000) * (sw_imp_t == 20) * (length(sw_wav_d) == 1644) * (nm_sha256_hex(sw_wav_d) == nm_sha256_hex(sw_wav_i))
+
+ask ["EX21_SANSKRIT_WORLD_OK", sw_ok]
+ask ["EX21_ESFR_SHA256", nm_sha256_hex(sw_esfr_d)]
+ask ["EX21_IMPACT_WAV_SHA256", nm_sha256_hex(sw_wav_d)]

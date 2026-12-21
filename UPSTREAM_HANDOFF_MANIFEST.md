@@ -1,62 +1,32 @@
-# HoneySpeak v1.0 — Upstream Handoff Manifest
+# HoneySpeak v1.6.0 — Upstream Handoff Manifest
 
-- **Date:** 2026-12-20
+- **Date:** 2026-12-21
 - **Source Staging Root:** `/home/kingchipo/AGDEV/honeyspeak/`
 - **Read-Only Status:** Zero files inside `/home/kingchipo/HoneyDev/` have been created, edited, or deleted. This manifest lists every deliverable ready for founder-authorized review and upstream adoption (e.g., into `~/HoneyDev/honeymcp/post/` or `~/HoneyDev/honeyapi/runs/sanskrit/`).
 
 ---
 
-## 1. Standalone Patched Legacy Compatibility Files (`src/`)
-Preserved for drop-in compatibility with existing two-stack `honeymcp/post/` callers:
-- `src/sounds.hny` — explicit `·` IAST separator (2,500/2,500 bijection), pipe parity, curly-quote carry, 2,048-byte wall guard, `whatis` `"not in lexicon"`, `dlv` (`b`/`ḍ`), full-length `undo` + single-token `undo1`, `8.3.32`/`8.4.63` fixes, Rule-2 padapāṭha + `m > 0` guard in `parse3`.
-- `src/rupa.hny` — explicit `·` IAST separator, `fromany` bilingual reader, exact `IX` wall on unknown glyphs, 64-sound capacity, `built(r, g)` silence guard, `paricaya` `fs` fix, `vreal` `āṇi`/`unav`/`unaug2`/`āsīt`/`edhi`/`āpay→āy` fixes.
-- `src/vcheck.hny`, `src/speak.hny`, `src/scene.hny`, `src/tour.hny` — bilingual `fromany`, all 8 slots `W[0..7]` active, duplicate-specifier/role/verb refusal, all 10 lakāras, `ṇic`/`san`/`yaṅ`, 10 `upasargas`, 9 kṛdanta/`kṛtya`, 6 `taddhita`, `samāsa`, `saṃkhyā` 1–10, 16 noun classes + 8 pronouns, 2D/3D multi-clause & gerundial chaining, and unified `paricaya_any` / `paricaya_vakya`.
+## 1. Canonical 45-Library Collision-Free Unified Stack (`libs.list`, 12 Layers)
+Single source of truth: [libs.list](file:///home/kingchipo/AGDEV/honeyspeak/libs.list) (`9,922` source lines, `0` collisions, `0` forbidden top-level statements in `#11–#45`, `--orders 12` verified across `5,963` active lines):
+- **Layers 1–5 (`#1–#10`):** `core`, `sandhi_tools`, `rupa_engine`, `vcheck`, `speak`, `scene`, `tour`, `gfx`, `film`, `tour3d`.
+- **Layer 6 (`#11–#15`):** `native_crystal`, `native_media`, `native_sound_agent`, `native_frontier`, `native_physics`.
+- **Layer 7 (`#16–#21`):** `api_object_closure`, `api_ganita_proofs`, `api_algebra_dynamics`, `api_primes_spectral`, `api_panini_discover`, `api_panini_compile`.
+- **Layer 8 (`#22–#25`):** `hx_trust_laws`, `hx_movers_exact`, `hx_crystal_memory`, `hx_solids_waves`.
+- **Layer 9 (`#26–#28`):** `mem_geom_ntt`, `mem_curve_interval`, `mem_rank_plan`.
+- **Layer 10 (`#29–#32`):** `snd_pcm_dict`, `lt_engine_clocks`, `pc_light_circuits`, `bp_save_audit`.
+- **Layer 11 (`#33–#38`):** `im_plane_search`, `im_context_tower`, `im_flow_epistemic`, `im_rule_induce`, `im_plant_measure`, `im_memory_near`.
+- **Layer 12 (`#39–#45`):** `world_physics` (+ coupled stream/vessel & rigid/oscillator/buoyancy mechanics), `world_pbr`, `world_scene_graph`, `world_camera` (+ ergonomic 3-arg `cm_look`/`cm_studio_cam`), `world_export` (+ typed builders, Sanskrit sentence-to-world compiler, unified N-node WGSL/GLSL/OpenUSD backends), `world_esfr` (4D-ESFR 1-call-site indirect WebGPU WGSL), `world_audio` (8-mode physics-coupled 16-bit PCM RIFF/WAVE).
 
-## 2. Complete 38-Library Collision-Free Unified Stack (`src/unified/` + `src/`)
-Merge order (verified 0 collisions, `7,704` source lines, `--orders 12` verified across `4,656` active lines):
-1. `src/unified/core.hny` (335 lines)
-2. `src/unified/sandhi_tools.hny` (134 lines)
-3. `src/unified/rupa_engine.hny` (1,044 lines)
-4. `src/vcheck.hny` (80 lines)
-5. `src/speak.hny` (220 lines)
-6. `src/scene.hny` (200 lines)
-7. `src/tour.hny` (200 lines)
-8. `src/unified/gfx.hny` (53 lines)
-9. `src/unified/film.hny` (97 lines)
-10. `src/unified/tour3d.hny` (119 lines)
-11. `src/unified/native_crystal.hny` (164 lines, `nc_`/`NC_`)
-12. `src/unified/native_media.hny` (85 lines, `nm_`/`NM_`)
-13. `src/unified/native_sound_agent.hny` (163 lines, `nsa_`/`NSA_`)
-14. `src/unified/native_frontier.hny` (107 lines, `nf_`/`NF_`)
-15. `src/unified/native_physics.hny` (88 lines, `np_`/`NP_`)
-16. `src/unified/api_object_closure.hny` (136 lines, `ao_`/`AO_`)
-17. `src/unified/api_ganita_proofs.hny` (191 lines, `ag_`/`AG_`)
-18. `src/unified/api_algebra_dynamics.hny` (246 lines, `aa_`/`AA_`)
-19. `src/unified/api_primes_spectral.hny` (148 lines, `ap_`/`AP_`)
-20. `src/unified/api_panini_discover.hny` (280 lines, `av_`/`AV_`)
-21. `src/unified/api_panini_compile.hny` (241 lines, `ac_`/`AC_`)
-22. `src/unified/hx_trust_laws.hny` (216 lines, `ht_`/`HT_`)
-23. `src/unified/hx_movers_exact.hny` (227 lines, `hm_`/`HM_`)
-24. `src/unified/hx_crystal_memory.hny` (153 lines, `hc_`/`HC_`)
-25. `src/unified/hx_solids_waves.hny` (162 lines, `hs_`/`HS_`)
-26. `src/unified/mem_geom_ntt.hny` (165 lines, `mg_`/`MG_`)
-27. `src/unified/mem_curve_interval.hny` (212 lines, `mc_`/`MC_`)
-28. `src/unified/mem_rank_plan.hny` (139 lines, `mr_`/`MR_`)
-29. `src/unified/snd_pcm_dict.hny` (245 lines, `sd_`/`SD_`)
-30. `src/unified/lt_engine_clocks.hny` (172 lines, `le_`/`LE_`)
-31. `src/unified/pc_light_circuits.hny` (214 lines, `ph_`/`PH_`)
-32. `src/unified/bp_save_audit.hny` (232 lines, `bp_`/`BP_`)
-33. `src/unified/im_plane_search.hny` (215 lines, `ip_`/`IP_`)
-34. `src/unified/im_context_tower.hny` (152 lines, `ic_`/`IC_`)
-35. `src/unified/im_flow_epistemic.hny` (227 lines, `ie_`/`IE_`)
-36. `src/unified/im_rule_induce.hny` (195 lines, `ir_`/`IR_`)
-37. `src/unified/im_plant_measure.hny` (220 lines, `im_`/`IM_`)
-38. `src/unified/im_memory_near.hny` (227 lines, `in_`/`IN_`)
+## 2. Hardened CLI, Gate, Installer, Verification & Documentation
+- `libs.list` — single canonical 45-library manifest sourced by `honeyspeak.sh`, `honeyspeak_gate.sh`, and `verify_all.sh`.
+- `honeyspeak.sh` — interactive CLI & REPL (`ask`, `run`, `word`, `parse`, `sandhi`, `meter`, `next`, `stem`, `mat`, `wav`, `pour-wav`, `world-wav`, `film`, `shape`, `world`, `cam`, `export`, `esfr`, `render`, `video`, `play`, `validate-esfr`, `studio`, `libs`), prioritizing portable `~/bin/hny_gpu`.
+- `honeyspeak_gate.sh` — hardened Law-L1 gate with `--orders 12`, `--pure-lib`, `--assert-pass`, strict `--assert-all`, and `--measure` (verified by `fuzz/test_gate.sh`: 7/7 PASS).
+- `verify_all.sh` — consolidated verification runner (`--quick` and `--full`) covering all 45 libraries, skills linter, hardened gate suite, pre-run `.pred.sha256` coverage (`>= R42`), Examples `18..21`, native `hny_gpu validate`, and `world-wav` Deva == IAST parity.
+- `install.sh` — non-destructive v1.6.0 installer (6 unified skills, `~/bin/honeyspeak`, `~/bin/honeyspeak-gate`, portable `~/bin/hny_gpu`, `.mcp.generated.json`, and `--verify`).
+- `spec/HONEYSPEAK_SPEC.md` (`v1.6.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (`v1.6.0`), `examples/01..21`, `tests/01..44` + immutable `.pred.md`/`.sha256` sheets, `mcp/graphify/` refreshed for all 45 libraries.
 
-## 3. Interactive CLI, Verification Harness, Specifications, Reports & Immutable Audit Trail
-- `honeyspeak.sh` — pure-bash interactive CLI & REPL over all 38 unified libraries (`fuzz/test_cli.sh`: 16/16 PASS).
-- `verify_all.sh` — one-command verification runner (`--quick` and `--full`), pure bash + `~/bin/hny` + coreutils, zero Python.
-- `spec/HONEYSPEAK_SPEC.md` (`v1.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (38 libraries auto-extracted), `spec/CLI_DEVELOPMENT_PLAN.md`, `spec/MODEL_ANSWERS.md`.
-- `tests/01_*.md` through `tests/33_cli_wrapper.md` + all 33 immutable `.pred.md` / `.pred.sha256` pre-run prediction pairs.
-- `fuzz/r9_*.hny` through `fuzz/r31_*.hny` + standalone agent test suites + verified binary outputs in `fuzz/out/` (`r25_film_1080p.ppm`, `r25_tour3d_1080p.ppm`, `r26_clip3d_f{00,36,71}.ppm`, `r28_csg_solid.ppm`, `r30_sanskrit_tone.wav`).
-- `checklist/` — per-round verification records through `2026-12-20_honeyspeak_v1_release_record.md`.
+## 3. Standalone Patched Legacy Compatibility Files & Upstream `honeymcp/post/` Unification Plan
+- `src/sounds.hny` & `src/rupa.hny` are preserved for drop-in compatibility with existing two-stack `honeymcp/post/` callers.
+- **Proposed Upstream Unification Plan (awaiting founder's word before modifying `~/HoneyDev/`):**
+  1. Promote patched `src/sounds.hny` and `src/rupa.hny` into `~/HoneyDev/honeymcp/post/` (keeping the 54-char post bridge contract intact while aligning `·` IAST separator, `fromany`, and wall guards).
+  2. Move `src/{vcheck,speak,scene,tour}.hny` into `src/unified/` (updating `libs.list` in one place) and archive legacy standalone `src/{sounds,rupa}.hny` into `_to_delete/` once `honeymcp/post/` parity is confirmed by the `mcp` agent.

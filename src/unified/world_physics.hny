@@ -201,3 +201,27 @@ ph_coupled_fill_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel) = g_pick(hi
 -- 0 whenever `hits_vessel == 0`, `rate_q4 <= 0`, or vessel is not yet full.
 ph_cp_tfull_q4(h_start_q4, rim_h_q4, rate_q4) = (g_pos(rim_h_q4 - h_start_q4) * 16 + g_top(1, rate_q4) - 1) div g_top(1, rate_q4)
 ph_coupled_overflow_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel) = ((hits_vessel == 1) * (rate_q4 > 0)) * g_pos(g_pos(t_q4) - ph_cp_tfull_q4(h_start_q4, rim_h_q4, rate_q4))
+
+-- =============================================================================
+-- PART 6: GENERAL COUPLED MECHANICS (RIGID BOUNCE, HARMONIC OSCILLATOR, BUOYANCY)
+-- =============================================================================
+-- Exact Q4 rigid drop impact time & impact velocity from height `h0_q4` under gravity `g_q4`:
+--   t_imp = sqrt(2 * h0 / g), v_imp = sqrt(2 * g * h0)
+ph_impact_time_q4(h0_q4, g_q4) = ph_fall_time_q4(g_pos(h0_q4), 0, g_pos(g_q4))
+ph_impact_vel_q4(h0_q4, g_q4) = ph_isqrt(2 * g_pos(g_q4) * g_pos(h0_q4))
+
+-- Pure-scalar O(1) Q4 drop + primary elastic rebound height with restitution `rest_q8` in [0..256]:
+--   0 <= t < t1:   h(t) = max(0, h0 - 0.5*g*t^2)
+--   t1 <= t < t2:  h(t) = max(0, v1*(t - t1) - 0.5*g*(t - t1)^2) where v1 = (v_imp * rest_q8) / 256
+--   t >= t2:       0 (settled)
+ph_bnc_eval_s(t_q4, h0_q4, g_q4, t1, v1) = g_pick(t_q4 < t1, g_pos(h0_q4 - ((g_q4 * t_q4 * t_q4) div 512)), g_pos(((v1 * (t_q4 - t1)) div 16) - ((g_q4 * (t_q4 - t1) * (t_q4 - t1)) div 512)))
+ph_bounce_height_q4(t_q4, h0_q4, g_q4, rest_q8) = (g_pos(h0_q4) > 0) * ph_bnc_eval_s(g_pos(t_q4), g_pos(h0_q4), g_pos(g_q4), ph_cp_isqrt_s((512 * g_pos(h0_q4)) div g_top(1, g_pos(g_q4))), (ph_cp_isqrt_s(2 * g_pos(g_q4) * g_pos(h0_q4)) * g_clamp(rest_q8, 0, 256)) div 256)
+
+-- Exact O(1) harmonic pendulum / spring oscillator (pure scalar, safe inside `after 1`):
+--   `g_arc(q, 1024)` has exact range [-256..+256] and period 1024; zero at q=0, peak +-256 at q=256/768.
+ph_osc_q(t_q4, period_q4, phase_q4) = ((t_q4 + phase_q4) * 1024) div g_top(1, period_q4)
+ph_osc_pos_q4(t_q4, amp_q4, period_q4, phase_q4) = (amp_q4 * g_arc(ph_osc_q(t_q4, period_q4, phase_q4), 1024)) div 256
+ph_osc_vel_q4(t_q4, amp_q4, period_q4, phase_q4) = (amp_q4 * g_arc(ph_osc_q(t_q4, period_q4, phase_q4) + 256, 1024)) div 256
+
+-- Exact Q4 Archimedes buoyancy equilibrium submerged depth: min(height, height * body_rho / fluid_rho)
+ph_buoyancy_submerge_q4(body_rho, fluid_rho, height_q4) = (fluid_rho > 0) * g_clamp((g_pos(height_q4) * g_pos(body_rho)) div g_top(1, fluid_rho), 0, g_pos(height_q4))

@@ -4,7 +4,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-VERSION="$(cat "$REPO_DIR/VERSION" 2>/dev/null || echo "v1.0.3")"
+VERSION="$(cat "$REPO_DIR/VERSION" 2>/dev/null || echo "v1.6.0")"
 
 DRY_RUN=0
 DO_SKILLS=1
@@ -94,6 +94,11 @@ if [ "$DO_BIN" -eq 1 ]; then
   run_cmd mkdir -p "$BIN_DIR"
   run_cmd ln -sf "$REPO_DIR/honeyspeak.sh" "$BIN_DIR/honeyspeak"
   run_cmd ln -sf "$REPO_DIR/honeyspeak_gate.sh" "$BIN_DIR/honeyspeak-gate"
+  GPU_SRC="$HONEY_ROOT/Honey Lang2/honey/target/release/hny_gpu"
+  if [ -x "$GPU_SRC" ]; then
+    echo "Linking portable hny_gpu -> $BIN_DIR/hny_gpu"
+    run_cmd ln -sf "$GPU_SRC" "$BIN_DIR/hny_gpu"
+  fi
 fi
 
 if [ "$DO_MCP" -eq 1 ]; then
@@ -124,11 +129,16 @@ fi
 
 if [ "$DO_VERIFY" -eq 1 ]; then
   echo "Running verification checks..."
+  if [ ! -f "$REPO_DIR/libs.list" ]; then
+    echo "FAIL: missing canonical manifest $REPO_DIR/libs.list" >&2
+    exit 1
+  fi
   "$REPO_DIR/skills/verify_skills.sh"
   HNY_BIN="${HNY:-$(command -v hny 2>/dev/null || echo "$HOME/bin/hny")}"
   if [ -x "$HNY_BIN" ]; then
     HNY="$HNY_BIN" "$REPO_DIR/verify_all.sh" --quick
-    HNY="$HNY_BIN" "$REPO_DIR/honeyspeak_gate.sh" "$REPO_DIR/examples/01_grammar_vkvak.hny"
+    HNY="$HNY_BIN" "$REPO_DIR/honeyspeak_gate.sh" "$REPO_DIR/examples/01_grammar_vkvak.hny" --orders 4
+    HNY="$HNY_BIN" "$REPO_DIR/honeyspeak_gate.sh" "$REPO_DIR/examples/21_sanskrit_world_symphony.hny" --orders 4 --assert-pass
   else
     echo "NOTE: hny binary not found at $HNY_BIN — skipping runtime HoneySpeak checks (skills verified OK)."
   fi
