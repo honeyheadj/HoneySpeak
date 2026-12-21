@@ -1,19 +1,23 @@
 ---
 name: honeyspeak
-description: Program and communicate in HoneySpeak v1.0 using its natural language (Pāṇinian Sanskrit in Devanagari or IAST) across all 11 layers and 38 unified libraries on stock Honey Lang 2 (`~/bin/hny 1.0.0`), gated by Law L1 (`honeyspeak_gate.sh`).
+description: Natural-language Sanskrit programming in HoneySpeak v1.0 (Devanagari or IAST) across all 11 layers and 38 unified libraries on Honey V1 (`hny`), via `honeyspeak.sh` and Law L1 `honeyspeak_gate.sh`.
 ---
 
 # HoneySpeak v1.0 — Natural-Language Sanskrit Programming Skill
 
-Use this skill whenever you write, run, verify, or debug HoneySpeak programs under `/home/kingchipo/AGDEV/honeyspeak/`.
+*Terminology follows `GLOSSARY.md`; live versions & MCP tool routing follow `honey_versions {}` and `mcp/honey/instructions.md`.*
 
-**Core Law (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Write Sanskrit freely in **Devanagari** or **IAST** — both compile to identical canonical 50-sound *varṇamālā* bytes (`0..49`, encoded as bytes `48..97`). Use explicit middle dot `·` in IAST only when separating adjacent colliding sounds (`a·i`, `a·u`, `k·ha`).
+Use this skill whenever you write, run, verify, or debug HoneySpeak programs under `/home/kingchipo/AGDEV/honeyspeak/`.
+- **Unified HoneySpeak v1.0 (`/home/kingchipo/AGDEV/honeyspeak/`):** full sandhi + *padapāṭha* across all 38 unified libraries on stock Honey V1 (`~/bin/hny`; check `hny version`).
+- **Live MCP post bridge (`honeymcp/post/`):** distinct post dialect requiring *padapāṭha* (words-apart) per `honeymcp/post/RULE.md` and `post/sounds.hny` (54 counted post characters vs 50-element *varṇamālā*).
+
+**Core Law (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Write Sanskrit freely in **Devanagari** or **IAST** — both compile to identical canonical 50-element Pāṇinian *varṇamālā* bytes (`0..49`, encoded as bytes `48..97`). Use explicit middle dot `·` in IAST only when separating adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
 
 **Core Epistemic Rule (Law L1):** Never trust unverified code. Always run your `.hny` program through `./honeyspeak_gate.sh <file.hny>` and repair until `ADMITTED`. Never raise `learned` to `decided`. Never write into `/home/kingchipo/HoneyDev/`. Never write Python.
 
 ---
 
-## 1. The 8 Honey Lang 2 Syntax Rules (Prevent 95% of First-Try Errors)
+## 1. The 8 Honey V1 Syntax Rules (Prevent 95% of First-Try Errors)
 
 1. **No `\` escapes in strings:** Never write `\"` or `\n` inside `"..."`. Concatenate with `text(["line1", text(10), text(34), "quoted", text(34)])` (`10` = newline, `34` = `"`, `92` = `\`).
 2. **Always parenthesize `div` / `mod` with `+` / `-`:** `a - b div 2` parses as `(a - b) div 2`! Always write `a - (b div 2)`.
@@ -42,8 +46,8 @@ cd /home/kingchipo/AGDEV/honeyspeak
 ./honeyspeak.sh film "सूर्यः पर्वतम् गच्छति" out.ppm --480p
 ./honeyspeak.sh shape "गोलः" out.ppm 0
 
-# Law L1 Automated Gate (hny check + hny run + 0 walls + 0 choices + --orders 12)
-# Note: ADMITTED means all asks are decided with 0 walls/choices & order-invariant;
+# Law L1 Automated Gate (hny check + hny run + 0 walls + 0 'a choice' + --orders 12)
+# ADMITTED means all asks are decided with 0 walls/'a choice' standings & order-invariant;
 # pass --assert-pass (or inspect printed values) to verify your boolean assertions == 1!
 ./honeyspeak_gate.sh my_program.hny
 ./honeyspeak_gate.sh my_program.hny --orders 4 --assert-pass
