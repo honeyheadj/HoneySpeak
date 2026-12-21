@@ -1,0 +1,262 @@
+-- ROUND 36 VERIFICATION SUITE: Library #41 Composable 3D Scene Graph, CSG SDF DAG,
+-- Instancing, Automatic AABB Bounds, Sphere Tracing, PBR Integration & Fast 240x180 P6 PPM Renderer
+-- (`src/unified/world_scene_graph.hny`).
+-- Proves predictions P36.1-P36.4 with 0 walls, 0 choices, and `--orders 12` invariance.
+
+r36_luma(k) = g_red(k) + g_green(k) + g_blue(k)
+r36_eq6(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2])) * ((a at [3]) == (b at [3])) * ((a at [4]) == (b at [4])) * ((a at [5]) == (b at [5]))
+
+-- =============================================================================
+-- P36.1: ALL 7 Q4 SDF PRIMITIVES, 4 CSG COMBINATORS & 6 TRANSFORMS (INCL. O(1) MOVER)
+-- =============================================================================
+-- 1. All 7 primitives: interior (<0), exact surface (==0), exterior (>0)
+R36_G_SPH = sg_add_prim(sg_empty, sg_sphere(1, 10))
+R36_G_BOX = sg_add_prim(sg_empty, sg_box(2, 8, 6, 4))
+R36_G_CYL = sg_add_prim(sg_empty, sg_cyl_y(3, 10, 12))
+R36_G_TOR = sg_add_prim(sg_empty, sg_torus_y(4, 20, 5))
+R36_G_CON = sg_add_prim(sg_empty, sg_cone_y(5, 10, 20))
+R36_G_PLN = sg_add_prim(sg_empty, sg_plane_y(8, 0))
+R36_G_CAP = sg_add_prim(sg_empty, sg_capsule_y(9, 5, 10))
+
+R36_OK_SPH = ((sg_sdf_at(R36_G_SPH, 0, 0, 0, 0, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_G_SPH, 0, 10, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_SPH, 0, 15, 0, 0, 0) at [0]) == 80) * ((sg_sdf_at(R36_G_SPH, 0, 0, 0, 0, 0) at [1]) == 1)
+R36_OK_BOX = ((sg_sdf_at(R36_G_BOX, 0, 0, 0, 0, 0) at [0]) == (0 - 64)) * ((sg_sdf_at(R36_G_BOX, 0, 8, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_BOX, 0, 11, 10, 0, 0) at [0]) == 80) * ((sg_sdf_at(R36_G_BOX, 0, 0, 0, 0, 0) at [1]) == 2)
+R36_OK_CYL = ((sg_sdf_at(R36_G_CYL, 0, 0, 0, 0, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_G_CYL, 0, 10, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CYL, 0, 0, 12, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CYL, 0, 15, 0, 0, 0) at [0]) == 80)
+-- Torus: center (0,0,0) is OUTSIDE inside the donut hole (+16*(20-5)=+240), tube center (20,0,0) is INSIDE (-80), rims == 0
+R36_OK_TOR = ((sg_sdf_at(R36_G_TOR, 0, 0, 0, 0, 0) at [0]) == 240) * ((sg_sdf_at(R36_G_TOR, 0, 20, 0, 0, 0) at [0]) == (0 - 80)) * ((sg_sdf_at(R36_G_TOR, 0, 25, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_TOR, 0, 15, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_TOR, 0, 20, 5, 0, 0) at [0]) == 0)
+-- Cone: base at y=0 (r=10), apex at (0,20,0); interior (0,5,0) < 0, base/apex == 0, above apex (0,24,0) == +64
+R36_OK_CON = ((sg_sdf_at(R36_G_CON, 0, 0, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CON, 0, 0, 20, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CON, 0, 0, 5, 0, 0) at [0]) < 0) * ((sg_sdf_at(R36_G_CON, 0, 0, 24, 0, 0) at [0]) == 64) * ((sg_sdf_at(R36_G_CON, 0, 0, 0 - 3, 0, 0) at [0]) == 48)
+R36_OK_PLN = ((sg_sdf_at(R36_G_PLN, 0, 7, 0, 0 - 9, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_PLN, 0, 0, 5, 0, 0) at [0]) == 80) * ((sg_sdf_at(R36_G_PLN, 0, 0, 0 - 4, 0, 0) at [0]) == (0 - 64))
+R36_OK_CAP = ((sg_sdf_at(R36_G_CAP, 0, 0, 0, 0, 0) at [0]) == (0 - 80)) * ((sg_sdf_at(R36_G_CAP, 0, 0, 15, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CAP, 0, 0, 0 - 15, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CAP, 0, 5, 10, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_G_CAP, 0, 0, 20, 0, 0) at [0]) == 80)
+
+R36_OK_PRIMS = R36_OK_SPH * R36_OK_BOX * R36_OK_CYL * R36_OK_TOR * R36_OK_CON * R36_OK_PLN * R36_OK_CAP
+
+-- 2. All 4 CSG combinators: union, inter, diff, smooth_union
+R36_CSG0 = sg_add_prim(sg_empty, sg_sphere(1, 10))
+R36_CSG1 = sg_add_translate(R36_CSG0, 0, 0 - 8, 0, 0)
+R36_CSG2 = sg_add_prim(R36_CSG1, sg_sphere(2, 10))
+R36_CSG3 = sg_add_translate(R36_CSG2, 2, 8, 0, 0)
+R36_CSG4 = sg_add_union(R36_CSG3, 1, 3)
+R36_CSG5 = sg_add_inter(R36_CSG4, 1, 3)
+R36_CSG6 = sg_add_diff(R36_CSG5, 1, 3)
+R36_CSG7 = sg_add_smooth(R36_CSG6, 1, 3, 8)
+
+-- At (-8,0,0): union -> -160 mat 1; at (+8,0,0): union -> -160 mat 2
+-- At (0,0,0): both spheres have d = -32; union=-32, inter=-32, diff=+32 (carved!), smooth=-32 - 32 = -64 < min!
+-- At (0,30,0): |d0 - d1| == 0, wait at (-30,0,0): d0 = 22*16=352, d1 = 38*16=608, |d0-d1|=256 >= 128 -> smooth == union!
+R36_OK_CSG = ((sg_sdf_at(R36_CSG7, 4, 0 - 8, 0, 0, 0) at [1]) == 1) * ((sg_sdf_at(R36_CSG7, 4, 8, 0, 0, 0) at [1]) == 2) * ((sg_sdf_at(R36_CSG7, 5, 0, 0, 0, 0) at [0]) == (0 - 32)) * ((sg_sdf_at(R36_CSG7, 5, 0 - 8, 0, 0, 0) at [0]) > 0) * ((sg_sdf_at(R36_CSG7, 6, 0, 0, 0, 0) at [0]) > 0) * ((sg_sdf_at(R36_CSG7, 6, 0 - 8, 0, 0, 0) at [0]) < 0) * ((sg_sdf_at(R36_CSG7, 7, 0, 0, 0, 0) at [0]) < (sg_sdf_at(R36_CSG7, 4, 0, 0, 0, 0) at [0])) * ((sg_sdf_at(R36_CSG7, 7, 0 - 30, 0, 0, 0) at [0]) == (sg_sdf_at(R36_CSG7, 4, 0 - 30, 0, 0, 0) at [0]))
+
+-- 3. All 6 transforms: translate, rot_y (90 deg & Pythagorean (3,4,5)), scale (rational 3/2), repeat_xz, mirror_x, mover (modes 1,2,3 at t=10^9!)
+R36_XF0 = sg_add_prim(sg_empty, sg_box(1, 20, 4, 4))
+-- 90-deg rot_y (ca=0, sa=1, h=1): X-bar becomes Z-bar! (0,0,18) is inside, (18,0,0) is outside!
+R36_XF1 = sg_add_rot_y(R36_XF0, 0, 0, 1, 1)
+-- Rational scale 3/2 of a r=10 sphere -> effective r=15!
+R36_XF2 = sg_add_prim(R36_XF1, sg_sphere(2, 10))
+R36_XF3 = sg_add_scale(R36_XF2, 2, 3, 2)
+-- Infinite periodic XZ tiling (cell 40 x 40) of r=10 sphere: (4000, 0, 4000) == (400, 0, -280) == (0, 0, 0) == -160!
+R36_XF4 = sg_add_repeat_xz(R36_XF3, 2, 40, 40)
+-- Mirror X of sphere translated to (+20, 0, 0): (-20, 0, 0) is also inside (-160)!
+R36_XF5 = sg_add_translate(R36_XF4, 2, 20, 0, 0)
+R36_XF6 = sg_add_mirror_x(R36_XF5, 5)
+-- O(1) Movers:
+--   node 7: linear (vx=2, vy=0, vz=0) -> at t=25 centered at (50,0,0), at t=10^9 centered at (2*10^9,0,0)!
+--   node 8: X-bounce in [-20, 20] (period 80, vx=2) -> at t=0 at (0,0,0), at t=10 at (20,0,0), at t=10^9 back at (0,0,0)!
+--   node 9: XZ orbit around (0,0) from (20,0) at 9 deg/tick (period 40) -> at t=0 at (20,0,0), at t=10 at (0,0,20), at t=10^9 back at (20,0,0)!
+--   node 10: Pythagorean (3,4,5) Y-rotation of X-bar (node 0): forward (+3/5, +4/5) sends (15,0,0) -> (9,0,12) inside, (15,0,0) outside!
+R36_XF7 = sg_add_mover(R36_XF6, 2, 1, 2, 0, 0, 0, 0)
+R36_XF8 = sg_add_mover(R36_XF7, 2, 2, 2, 0, 0, 0 - 20, 20)
+R36_XF9 = sg_add_mover(R36_XF8, 2, 3, 9, 0, 0, 20, 0)
+R36_XF10 = sg_add_rot_y(R36_XF9, 0, 3, 4, 5)
+
+R36_OK_ROT = ((sg_sdf_at(R36_XF10, 1, 0, 0, 18, 0) at [0]) < 0) * ((sg_sdf_at(R36_XF10, 1, 18, 0, 0, 0) at [0]) > 0) * ((sg_sdf_at(R36_XF10, 10, 9, 0, 12, 0) at [0]) < 0) * ((sg_sdf_at(R36_XF10, 10, 15, 0, 0, 0) at [0]) > 0)
+R36_OK_SCL = ((sg_sdf_at(R36_XF10, 3, 15, 0, 0, 0) at [0]) == 0) * ((sg_sdf_at(R36_XF10, 3, 0, 0, 0, 0) at [0]) == (0 - 240)) * ((sg_sdf_at(R36_XF10, 3, 21, 0, 0, 0) at [0]) == 96) * (g_abs((sg_sdf_at(R36_XF10, 3, 20, 0, 0, 0) at [0]) - 80) <= 1)
+R36_OK_REP = ((sg_sdf_at(R36_XF10, 4, 4000, 0, 4000, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 4, 400, 0, 0 - 280, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 4, 410, 0, 0 - 280, 0) at [0]) == 0) * ((sg_sdf_at(R36_XF10, 4, 420, 0, 0 - 280, 0) at [0]) > 0)
+R36_OK_MIR = ((sg_sdf_at(R36_XF10, 6, 20, 0, 0, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 6, 0 - 20, 0, 0, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 6, 0, 0, 0, 0) at [0]) == 160)
+R36_OK_MOV = ((sg_sdf_at(R36_XF10, 7, 50, 0, 0, 25) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 7, 2000000000, 0, 0, 1000000000) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 8, 20, 0, 0, 10) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 8, 0, 0, 0, 1000000000) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 9, 20, 0, 0, 0) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 9, 0, 0, 20, 10) at [0]) == (0 - 160)) * ((sg_sdf_at(R36_XF10, 9, 20, 0, 0, 1000000000) at [0]) == (0 - 160))
+
+R36_P36_1_SDF_CSG_XFORM_PASS = R36_OK_PRIMS * R36_OK_CSG * R36_OK_ROT * R36_OK_SCL * R36_OK_REP * R36_OK_MIR * R36_OK_MOV
+
+-- =============================================================================
+-- P36.2: SHARED SUB-DAG INSTANCING, SURGICAL EDITS, AABB BOUNDS & LAW-L1 CHECK
+-- =============================================================================
+-- Build a reusable pillar sub-DAG (node 2 = union(cyl r=6 hy=16 mat=8, sphere r=9 at y=16 mat=1))
+-- and instance it 3 times at (-30,0,0) [inherit], (0,0,0) [silver=2], (+30,0,0) [copper=3]
+R36_IN0 = sg_add_prim(sg_empty, sg_cyl_y(8, 6, 16))
+R36_IN1 = sg_add_prim(R36_IN0, sg_sphere(1, 9))
+R36_IN2 = sg_add_translate(R36_IN1, 1, 0, 16, 0)
+R36_IN3 = sg_add_union(R36_IN2, 0, 2)
+R36_IN4 = sg_add_instance(R36_IN3, 3, 0, 0 - 30, 0, 0)
+R36_IN5 = sg_add_instance(R36_IN4, 3, 2, 0, 0, 0)
+R36_IN6 = sg_add_instance(R36_IN5, 3, 3, 30, 0, 0)
+R36_IN7 = sg_add_union(R36_IN6, 4, 5)
+R36_IN8 = sg_add_union(R36_IN7, 7, 6)
+
+-- Verify all 3 instances hit with exact material inheritance / overrides and exact AABB [-39, -16, -9, 39, 25, 9]
+R36_OK_INST = (sg_len(R36_IN8) == 9) * ((sg_sdf_at(R36_IN8, 8, 0 - 30, 0, 0, 0) at [1]) == 8) * ((sg_sdf_at(R36_IN8, 8, 0 - 30, 18, 0, 0) at [1]) == 1) * ((sg_sdf_at(R36_IN8, 8, 0, 18, 0, 0) at [1]) == 2) * ((sg_sdf_at(R36_IN8, 8, 30, 0, 0, 0) at [1]) == 3) * r36_eq6(sg_bounds(R36_IN8, 8), [0 - 39, 0 - 16, 0 - 9, 39, 25, 9])
+
+-- Surgical edits: sg_set_mat(node 0 -> 9 wood), sg_set_pos(node 6 -> (+45, 0, 0)), sg_replace_node(node 1 -> box)
+R36_ED_M = sg_set_mat(R36_IN8, 0, 9)
+R36_ED_P = sg_set_pos(R36_IN8, 6, 45, 0, 0)
+R36_ED_R = sg_replace_node(R36_IN8, 1, sg_box(4, 12, 12, 12))
+-- Also verify direct flat-list literal compatibility (`GF = [n0, n1, n2]`)
+R36_FLAT = [sg_sphere(1, 10), sg_box(2, 5, 5, 5), sg_node(SG_OP_UNION, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 - 10, 0 - 10, 0 - 10, 10, 10, 10)]
+R36_OK_EDIT = ((sg_sdf_at(R36_ED_M, 8, 0 - 30, 0, 0, 0) at [1]) == 9) * ((sg_sdf_at(R36_ED_M, 8, 30, 0, 0, 0) at [1]) == 3) * ((sg_sdf_at(R36_ED_P, 8, 45, 0, 0, 0) at [0]) < 0) * ((sg_sdf_at(R36_ED_P, 8, 30, 0, 0, 0) at [0]) > 0) * r36_eq6(sg_bounds(R36_ED_P, 8), [0 - 39, 0 - 16, 0 - 9, 54, 25, 9]) * ((sg_sdf_at(R36_ED_R, 8, 0 - 30, 27, 0, 0) at [0]) < 0) * (sg_len(R36_FLAT) == 3) * ((sg_sdf_at(R36_FLAT, 2, 0, 0, 0, 0) at [0]) == (0 - 160))
+
+-- Law-L1 validator `sg_check(G)` on valid DAG + ALL 6 distinct wall classes!
+R36_W_CYC = sg_add(sg_add_prim(sg_empty, sg_sphere(1, 10)), sg_node(SG_OP_TRANSLATE, 0, 1, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+R36_W_FWD = sg_add(sg_add_prim(sg_empty, sg_sphere(1, 10)), sg_node(SG_OP_UNION, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+R36_W_DIM = sg_add_prim(sg_empty, sg_sphere(1, 0))
+R36_W_SCL = sg_add(sg_add_prim(sg_empty, sg_sphere(1, 10)), sg_node(SG_OP_SCALE, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+R36_W_ROT = sg_add(sg_add_prim(sg_empty, sg_sphere(1, 10)), sg_node(SG_OP_ROT_Y, 0, 0, 0, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+R36_W_MAT = sg_add_prim(sg_empty, sg_sphere(99, 10))
+R36_W_OP  = sg_add(sg_empty, sg_node(99, 1, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0))
+
+R36_OK_CHK = (sg_check(R36_IN8) == "decided") * (sg_check(R36_XF9) == "decided") * (sg_check(R36_FLAT) == "decided") * (sg_check(sg_empty) == "a wall: empty scene graph") * (sg_check(R36_W_CYC) == "a wall: cycle or out-of-range child index") * (sg_check(R36_W_FWD) == "a wall: cycle or out-of-range child index") * (sg_check(R36_W_DIM) == "a wall: non-positive primitive dimension") * (sg_check(R36_W_SCL) == "a wall: invalid scale or zero divisor") * (sg_check(R36_W_ROT) == "a wall: invalid scale or zero divisor") * (sg_check(R36_W_MAT) == "a wall: invalid material id") * (sg_check(R36_W_OP) == "a wall: unknown node op")
+
+R36_P36_2_INSTANCING_EDIT_LAWL1_PASS = R36_OK_INST * R36_OK_EDIT * R36_OK_CHK
+
+-- =============================================================================
+-- P36.3: SPHERE TRACING, CENTRAL-DIFF NORMALS, CAST SHADOWS & PBR RAY SHADING
+-- =============================================================================
+-- Scene: gold torus in XZ plane at (0, 0, 0) (R=20, r=5) + copper sphere below its donut hole at (0, -40, 0) (r=8)
+-- Ray from (0,50,0) down -Y passes THROUGH the torus donut hole at (0,0,0) and hits the copper sphere at dist 82!
+-- Ray from (20,50,0) down -Y hits the gold torus tube top at y=+5, dist 45!
+R36_TR0 = sg_add_prim(sg_empty, sg_torus_y(1, 20, 5))
+R36_TR1 = sg_add_prim(R36_TR0, sg_sphere(3, 8))
+R36_TR2 = sg_add_translate(R36_TR1, 1, 0, 0 - 40, 0)
+R36_TR3 = sg_add_union(R36_TR2, 0, 2)
+
+R36_HIT_HOLE = sg_sphere_trace(R36_TR3, 3, 0, 50, 0, 0, 0 - 256, 0, 0, 64, 200)
+R36_HIT_TUBE = sg_sphere_trace(R36_TR3, 3, 20, 50, 0, 0, 0 - 256, 0, 0, 64, 200)
+R36_HIT_MISS = sg_sphere_trace(R36_TR3, 3, 40, 50, 0, 0, 0 - 256, 0, 0, 64, 200)
+-- Trace moving sphere (R36_XF10 node 7) at t=0 vs t=25 + CSG-carved hollow cube + surgical edit trace delta
+R36_HIT_MV0  = sg_sphere_trace(R36_XF10, 7, 0, 0, 0 - 50, 0, 0, 256, 0, 64, 200)
+R36_HIT_MV25 = sg_sphere_trace(R36_XF10, 7, 0, 0, 0 - 50, 0, 0, 256, 25, 64, 200)
+R36_HIT_MV25B = sg_sphere_trace(R36_XF10, 7, 50, 0, 0 - 50, 0, 0, 256, 25, 64, 200)
+R36_HC0 = sg_add_prim(sg_empty, sg_box(1, 14, 14, 14))
+R36_HC1 = sg_add_prim(R36_HC0, sg_cyl_y(8, 6, 20))
+R36_HC2 = sg_add_diff(R36_HC1, 0, 1)
+R36_HIT_HC_HOLE = sg_sphere_trace(R36_HC2, 2, 0, 40, 0, 0, 0 - 256, 0, 0, 64, 120)
+R36_HIT_HC_RIM  = sg_sphere_trace(R36_HC2, 2, 10, 40, 0, 0, 0 - 256, 0, 0, 64, 120)
+R36_HIT_ED_PRE  = sg_sphere_trace(R36_IN8, 8, 30, 0, 0 - 40, 0, 0, 256, 0, 64, 120)
+R36_HIT_ED_POST = sg_sphere_trace(R36_ED_P, 8, 30, 0, 0 - 40, 0, 0, 256, 0, 64, 120)
+R36_HIT_ED_MAT  = sg_sphere_trace(R36_ED_M, 8, 0 - 30, 0, 0 - 40, 0, 0, 256, 0, 64, 120)
+
+R36_OK_TRACE = ((R36_HIT_HOLE at [0]) == 1) * ((R36_HIT_HOLE at [2]) == 3) * ((R36_HIT_HOLE at [1]) >= 81) * ((R36_HIT_HOLE at [1]) <= 83) * ((R36_HIT_TUBE at [0]) == 1) * ((R36_HIT_TUBE at [2]) == 1) * ((R36_HIT_TUBE at [1]) >= 44) * ((R36_HIT_TUBE at [1]) <= 46) * ((R36_HIT_MISS at [0]) == 0) * ((R36_HIT_MV0 at [0]) == 1) * ((R36_HIT_MV25 at [0]) == 0) * ((R36_HIT_MV25B at [0]) == 1) * ((R36_HIT_HC_HOLE at [0]) == 0) * ((R36_HIT_HC_RIM at [0]) == 1) * ((R36_HIT_ED_PRE at [0]) == 1) * ((R36_HIT_ED_POST at [0]) == 0) * ((R36_HIT_ED_MAT at [2]) == 9)
+
+-- Central-difference normals: sphere (+X, +Y, -Z) & plane (+Y)
+R36_NSX = sg_eval_normal(R36_G_SPH, 0, 160, 0, 0, 0)
+R36_NSY = sg_eval_normal(R36_G_SPH, 0, 0, 160, 0, 0)
+R36_NPL = sg_eval_normal(R36_G_PLN, 0, 0, 0, 0, 0)
+R36_OK_NRM = ((R36_NSX at [0]) >= 250) * (g_abs(R36_NSX at [1]) <= 4) * ((R36_NSY at [1]) >= 250) * ((R36_NPL at [1]) == 256) * ((R36_NPL at [0]) == 0) * ((R36_NPL at [2]) == 0)
+
+-- Cast shadow & PBR shading on plane + gold sphere + silver mirror + emissive fire sphere
+R36_PB0 = sg_add_prim(sg_empty, sg_plane_y(8, 0))
+R36_PB1 = sg_add_prim(R36_PB0, sg_sphere(1, 14))
+R36_PB2 = sg_add_translate(R36_PB1, 1, 0, 20, 0)
+R36_PB3 = sg_add_union(R36_PB2, 0, 2)
+
+R36_SH_OCC = sg_shadow(R36_PB3, 3, 0, 16, 0, 0, 256, 0, 120, 0)
+R36_SH_CLR = sg_shadow(R36_PB3, 3, 640, 16, 0, 0, 256, 0, 120, 0)
+
+R36_PT_OFF = [0, 0, 40, 0, 0, 0, 0, 0]
+R36_PT_RED = [1, 40, 24, 0, 255, 40, 20, 420]
+R36_C_SHD  = sg_pbr_shade_ray(R36_PB3, 3, 0, 4, 0, 0, 0 - 256, 0, 0, [0, 256, 0], [255, 248, 232], R36_PT_OFF)
+R36_C_LIT  = sg_pbr_shade_ray(R36_PB3, 3, 40, 4, 0, 0, 0 - 256, 0, 0, [0, 256, 0], [255, 248, 232], R36_PT_OFF)
+R36_C_PT1  = sg_pbr_shade_ray(R36_PB3, 3, 40, 4, 0, 0, 0 - 256, 0, 0, [0, 256, 0], [255, 248, 232], R36_PT_RED)
+R36_C_SKY  = sg_pbr_shade_ray(R36_PB3, 3, 0, 40, 0, 0, 256, 0, 0, [0, 256, 0], [255, 248, 232], R36_PT_OFF)
+
+-- 1-bounce Fresnel reflection: silver box mirror at (0, 24, 16) reflecting fire sphere at (-36, 24, -24)
+R36_RF0 = sg_add_prim(sg_empty, sg_box(2, 24, 24, 4))
+R36_RF1 = sg_add_translate(R36_RF0, 0, 0, 24, 16)
+R36_RF2 = sg_add_prim(R36_RF1, sg_sphere(11, 18))
+R36_RF3 = sg_add_translate(R36_RF2, 2, 0 - 36, 24, 0 - 24)
+R36_RF4 = sg_add_union(R36_RF3, 1, 3)
+
+R36_PX_RF1 = sg_pbr_shade_ray(R36_RF4, 4, 36, 24, 0 - 24, 0 - 181, 0, 181, 0, [0, 256, 0], [40, 40, 50], R36_PT_OFF)
+R36_PX_RF0 = sg_pbr_shade_ray(R36_RF1, 1, 36, 24, 0 - 24, 0 - 181, 0, 181, 0, [0, 256, 0], [40, 40, 50], R36_PT_OFF)
+
+R36_C_GOLD = sg_pbr_shade_ray(R36_PB3, 3, 0, 20, 0 - 40, 0, 0, 256, 0, [0, 128, 0 - 222], [255, 248, 232], R36_PT_OFF)
+R36_C_MATT = sg_pbr_shade_ray(sg_set_mat(R36_PB3, 1, 8), 3, 0, 20, 0 - 40, 0, 0, 256, 0, [0, 128, 0 - 222], [255, 248, 232], R36_PT_OFF)
+
+R36_OK_PBR = (R36_SH_OCC == 40) * (R36_SH_CLR == 256) * (r36_luma(R36_C_SHD) < r36_luma(R36_C_LIT)) * (g_red(R36_C_PT1) > g_red(R36_C_LIT)) * (R36_C_SKY == pm_sky_s(0, 256, 0, 0, 256, 0, 255, 248, 232)) * (R36_PX_RF1 != R36_PX_RF0) * (g_red(R36_PX_RF1) > g_red(R36_PX_RF0)) * (R36_C_GOLD != R36_C_MATT) * (g_red(R36_C_GOLD) > g_blue(R36_C_GOLD))
+
+R36_P36_3_TRACE_SHADOW_PBR_PASS = R36_OK_TRACE * R36_OK_NRM * R36_OK_PBR
+
+-- =============================================================================
+-- P36.4: BILINGUAL SANSKRIT SCENE GRAPH (Deva == IAST) & FAST 240x180 P6 PPM
+-- =============================================================================
+-- Verify ALL 18 Sanskrit op words match identically in Devanagari & IAST
+R36_OK_OP1 = (sg_op_id("गोलः") == 1) * (sg_op_id("golaḥ") == 1) * (sg_op_id("पेटी") == 2) * (sg_op_id("peṭī") == 2) * (sg_op_id("वलयः") == 3) * (sg_op_id("valayaḥ") == 3) * (sg_op_id("कङ्कणम्") == 4) * (sg_op_id("kaṅkaṇam") == 4) * (sg_op_id("शङ्कुः") == 5) * (sg_op_id("śaṅkuḥ") == 5) * (sg_op_id("तलम्") == 6) * (sg_op_id("talam") == 6) * (sg_op_id("संपुटः") == 7) * (sg_op_id("saṃpuṭaḥ") == 7)
+R36_OK_OP2 = (sg_op_id("योगः") == 10) * (sg_op_id("yogaḥ") == 10) * (sg_op_id("छेदः") == 11) * (sg_op_id("chedaḥ") == 11) * (sg_op_id("अन्तरम्") == 12) * (sg_op_id("antaram") == 12) * (sg_op_id("सन्धिः") == 13) * (sg_op_id("sandhiḥ") == 13)
+R36_OK_OP3 = (sg_op_id("न्यासः") == 20) * (sg_op_id("nyāsaḥ") == 20) * (sg_op_id("आवर्तनम्") == 21) * (sg_op_id("āvartanam") == 21) * (sg_op_id("मानम्") == 22) * (sg_op_id("mānam") == 22) * (sg_op_id("आवृत्तिः") == 23) * (sg_op_id("āvṛttiḥ") == 23) * (sg_op_id("दर्पणम्") == 24) * (sg_op_id("darpaṇam") == 24) * (sg_op_id("गतिः") == 25) * (sg_op_id("gatiḥ") == 25) * (sg_op_id("प्रतिरूपम्") == 30) * (sg_op_id("pratirūpam") == 30) * (sg_op_id("वनम्") == 0)
+
+-- Build identical 4-primitive scene graph in Devanagari & IAST:
+--   0: stone ground plane y=0
+--   1: gold torus (R=16, r=5)
+--   2: translated torus at (-18, 18, 0)
+--   3: silver sphere (r=12)
+--   4: translated sphere at (20, 14, 0)
+--   5: smooth-union(2, 4, k=8)
+--   6: instanced copper sphere (target 3 -> copper mat 3) at (0, 26, 12), wrapped in mover (node 7: linear vx=1)
+--   8: union(0, 5)
+--   9: union(8, 7)
+R36_SD0 = sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0))
+R36_SD1 = sg_add_prim(R36_SD0, sg_prim_sanskrit("कङ्कणम्", "सुवर्णेन", 16, 5, 0))
+R36_SD2 = sg_add_op_sanskrit(R36_SD1, "न्यासः", 1, 0, 0 - 18, 18, 0)
+R36_SD3 = sg_add_prim(R36_SD2, sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0))
+R36_SD4 = sg_add_op_sanskrit(R36_SD3, "न्यासः", 3, 0, 20, 14, 0)
+R36_SD5 = sg_add_op_sanskrit(R36_SD4, "सन्धिः", 2, 4, 8, 0, 0)
+R36_SD6 = sg_add_inst_sanskrit(R36_SD5, 3, "ताम्रेण", 0, 26, 12)
+R36_SD7 = sg_add_op_sanskrit(R36_SD6, "गतिः", 6, 0, 1, 1, 0)
+R36_SD8 = sg_add_op_sanskrit(R36_SD7, "योगः", 0, 5, 0, 0, 0)
+R36_SD9 = sg_add_op_sanskrit(R36_SD8, "योगः", 8, 7, 0, 0, 0)
+
+R36_SI0 = sg_add_prim(sg_empty, sg_prim_sanskrit("talam", "śilayā", 0, 0, 0))
+R36_SI1 = sg_add_prim(R36_SI0, sg_prim_sanskrit("kaṅkaṇam", "suvarṇena", 16, 5, 0))
+R36_SI2 = sg_add_op_sanskrit(R36_SI1, "nyāsaḥ", 1, 0, 0 - 18, 18, 0)
+R36_SI3 = sg_add_prim(R36_SI2, sg_prim_sanskrit("golaḥ", "rajatena", 12, 0, 0))
+R36_SI4 = sg_add_op_sanskrit(R36_SI3, "nyāsaḥ", 3, 0, 20, 14, 0)
+R36_SI5 = sg_add_op_sanskrit(R36_SI4, "sandhiḥ", 2, 4, 8, 0, 0)
+R36_SI6 = sg_add_inst_sanskrit(R36_SI5, 3, "tāmreṇa", 0, 26, 12)
+R36_SI7 = sg_add_op_sanskrit(R36_SI6, "gatiḥ", 6, 0, 1, 1, 0)
+R36_SI8 = sg_add_op_sanskrit(R36_SI7, "yogaḥ", 0, 5, 0, 0, 0)
+R36_SI9 = sg_add_op_sanskrit(R36_SI8, "yogaḥ", 8, 7, 0, 0, 0)
+
+-- Also verify standalone `sg_inst_sanskrit` Deva == IAST
+R36_OK_SINST = mr_list_eq(sg_inst_sanskrit(3, "ताम्रेण", 0, 26, 12), sg_inst_sanskrit(3, "tāmreṇa", 0, 26, 12)) * (sg_check(R36_SD9) == "decided") * (sg_check(R36_SI9) == "decided") * mr_list_eq(sg_compile_fast(R36_SD9, 9, 0), sg_compile_fast(R36_SI9, 9, 0))
+
+-- Planted surgical edits on Devanagari scene graph for full-frame PPM fault detection
+R36_SD_FMAT = sg_set_mat(R36_SD9, 1, 8)
+R36_SD_FPOS = sg_set_pos(R36_SD9, 4, 36, 14, 0)
+
+R36_EYE = [0, 44, 0 - 108]
+R36_TGT = [0, 16, 0]
+R36_SUN = [120, 190, 0 - 110]
+R36_SRGB = [255, 244, 224]
+R36_PT1 = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+
+R36_PPM_D0 = sg_render_fast_ppm(R36_SD9, 9, R36_EYE, R36_TGT, R36_SUN, R36_SRGB, R36_PT1, 0)
+R36_HEX_D0 = nm_digest_hex(digest(R36_PPM_D0))
+R36_HEX_I0 = sg_render_fast_sha256(R36_SI9, 9, R36_EYE, R36_TGT, R36_SUN, R36_SRGB, R36_PT1, 0)
+R36_HEX_FM = sg_render_fast_sha256(R36_SD_FMAT, 9, R36_EYE, R36_TGT, R36_SUN, R36_SRGB, R36_PT1, 0)
+R36_HEX_FP = sg_render_fast_sha256(R36_SD_FPOS, 9, R36_EYE, R36_TGT, R36_SUN, R36_SRGB, R36_PT1, 0)
+R36_HEX_FT = sg_render_fast_sha256(R36_SD9, 9, R36_EYE, R36_TGT, R36_SUN, R36_SRGB, R36_PT1, 20)
+
+R36_OK_PPM = (length(R36_PPM_D0) == 129615) * ((R36_PPM_D0 at [0, 15]) == HS_HDR) * (length(R36_HEX_D0) == 64) * (R36_HEX_D0 == R36_HEX_I0) * (R36_HEX_D0 != R36_HEX_FM) * (R36_HEX_D0 != R36_HEX_FP) * (R36_HEX_D0 != R36_HEX_FT) * (R36_HEX_FM != R36_HEX_FP) * (R36_HEX_FM != R36_HEX_FT) * (R36_HEX_FP != R36_HEX_FT)
+
+R36_P36_4_SANSKRIT_FAST_PPM_PASS = R36_OK_OP1 * R36_OK_OP2 * R36_OK_OP3 * R36_OK_SINST * R36_OK_PPM
+
+-- =============================================================================
+-- AGGREGATE VERDICT
+-- =============================================================================
+R36_ALL_PASS = R36_P36_1_SDF_CSG_XFORM_PASS * R36_P36_2_INSTANCING_EDIT_LAWL1_PASS * R36_P36_3_TRACE_SHADOW_PBR_PASS * R36_P36_4_SANSKRIT_FAST_PPM_PASS
+
+ask bytes(text(["R36_SG_T0_SHA256: ", R36_HEX_D0]))
+ask bytes(text(["R36_SG_FAULT_MAT_SHA256: ", R36_HEX_FM]))
+ask bytes(text(["R36_SG_FAULT_POS_SHA256: ", R36_HEX_FP]))
+ask bytes(text(["R36_SG_FAULT_T20_SHA256: ", R36_HEX_FT]))
+ask ["R36_P36_1_SDF_CSG_XFORM_PASS", R36_P36_1_SDF_CSG_XFORM_PASS]
+ask ["R36_P36_2_INSTANCING_EDIT_LAWL1_PASS", R36_P36_2_INSTANCING_EDIT_LAWL1_PASS]
+ask ["R36_P36_3_TRACE_SHADOW_PBR_PASS", R36_P36_3_TRACE_SHADOW_PBR_PASS]
+ask ["R36_P36_4_SANSKRIT_FAST_PPM_PASS", R36_P36_4_SANSKRIT_FAST_PPM_PASS]
+ask ["R36_ALL_PASS", R36_ALL_PASS]

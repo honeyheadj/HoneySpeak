@@ -1,0 +1,272 @@
+-- HONEYSPEAK UNIFIED LIBRARY #42: PHYSICAL CINEMA CAMERA, MULTI-PROJECTION OPTICS,
+-- INTERACTIVE CONTROL ALGEBRA, FILMIC TONE MAPPING & DETERMINISTIC THIN-LENS DOF
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/world_camera.hny
+--
+-- Fixes Gap 4 ("Camera intrinsics & interactivity") in pure Honey Lang 2 (`~/bin/hny 1.0.0`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `cm_` or `CM_` (zero collisions with Libs #1-#40 or `sg_`).
+-- Performance discipline: ZERO list literals or list indexing inside `cm_*_s` / `after 1` place rules.
+-- Depends on: `gfx.hny` (`g_*`), `native_media.hny` (`nm_join_raw`, `nm_digest_hex`),
+--             `native_sound_agent.hny` (`nsa_sounds`), `hx_movers_exact.hny` (`hm_turn_about`,
+--             `hm_cos_deg`, `hm_sin_deg`, `hm_rd`, `hm_root`), `hx_solids_waves.hny` (`HS_W`, `HS_H`,
+--             `HS_BYTES`, `HS_HDR`, `hs_ps`, `hs_tmod`), `world_physics.hny` (`wp_body_pos`, `wp_body_eval`),
+--             and `world_pbr.hny` (`pm_pri_dir_s`, `pm_len16_s`, `pm_pk3_q10`, `pm_upk_a`, `pm_upk_b`,
+--             `pm_upk_c`, `pm_pk_rh`, `pm_pk_wf`, `pm_pk_t`, `pm_pk_km`, `pm_pk_oi`, `pm_sun_pk`, `pm_rgb_pk`).
+
+-- =============================================================================
+-- PART A: PHYSICAL CINEMA CAMERA RIG (20-INT TUPLE) & LAW-L1 OPTICAL VALIDATOR
+-- =============================================================================
+-- proj_kind: 0=perspective, 1=orthographic, 2=180-deg fisheye, 3=360x180 equirectangular VR, 4=2.39:1 anamorphic
+cm_cam(ex, ey, ez, tx, ty, tz, roll_deg, focal_mm, sensor_w_mm, sensor_h_mm, aperture_f10, focus_dist, near_clip, far_clip, proj_kind, ortho_w, k1_q8, shutter_deg, ev_q8, vignette_q8) = [ex, ey, ez, tx, ty, tz, roll_deg, focal_mm, sensor_w_mm, sensor_h_mm, aperture_f10, focus_dist, near_clip, far_clip, proj_kind, ortho_w, k1_q8, shutter_deg, ev_q8, vignette_q8]
+
+CM_CHK_MSGS = ["decided", "a wall: non-positive focal length or sensor gate", "a wall: invalid clip planes (near <= 0 or far <= near)", "a wall: degenerate camera (eye == target)", "a wall: invalid optical projection mode or shutter"]
+cm_chk_code(ex, ey, ez, tx, ty, tz, fmm, sw, sh, ap, nc, fc, pk, shd, ev) = g_pick(((fmm <= 0) + (sw <= 0) + (sh <= 0)) > 0, 1, g_pick(((nc <= 0) + (fc <= nc)) > 0, 2, g_pick((ex == tx) * (ey == ty) * (ez == tz), 3, g_pick(((pk < 0) + (pk > 4) + (shd < 0) + (shd > 360) + (ap < 0) + (ev <= 0)) > 0, 4, 0))))
+cm_check(cam) = CM_CHK_MSGS at [cm_chk_code(cam at [0], cam at [1], cam at [2], cam at [3], cam at [4], cam at [5], cam at [7], cam at [8], cam at [9], cam at [10], cam at [12], cam at [13], cam at [14], cam at [17], cam at [18])]
+
+-- Convenience camera tuple updaters (immutable functional transitions)
+cm_set_eye_tgt(C, ex, ey, ez, tx, ty, tz) = cm_cam(ex, ey, ez, tx, ty, tz, C at [6], C at [7], C at [8], C at [9], C at [10], C at [11], C at [12], C at [13], C at [14], C at [15], C at [16], C at [17], C at [18], C at [19])
+cm_set_eye(C, ex, ey, ez) = cm_set_eye_tgt(C, ex, ey, ez, C at [3], C at [4], C at [5])
+cm_set_tgt(C, tx, ty, tz) = cm_set_eye_tgt(C, C at [0], C at [1], C at [2], tx, ty, tz)
+cm_dist3(x0, y0, z0, x1, y1, z1) = hm_root((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0))
+
+-- =============================================================================
+-- PART B: ORTHONORMAL BASIS (EXACT 360-CLOCK ROLL), FRUSTUM PROJECTION & CULLING
+-- =============================================================================
+-- Returns [fx, fy, fz, rx, ry, rz, ux, uy, uz, dist] (Q8 unit vectors, exact 360-clock Dutch roll)
+cm_bas_r2(fx, fy, fz, r0x, r0y, r0z, u0x, u0y, u0z, cq, sq, dist) = [fx, fy, fz, (r0x * cq + u0x * sq + 128) div 256, (r0y * cq + u0y * sq + 128) div 256, (r0z * cq + u0z * sq + 128) div 256, (u0x * cq - r0x * sq + 128) div 256, (u0y * cq - r0y * sq + 128) div 256, (u0z * cq - r0z * sq + 128) div 256, dist]
+cm_bas_r1(fx, fy, fz, r0x, r0y, r0z, roll_deg, dist) = cm_bas_r2(fx, fy, fz, r0x, r0y, r0z, (fy * r0z - fz * r0y + 128) div 256, (fz * r0x - fx * r0z + 128) div 256, (fx * r0y - fy * r0x + 128) div 256, hm_rd(hm_cos_deg(roll_deg) * 256), hm_rd(hm_sin_deg(roll_deg) * 256), dist)
+cm_bas_h(fx, fy, fz, hl16, roll_deg, dist) = cm_bas_r1(fx, fy, fz, g_pick((fx * fx + fz * fz) > 0, (fz * 4096) div hl16, 256), 0, g_pick((fx * fx + fz * fz) > 0, ((0 - fx) * 4096) div hl16, 0), roll_deg, dist)
+cm_bas_f(fx, fy, fz, roll_deg, dist) = cm_bas_h(fx, fy, fz, g_top(1, hm_root(256 * (fx * fx + fz * fz))), roll_deg, dist)
+cm_bas_d(dx, dy, dz, l16, roll_deg) = cm_bas_f((dx * 4096) div l16, (dy * 4096) div l16, (dz * 4096) div l16, roll_deg, (l16 + 8) div 16)
+cm_basis(cam) = cm_bas_d((cam at [3]) - (cam at [0]), (cam at [4]) - (cam at [1]), (cam at [5]) - (cam at [2]), g_top(1, hm_root(256 * (((cam at [3]) - (cam at [0])) * ((cam at [3]) - (cam at [0])) + ((cam at [4]) - (cam at [1])) * ((cam at [4]) - (cam at [1])) + ((cam at [5]) - (cam at [2])) * ((cam at [5]) - (cam at [2]))))), cam at [6])
+
+-- Exact pixel focal lengths (horizontal & vertical, with 2.39:1 anamorphic stretch when proj_kind == 4)
+cm_focal_px(cam, w) = (w * (cam at [7])) div g_top(1, cam at [8])
+cm_focal_py(cam, h) = (h * (cam at [7])) div g_top(1, cam at [9])
+cm_focal_px_eff(cam, w) = g_pick((cam at [14]) == 4, g_top(1, (cm_focal_px(cam, w) * 143) div 256), g_top(1, cm_focal_px(cam, w)))
+
+-- Exact frustum projection -> [sx, sy, depth, in_view]
+cm_prj_out(sx, sy, dep, nc, fc, w, h) = [sx, sy, dep, (dep >= nc) * (dep <= fc) * (sx >= 0) * (sx < w) * (sy >= 0) * (sy < h)]
+cm_prj_m(cx, cy, cz, pk, fpx, fpy, ow, oh, nc, fc, w, h) = cm_prj_out(g_pick(pk == 1, (w div 2) + ((cx * (w div 2) + (128 * ow)) div g_top(1, 256 * ow)), (w div 2) + ((cx * fpx + (g_top(1, cz) div 2)) div g_top(1, cz))), g_pick(pk == 1, (h div 2) - ((cy * (h div 2) + (128 * oh)) div g_top(1, 256 * oh)), (h div 2) - ((cy * fpy + (g_top(1, cz) div 2)) div g_top(1, cz))), (cz + 128) div 256, nc, fc, w, h)
+cm_prj_b(cam, B, w, h, vx, vy, vz) = cm_prj_m(vx * (B at [3]) + vy * (B at [4]) + vz * (B at [5]), vx * (B at [6]) + vy * (B at [7]) + vz * (B at [8]), vx * (B at [0]) + vy * (B at [1]) + vz * (B at [2]), cam at [14], cm_focal_px_eff(cam, w), g_top(1, cm_focal_py(cam, h)), g_top(1, cam at [15]), g_top(1, (g_top(1, cam at [15]) * h) div g_top(1, w)), cam at [12], cam at [13], w, h)
+cm_project_point(cam, w, h, px, py, pz) = cm_prj_b(cam, cm_basis(cam), w, h, px - (cam at [0]), py - (cam at [1]), pz - (cam at [2]))
+
+-- Exact 6-plane AABB frustum culling (`aabb6 = [bx0, by0, bz0, bx1, by1, bz1]`, compatible with `sg_bounds`)
+cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, nx, ny, nz) = mx2 * nx + my2 * ny + mz2 * nz + hx2 * g_abs(nx) + hy2 * g_abs(ny) + hz2 * g_abs(nz)
+cm_pmin_s(mx2, my2, mz2, hx2, hy2, hz2, nx, ny, nz) = mx2 * nx + my2 * ny + mz2 * nz - hx2 * g_abs(nx) - hy2 * g_abs(ny) - hz2 * g_abs(nz)
+cm_aabb_vr(ex, ey, ez, x0, y0, z0, x1, y1, z1, fc) = ((g_clamp(ex, x0, x1) - ex) * (g_clamp(ex, x0, x1) - ex) + (g_clamp(ey, y0, y1) - ey) * (g_clamp(ey, y0, y1) - ey) + (g_clamp(ez, z0, z1) - ez) * (g_clamp(ez, z0, z1) - ez)) <= (fc * fc)
+cm_aabb_p6(mx2, my2, mz2, hx2, hy2, hz2, fx, fy, fz, rx, ry, rz, ux, uy, uz, fpx, fpy, hw, hh) = (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, hw * fx + fpx * rx, hw * fy + fpx * ry, hw * fz + fpx * rz) >= 0) * (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, hw * fx - fpx * rx, hw * fy - fpx * ry, hw * fz - fpx * rz) >= 0) * (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, hh * fx + fpy * ux, hh * fy + fpy * uy, hh * fz + fpy * uz) >= 0) * (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, hh * fx - fpy * ux, hh * fy - fpy * uy, hh * fz - fpy * uz) >= 0)
+cm_aabb_o6(mx2, my2, mz2, hx2, hy2, hz2, rx, ry, rz, ux, uy, uz, ow, oh) = (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, rx, ry, rz) >= (0 - (512 * ow))) * (cm_pmin_s(mx2, my2, mz2, hx2, hy2, hz2, rx, ry, rz) <= (512 * ow)) * (cm_pmax_s(mx2, my2, mz2, hx2, hy2, hz2, ux, uy, uz) >= (0 - (512 * oh))) * (cm_pmin_s(mx2, my2, mz2, hx2, hy2, hz2, ux, uy, uz) <= (512 * oh))
+cm_aabb_ev(ex, ey, ez, x0, y0, z0, x1, y1, z1, fx, fy, fz, rx, ry, rz, ux, uy, uz, pk, fpx, fpy, ow, oh, nc, fc, hw, hh) = g_pick(pk == 3, cm_aabb_vr(ex, ey, ez, x0, y0, z0, x1, y1, z1, fc), (cm_pmax_s(x0 + x1 - 2 * ex, y0 + y1 - 2 * ey, z0 + z1 - 2 * ez, x1 - x0, y1 - y0, z1 - z0, fx, fy, fz) >= (512 * nc)) * (cm_pmin_s(x0 + x1 - 2 * ex, y0 + y1 - 2 * ey, z0 + z1 - 2 * ez, x1 - x0, y1 - y0, z1 - z0, fx, fy, fz) <= (512 * fc)) * g_pick(pk == 1, cm_aabb_o6(x0 + x1 - 2 * ex, y0 + y1 - 2 * ey, z0 + z1 - 2 * ez, x1 - x0, y1 - y0, z1 - z0, rx, ry, rz, ux, uy, uz, ow, oh), g_pick(pk == 2, 1, cm_aabb_p6(x0 + x1 - 2 * ex, y0 + y1 - 2 * ey, z0 + z1 - 2 * ez, x1 - x0, y1 - y0, z1 - z0, fx, fy, fz, rx, ry, rz, ux, uy, uz, fpx, fpy, hw, hh))))
+cm_aabb_b(cam, B, w, h, a6) = cm_aabb_ev(cam at [0], cam at [1], cam at [2], g_low(a6 at [0], a6 at [3]), g_low(a6 at [1], a6 at [4]), g_low(a6 at [2], a6 at [5]), g_top(a6 at [0], a6 at [3]), g_top(a6 at [1], a6 at [4]), g_top(a6 at [2], a6 at [5]), B at [0], B at [1], B at [2], B at [3], B at [4], B at [5], B at [6], B at [7], B at [8], cam at [14], cm_focal_px_eff(cam, w), g_top(1, cm_focal_py(cam, h)), g_top(1, cam at [15]), g_top(1, (g_top(1, cam at [15]) * h) div g_top(1, w)), cam at [12], cam at [13], w div 2, h div 2)
+cm_aabb_visible(cam, w, h, aabb6) = cm_aabb_b(cam, cm_basis(cam), w, h, aabb6)
+
+-- =============================================================================
+-- PART C: THIN-LENS OPTICS, ACES FILMIC TONE MAPPING, VIGNETTE & O(1) CHOREOGRAPHY
+-- =============================================================================
+-- Exact integer thin-lens Circle of Confusion (0 when pinhole or dist == focus_dist)
+cm_coc_radius(dist, focus_dist, focal_mm, aperture_f10) = ((aperture_f10 > 0) * (focal_mm > 0)) * ((((focal_mm * 160) div g_top(1, aperture_f10)) * g_abs(dist - focus_dist)) div g_top(1, dist + focus_dist))
+
+-- Exact integer ACES-inspired Narkowicz filmic tone mapping curve (pure scalar, strictly monotonic, 0..255)
+-- At ev_q8=256: c=0->0, c=64->95, c=128->157, c=255->204, c=512->233, c=1024->248
+cm_tm_x_s(x) = g_clamp((255 * x * (251 * x + 768)) div g_top(1, x * (243 * x + 15104) + 917504), 0, 255)
+cm_tonemap_ch_s(c, ev_q8) = cm_tm_x_s((g_pos(c) * g_pos(ev_q8)) div 256)
+cm_tonemap_rgb_s(rgb, ev_q8) = g_rgb(cm_tonemap_ch_s(g_red(rgb), ev_q8), cm_tonemap_ch_s(g_green(rgb), ev_q8), cm_tonemap_ch_s(g_blue(rgb), ev_q8))
+
+-- Optical cos^4-inspired radial vignetting (pure scalar; u_q8, v_q8 in [-256, 256], vig_q8 in [0, 256])
+cm_vig_att_s(r2_q8, vig_q8) = g_clamp(256 - ((g_clamp(vig_q8, 0, 256) * g_low(r2_q8, 512)) div 512), 0, 256)
+cm_vignette_s(rgb, u_q8, v_q8, vig_q8) = g_dim(rgb, cm_vig_att_s((u_q8 * u_q8 + v_q8 * v_q8) div 256, vig_q8))
+
+-- O(1) exact 360-clock drift-free orbit choreography (exact periodicity even at t = 10^12)
+cm_orb_p(C, p) = cm_set_eye(C, hm_rd(p at [0]), C at [1], hm_rd(p at [1]))
+cm_orbit_cam(cam, cx, cz, deg_per_tick, t) = cm_orb_p(cam, hm_turn_about([cam at [0], cam at [2]], [cx, cz], deg_per_tick * t))
+
+-- O(1) Hitchcock/Vertigo dolly zoom: scales distance and focal_mm proportionally to preserve subject size
+cm_dz_go(C, dx, dy, dz, l16, od, nd) = cm_cam((C at [3]) + ((dx * nd * 16 + (l16 div 2)) div l16), (C at [4]) + ((dy * nd * 16 + (l16 div 2)) div l16), (C at [5]) + ((dz * nd * 16 + (l16 div 2)) div l16), C at [3], C at [4], C at [5], C at [6], g_top(1, ((C at [7]) * nd) div od), C at [8], C at [9], C at [10], C at [11], C at [12], C at [13], C at [14], C at [15], C at [16], C at [17], C at [18], C at [19])
+cm_dz_l(C, dx, dy, dz, l16, nd) = cm_dz_go(C, dx, dy, dz, l16, g_top(1, (l16 + 8) div 16), g_top(1, nd))
+cm_dolly_zoom(cam, new_dist) = cm_dz_l(cam, (cam at [0]) - (cam at [3]), (cam at [1]) - (cam at [4]), (cam at [2]) - (cam at [5]), g_top(1, hm_root(256 * (((cam at [0]) - (cam at [3])) * ((cam at [0]) - (cam at [3])) + ((cam at [1]) - (cam at [4])) * ((cam at [1]) - (cam at [4])) + ((cam at [2]) - (cam at [5])) * ((cam at [2]) - (cam at [5]))))), new_dist)
+
+-- Exact integer Catmull-Rom cubic spline interpolation (tau_q8 in 0..256) over eye, target, focal, focus, roll
+cm_cr_u(p0, p1, p2, p3, u, u2, u3) = (2 * p1 * 16777216 + (p2 - p0) * u * 65536 + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 * 256 + (0 - p0 + 3 * p1 - 3 * p2 + p3) * u3 + 16777216) div 33554432
+cm_cr_s(p0, p1, p2, p3, tau_q8) = cm_cr_u(p0, p1, p2, p3, g_clamp(tau_q8, 0, 256), g_clamp(tau_q8, 0, 256) * g_clamp(tau_q8, 0, 256), g_clamp(tau_q8, 0, 256) * g_clamp(tau_q8, 0, 256) * g_clamp(tau_q8, 0, 256))
+cm_spline_cam(c0, c1, c2, c3, tau_q8) = cm_cam(cm_cr_s(c0 at [0], c1 at [0], c2 at [0], c3 at [0], tau_q8), cm_cr_s(c0 at [1], c1 at [1], c2 at [1], c3 at [1], tau_q8), cm_cr_s(c0 at [2], c1 at [2], c2 at [2], c3 at [2], tau_q8), cm_cr_s(c0 at [3], c1 at [3], c2 at [3], c3 at [3], tau_q8), cm_cr_s(c0 at [4], c1 at [4], c2 at [4], c3 at [4], tau_q8), cm_cr_s(c0 at [5], c1 at [5], c2 at [5], c3 at [5], tau_q8), hs_tmod(cm_cr_s(c0 at [6], c1 at [6], c2 at [6], c3 at [6], tau_q8), 360), g_top(1, cm_cr_s(c0 at [7], c1 at [7], c2 at [7], c3 at [7], tau_q8)), c1 at [8], c1 at [9], c1 at [10], g_pos(cm_cr_s(c0 at [11], c1 at [11], c2 at [11], c3 at [11], tau_q8)), c1 at [12], c1 at [13], c1 at [14], c1 at [15], c1 at [16], c1 at [17], c1 at [18], c1 at [19])
+
+-- O(1) moving-body autofocus & aim lock (evaluates `wp_body_pos(body, t)` in O(1))
+cm_af_p(C, bx, by, bz, d) = cm_cam(C at [0], C at [1], C at [2], g_pick(d > 0, bx, C at [3]), g_pick(d > 0, by, C at [4]), g_pick(d > 0, bz, C at [5]), C at [6], C at [7], C at [8], C at [9], C at [10], g_top(C at [12], d), C at [12], C at [13], C at [14], C at [15], C at [16], C at [17], C at [18], C at [19])
+cm_af_bp(C, bp) = cm_af_p(C, bp at [0], bp at [1], bp at [2], cm_dist3(C at [0], C at [1], C at [2], bp at [0], bp at [1], bp at [2]))
+cm_autofocus_body(cam, body, t) = cm_af_bp(cam, wp_body_pos(body, t))
+
+-- =============================================================================
+-- PART D: INTERACTIVE CAMERA CONTROL ALGEBRA & BILINGUAL SANSKRIT DISPATCH
+-- =============================================================================
+cm_shift_vec(C, vx, vy, vz, step) = cm_set_eye_tgt(C, (C at [0]) + ((vx * step + 128) div 256), (C at [1]) + ((vy * step + 128) div 256), (C at [2]) + ((vz * step + 128) div 256), (C at [3]) + ((vx * step + 128) div 256), (C at [4]) + ((vy * step + 128) div 256), (C at [5]) + ((vz * step + 128) div 256))
+cm_mf_b(C, B, step) = cm_shift_vec(C, B at [0], B at [1], B at [2], step)
+cm_st_b(C, B, step) = cm_shift_vec(C, B at [3], B at [4], B at [5], step)
+cm_el_b(C, B, step) = cm_shift_vec(C, B at [6], B at [7], B at [8], step)
+
+cm_move_forward(cam, step) = cm_mf_b(cam, cm_basis(cam), step)
+cm_strafe(cam, step) = cm_st_b(cam, cm_basis(cam), step)
+cm_elevate(cam, step) = cm_el_b(cam, cm_basis(cam), step)
+
+cm_yaw_p(C, p) = cm_set_tgt(C, hm_rd(p at [0]), C at [4], hm_rd(p at [1]))
+cm_yaw(cam, deg) = cm_yaw_p(cam, hm_turn_about([cam at [3], cam at [5]], [cam at [0], cam at [2]], deg))
+
+cm_pit_r(C, dx, dz, h, nh_q8, ndy) = cm_set_tgt(C, g_pick(h > 0, (C at [0]) + ((dx * nh_q8 + (128 * h)) div g_top(1, 256 * h)), C at [0]), (C at [1]) + ndy, g_pick(h > 0, (C at [2]) + ((dz * nh_q8 + (128 * h)) div g_top(1, 256 * h)), (C at [2]) + ((nh_q8 + 128) div 256)))
+cm_pit_p(C, dx, dz, h, p) = cm_pit_r(C, dx, dz, h, g_top(256, hm_rd((p at [0]) * 256)), hm_rd(p at [1]))
+cm_pit_h(C, dx, dy, dz, h, deg) = cm_pit_p(C, dx, dz, h, hm_turn_about([h, dy], [0, 0], deg))
+cm_pitch(cam, deg) = cm_pit_h(cam, (cam at [3]) - (cam at [0]), (cam at [4]) - (cam at [1]), (cam at [5]) - (cam at [2]), hm_root(((cam at [3]) - (cam at [0])) * ((cam at [3]) - (cam at [0])) + ((cam at [5]) - (cam at [2])) * ((cam at [5]) - (cam at [2]))), deg)
+
+cm_roll(cam, deg) = cm_cam(cam at [0], cam at [1], cam at [2], cam at [3], cam at [4], cam at [5], hs_tmod((cam at [6]) + deg, 360), cam at [7], cam at [8], cam at [9], cam at [10], cam at [11], cam at [12], cam at [13], cam at [14], cam at [15], cam at [16], cam at [17], cam at [18], cam at [19])
+cm_zoom(cam, delta_mm) = cm_cam(cam at [0], cam at [1], cam at [2], cam at [3], cam at [4], cam at [5], cam at [6], g_clamp((cam at [7]) + delta_mm, 10, 400), cam at [8], cam at [9], cam at [10], cam at [11], cam at [12], cam at [13], cam at [14], cam at [15], cam at [16], cam at [17], cam at [18], cam at [19])
+cm_rack_focus(cam, new_focus) = cm_cam(cam at [0], cam at [1], cam at [2], cam at [3], cam at [4], cam at [5], cam at [6], cam at [7], cam at [8], cam at [9], cam at [10], g_top(cam at [12], new_focus), cam at [12], cam at [13], cam at [14], cam at [15], cam at [16], cam at [17], cam at [18], cam at [19])
+
+-- Bilingual Sanskrit Projection Modes (Deva == IAST via `nsa_sounds`)
+CM_P_YATHA   = nsa_sounds("यथादृष्टिः")
+CM_P_SAMA    = nsa_sounds("समदृष्टिः")
+CM_P_MATSYA  = nsa_sounds("मत्स्यनेत्रम्")
+CM_P_SARVA   = nsa_sounds("सर्वदृष्टिः")
+CM_P_VISTRTA = nsa_sounds("विस्तृतदृष्टिः")
+
+cm_proj_id_key(s) = g_pick(s == CM_P_YATHA, 0, g_pick(s == CM_P_SAMA, 1, g_pick(s == CM_P_MATSYA, 2, g_pick(s == CM_P_SARVA, 3, g_pick(s == CM_P_VISTRTA, 4, 0 - 1)))))
+cm_proj_id(w) = cm_proj_id_key(nsa_sounds(w))
+
+-- Bilingual Sanskrit Interactive Commands (Deva == IAST via `nsa_sounds`)
+CM_C_AGRE   = nsa_sounds("अग्रे")
+CM_C_PRSTHE = nsa_sounds("पृष्ठे")
+CM_C_VAME   = nsa_sounds("वामे")
+CM_C_DAKS   = nsa_sounds("दक्षिणे")
+CM_C_URDHVA = nsa_sounds("ऊर्ध्वम्")
+CM_C_ADHAH  = nsa_sounds("अधः")
+CM_C_AVARTA = nsa_sounds("आवर्तः")
+CM_C_NATI   = nsa_sounds("नतिः")
+CM_C_GHURNA = nsa_sounds("घूर्णनम्")
+CM_C_SANKOC = nsa_sounds("सङ्कोचः")
+CM_C_DRSTI  = nsa_sounds("दृष्टिबन्धः")
+
+cm_cmd_id_lo(s) = 1 * (s == CM_C_AGRE) + 2 * (s == CM_C_PRSTHE) + 3 * (s == CM_C_VAME) + 4 * (s == CM_C_DAKS) + 5 * (s == CM_C_URDHVA) + 6 * (s == CM_C_ADHAH)
+cm_cmd_id_hi(s) = 7 * (s == CM_C_AVARTA) + 8 * (s == CM_C_NATI) + 9 * (s == CM_C_GHURNA) + 10 * (s == CM_C_SANKOC) + 11 * (s == CM_C_DRSTI)
+cm_cmd_id_key(s) = cm_cmd_id_lo(s) + cm_cmd_id_hi(s)
+cm_cmd_id(w) = cm_cmd_id_key(nsa_sounds(w))
+
+cm_apply_cmd_id(cam, id, amt) = [cam, cm_move_forward(cam, amt), cm_move_forward(cam, 0 - amt), cm_strafe(cam, 0 - amt), cm_strafe(cam, amt), cm_elevate(cam, amt), cm_elevate(cam, 0 - amt), cm_yaw(cam, amt), cm_pitch(cam, amt), cm_roll(cam, amt), cm_zoom(cam, amt), cm_rack_focus(cam, amt)] at [g_clamp(id, 0, 11)]
+cm_apply_cmd(cam, cmd_w, amt) = cm_apply_cmd_id(cam, cm_cmd_id(cmd_w), amt)
+
+-- Bilingual Sanskrit Cinema Lens Presets (Deva == IAST via `nsa_sounds`)
+CM_L_VISTARA  = nsa_sounds("विस्तारः")
+CM_L_MADHYAMA = nsa_sounds("मध्यमः")
+CM_L_DURA     = nsa_sounds("दूरदर्शी")
+CM_L_CITRA    = nsa_sounds("चित्रपटः")
+CM_L_GOLA     = nsa_sounds("गोलनेत्रम्")
+CM_L_VISVA    = nsa_sounds("विश्वचक्षुः")
+
+cm_preset_id_key(s) = 1 * (s == CM_L_VISTARA) + 2 * (s == CM_L_MADHYAMA) + 3 * (s == CM_L_DURA) + 4 * (s == CM_L_CITRA) + 5 * (s == CM_L_GOLA) + 6 * (s == CM_L_VISVA)
+cm_preset_id(w) = cm_preset_id_key(nsa_sounds(w))
+
+cm_lp_mk(id, ex, ey, ez, tx, ty, tz) = [cm_cam(ex, ey, ez, tx, ty, tz, 0, 50, 36, 27, 20, 0, 2, 600, 0, 80, 0, 180, 256, 32), cm_cam(ex, ey, ez, tx, ty, tz, 0, 24, 36, 27, 40, 0, 2, 600, 0, 80, 0, 180, 256, 24), cm_cam(ex, ey, ez, tx, ty, tz, 0, 50, 36, 27, 20, 0, 2, 600, 0, 80, 0, 180, 256, 32), cm_cam(ex, ey, ez, tx, ty, tz, 0, 135, 36, 27, 20, 0, 2, 800, 0, 80, 0, 180, 256, 40), cm_cam(ex, ey, ez, tx, ty, tz, 0, 35, 36, 27, 20, 0, 2, 600, 4, 80, 0 - 16, 180, 268, 56), cm_cam(ex, ey, ez, tx, ty, tz, 0, 16, 36, 27, 28, 0, 2, 600, 2, 80, 0, 180, 256, 64), cm_cam(ex, ey, ez, tx, ty, tz, 0, 18, 36, 27, 0, 0, 2, 600, 3, 80, 0, 180, 256, 0)] at [g_clamp(id, 0, 6)]
+cm_lens_preset(w, eye, target) = cm_lp_mk(cm_preset_id(w), eye at [0], eye at [1], eye at [2], target at [0], target at [1], target at [2])
+
+-- =============================================================================
+-- PART E: PURE-SCALAR `after 1` MULTI-PROJECTION, DISTORTION, FILMIC & DOF RENDERER
+-- =============================================================================
+-- Pure-scalar Bhaskara I (629 CE) Sanskrit sine/cosine: period 1024, amplitude 256 (<0.16% max error, ZERO lists)
+cm_bhask_s(p) = (1024 * p + 163840 - (p div 2)) div g_top(1, 327680 - p)
+cm_sin_u_s(sgn, u) = sgn * cm_bhask_s(u * (512 - u))
+cm_sin_m_s(m) = cm_sin_u_s(1 - 2 * (m >= 512), m - 512 * (m >= 512))
+cm_sin_q8_s(a) = cm_sin_m_s(((a mod 1024) + 1024) mod 1024)
+cm_cos_q8_s(a) = cm_sin_q8_s(a + 256)
+
+-- Normalized screen coordinates in [-256, 256] and Brown-Conrady radial distortion factor Q8 (pure scalar)
+cm_u_q8_s(x) = ((x - (HS_W div 2)) * 256) div (HS_W div 2)
+cm_v_q8_s(y) = (((HS_H div 2) - y) * 256) div (HS_H div 2)
+cm_dist_q8_s(u_q8, v_q8, k1_q8) = g_clamp(256 - ((k1_q8 * ((u_q8 * u_q8 + v_q8 * v_q8) div 256)) div 256), 64, 768)
+
+-- Pure-scalar multi-projection camera-space direction (Q12 magnitude ~4096) & world ray origin/direction
+cm_fkx_s(pxd, pyd, r) = g_pick(r > 0, (16 * cm_sin_q8_s(g_clamp((r * 256) div 120, 0, 511)) * pxd) div g_top(1, r), 0)
+cm_fky_s(pxd, pyd, r) = g_pick(r > 0, (16 * cm_sin_q8_s(g_clamp((r * 256) div 120, 0, 511)) * pyd) div g_top(1, r), 0)
+cm_fkz_s(r) = 16 * cm_cos_q8_s(g_clamp((r * 256) div 120, 0, 511))
+
+cm_kx_d_s(pk, px, py, dq, fpx, pxd, pyd) = g_pick(pk == 1, 0, g_pick(pk == 2, cm_fkx_s(pxd, pyd, g_root(pxd * pxd + pyd * pyd, g_abs(pxd) + g_abs(pyd))), g_pick(pk == 3, (cm_cos_q8_s((py * 256) div 90) * cm_sin_q8_s((px * 512) div 120)) div 16, (px * dq * 16) div g_top(1, fpx))))
+cm_ky_d_s(pk, px, py, dq, fpy, pxd, pyd) = g_pick(pk == 1, 0, g_pick(pk == 2, cm_fky_s(pxd, pyd, g_root(pxd * pxd + pyd * pyd, g_abs(pxd) + g_abs(pyd))), g_pick(pk == 3, 16 * cm_sin_q8_s((py * 256) div 90), (py * dq * 16) div g_top(1, fpy))))
+cm_kz_d_s(pk, px, py, pxd, pyd) = g_pick(pk == 1, 4096, g_pick(pk == 2, cm_fkz_s(g_root(pxd * pxd + pyd * pyd, g_abs(pxd) + g_abs(pyd))), g_pick(pk == 3, (cm_cos_q8_s((py * 256) div 90) * cm_cos_q8_s((px * 512) div 120)) div 16, 4096)))
+
+cm_ray_org_x_s(pk, x, y, ex, rx, ux, ow, oh, k1_q8) = g_pick(pk == 1, ex + ((rx * (((x - (HS_W div 2)) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * ow) div 30720) + ux * ((((HS_H div 2) - y) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * oh) div 23040)) div 256), ex)
+cm_ray_org_y_s(pk, x, y, ey, ry, uy, ow, oh, k1_q8) = g_pick(pk == 1, ey + ((ry * (((x - (HS_W div 2)) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * ow) div 30720) + uy * ((((HS_H div 2) - y) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * oh) div 23040)) div 256), ey)
+cm_ray_org_z_s(pk, x, y, ez, rz, uz, ow, oh, k1_q8) = g_pick(pk == 1, ez + ((rz * (((x - (HS_W div 2)) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * ow) div 30720) + uz * ((((HS_H div 2) - y) * cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8) * oh) div 23040)) div 256), ez)
+
+cm_rd_c_s(pk, px, py, dq, fpx, fpy, fx, rx, ux) = (rx * cm_kx_d_s(pk, px, py, dq, fpx, (px * dq) div 256, (py * dq) div 256) + ux * cm_ky_d_s(pk, px, py, dq, fpy, (px * dq) div 256, (py * dq) div 256) + fx * cm_kz_d_s(pk, px, py, (px * dq) div 256, (py * dq) div 256)) div 1024
+cm_ray_dir_x_s(pk, x, y, fx, rx, ux, fpx, fpy, k1_q8) = cm_rd_c_s(pk, x - (HS_W div 2), (HS_H div 2) - y, cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8), fpx, fpy, fx, rx, ux)
+cm_ray_dir_y_s(pk, x, y, fy, ry, uy, fpx, fpy, k1_q8) = cm_rd_c_s(pk, x - (HS_W div 2), (HS_H div 2) - y, cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8), fpx, fpy, fy, ry, uy)
+cm_ray_dir_z_s(pk, x, y, fz, rz, uz, fpx, fpy, k1_q8) = cm_rd_c_s(pk, x - (HS_W div 2), (HS_H div 2) - y, cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), k1_q8), fpx, fpy, fz, rz, uz)
+
+-- Compact optical scalar packers (< 2^30 each) for fast pure-scalar `after 1` broadcast
+cm_pk_opt1(pk, fpx, fpy) = (pk mod 8) + 8 * g_clamp(fpx, 1, 4095) + 32768 * g_clamp(fpy, 1, 4095)
+cm_pk_opt2(ow, oh, k1_q8) = g_clamp(ow, 1, 1023) + 1024 * g_clamp(oh, 1, 1023) + 1048576 * g_clamp(k1_q8 + 512, 0, 1023)
+cm_pk_opt3(ev_q8, vig_q8, ap_r) = g_clamp(ev_q8, 1, 1023) + 1024 * g_clamp(vig_q8, 0, 511) + 524288 * g_clamp(ap_r, 0, 63)
+cm_ap_radius(fmm, ap_f10) = g_pick((ap_f10 > 0) * (fmm > 0), g_clamp((fmm * 5) div g_top(1, ap_f10), 1, 24), 0)
+
+-- Single-ray cinema pixel pipeline: projection + distortion -> `pm_pri_dir_s` (PBR+shadows+refl+trans) -> filmic -> vignette
+cm_post_s(raw_rgb, u_q8, v_q8, ev_q8, vig_q8) = cm_vignette_s(cm_tonemap_rgb_s(raw_rgb, ev_q8), u_q8, v_q8, vig_q8)
+
+cm_px_trace_s(ox, oy, oz, dx, dy, dz, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_post_s(pm_pri_dir_s(ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1oi mod 2, p1x, p1y, p1z, p1rgb, p1oi div 2, p2oi mod 2, p2x, p2y, p2z, p2rgb, p2oi div 2, wf_pk mod 4, t_pk mod 256, (t_pk div 256) mod 256, t_pk div 65536, (wf_pk div 4) mod 2, (wf_pk div 8) mod 2, (wf_pk div 16) mod 2, (wf_pk div 32) mod 4, (wf_pk div 128) mod 4, (wf_pk div 512) mod 2, (wf_pk div 1024) mod 2, (wf_pk div 2048) mod 2, km_pk mod 16, (km_pk div 16) mod 16, x1, y1, z1, pm_upk_r(rh1), pm_upk_hy(rh1), pm_upk_hz(rh1), (km_pk div 256) mod 16, (km_pk div 4096) mod 16, x2, y2, z2, pm_upk_r(rh2), pm_upk_hy(rh2), pm_upk_hz(rh2), (km_pk div 65536) mod 16, (km_pk div 1048576) mod 16, x3, y3, z3, pm_upk_r(rh3), pm_upk_hy(rh3), pm_upk_hz(rh3)), u_q8, v_q8, ev_q8, vig_q8)
+
+cm_px_kxyz_s(kx, ky, kz, ox_u, oy_u, u_q8, v_q8, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_px_trace_s(ex + ((rx * ox_u + ux * oy_u) div 256), ey + ((ry * ox_u + uy * oy_u) div 256), ez + ((rz * ox_u + uz * oy_u) div 256), (rx * kx + ux * ky + fx * kz) div 1024, (ry * kx + uy * ky + fy * kz) div 1024, (rz * kx + uz * ky + fz * kz) div 1024, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_px_uv_s(px, py, u_q8, v_q8, dq, pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_px_kxyz_s(cm_kx_d_s(pk, px, py, dq, fpx, (px * dq) div 256, (py * dq) div 256), cm_ky_d_s(pk, px, py, dq, fpy, (px * dq) div 256, (py * dq) div 256), cm_kz_d_s(pk, px, py, (px * dq) div 256, (py * dq) div 256), (pk == 1) * ((px * dq * ow) div 30720), (pk == 1) * ((py * dq * oh) div 23040), u_q8, v_q8, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_px_unp_s(x, y, c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_px_uv_s(x - (HS_W div 2), (HS_H div 2) - y, cm_u_q8_s(x), cm_v_q8_s(y), cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), (c2_pk div 1048576) - 512), c1_pk mod 8, (c1_pk div 8) mod 4096, c1_pk div 32768, c2_pk mod 1024, (c2_pk div 1024) mod 1024, c3_pk mod 1024, (c3_pk div 1024) mod 512, ex, ey, ez, pm_upk_a(f_pk), pm_upk_b(f_pk), pm_upk_c(f_pk), pm_upk_a(r_pk), pm_upk_b(r_pk), pm_upk_c(r_pk), pm_upk_a(u_pk), pm_upk_b(u_pk), pm_upk_c(u_pk), wf_pk, t_pk, pm_upk_a(s_pk), pm_upk_b(s_pk), pm_upk_c(s_pk), srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+-- Single-pass `after 1` 240x180 cinema world plane
+cm_col_p(x, y, c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = [cm_px_unp_s(x, y, c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), y, c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi]
+cm_plane_pk(c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = (cm_col_p(hs_ps at 0, hs_ps at 1, c1_pk, c2_pk, c3_pk, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) after 1) at 0
+
+-- Deterministic 4-tap thin-lens Depth-of-Field (zero RNG, `--orders 12` invariant, pure scalar)
+-- Rotated 22.5-deg symmetric aperture quad: (+236,+98), (-98,+236), (-236,-98), (+98,-236) converging at P_focus
+cm_avg4_rgb_s(c0, c1, c2, c3) = g_rgb((g_red(c0) + g_red(c1) + g_red(c2) + g_red(c3)) div 4, (g_green(c0) + g_green(c1) + g_green(c2) + g_green(c3)) div 4, (g_blue(c0) + g_blue(c1) + g_blue(c2) + g_blue(c3)) div 4)
+
+cm_dof_tap_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, tu, tv, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = pm_pri_dir_s(ox + ((((rx * tu + ux * tv) div 256) * ap_r) div 256), oy + ((((ry * tu + uy * tv) div 256) * ap_r) div 256), oz + ((((rz * tu + uz * tv) div 256) * ap_r) div 256), (pfx - (ox + ((((rx * tu + ux * tv) div 256) * ap_r) div 256))) * 4, (pfy - (oy + ((((ry * tu + uy * tv) div 256) * ap_r) div 256))) * 4, (pfz - (oz + ((((rz * tu + uz * tv) div 256) * ap_r) div 256))) * 4, sx, sy, sz, srgb, p1oi mod 2, p1x, p1y, p1z, p1rgb, p1oi div 2, p2oi mod 2, p2x, p2y, p2z, p2rgb, p2oi div 2, wf_pk mod 4, t_pk mod 256, (t_pk div 256) mod 256, t_pk div 65536, (wf_pk div 4) mod 2, (wf_pk div 8) mod 2, (wf_pk div 16) mod 2, (wf_pk div 32) mod 4, (wf_pk div 128) mod 4, (wf_pk div 512) mod 2, (wf_pk div 1024) mod 2, (wf_pk div 2048) mod 2, km_pk mod 16, (km_pk div 16) mod 16, x1, y1, z1, pm_upk_r(rh1), pm_upk_hy(rh1), pm_upk_hz(rh1), (km_pk div 256) mod 16, (km_pk div 4096) mod 16, x2, y2, z2, pm_upk_r(rh2), pm_upk_hy(rh2), pm_upk_hz(rh2), (km_pk div 65536) mod 16, (km_pk div 1048576) mod 16, x3, y3, z3, pm_upk_r(rh3), pm_upk_hy(rh3), pm_upk_hz(rh3))
+
+cm_dof_pf_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_post_s(cm_avg4_rgb_s(cm_dof_tap_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 236, 98, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), cm_dof_tap_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 0 - 98, 236, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), cm_dof_tap_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 0 - 236, 0 - 98, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), cm_dof_tap_s(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 98, 0 - 236, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)), u_q8, v_q8, ev_q8, vig_q8)
+
+cm_dof_nrm_s(ox, oy, oz, dx, dy, dz, dl16, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_dof_pf_s(ox, oy, oz, ox + ((((dx * 4096) div dl16) * foc) div 256), oy + ((((dy * 4096) div dl16) * foc) div 256), oz + ((((dz * 4096) div dl16) * foc) div 256), rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_dof_dir_s(ox, oy, oz, dx, dy, dz, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_dof_nrm_s(ox, oy, oz, dx, dy, dz, pm_len16_s(dx, dy, dz), foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_dof_kxyz_s(kx, ky, kz, ox_u, oy_u, u_q8, v_q8, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_dof_dir_s(ex + ((rx * ox_u + ux * oy_u) div 256), ey + ((ry * ox_u + uy * oy_u) div 256), ez + ((rz * ox_u + uz * oy_u) div 256), (rx * kx + ux * ky + fx * kz) div 1024, (ry * kx + uy * ky + fy * kz) div 1024, (rz * kx + uz * ky + fz * kz) div 1024, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_dof_uv_s(px, py, u_q8, v_q8, dq, pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_dof_kxyz_s(cm_kx_d_s(pk, px, py, dq, fpx, (px * dq) div 256, (py * dq) div 256), cm_ky_d_s(pk, px, py, dq, fpy, (px * dq) div 256, (py * dq) div 256), cm_kz_d_s(pk, px, py, (px * dq) div 256, (py * dq) div 256), (pk == 1) * ((px * dq * ow) div 30720), (pk == 1) * ((py * dq * oh) div 23040), u_q8, v_q8, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, wf_pk, t_pk, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_dof_unp_s(x, y, c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = cm_dof_uv_s(x - (HS_W div 2), (HS_H div 2) - y, cm_u_q8_s(x), cm_v_q8_s(y), cm_dist_q8_s(cm_u_q8_s(x), cm_v_q8_s(y), (c2_pk div 1048576) - 512), c1_pk mod 8, (c1_pk div 8) mod 4096, c1_pk div 32768, c2_pk mod 1024, (c2_pk div 1024) mod 1024, c3_pk mod 1024, (c3_pk div 1024) mod 512, c3_pk div 524288, foc, ex, ey, ez, pm_upk_a(f_pk), pm_upk_b(f_pk), pm_upk_c(f_pk), pm_upk_a(r_pk), pm_upk_b(r_pk), pm_upk_c(r_pk), pm_upk_a(u_pk), pm_upk_b(u_pk), pm_upk_c(u_pk), wf_pk, t_pk, pm_upk_a(s_pk), pm_upk_b(s_pk), pm_upk_c(s_pk), srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+cm_dof_col_p(x, y, c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = [cm_dof_unp_s(x, y, c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), y, c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi]
+cm_dof_plane_pk(c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = (cm_dof_col_p(hs_ps at 0, hs_ps at 1, c1_pk, c2_pk, c3_pk, foc, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) after 1) at 0
+
+-- Outside-plane scene + cinema camera packer (runs ONCE per frame)
+cm_pack2(SC, cam, t, b1, b2, b3, B, p1, p2) = [cm_pk_opt1(cam at [14], cm_focal_px_eff(cam, HS_W), g_top(1, cm_focal_py(cam, HS_H))), cm_pk_opt2(g_top(1, cam at [15]), g_top(1, (g_top(1, cam at [15]) * HS_H) div HS_W), cam at [16]), cm_pk_opt3(cam at [18], cam at [19], cm_ap_radius(cam at [7], cam at [10])), g_top(4, g_pick((cam at [11]) > 0, cam at [11], B at [9])), pm_pk_wf(SC at [0], SC at [1]), pm_pk_t(t), cam at [0], cam at [1], cam at [2], pm_pk3_q10(B at [0], B at [1], B at [2]), pm_pk3_q10(B at [3], B at [4], B at [5]), pm_pk3_q10(B at [6], B at [7], B at [8]), pm_sun_pk(SC at [7]), pm_rgb_pk(SC at [8]), pm_pk_km(b1, b2, b3), b1 at [2], b1 at [3], b1 at [4], pm_pk_rh(b1 at [5], b1 at [6], b1 at [7]), b2 at [2], b2 at [3], b2 at [4], pm_pk_rh(b2 at [5], b2 at [6], b2 at [7]), b3 at [2], b3 at [3], b3 at [4], pm_pk_rh(b3 at [5], b3 at [6], b3 at [7]), p1 at [1], p1 at [2], p1 at [3], g_rgb(g_clamp(p1 at [4], 0, 255), g_clamp(p1 at [5], 0, 255), g_clamp(p1 at [6], 0, 255)), pm_pk_oi(p1), p2 at [1], p2 at [2], p2 at [3], g_rgb(g_clamp(p2 at [4], 0, 255), g_clamp(p2 at [5], 0, 255), g_clamp(p2 at [6], 0, 255)), pm_pk_oi(p2)]
+cm_pack(SC, cam, t) = cm_pack2(SC, cam, t, wp_body_eval(SC at [2], t), wp_body_eval(SC at [3], t), wp_body_eval(SC at [4], t), cm_basis(cam), SC at [9], SC at [10])
+
+-- Top-level single-ray cinema exports (pixel, 240x180 plane, 129,615-byte binary P6 PPM, SHA-256)
+cm_wpix_u(P, x, y) = cm_px_unp_s(x, y, P at [0], P at [1], P at [2], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32], P at [33], P at [34], P at [35], P at [36])
+cm_wpln_u(P) = cm_plane_pk(P at [0], P at [1], P at [2], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32], P at [33], P at [34], P at [35], P at [36])
+
+cm_world_pixel(SC, cam, t, x, y) = cm_wpix_u(cm_pack(SC, cam, t), x, y)
+cm_world_plane(SC, cam, t) = cm_wpln_u(cm_pack(SC, cam, t))
+cm_render_world_ppm(SC, cam, t) = nm_join_raw(HS_HDR, text(read(cm_world_plane(SC, cam, t), 2, 24)), HS_BYTES)
+cm_render_world_digest(SC, cam, t) = digest(cm_render_world_ppm(SC, cam, t))
+cm_render_world_sha256(SC, cam, t) = nm_digest_hex(cm_render_world_digest(SC, cam, t))
+
+-- Top-level deterministic thin-lens DoF exports (auto-skips 4-tap when aperture_f10 == 0 via lazy `until`)
+cm_dpix_u(P, x, y) = g_pick(((P at [2]) div 524288) > 0, cm_dof_unp_s(x, y, P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32], P at [33], P at [34], P at [35], P at [36]), cm_wpix_u(P, x, y))
+cm_dpln_raw(P) = cm_dof_plane_pk(P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32], P at [33], P at [34], P at [35], P at [36])
+
+cm_dp_go_step(P, r, d) = [P, cm_dpln_raw(P), 1]
+cm_dp_go_done(P, r, d) = d
+cm_wp_go_step(P, r, d) = [P, cm_wpln_u(P), 1]
+cm_wp_go_done(P, r, d) = d
+cm_dpln_sel(P, has_ap) = [until(cm_wp_go_step(P, 0, has_ap), cm_wp_go_done) at 1, until(cm_dp_go_step(P, 0, 1 - has_ap), cm_dp_go_done) at 1] at [has_ap]
+cm_dpln_u(P) = cm_dpln_sel(P, ((P at [2]) div 524288) > 0)
+
+cm_dof_pixel(SC, cam, t, x, y) = cm_dpix_u(cm_pack(SC, cam, t), x, y)
+cm_dof_plane(SC, cam, t) = cm_dpln_u(cm_pack(SC, cam, t))
+cm_render_dof_ppm(SC, cam, t) = nm_join_raw(HS_HDR, text(read(cm_dof_plane(SC, cam, t), 2, 24)), HS_BYTES)
+cm_render_dof_digest(SC, cam, t) = digest(cm_render_dof_ppm(SC, cam, t))
+cm_render_dof_sha256(SC, cam, t) = nm_digest_hex(cm_render_dof_digest(SC, cam, t))

@@ -1,0 +1,238 @@
+-- ROUND 37 VERIFICATION SUITE: `src/unified/world_camera.hny` (Library #42)
+-- Verifies Gap 4 ("Camera intrinsics & interactivity") and Beyond-Standard Cinema Optics:
+--   P37.1: Physical 20-int cinema camera rig, Law-L1 validator, orthonormal basis with exact 360-clock
+--          Dutch roll, pixel focal length, frustum projection (persp/ortho/anamorphic) & 6-plane AABB culling.
+--   P37.2: Thin-lens Circle of Confusion, ACES-inspired filmic tone mapping, cos^4 vignetting,
+--          O(1) drift-free orbit at t=10^12, Hitchcock/Vertigo dolly zoom, Catmull-Rom spline & O(1) autofocus.
+--   P37.3: Interactive camera control algebra (forward/strafe/elevate/yaw/pitch/roll/zoom/rack-focus)
+--          & bilingual Sanskrit Devanagari == IAST dispatch (5 projections, 11 commands, 6 cinema presets).
+--   P37.4: Pure-scalar `after 1` multi-projection, distortion, roll, filmic & deterministic 4-tap thin-lens
+--          DoF 240x180 binary P6 PPM (129,615 bytes) & 64-char SHA-256 verification.
+
+r37_px_ok(ppm, x, y, k) = ((ppm at (15 + 3 * (y * HS_W + x))) == g_red(k)) * ((ppm at (16 + 3 * (y * HS_W + x))) == g_green(k)) * ((ppm at (17 + 3 * (y * HS_W + x))) == g_blue(k))
+r37_luma(k) = g_red(k) + g_green(k) + g_blue(k)
+r37_dot(ax, ay, az, bx, by, bz) = ax * bx + ay * by + az * bz
+
+-- =============================================================================
+-- P37.1: CINEMA RIG, LAW-L1 VALIDATOR, 360-CLOCK ROLL BASIS, PROJECTION & AABB
+-- =============================================================================
+R37_CAM_BASE = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W1A = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 0, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W1B = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 0, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W1C = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 0 - 1, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W2A = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 0, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W2B = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 100, 100, 0, 80, 0, 180, 256, 0)
+R37_CAM_W3  = cm_cam(10, 20, 30, 10, 20, 30, 0, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W4A = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 5, 80, 0, 180, 256, 0)
+R37_CAM_W4B = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 400, 256, 0)
+R37_CAM_W4C = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 0 - 5, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_W4D = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 0, 0)
+
+R37_T_CHECK = (cm_check(R37_CAM_BASE) == "decided") * (cm_check(R37_CAM_W1A) == "a wall: non-positive focal length or sensor gate") * (cm_check(R37_CAM_W1B) == "a wall: non-positive focal length or sensor gate") * (cm_check(R37_CAM_W1C) == "a wall: non-positive focal length or sensor gate") * (cm_check(R37_CAM_W2A) == "a wall: invalid clip planes (near <= 0 or far <= near)") * (cm_check(R37_CAM_W2B) == "a wall: invalid clip planes (near <= 0 or far <= near)") * (cm_check(R37_CAM_W3) == "a wall: degenerate camera (eye == target)") * (cm_check(R37_CAM_W4A) == "a wall: invalid optical projection mode or shutter") * (cm_check(R37_CAM_W4B) == "a wall: invalid optical projection mode or shutter") * (cm_check(R37_CAM_W4C) == "a wall: invalid optical projection mode or shutter") * (cm_check(R37_CAM_W4D) == "a wall: invalid optical projection mode or shutter")
+
+-- Orthonormal basis & exact 360-clock Dutch roll (0, 90, 180, 270, 36000090, tilted & straight-down)
+R37_B0   = cm_basis(R37_CAM_BASE)
+R37_B90  = cm_basis(cm_roll(R37_CAM_BASE, 90))
+R37_B180 = cm_basis(cm_roll(R37_CAM_BASE, 180))
+R37_B270 = cm_basis(cm_roll(R37_CAM_BASE, 270))
+R37_B360M90 = cm_basis(cm_cam(0, 0, 0 - 100, 0, 0, 0, 36000090, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0))
+R37_BTILT = cm_basis(cm_cam(30, 48, 0 - 110, 0, 12, 10, 37, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0))
+R37_BDOWN = cm_basis(cm_cam(0, 100, 0, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0))
+
+r37_ortho_ok(B) = (g_abs(r37_dot(B at [0], B at [1], B at [2], B at [3], B at [4], B at [5])) <= 512) * (g_abs(r37_dot(B at [0], B at [1], B at [2], B at [6], B at [7], B at [8])) <= 512) * (g_abs(r37_dot(B at [3], B at [4], B at [5], B at [6], B at [7], B at [8])) <= 512) * (g_abs(r37_dot(B at [0], B at [1], B at [2], B at [0], B at [1], B at [2]) - 65536) <= 1024) * (g_abs(r37_dot(B at [3], B at [4], B at [5], B at [3], B at [4], B at [5]) - 65536) <= 1024) * (g_abs(r37_dot(B at [6], B at [7], B at [8], B at [6], B at [7], B at [8]) - 65536) <= 1024)
+
+R37_T_BASIS_ROLL = mr_list_eq(R37_B0, [0, 0, 256, 256, 0, 0, 0, 256, 0, 100]) * mr_list_eq(R37_B90, [0, 0, 256, 0, 256, 0, 0 - 256, 0, 0, 100]) * mr_list_eq(R37_B180, [0, 0, 256, 0 - 256, 0, 0, 0, 0 - 256, 0, 100]) * mr_list_eq(R37_B270, [0, 0, 256, 0, 0 - 256, 0, 256, 0, 0, 100]) * mr_list_eq(R37_B360M90, R37_B90) * r37_ortho_ok(R37_BTILT) * mr_list_eq(R37_BDOWN, [0, 0 - 256, 0, 256, 0, 0, 0, 0, 256, 100])
+
+-- Pixel focal length & frustum projection (perspective, orthographic, anamorphic)
+R37_CAM_24 = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 24, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_135 = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 135, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_CAM_ORTH = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 50, 36, 27, 20, 100, 2, 500, 1, 80, 0, 180, 256, 0)
+R37_CAM_ANAM = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 35, 36, 27, 20, 100, 2, 500, 4, 80, 0, 180, 256, 0)
+
+R37_P_TGT = cm_project_point(R37_CAM_BASE, 240, 180, 0, 0, 0)
+R37_P_RT  = cm_project_point(R37_CAM_BASE, 240, 180, 15, 10, 0)
+R37_P_BHD = cm_project_point(R37_CAM_BASE, 240, 180, 0, 0, 0 - 150)
+R37_P_FAR = cm_project_point(R37_CAM_BASE, 240, 180, 0, 0, 600)
+R37_P_OUT = cm_project_point(R37_CAM_BASE, 240, 180, 200, 0, 0)
+R37_P_OTGT = cm_project_point(R37_CAM_ORTH, 240, 180, 0, 0, 0)
+R37_P_O1   = cm_project_point(R37_CAM_ORTH, 240, 180, 20, 0, 0)
+R37_P_O2   = cm_project_point(R37_CAM_ORTH, 240, 180, 20, 0, 120)
+R37_P_ATGT = cm_project_point(R37_CAM_ANAM, 240, 180, 0, 0, 0)
+
+R37_T_FOCAL_PROJ = (cm_focal_px(R37_CAM_24, 240) == 160) * (cm_focal_px(R37_CAM_BASE, 240) == 333) * (cm_focal_px(R37_CAM_135, 240) == 900) * mr_list_eq(R37_P_TGT, [120, 90, 100, 1]) * ((R37_P_RT at [0]) > 120) * ((R37_P_RT at [1]) < 90) * ((R37_P_RT at [3]) == 1) * ((R37_P_BHD at [2]) < 0) * ((R37_P_BHD at [3]) == 0) * ((R37_P_FAR at [3]) == 0) * ((R37_P_OUT at [3]) == 0) * mr_list_eq(R37_P_OTGT, [120, 90, 100, 1]) * ((R37_P_O1 at [0]) == (R37_P_O2 at [0])) * ((R37_P_O1 at [0]) > 120) * mr_list_eq(R37_P_ATGT, [120, 90, 100, 1])
+
+-- 6-plane AABB frustum culling (compatible with `sg_bounds` 6-int tuples)
+R37_CAM_VR = cm_cam(0, 0, 0 - 100, 0, 0, 0, 0, 18, 36, 27, 0, 100, 2, 500, 3, 80, 0, 180, 256, 0)
+R37_T_AABB_CULL = (cm_aabb_visible(R37_CAM_BASE, 240, 180, [0 - 10, 0 - 10, 0 - 10, 10, 10, 10]) == 1) * (cm_aabb_visible(R37_CAM_BASE, 240, 180, [0 - 10, 0 - 10, 0 - 250, 10, 10, 0 - 200]) == 0) * (cm_aabb_visible(R37_CAM_BASE, 240, 180, [0 - 10, 0 - 10, 600, 10, 10, 650]) == 0) * (cm_aabb_visible(R37_CAM_BASE, 240, 180, [400, 0 - 10, 0 - 10, 450, 10, 10]) == 0) * (cm_aabb_visible(R37_CAM_BASE, 240, 180, [0 - 10, 400, 0 - 10, 10, 450, 10]) == 0) * (cm_aabb_visible(R37_CAM_BASE, 240, 180, [0 - 500, 0 - 500, 0 - 500, 500, 500, 500]) == 1) * (cm_aabb_visible(R37_CAM_ORTH, 240, 180, [60, 0 - 10, 0 - 10, 70, 10, 10]) == 1) * (cm_aabb_visible(R37_CAM_ORTH, 240, 180, [100, 0 - 10, 0 - 10, 120, 10, 10]) == 0) * (cm_aabb_visible(R37_CAM_VR, 240, 180, [0 - 10, 0 - 10, 0 - 250, 10, 10, 0 - 200]) == 1) * (cm_aabb_visible(R37_CAM_VR, 240, 180, [0 - 10, 0 - 10, 700, 10, 10, 750]) == 0)
+
+R37_P1_PASS = R37_T_CHECK * R37_T_BASIS_ROLL * R37_T_FOCAL_PROJ * R37_T_AABB_CULL
+
+-- =============================================================================
+-- P37.2: THIN-LENS COC, FILMIC TONEMAP, VIGNETTE & O(1) CINEMA CHOREOGRAPHY
+-- =============================================================================
+R37_T_COC = (cm_coc_radius(150, 100, 50, 0) == 0) * (cm_coc_radius(100, 100, 50, 14) == 0) * (cm_coc_radius(120, 100, 50, 20) > 0) * (cm_coc_radius(160, 100, 50, 20) > cm_coc_radius(120, 100, 50, 20)) * (cm_coc_radius(250, 100, 50, 20) > cm_coc_radius(160, 100, 50, 20)) * (cm_coc_radius(60, 100, 50, 20) > cm_coc_radius(80, 100, 50, 20)) * (cm_coc_radius(180, 100, 50, 14) > cm_coc_radius(180, 100, 50, 20)) * (cm_coc_radius(180, 100, 50, 20) > cm_coc_radius(180, 100, 50, 28)) * (cm_coc_radius(180, 100, 50, 28) > cm_coc_radius(180, 100, 50, 56))
+
+R37_TM0   = cm_tonemap_ch_s(0, 256)
+R37_TM64  = cm_tonemap_ch_s(64, 256)
+R37_TM128 = cm_tonemap_ch_s(128, 256)
+R37_TM255 = cm_tonemap_ch_s(255, 256)
+R37_TM512 = cm_tonemap_ch_s(512, 256)
+R37_TMMAX = cm_tonemap_ch_s(4096, 256)
+R37_TM_RGB = cm_tonemap_rgb_s(g_rgb(200, 100, 40), 256)
+R37_VIG_C = cm_vignette_s(g_rgb(200, 200, 200), 0, 0, 128)
+R37_VIG_E = cm_vignette_s(g_rgb(200, 200, 200), 256, 0, 128)
+R37_VIG_K = cm_vignette_s(g_rgb(200, 200, 200), 256, 256, 128)
+R37_VIG_0 = cm_vignette_s(g_rgb(200, 200, 200), 256, 256, 0)
+R37_VIG_F = cm_vignette_s(g_rgb(200, 200, 200), 256, 256, 256)
+
+R37_T_TONEMAP_VIG = (R37_TM0 == 0) * (R37_TM64 > R37_TM0) * (R37_TM128 > R37_TM64) * (R37_TM128 >= 130) * (R37_TM128 <= 165) * (R37_TM255 > R37_TM128) * (R37_TM255 >= 195) * (R37_TM255 <= 225) * (R37_TM512 > R37_TM255) * (R37_TM512 >= 225) * (R37_TM512 <= 250) * (R37_TMMAX == 255) * (cm_tonemap_ch_s(128, 128) < R37_TM128) * (cm_tonemap_ch_s(128, 384) > R37_TM128) * (g_red(R37_TM_RGB) > g_green(R37_TM_RGB)) * (g_green(R37_TM_RGB) > g_blue(R37_TM_RGB)) * (R37_VIG_C == g_rgb(200, 200, 200)) * (R37_VIG_0 == g_rgb(200, 200, 200)) * (r37_luma(R37_VIG_E) < r37_luma(R37_VIG_C)) * (r37_luma(R37_VIG_K) < r37_luma(R37_VIG_E)) * (R37_VIG_F == 0)
+
+-- O(1) drift-free 360-clock orbit at t=0, t=90, t=360, AND t=10^12 (9 * 10^12 mod 360 == 0!)
+R37_ORB_0   = cm_orbit_cam(R37_CAM_BASE, 0, 0, 1, 0)
+R37_ORB_90  = cm_orbit_cam(R37_CAM_BASE, 0, 0, 1, 90)
+R37_ORB_360 = cm_orbit_cam(R37_CAM_BASE, 0, 0, 1, 360)
+R37_ORB_1T  = cm_orbit_cam(R37_CAM_BASE, 0, 0, 9, 1000000000000)
+R37_ORB_1T10 = cm_orbit_cam(R37_CAM_BASE, 0, 0, 9, 1000000000010)
+R37_T_ORBIT_O1 = mr_list_eq(R37_ORB_0, R37_CAM_BASE) * ((R37_ORB_90 at [0]) == 100) * ((R37_ORB_90 at [2]) == 0) * mr_list_eq(R37_ORB_360, R37_CAM_BASE) * mr_list_eq(R37_ORB_1T, R37_CAM_BASE) * mr_list_eq(R37_ORB_1T10, R37_ORB_90)
+
+-- Hitchcock/Vertigo dolly zoom: subject at target keeps EXACT projected size, background shifts!
+R37_DZ_CAM = cm_dolly_zoom(R37_CAM_BASE, 200)
+R37_DZ_S0 = cm_project_point(R37_CAM_BASE, 240, 180, 15, 0, 0)
+R37_DZ_S1 = cm_project_point(R37_DZ_CAM, 240, 180, 15, 0, 0)
+R37_DZ_B0 = cm_project_point(R37_CAM_BASE, 240, 180, 15, 0, 100)
+R37_DZ_B1 = cm_project_point(R37_DZ_CAM, 240, 180, 15, 0, 100)
+R37_T_DOLLY_ZOOM = ((R37_DZ_CAM at [2]) == (0 - 200)) * ((R37_DZ_CAM at [7]) == 100) * ((R37_DZ_S0 at [0]) == (R37_DZ_S1 at [0])) * ((R37_DZ_B1 at [0]) > (R37_DZ_B0 at [0]))
+
+-- Catmull-Rom cubic spline & O(1) moving-body autofocus at t=10^9
+R37_SP0 = cm_cam(0 - 100, 10, 0 - 100, 0, 0, 0, 0, 24, 36, 27, 20, 80, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_SP1 = cm_cam(0, 20, 0 - 100, 0, 10, 0, 10, 50, 36, 27, 20, 100, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_SP2 = cm_cam(100, 30, 0 - 100, 0, 20, 0, 20, 76, 36, 27, 20, 120, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_SP3 = cm_cam(200, 40, 0 - 100, 0, 30, 0, 30, 102, 36, 27, 20, 140, 2, 500, 0, 80, 0, 180, 256, 0)
+R37_SM0 = cm_spline_cam(R37_SP0, R37_SP1, R37_SP2, R37_SP3, 0)
+R37_SM1 = cm_spline_cam(R37_SP0, R37_SP1, R37_SP2, R37_SP3, 128)
+R37_SM2 = cm_spline_cam(R37_SP0, R37_SP1, R37_SP2, R37_SP3, 256)
+
+R37_BODY_MOV = wp_body(1, 1, 0, 0, 20, 3, 0, 0, 2, 16, 16, 16, 0 - 40, 0, 0, 40, 0, 0)
+R37_AF_CAM = cm_autofocus_body(R37_CAM_BASE, R37_BODY_MOV, 1000000000)
+R37_BP_1B = wp_body_pos(R37_BODY_MOV, 1000000000)
+R37_AF_DIST = cm_dist3(R37_CAM_BASE at [0], R37_CAM_BASE at [1], R37_CAM_BASE at [2], R37_BP_1B at [0], R37_BP_1B at [1], R37_BP_1B at [2])
+
+R37_T_SPLINE_AF = mr_list_eq(R37_SM0, R37_SP1) * mr_list_eq(R37_SM2, R37_SP2) * ((R37_SM1 at [0]) == 50) * ((R37_SM1 at [1]) == 25) * ((R37_SM1 at [4]) == 15) * ((R37_SM1 at [6]) == 15) * ((R37_SM1 at [7]) == 63) * ((R37_SM1 at [11]) == 110) * ((R37_AF_CAM at [3]) == (R37_BP_1B at [0])) * ((R37_AF_CAM at [4]) == (R37_BP_1B at [1])) * ((R37_AF_CAM at [5]) == (R37_BP_1B at [2])) * ((R37_AF_CAM at [11]) == R37_AF_DIST) * (cm_coc_radius(R37_AF_DIST, R37_AF_CAM at [11], R37_AF_CAM at [7], R37_AF_CAM at [10]) == 0)
+
+R37_P2_PASS = R37_T_COC * R37_T_TONEMAP_VIG * R37_T_ORBIT_O1 * R37_T_DOLLY_ZOOM * R37_T_SPLINE_AF
+
+-- =============================================================================
+-- P37.3: INTERACTIVE CONTROL ALGEBRA & BILINGUAL SANSKRIT DISPATCH (Deva==IAST)
+-- =============================================================================
+R37_T_INTERACTIVE = mr_list_eq(cm_move_forward(cm_move_forward(R37_CAM_BASE, 20), 0 - 20), R37_CAM_BASE) * ((cm_move_forward(R37_CAM_BASE, 20) at [2]) == (0 - 80)) * mr_list_eq(cm_strafe(cm_strafe(R37_CAM_BASE, 15), 0 - 15), R37_CAM_BASE) * ((cm_strafe(R37_CAM_BASE, 15) at [0]) == 15) * mr_list_eq(cm_elevate(cm_elevate(R37_CAM_BASE, 12), 0 - 12), R37_CAM_BASE) * ((cm_elevate(R37_CAM_BASE, 12) at [1]) == 12) * mr_list_eq(cm_yaw(cm_yaw(R37_CAM_BASE, 90), 270), R37_CAM_BASE) * ((cm_pitch(R37_CAM_BASE, 30) at [4]) == 50) * ((cm_pitch(R37_CAM_BASE, 0 - 30) at [4]) == (0 - 50)) * mr_list_eq(cm_pitch(R37_CAM_BASE, 0), R37_CAM_BASE) * ((cm_roll(cm_roll(R37_CAM_BASE, 45), 315) at [6]) == 0) * ((cm_zoom(R37_CAM_BASE, 500) at [7]) == 400) * ((cm_zoom(R37_CAM_BASE, 0 - 500) at [7]) == 10) * ((cm_rack_focus(R37_CAM_BASE, 0) at [11]) == 2) * ((cm_rack_focus(R37_CAM_BASE, 150) at [11]) == 150)
+
+R37_T_PROJ_IDS = (cm_proj_id("यथादृष्टिः") == 0) * (cm_proj_id("yathādṛṣṭiḥ") == 0) * (cm_proj_id("समदृष्टिः") == 1) * (cm_proj_id("samadṛṣṭiḥ") == 1) * (cm_proj_id("मत्स्यनेत्रम्") == 2) * (cm_proj_id("matsyanetram") == 2) * (cm_proj_id("सर्वदृष्टिः") == 3) * (cm_proj_id("sarvadṛṣṭiḥ") == 3) * (cm_proj_id("विस्तृतदृष्टिः") == 4) * (cm_proj_id("vistṛtadṛṣṭiḥ") == 4) * (cm_proj_id("अज्ञातम्") == (0 - 1))
+
+R37_T_CMD_IDS = (cm_cmd_id("अग्रे") == 1) * (cm_cmd_id("agre") == 1) * (cm_cmd_id("पृष्ठे") == 2) * (cm_cmd_id("pṛṣṭhe") == 2) * (cm_cmd_id("वामे") == 3) * (cm_cmd_id("vāme") == 3) * (cm_cmd_id("दक्षिणे") == 4) * (cm_cmd_id("dakṣiṇe") == 4) * (cm_cmd_id("ऊर्ध्वम्") == 5) * (cm_cmd_id("ūrdhvam") == 5) * (cm_cmd_id("अधः") == 6) * (cm_cmd_id("adhaḥ") == 6) * (cm_cmd_id("आवर्तः") == 7) * (cm_cmd_id("āvartaḥ") == 7) * (cm_cmd_id("नतिः") == 8) * (cm_cmd_id("natiḥ") == 8) * (cm_cmd_id("घूर्णनम्") == 9) * (cm_cmd_id("ghūrṇanam") == 9) * (cm_cmd_id("सङ्कोचः") == 10) * (cm_cmd_id("saṅkocaḥ") == 10) * (cm_cmd_id("दृष्टिबन्धः") == 11) * (cm_cmd_id("dṛṣṭibandhaḥ") == 11) * (cm_cmd_id("रामः") == 0)
+
+R37_T_CMD_PARITY = mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "अग्रे", 12), cm_apply_cmd(R37_CAM_BASE, "agre", 12)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "पृष्ठे", 12), cm_apply_cmd(R37_CAM_BASE, "pṛṣṭhe", 12)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "वामे", 10), cm_apply_cmd(R37_CAM_BASE, "vāme", 10)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "दक्षिणे", 10), cm_apply_cmd(R37_CAM_BASE, "dakṣiṇe", 10)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "ऊर्ध्वम्", 8), cm_apply_cmd(R37_CAM_BASE, "ūrdhvam", 8)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "अधः", 8), cm_apply_cmd(R37_CAM_BASE, "adhaḥ", 8)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "आवर्तः", 45), cm_apply_cmd(R37_CAM_BASE, "āvartaḥ", 45)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "नतिः", 15), cm_apply_cmd(R37_CAM_BASE, "natiḥ", 15)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "घूर्णनम्", 25), cm_apply_cmd(R37_CAM_BASE, "ghūrṇanam", 25)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "सङ्कोचः", 35), cm_apply_cmd(R37_CAM_BASE, "saṅkocaḥ", 35)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "दृष्टिबन्धः", 140), cm_apply_cmd(R37_CAM_BASE, "dṛṣṭibandhaḥ", 140)) * mr_list_eq(cm_apply_cmd(R37_CAM_BASE, "अज्ञातम्", 10), R37_CAM_BASE)
+
+R37_EYE = [0, 38, 0 - 108]
+R37_TGT = [0, 18, 0]
+R37_LP1_D = cm_lens_preset("विस्तारः", R37_EYE, R37_TGT)
+R37_LP1_I = cm_lens_preset("vistāraḥ", R37_EYE, R37_TGT)
+R37_LP2_D = cm_lens_preset("मध्यमः", R37_EYE, R37_TGT)
+R37_LP2_I = cm_lens_preset("madhyamaḥ", R37_EYE, R37_TGT)
+R37_LP3_D = cm_lens_preset("दूरदर्शी", R37_EYE, R37_TGT)
+R37_LP3_I = cm_lens_preset("dūradarśī", R37_EYE, R37_TGT)
+R37_LP4_D = cm_lens_preset("चित्रपटः", R37_EYE, R37_TGT)
+R37_LP4_I = cm_lens_preset("citrapaṭaḥ", R37_EYE, R37_TGT)
+R37_LP5_D = cm_lens_preset("गोलनेत्रम्", R37_EYE, R37_TGT)
+R37_LP5_I = cm_lens_preset("golanetram", R37_EYE, R37_TGT)
+R37_LP6_D = cm_lens_preset("विश्वचक्षुः", R37_EYE, R37_TGT)
+R37_LP6_I = cm_lens_preset("viśvacakṣuḥ", R37_EYE, R37_TGT)
+
+R37_T_PRESETS = mr_list_eq(R37_LP1_D, R37_LP1_I) * mr_list_eq(R37_LP2_D, R37_LP2_I) * mr_list_eq(R37_LP3_D, R37_LP3_I) * mr_list_eq(R37_LP4_D, R37_LP4_I) * mr_list_eq(R37_LP5_D, R37_LP5_I) * mr_list_eq(R37_LP6_D, R37_LP6_I) * (cm_check(R37_LP1_D) == "decided") * (cm_check(R37_LP2_D) == "decided") * (cm_check(R37_LP3_D) == "decided") * (cm_check(R37_LP4_D) == "decided") * (cm_check(R37_LP5_D) == "decided") * (cm_check(R37_LP6_D) == "decided") * ((R37_LP1_D at [7]) == 24) * ((R37_LP2_D at [7]) == 50) * ((R37_LP3_D at [7]) == 135) * ((R37_LP4_D at [14]) == 4) * ((R37_LP5_D at [14]) == 2) * ((R37_LP6_D at [14]) == 3)
+
+R37_P3_PASS = R37_T_INTERACTIVE * R37_T_PROJ_IDS * R37_T_CMD_IDS * R37_T_CMD_PARITY * R37_T_PRESETS
+
+-- =============================================================================
+-- P37.4: MULTI-PROJECTION, DISTORTION, ROLL, FILMIC & THIN-LENS DOF RENDERING
+-- =============================================================================
+-- Pure-scalar Bhaskara I trig & ray generator checks
+R37_T_TRIG_RAY = (cm_sin_q8_s(0) == 0) * (cm_sin_q8_s(256) == 256) * (cm_sin_q8_s(512) == 0) * (cm_sin_q8_s(768) == (0 - 256)) * (g_abs(cm_sin_q8_s(128) - 181) <= 1) * (cm_cos_q8_s(0) == 256) * (cm_cos_q8_s(256) == 0) * (cm_cos_q8_s(512) == (0 - 256)) * (cm_ray_org_x_s(1, 240, 90, 0, 256, 0, 80, 60, 0) == 80) * (cm_ray_org_x_s(0, 240, 90, 0, 256, 0, 80, 60, 0) == 0) * (cm_ray_dir_z_s(3, 0, 90, 256, 0, 0, 160, 160, 0) < 0) * (cm_ray_dir_z_s(3, 120, 90, 256, 0, 0, 160, 160, 0) > 0) * (cm_ray_dir_x_s(2, 240, 90, 0, 256, 0, 160, 160, 0) > 900)
+
+-- Showcase 3-depth PBR scene: foreground gold, midground glass at focus, background fire + sun + 2 point lights
+R37_ZF9 = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+R37_B_FG = wp_body(1, 1, 0 - 22, 18, 0 - 44, 0, 0, 0, 0, 14, 14, 14, 0, 0, 0, 0, 0, 0)
+R37_B_MG = wp_body(1, 5, 6, 20, 0, 0, 0, 0, 0, 18, 18, 18, 0, 0, 0, 0, 0, 0)
+R37_B_BG = wp_body(1, 11, 28, 22, 42, 0, 0, 0, 0, 18, 18, 18, 0, 0, 0, 0, 0, 0)
+R37_SC = pm_world_cfg(0, R37_ZF9, R37_B_FG, R37_B_MG, R37_B_BG, R37_EYE, R37_TGT, [120, 190, 0 - 90], [255, 244, 220], [1, 0 - 44, 42, 0 - 24, 255, 168, 96, 260], [1, 48, 36, 0 - 28, 120, 186, 255, 220])
+
+-- All 5 projection modes + Dutch roll + barrel distortion + deterministic thin-lens DoF
+R37_C_ORTH   = cm_cam(0, 38, 0 - 108, 0, 18, 0, 0, 50, 36, 27, 0, 0, 2, 600, 1, 72, 0, 180, 256, 24)
+R37_C_ROLL   = cm_roll(R37_LP2_D, 35)
+R37_C_BARREL = cm_cam(0, 38, 0 - 108, 0, 18, 0, 0, 50, 36, 27, 20, 0, 2, 600, 0, 80, 0 - 80, 180, 256, 32)
+R37_C_DOF    = cm_cam(0, 38, 0 - 108, 0, 18, 0, 0, 50, 36, 27, 14, 110, 2, 600, 0, 80, 0, 180, 256, 32)
+R37_C_PIN    = cm_cam(0, 38, 0 - 108, 0, 18, 0, 0, 50, 36, 27, 0, 110, 2, 600, 0, 80, 0, 180, 256, 32)
+
+R37_PPM_PERSP_D = cm_render_world_ppm(R37_SC, R37_LP2_D, 0)
+R37_SHA_PERSP_D = nm_digest_hex(digest(R37_PPM_PERSP_D))
+R37_SHA_PERSP_I = cm_render_world_sha256(R37_SC, R37_LP2_I, 0)
+R37_SHA_ORTHO   = cm_render_world_sha256(R37_SC, R37_C_ORTH, 0)
+R37_SHA_FISH_D  = cm_render_world_sha256(R37_SC, R37_LP5_D, 0)
+R37_SHA_FISH_I  = cm_render_world_sha256(R37_SC, R37_LP5_I, 0)
+R37_SHA_VR_D    = cm_render_world_sha256(R37_SC, R37_LP6_D, 0)
+R37_SHA_ANAM_D  = cm_render_world_sha256(R37_SC, R37_LP4_D, 0)
+R37_SHA_ROLL    = cm_render_world_sha256(R37_SC, R37_C_ROLL, 0)
+R37_SHA_BARREL  = cm_render_world_sha256(R37_SC, R37_C_BARREL, 0)
+R37_PPM_DOF     = cm_render_dof_ppm(R37_SC, R37_C_DOF, 0)
+R37_SHA_DOF     = nm_digest_hex(digest(R37_PPM_DOF))
+R37_SHA_DOF_PIN = cm_render_dof_sha256(R37_SC, R37_C_PIN, 0)
+R37_SHA_PIN_1X  = cm_render_world_sha256(R37_SC, R37_C_PIN, 0)
+
+ask bytes(text(["CM_PERSP_50MM_SHA256: ", R37_SHA_PERSP_D]))
+ask bytes(text(["CM_ORTHO_SHA256:      ", R37_SHA_ORTHO]))
+ask bytes(text(["CM_FISHEYE_SHA256:    ", R37_SHA_FISH_D]))
+ask bytes(text(["CM_VR360_SHA256:      ", R37_SHA_VR_D]))
+ask bytes(text(["CM_ANAMORPH_SHA256:   ", R37_SHA_ANAM_D]))
+ask bytes(text(["CM_ROLL35_SHA256:     ", R37_SHA_ROLL]))
+ask bytes(text(["CM_BARREL_SHA256:     ", R37_SHA_BARREL]))
+ask bytes(text(["CM_DOF_F14_SHA256:    ", R37_SHA_DOF]))
+
+R37_T_PPM_FMT = (length(R37_PPM_PERSP_D) == 129615) * ((R37_PPM_PERSP_D at [0, 15]) == HS_HDR) * (length(R37_SHA_PERSP_D) == 64) * (length(R37_PPM_DOF) == 129615) * ((R37_PPM_DOF at [0, 15]) == HS_HDR) * (length(R37_SHA_DOF) == 64)
+
+R37_T_PPM_PX = r37_px_ok(R37_PPM_PERSP_D, 0, 0, cm_world_pixel(R37_SC, R37_LP2_D, 0, 0, 0)) * r37_px_ok(R37_PPM_PERSP_D, 120, 90, cm_world_pixel(R37_SC, R37_LP2_D, 0, 120, 90)) * r37_px_ok(R37_PPM_PERSP_D, 60, 110, cm_world_pixel(R37_SC, R37_LP2_D, 0, 60, 110)) * r37_px_ok(R37_PPM_DOF, 120, 90, cm_dof_pixel(R37_SC, R37_C_DOF, 0, 120, 90)) * r37_px_ok(R37_PPM_DOF, 60, 110, cm_dof_pixel(R37_SC, R37_C_DOF, 0, 60, 110))
+
+-- Barrel distortion center pixel invariance + Deva == IAST bit-exact PPM parity + pinhole DoF parity
+R37_T_PARITY = (R37_SHA_PERSP_D == R37_SHA_PERSP_I) * (R37_SHA_FISH_D == R37_SHA_FISH_I) * (R37_SHA_DOF_PIN == R37_SHA_PIN_1X) * (cm_world_pixel(R37_SC, R37_LP2_D, 0, 120, 90) == cm_world_pixel(R37_SC, R37_C_BARREL, 0, 120, 90))
+
+-- Pairwise distinctness across ALL 8 cinema camera modes (5 projections + roll + distortion + DoF)
+R37_T_DISTINCT = (R37_SHA_PERSP_D != R37_SHA_ORTHO) * (R37_SHA_PERSP_D != R37_SHA_FISH_D) * (R37_SHA_PERSP_D != R37_SHA_VR_D) * (R37_SHA_PERSP_D != R37_SHA_ANAM_D) * (R37_SHA_PERSP_D != R37_SHA_ROLL) * (R37_SHA_PERSP_D != R37_SHA_BARREL) * (R37_SHA_PERSP_D != R37_SHA_DOF) * (R37_SHA_ORTHO != R37_SHA_FISH_D) * (R37_SHA_ORTHO != R37_SHA_VR_D) * (R37_SHA_ORTHO != R37_SHA_ANAM_D) * (R37_SHA_FISH_D != R37_SHA_VR_D) * (R37_SHA_FISH_D != R37_SHA_ANAM_D) * (R37_SHA_VR_D != R37_SHA_ANAM_D) * (R37_SHA_ROLL != R37_SHA_BARREL) * (R37_SHA_ROLL != R37_SHA_DOF) * (R37_SHA_BARREL != R37_SHA_DOF)
+
+R37_P4_PASS = R37_T_TRIG_RAY * R37_T_PPM_FMT * R37_T_PPM_PX * R37_T_PARITY * R37_T_DISTINCT
+
+-- =============================================================================
+-- AGGREGATE VERDICT
+-- =============================================================================
+R37_ALL_PASS = R37_P1_PASS * R37_P2_PASS * R37_P3_PASS * R37_P4_PASS
+
+ask R37_T_CHECK
+ask R37_T_BASIS_ROLL
+ask R37_T_FOCAL_PROJ
+ask R37_T_AABB_CULL
+ask R37_P1_PASS
+ask R37_T_COC
+ask R37_T_TONEMAP_VIG
+ask R37_T_ORBIT_O1
+ask R37_T_DOLLY_ZOOM
+ask R37_T_SPLINE_AF
+ask R37_P2_PASS
+ask R37_T_INTERACTIVE
+ask R37_T_PROJ_IDS
+ask R37_T_CMD_IDS
+ask R37_T_CMD_PARITY
+ask R37_T_PRESETS
+ask R37_P3_PASS
+ask R37_T_TRIG_RAY
+ask R37_T_PPM_FMT
+ask R37_T_PPM_PX
+ask R37_T_PARITY
+ask R37_T_DISTINCT
+ask R37_P4_PASS
+ask R37_ALL_PASS

@@ -1,0 +1,197 @@
+-- ROUND 35 INTEGRATED MASTER SUITE: Layer 12 Unified Physics-Geometry (`Lib #39`) + PBR Materials,
+-- Multi-Light, Cast Shadows, 1-Bounce Reflections & Glass Transmission (`Lib #40`).
+-- Proves falsifiable predictions P35.1-P35.3 in `tests/35_world_physics_pbr.pred.md` with 0 walls, 0 choices.
+
+r35m_eq8(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2])) * ((a at [3]) == (b at [3])) * ((a at [4]) == (b at [4])) * ((a at [5]) == (b at [5])) * ((a at [6]) == (b at [6])) * ((a at [7]) == (b at [7]))
+r35m_eq18(a, b) = r35m_eq8(a, b) * ((a at [8]) == (b at [8])) * ((a at [9]) == (b at [9])) * ((a at [10]) == (b at [10])) * ((a at [11]) == (b at [11])) * ((a at [12]) == (b at [12])) * ((a at [13]) == (b at [13])) * ((a at [14]) == (b at [14])) * ((a at [15]) == (b at [15])) * ((a at [16]) == (b at [16])) * ((a at [17]) == (b at [17]))
+r35m_luma(k) = g_red(k) + g_green(k) + g_blue(k)
+
+-- =============================================================================
+-- TRACK 1: O(1) KINEMATICS (LINEAR, BOUNCE, 360-ORBIT, WAVE-BUOYANT) & LAW L1
+-- =============================================================================
+R35M_B_STAT = wp_body(1, 2, 10, 15, 20, 99, 99, 99, 0, 12, 12, 12, 50, 50, 50, 10, 10, 10)
+R35M_K_STAT = hm_eq3(wp_body_pos(R35M_B_STAT, 0), [10, 15, 20]) * hm_eq3(wp_body_pos(R35M_B_STAT, 1000000000), [10, 15, 20]) * hm_eq3(wp_body_pos(R35M_B_STAT, 1000000000000), [10, 15, 20]) * r35m_eq8(wp_body_eval(R35M_B_STAT, 42), [1, 2, 10, 15, 20, 12, 12, 12])
+
+R35M_B_LIN  = wp_body(2, 3, 5, 10, 0 - 4, 3, 0, 0 - 2, 1, 8, 6, 4, 0, 0, 0, 0, 0, 0)
+R35M_K_LIN  = hm_eq3(wp_body_pos(R35M_B_LIN, 0), [5, 10, 0 - 4]) * hm_eq3(wp_body_pos(R35M_B_LIN, 25), [80, 10, 0 - 54]) * hm_eq3(wp_body_pos(R35M_B_LIN, 1000000000), [3000000005, 10, 0 - 2000000004]) * hm_eq3(wp_body_pos(R35M_B_LIN, 1000000000000), [3000000000005, 10, 0 - 2000000000004])
+
+-- Bounce: X in [0,10] (period 20), Z in [-20,20] (period 80); exact at t=10^9 and t=10^12
+R35M_B_BNC  = wp_body(1, 1, 2, 14, 0, 1, 0, 2, 2, 10, 10, 10, 0, 0, 0 - 20, 10, 0, 20)
+R35M_K_BNC  = hm_eq3(wp_body_pos(R35M_B_BNC, 0), [2, 14, 0]) * hm_eq3(wp_body_pos(R35M_B_BNC, 8), [10, 14, 16]) * hm_eq3(wp_body_pos(R35M_B_BNC, 12), [6, 14, 16]) * hm_eq3(wp_body_pos(R35M_B_BNC, 20), [2, 14, 0]) * hm_eq3(wp_body_pos(R35M_B_BNC, 40), [2, 14, 0]) * hm_eq3(wp_body_pos(R35M_B_BNC, 1000000000), [2, 14, 0]) * hm_eq3(wp_body_pos(R35M_B_BNC, 1000000000000), [2, 14, 0])
+
+-- 360-clock XZ orbit around (2,3) at 9 deg/tick (period 40)
+R35M_B_ORB  = wp_body(4, 4, 12, 20, 3, 9, 0, 0, 3, 8, 8, 2, 2, 0, 3, 0, 0, 0)
+R35M_K_ORB  = hm_eq3(wp_body_pos(R35M_B_ORB, 0), [12, 20, 3]) * hm_eq3(wp_body_pos(R35M_B_ORB, 10), [2, 20, 13]) * hm_eq3(wp_body_pos(R35M_B_ORB, 20), [0 - 8, 20, 3]) * hm_eq3(wp_body_pos(R35M_B_ORB, 30), [2, 20, 0 - 7]) * hm_eq3(wp_body_pos(R35M_B_ORB, 40), [12, 20, 3]) * hm_eq3(wp_body_pos(R35M_B_ORB, 1000000000), [12, 20, 3]) * hm_eq3(wp_body_pos(R35M_B_ORB, 1000000000000), [12, 20, 3])
+
+-- Wave-buoyant motion (exact period 420) & wp_wave_buoyancy_y
+R35M_B_WAV  = wp_body(1, 5, 17, 10, 43, 0, 0, 0, 4, 6, 6, 6, 0, 0, 0, 0, 0, 0)
+R35M_K_WAV  = hm_eq3(wp_body_pos(R35M_B_WAV, 0), [17, 10 + wp_wave_buoyancy_y(17, 43, 0), 43]) * hm_eq3(wp_body_pos(R35M_B_WAV, 0), wp_body_pos(R35M_B_WAV, 420)) * hm_eq3(wp_body_pos(R35M_B_WAV, 1000000000), wp_body_pos(R35M_B_WAV, 1000000000 mod 420)) * hm_eq3(wp_body_pos(R35M_B_WAV, 1000000000000), wp_body_pos(R35M_B_WAV, 1000000000000 mod 420)) * (wp_wave_buoyancy_y(17, 43, 0) == wp_wave_buoyancy_y(17, 43, 420))
+
+-- Law-L1 wp_body_check: valid bodies + 3 planted walls
+R35M_W_RAD  = wp_body(1, 1, 0, 10, 0, 0, 0, 0, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0)
+R35M_W_BW   = wp_body(1, 1, 0, 10, 0, 1, 0, 0, 2, 8, 8, 8, 20, 0, 0, 10, 0, 0)
+R35M_W_OUT  = wp_body(1, 1, 25, 10, 0, 1, 0, 0, 2, 8, 8, 8, 0 - 10, 0, 0 - 10, 10, 0, 10)
+R35M_K_CHK  = (wp_body_check(R35M_B_STAT) == "decided") * (wp_body_check(R35M_B_LIN) == "decided") * (wp_body_check(R35M_B_BNC) == "decided") * (wp_body_check(R35M_B_ORB) == "decided") * (wp_body_check(R35M_B_WAV) == "decided") * (wp_body_check(R35M_W_RAD) == "a wall: non-positive body radius") * (wp_body_check(R35M_W_BW) == "a wall: invalid bounce walls (hi <= lo)") * (wp_body_check(R35M_W_OUT) == "a wall: body starts outside bounce walls")
+
+R35_T1_KINEMATICS_PASS = R35M_K_STAT * R35M_K_LIN * R35M_K_BNC * R35M_K_ORB * R35M_K_WAV * R35M_K_CHK
+
+-- =============================================================================
+-- TRACK 2: ANALYTIC COLLISIONS, RAY-MARCHING, NORMALS, OCCLUSION & BILINGUAL WP
+-- =============================================================================
+R35M_C_L1   = wp_body(1, 1, 0, 10, 0, 2, 0, 0, 1, 2, 2, 2, 0, 0, 0, 0, 0, 0)
+R35M_C_L2   = wp_body(1, 2, 25, 10, 0, 0 - 3, 0, 0, 1, 3, 3, 3, 0, 0, 0, 0, 0, 0)
+R35M_C_LR1  = wp_body(1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+R35M_C_LR2  = wp_body(1, 2, 7, 0, 0, 0 - 2, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+R35M_C_MISS = wp_body(1, 2, 0, 30, 0, 2, 0, 0, 1, 3, 3, 3, 0, 0, 0, 0, 0, 0)
+R35M_C_B1   = wp_body(1, 1, 2, 10, 5, 1, 0, 0, 2, 2, 2, 2, 0, 0, 0, 10, 0, 10)
+R35M_C_B2   = wp_body(1, 2, 8, 10, 5, 1, 0, 0, 2, 2, 2, 2, 0, 0, 0, 10, 0, 10)
+R35M_C_BMIS = wp_body(1, 2, 8, 10, 5, 1, 0, 0, 2, 2, 2, 2, 0, 0, 0, 20, 0, 10)
+
+R35M_G_MEET = (wp_bodies_meet_time(R35M_C_L1, R35M_C_L2) == 4) * (wp_bodies_meet_tick(R35M_C_L1, R35M_C_L2) == 4) * (wp_bodies_meet_time(R35M_C_LR1, R35M_C_LR2) == ratio(5, 3)) * (wp_bodies_meet_tick(R35M_C_LR1, R35M_C_LR2) == 2) * (wp_bodies_meet_time(R35M_C_L1, R35M_C_MISS) == (0 - 1)) * (wp_bodies_meet_tick(R35M_C_L1, R35M_C_MISS) == (0 - 1)) * (wp_bodies_meet_time(R35M_C_B1, R35M_C_B2) == 5) * (wp_bodies_meet_tick(R35M_C_B1, R35M_C_B2) == 5) * (wp_bodies_meet_time(R35M_C_B1, R35M_C_BMIS) == (0 - 1)) * (wp_bodies_meet_tick(R35M_C_B1, R35M_C_BMIS) == (0 - 1))
+
+-- Moving-body & ground ray-marcher coupling at t=0 vs t=25
+R35M_MB     = wp_body(1, 1, 0, 20, 60, 2, 0, 0, 1, 14, 14, 14, 0, 0, 0, 0, 0, 0)
+R35M_MB0    = wp_body_eval(R35M_MB, 0)
+R35M_MB25   = wp_body_eval(R35M_MB, 25)
+R35M_MR_A0  = wp_scene_march_s(0, 20, 0, 0, 0, 256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R35M_MB0 at [0], R35M_MB0 at [2], R35M_MB0 at [3], R35M_MB0 at [4], R35M_MB0 at [5], R35M_MB0 at [6], R35M_MB0 at [7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_MR_A25 = wp_scene_march_s(0, 20, 0, 0, 0, 256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R35M_MB25 at [0], R35M_MB25 at [2], R35M_MB25 at [3], R35M_MB25 at [4], R35M_MB25 at [5], R35M_MB25 at [6], R35M_MB25 at [7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_MR_B0  = wp_scene_march_s(50, 20, 0, 0, 0, 256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R35M_MB0 at [0], R35M_MB0 at [2], R35M_MB0 at [3], R35M_MB0 at [4], R35M_MB0 at [5], R35M_MB0 at [6], R35M_MB0 at [7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_MR_B25 = wp_scene_march_s(50, 20, 0, 0, 0, 256, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, R35M_MB25 at [0], R35M_MB25 at [2], R35M_MB25 at [3], R35M_MB25 at [4], R35M_MB25 at [5], R35M_MB25 at [6], R35M_MB25 at [7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_MR_GND = wp_scene_march_s(0, 30, 0, 0, 0 - 128, 222, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_G_MRCH = ((R35M_MR_A0 div 1024) == 2) * ((R35M_MR_A0 mod 1024) >= 45) * ((R35M_MR_A0 mod 1024) <= 48) * (R35M_MR_A25 == 0) * (R35M_MR_B0 == 0) * ((R35M_MR_B25 div 1024) == 2) * ((R35M_MR_B25 mod 1024) >= 45) * ((R35M_MR_B25 mod 1024) <= 48) * ((R35M_MR_GND div 1024) == 1) * ((R35M_MR_GND mod 1024) >= 58) * ((R35M_MR_GND mod 1024) <= 64)
+
+-- Outward normals, shadow occlusion & front-radius word bridge
+R35M_G_NRM  = (wp_ground_nx_s(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10) == 0) * (wp_ground_ny_s == 4) * (wp_ground_nz_s(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10) == 0) * (wp_ground_nx_s(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 40, 52) > 0) * (wp_body_nx_s(1, 0, 0, 0, 12, 12, 12, 12, 0, 0) == 4) * (wp_body_nx_s(1, 0, 0, 0, 12, 12, 12, 0 - 12, 0, 0) == (0 - 4)) * (wp_body_ny_s(1, 0, 0, 0, 12, 12, 12, 0, 12, 0) == 4) * (wp_body_ny_s(1, 0, 0, 0, 12, 12, 12, 0, 0 - 12, 0) == (0 - 4)) * (wp_body_nz_s(1, 0, 0, 0, 12, 12, 12, 0, 0, 12) == 4) * (wp_body_nz_s(1, 0, 0, 0, 12, 12, 12, 0, 0, 0 - 12) == (0 - 4))
+R35M_G_OCC  = (wp_occluded_s(0, 2, 0, 0, 256, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 0) * (wp_occluded_s(0, 2, 0, 0, 256, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 12, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 1) * (wp_occluded_s(0, 2, 0, 0, 256, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 12, 12, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) == 0)
+R35M_G_FRNT = (wp_front_radius_word("चतुरस्र", 5) == 20) * (wp_front_radius_word("caturasra", 5) == 20) * (wp_front_radius_word("षट्कोण", 7) == 42) * (wp_front_radius_word("ṣaṭkoṇa", 7) == 42)
+
+-- Bilingual Sanskrit dispatch (Deva == IAST) for motions, shapes, world modes & body builder
+R35M_G_MID  = (wp_motion_id("स्थिरम्") == 0) * (wp_motion_id("sthiram") == 0) * (wp_motion_id("गमनम्") == 1) * (wp_motion_id("gamanam") == 1) * (wp_motion_id("प्रत्यावर्तनम्") == 2) * (wp_motion_id("pratyāvartanam") == 2) * (wp_motion_id("भ्रमणम्") == 3) * (wp_motion_id("bhramaṇam") == 3) * (wp_motion_id("तरङ्गप्लवनम्") == 4) * (wp_motion_id("taraṅgaplavanam") == 4) * (wp_motion_id("अज्ञातम्") == (0 - 1))
+R35M_G_SID  = (wp_shape_id("गोलः") == 1) * (wp_shape_id("golaḥ") == 1) * (wp_shape_id("पेटी") == 2) * (wp_shape_id("peṭī") == 2) * (wp_shape_id("वलयः") == 3) * (wp_shape_id("valayaḥ") == 3) * (wp_shape_id("घनाकृतिः") == 4) * (wp_shape_id("ghanākṛtiḥ") == 4) * (wp_shape_id("रन्ध्रघनः") == 5) * (wp_shape_id("randhraghanaḥ") == 5) * (wp_shape_id("स्तम्भः") == 6) * (wp_shape_id("stambhaḥ") == 6) * (wp_shape_id("अज्ञातम्") == 0)
+R35M_G_WID  = (wp_wmode_id("समभूमिः") == 0) * (wp_wmode_id("samabhūmiḥ") == 0) * (wp_wmode_id("पर्वतलोकः") == 1) * (wp_wmode_id("parvatalokaḥ") == 1) * (wp_wmode_id("समुद्रलोकः") == 2) * (wp_wmode_id("samudralokaḥ") == 2) * (wp_wmode_id("द्वीपलोकः") == 3) * (wp_wmode_id("dvīpalokaḥ") == 3) * (wp_wmode_id("अज्ञातम्") == (0 - 1))
+R35M_SB_D   = wp_body_sanskrit("गोलः", 1, 2, 14, 0, 1, 0, 2, "प्रत्यावर्तनम्", 10, 10, 10, 0, 0, 0 - 20, 10, 0, 20)
+R35M_SB_I   = wp_body_sanskrit("golaḥ", 1, 2, 14, 0, 1, 0, 2, "pratyāvartanam", 10, 10, 10, 0, 0, 0 - 20, 10, 0, 20)
+R35M_G_BSKT = r35m_eq18(R35M_SB_D, R35M_SB_I) * r35m_eq18(R35M_SB_D, R35M_B_BNC)
+
+R35_T2_COLLIDE_GEOM_PASS = R35M_G_MEET * R35M_G_MRCH * R35M_G_NRM * R35M_G_OCC * R35M_G_FRNT * R35M_G_MID * R35M_G_SID * R35M_G_WID * R35M_G_BSKT
+
+-- =============================================================================
+-- TRACK 3: PBR MATERIALS, SANSKRIT KARANA/VISESANA GRAMMAR, FRESNEL & BRDF
+-- =============================================================================
+R35M_P_M1_6 = (pm_mat_id("सुवर्णम्") == 1) * (pm_mat_id("सुवर्णेन") == 1) * (pm_mat_id("suvarṇam") == 1) * (pm_mat_id("suvarṇena") == 1) * (pm_mat_id("रजतम्") == 2) * (pm_mat_id("रजतेन") == 2) * (pm_mat_id("rajatena") == 2) * (pm_mat_id("ताम्रम्") == 3) * (pm_mat_id("ताम्रेण") == 3) * (pm_mat_id("tāmreṇa") == 3) * (pm_mat_id("लोहम्") == 4) * (pm_mat_id("लोहेन") == 4) * (pm_mat_id("lohena") == 4) * (pm_mat_id("काचः") == 5) * (pm_mat_id("काचेन") == 5) * (pm_mat_id("kācaḥ") == 5) * (pm_mat_id("kācena") == 5) * (pm_mat_id("जलम्") == 6) * (pm_mat_id("जलेन") == 6) * (pm_mat_id("jalena") == 6)
+R35M_P_M7_12 = (pm_mat_id("स्फटिकः") == 7) * (pm_mat_id("स्फटिकेन") == 7) * (pm_mat_id("sphaṭikena") == 7) * (pm_mat_id("शिला") == 8) * (pm_mat_id("शिलया") == 8) * (pm_mat_id("śilā") == 8) * (pm_mat_id("śilayā") == 8) * (pm_mat_id("काष्ठम्") == 9) * (pm_mat_id("काष्ठेन") == 9) * (pm_mat_id("kāṣṭhena") == 9) * (pm_mat_id("हिमम्") == 10) * (pm_mat_id("हिमेन") == 10) * (pm_mat_id("himena") == 10) * (pm_mat_id("अग्निः") == 11) * (pm_mat_id("अग्निना") == 11) * (pm_mat_id("agniḥ") == 11) * (pm_mat_id("agninā") == 11) * (pm_mat_id("मृत्तिका") == 12) * (pm_mat_id("मृत्तिकया") == 12) * (pm_mat_id("mṛttikayā") == 12) * (pm_mat_id("वनम्") == 0)
+
+R35M_P_MODS = (pm_mod_id("स्निग्धम्") == 1) * (pm_mod_id("snigdham") == 1) * (pm_mod_id("रूक्षम्") == 2) * (pm_mod_id("rūkṣam") == 2) * (pm_mod_id("प्रभास्वरम्") == 3) * (pm_mod_id("prabhāsvaram") == 3) * (pm_mod_id("स्वच्छम्") == 4) * (pm_mod_id("svaccham") == 4)
+
+R35M_W_DEVA = ["गोलः", "स्निग्धम्", "प्रभास्वरम्", "सुवर्णेन", "भवति", "", "", ""]
+R35M_W_IAST = ["golaḥ", "snigdham", "prabhāsvaram", "suvarṇena", "bhavati", "", "", ""]
+R35M_W_CONF = ["सुवर्णेन", "काचेन", "गोलः", "", "", "", "", ""]
+R35M_W_SIL  = ["रामः", "वनम्", "गच्छति", "", "", "", "", ""]
+R35M_P_SENT = mr_list_eq(pm_sentence_mat(R35M_W_DEVA), pm_sentence_mat(R35M_W_IAST)) * (pm_mat_check(R35M_W_DEVA) == "decided") * (pm_mat_check(R35M_W_IAST) == "decided") * (pm_mat_check(R35M_W_CONF) == "a wall: conflicting materials on one line") * (pm_mat_check(R35M_W_SIL) == "silent: no material word found")
+
+R35M_P_IOR  = (pm_ior_to_f0(256) == 0) * (pm_ior_to_f0(341) == 5) * (pm_ior_to_f0(384) == 10) * (pm_ior_to_f0(619) == 44)
+R35M_P_FRES = (pm_fresnel_q8(256, 10) == 10) * (pm_fresnel_q8(0, 10) == 256) * (pm_fresnel_q8(256, 248) == 248) * (pm_fresnel_q8(0, 248) == 256) * (pm_fresnel_q8(128, 10) > pm_fresnel_q8(256, 10)) * (pm_fresnel_q8(64, 10) > pm_fresnel_q8(128, 10)) * (pm_fresnel_q8(0, 10) > pm_fresnel_q8(64, 10))
+
+-- Conductor (gold) vs dielectric (stone/glass) vs emissive (fire with ZERO external light)
+R35M_BR_GLD = pm_brdf_light_s(248, 200, 72, 48, 256, 256, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256)
+R35M_BR_GOF = pm_brdf_light_s(248, 200, 72, 48, 256, 256, 0, 256, 0, 0, 256, 0, 181, 181, 0, 255, 255, 255, 256)
+R35M_BR_STN = pm_brdf_light_s(128, 130, 138, 224, 0, 384, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256)
+R35M_BR_BCK = pm_brdf_light_s(128, 130, 138, 224, 0, 384, 0, 256, 0, 0, 256, 0, 0, 0 - 256, 0, 255, 255, 255, 256)
+R35M_ZF9    = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+R35M_B_OFF  = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+R35M_PT_OFF = [0, 0, 60, 0, 0, 0, 0, 0]
+R35M_B_EMIS = wp_body(1, 11, 0, 24, 0, 0, 0, 0, 0, 20, 20, 20, 0, 0, 0, 0, 0, 0)
+R35M_SC_DRK = pm_world_cfg(0, R35M_ZF9, R35M_B_EMIS, R35M_B_OFF, R35M_B_OFF, [0, 24, 0 - 70], [0, 24, 0], [0, 256, 0], [0, 0, 0], R35M_PT_OFF, R35M_PT_OFF)
+R35M_PX_EMS = pm_world_pixel(R35M_SC_DRK, 0, 120, 90)
+R35M_P_BRDF = (g_red(R35M_BR_GLD) >= g_green(R35M_BR_GLD)) * (g_green(R35M_BR_GLD) > g_blue(R35M_BR_GLD)) * (r35m_luma(R35M_BR_GLD) > r35m_luma(R35M_BR_GOF)) * (g_red(R35M_BR_STN) > 100) * (g_red(R35M_BR_STN) < 160) * (R35M_BR_BCK == 0) * (pm_mat_trans_s(5) > 200) * (g_red(R35M_PX_EMS) == 255) * (g_green(R35M_PX_EMS) >= 160) * (g_blue(R35M_PX_EMS) >= 48)
+
+R35_T3_PBR_SANSKRIT_PASS = R35M_P_M1_6 * R35M_P_M7_12 * R35M_P_MODS * R35M_P_SENT * R35M_P_IOR * R35M_P_FRES * R35M_P_BRDF
+
+-- =============================================================================
+-- TRACK 4: POINT LIGHTS, CAST SHADOWS, MIRROR VS MATTE REFLECTION & GLASS
+-- =============================================================================
+-- Point light inverse-square falloff & multi-light RGB delta
+R35M_L_ATTN = (pm_pt_atten(0, 0, 0, 0, 0, 0, 256) == 512) * (pm_pt_atten(0, 0, 0, 256, 0, 0, 256) == 255) * (pm_pt_atten(0, 0, 0, 512, 0, 0, 256) == 63) * (pm_pt_atten(0, 0, 0, 512, 0, 0, 256) < pm_pt_atten(0, 0, 0, 256, 0, 0, 256)) * (pm_pt_atten(0, 0, 0, 1024, 0, 0, 256) < pm_pt_atten(0, 0, 0, 512, 0, 0, 256)) * (pm_pt_atten(0, 0, 0, 10, 0, 0, 0) == 0)
+R35M_PT_RED = [1, 0 - 20, 24, 0 - 10, 255, 32, 16, 420]
+R35M_PT_BLU = [1, 20, 24, 0 - 10, 16, 64, 255, 420]
+R35M_SC_ML0 = pm_world_cfg(0, R35M_ZF9, R35M_B_OFF, R35M_B_OFF, R35M_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_ML1 = pm_world_cfg(0, R35M_ZF9, R35M_B_OFF, R35M_B_OFF, R35M_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35M_PT_RED, R35M_PT_OFF)
+R35M_SC_ML2 = pm_world_cfg(0, R35M_ZF9, R35M_B_OFF, R35M_B_OFF, R35M_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35M_PT_RED, R35M_PT_BLU)
+R35M_L_MULT = (g_red(pm_world_pixel(R35M_SC_ML1, 0, 90, 100)) > g_red(pm_world_pixel(R35M_SC_ML0, 0, 90, 100))) * (g_blue(pm_world_pixel(R35M_SC_ML2, 0, 150, 100)) > g_blue(pm_world_pixel(R35M_SC_ML1, 0, 150, 100)))
+
+-- Cast shadow darkening (pm_shadow_s & ground pixel comparison)
+R35M_SH_OCC = pm_shadow_s(0 - 14, 0, 0, 0, 256, 0, 128, 222, 0, 320, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_SH_CLR = pm_shadow_s(48, 0, 0, 0, 256, 0, 128, 222, 0, 320, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35M_B_CAST = wp_body(1, 1, 0, 26, 0, 0, 0, 0, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0)
+R35M_SC_SH1 = pm_world_cfg(0, R35M_ZF9, R35M_B_CAST, R35M_B_OFF, R35M_B_OFF, [0, 48, 0 - 110], [0, 10, 0], [128, 222, 0], [255, 248, 232], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_SH0 = pm_world_cfg(0, R35M_ZF9, R35M_B_OFF, R35M_B_OFF, R35M_B_OFF, [0, 48, 0 - 110], [0, 10, 0], [128, 222, 0], [255, 248, 232], R35M_PT_OFF, R35M_PT_OFF)
+R35M_L_SHAD = (R35M_SH_OCC == 40) * (R35M_SH_CLR == 256) * (r35m_luma(pm_world_pixel(R35M_SC_SH1, 0, 96, 110)) < r35m_luma(pm_world_pixel(R35M_SC_SH0, 0, 96, 110)))
+
+-- 1-bounce reflection: smooth silver mirror (rough=28, metal=256) vs matte stone (rough=224, metal=0)
+R35M_B_MIRR = wp_body(2, 2, 0, 24, 16, 0, 0, 0, 0, 28, 28, 8, 0, 0, 0, 0, 0, 0)
+R35M_B_STNB = wp_body(2, 8, 0, 24, 16, 0, 0, 0, 0, 28, 28, 8, 0, 0, 0, 0, 0, 0)
+R35M_B_FIRL = wp_body(1, 11, 0 - 36, 24, 0 - 24, 0, 0, 0, 0, 20, 20, 20, 0, 0, 0, 0, 0, 0)
+R35M_SC_RF1 = pm_world_cfg(0, R35M_ZF9, R35M_B_MIRR, R35M_B_FIRL, R35M_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_RF0 = pm_world_cfg(0, R35M_ZF9, R35M_B_MIRR, R35M_B_OFF, R35M_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_ST1 = pm_world_cfg(0, R35M_ZF9, R35M_B_STNB, R35M_B_FIRL, R35M_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_ST0 = pm_world_cfg(0, R35M_ZF9, R35M_B_STNB, R35M_B_OFF, R35M_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35M_PT_OFF, R35M_PT_OFF)
+R35M_PX_RF1 = pm_world_pixel(R35M_SC_RF1, 0, 120, 90)
+R35M_PX_RF0 = pm_world_pixel(R35M_SC_RF0, 0, 120, 90)
+R35M_PX_ST1 = pm_world_pixel(R35M_SC_ST1, 0, 120, 90)
+R35M_PX_ST0 = pm_world_pixel(R35M_SC_ST0, 0, 120, 90)
+R35M_L_REFL = (R35M_PX_RF1 != R35M_PX_RF0) * (g_red(R35M_PX_RF1) > g_red(R35M_PX_RF0)) * ((g_red(R35M_PX_RF1) - g_red(R35M_PX_RF0)) > (g_red(R35M_PX_ST1) - g_red(R35M_PX_ST0)))
+
+-- Glass transmission through kaaca (mat 5) in front of emissive agni (mat 11)
+R35M_B_GLS  = wp_body(1, 5, 0, 24, 0 - 20, 0, 0, 0, 0, 18, 18, 18, 0, 0, 0, 0, 0, 0)
+R35M_B_FIRB = wp_body(1, 11, 0, 24, 30, 0, 0, 0, 0, 24, 24, 24, 0, 0, 0, 0, 0, 0)
+R35M_SC_TR1 = pm_world_cfg(0, R35M_ZF9, R35M_B_GLS, R35M_B_FIRB, R35M_B_OFF, [0, 24, 0 - 80], [0, 24, 0], [0, 256, 0], [60, 60, 70], R35M_PT_OFF, R35M_PT_OFF)
+R35M_SC_TR0 = pm_world_cfg(0, R35M_ZF9, R35M_B_GLS, R35M_B_OFF, R35M_B_OFF, [0, 24, 0 - 80], [0, 24, 0], [0, 256, 0], [60, 60, 70], R35M_PT_OFF, R35M_PT_OFF)
+R35M_PX_TR1 = pm_world_pixel(R35M_SC_TR1, 0, 120, 90)
+R35M_PX_TR0 = pm_world_pixel(R35M_SC_TR0, 0, 120, 90)
+R35M_L_TRNS = (R35M_PX_TR1 != R35M_PX_TR0) * (g_red(R35M_PX_TR1) > g_red(R35M_PX_TR0))
+
+R35_T4_LIGHT_SHADOW_REFL_PASS = R35M_L_ATTN * R35M_L_MULT * R35M_L_SHAD * R35M_L_REFL * R35M_L_TRNS
+
+-- =============================================================================
+-- TRACK 5: FULL 240x180 (129,615 B) P6 PPM DEVA==IAST INVARIANCE + 3 FAULTS
+-- (Matches `./honeyspeak.sh world "गोलः" "सुवर्णेन" <out.ppm> 0` bit-for-bit)
+-- =============================================================================
+R35M_WB1_D  = wp_body_sanskrit("गोलः", pm_mat_id("सुवर्णेन"), 0 - 18, 22, 0, 2, 0, 0, "प्रत्यावर्तनम्", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+R35M_WB1_I  = wp_body_sanskrit("golaḥ", pm_mat_id("suvarṇena"), 0 - 18, 22, 0, 2, 0, 0, "pratyāvartanam", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+R35M_WB1_ST = wp_body_sanskrit("गोलः", pm_mat_id("शिलया"), 0 - 18, 22, 0, 2, 0, 0, "प्रत्यावर्तनम्", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+R35M_WB2_D  = wp_body_sanskrit("गोलः", pm_mat_id("अग्निना"), 28, 28, 0 - 12, 3, 0, 0, "भ्रमणम्", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+R35M_WB2_I  = wp_body_sanskrit("golaḥ", pm_mat_id("agninā"), 28, 28, 0 - 12, 3, 0, 0, "bhramaṇam", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+
+R35M_WPT1   = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+R35M_WPT1_0 = [0, 36, 42, 0 - 30, 255, 190, 110, 220]
+R35M_WPT2   = [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180]
+
+R35M_WSC_D  = pm_world_cfg(0, R35M_ZF9, R35M_WB1_D, R35M_WB2_D, R35M_B_OFF, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], R35M_WPT1, R35M_WPT2)
+R35M_WSC_I  = pm_world_cfg(0, R35M_ZF9, R35M_WB1_I, R35M_WB2_I, R35M_B_OFF, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], R35M_WPT1, R35M_WPT2)
+R35M_WSC_FM = pm_world_cfg(0, R35M_ZF9, R35M_WB1_ST, R35M_WB2_D, R35M_B_OFF, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], R35M_WPT1, R35M_WPT2)
+R35M_WSC_FL = pm_world_cfg(0, R35M_ZF9, R35M_WB1_D, R35M_WB2_D, R35M_B_OFF, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], R35M_WPT1_0, R35M_WPT2)
+
+R35M_PPM_D0 = pm_render_world_ppm(R35M_WSC_D, 0)
+R35M_HEX_D0 = nm_digest_hex(digest(R35M_PPM_D0))
+R35M_HEX_I0 = pm_render_world_sha256(R35M_WSC_I, 0)
+R35M_HEX_FM = pm_render_world_sha256(R35M_WSC_FM, 0)
+R35M_HEX_FL = pm_render_world_sha256(R35M_WSC_FL, 0)
+R35M_HEX_FT = pm_render_world_sha256(R35M_WSC_D, 20)
+
+R35_T5_PPM_INVARIANCE_PASS = (length(R35M_PPM_D0) == 129615) * ((R35M_PPM_D0 at [0, 15]) == HS_HDR) * (length(R35M_HEX_D0) == 64) * (R35M_HEX_D0 == R35M_HEX_I0) * (R35M_HEX_D0 != R35M_HEX_FM) * (R35M_HEX_D0 != R35M_HEX_FL) * (R35M_HEX_D0 != R35M_HEX_FT) * (R35M_HEX_FM != R35M_HEX_FL) * (R35M_HEX_FM != R35M_HEX_FT) * (R35M_HEX_FL != R35M_HEX_FT)
+
+-- =============================================================================
+-- AGGREGATE VERDICT
+-- =============================================================================
+R35_ALL_PASS = R35_T1_KINEMATICS_PASS * R35_T2_COLLIDE_GEOM_PASS * R35_T3_PBR_SANSKRIT_PASS * R35_T4_LIGHT_SHADOW_REFL_PASS * R35_T5_PPM_INVARIANCE_PASS
+
+ask bytes(text(["R35_WORLD_T0_SHA256: ", R35M_HEX_D0]))
+ask bytes(text(["R35_WORLD_FAULT_MAT_SHA256: ", R35M_HEX_FM]))
+ask bytes(text(["R35_WORLD_FAULT_LIT_SHA256: ", R35M_HEX_FL]))
+ask bytes(text(["R35_WORLD_FAULT_T20_SHA256: ", R35M_HEX_FT]))
+ask ["R35_T1_KINEMATICS_PASS", R35_T1_KINEMATICS_PASS]
+ask ["R35_T2_COLLIDE_GEOM_PASS", R35_T2_COLLIDE_GEOM_PASS]
+ask ["R35_T3_PBR_SANSKRIT_PASS", R35_T3_PBR_SANSKRIT_PASS]
+ask ["R35_T4_LIGHT_SHADOW_REFL_PASS", R35_T4_LIGHT_SHADOW_REFL_PASS]
+ask ["R35_T5_PPM_INVARIANCE_PASS", R35_T5_PPM_INVARIANCE_PASS]
+ask ["R35_ALL_PASS", R35_ALL_PASS]

@@ -15,7 +15,7 @@ cd "$ROOT"
 HNY="${HNY:-$HOME/bin/hny}"
 MODE="${1:---quick}"
 
-LIBS38=(
+LIBS43=(
   src/unified/core.hny
   src/unified/sandhi_tools.hny
   src/unified/rupa_engine.hny
@@ -54,39 +54,44 @@ LIBS38=(
   src/unified/im_rule_induce.hny
   src/unified/im_plant_measure.hny
   src/unified/im_memory_near.hny
+  src/unified/world_physics.hny
+  src/unified/world_pbr.hny
+  src/unified/world_scene_graph.hny
+  src/unified/world_camera.hny
+  src/unified/world_export.hny
 )
 
 echo "================================================================"
-echo "  HoneySpeak v1.0 Verification Runner (mode: $MODE)"
+echo "  HoneySpeak v1.3 Verification Runner (mode: $MODE)"
 echo "  Runtime: $("$HNY" version 2>&1 | head -n 1)"
 echo "================================================================"
 
-echo "[1/7] Checking zero-Python boundary (core + skills) & 38-library presence..."
+echo "[1/7] Checking zero-Python boundary (core + skills) & 43-library presence..."
 py_cnt=$(find "$ROOT/src" "$ROOT/examples" "$ROOT/tests" "$ROOT/fuzz" "$ROOT/skills" "$ROOT/spec" "$ROOT/checklist" -name '*.py' 2>/dev/null | wc -l)
 if [ "$py_cnt" -ne 0 ]; then
   echo "FAIL: Found $py_cnt Python files in HoneySpeak core/skills!"
   exit 1
 fi
-for f in "${LIBS38[@]}"; do
+for f in "${LIBS43[@]}"; do
   [ -f "$f" ] || { echo "FAIL: Missing library $f"; exit 1; }
 done
-total_lines=$(wc -l "${LIBS38[@]}" | tail -n 1 | awk '{print $1}')
-echo "  OK: 38 unified libraries present ($total_lines source lines), PY_FILES_CORE_AND_SKILLS=0"
+total_lines=$(wc -l "${LIBS43[@]}" | tail -n 1 | awk '{print $1}')
+echo "  OK: 43 unified libraries present ($total_lines source lines), PY_FILES_CORE_AND_SKILLS=0"
 
 echo "[2/7] Auditing 0 symbol collisions & pure-library side-effect ban..."
-dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS38[@]}" \
+dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS43[@]}" \
   | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | wc -l)
 if [ "$dups" -ne 0 ]; then
-  echo "FAIL: Found $dups duplicate top-level symbols across 38 libraries!"
+  echo "FAIL: Found $dups duplicate top-level symbols across 43 libraries!"
   exit 1
 fi
-pure_libs=("${LIBS38[@]:10}")
+pure_libs=("${LIBS43[@]:10}")
 bad_top=$(grep -nE '^(ask|flow[[:space:]]+on|state|crystal|number|know|plant|file)\b' "${pure_libs[@]}" | wc -l || true)
 if [ "$bad_top" -ne 0 ]; then
-  echo "FAIL: Found $bad_top forbidden top-level statements in pure libraries #11-#38!"
+  echo "FAIL: Found $bad_top forbidden top-level statements in pure libraries #11-#43!"
   exit 1
 fi
-echo "  OK: DUPLICATE_SYMBOLS_38=0, FORBIDDEN_TOPLEVEL_11_38=0"
+echo "  OK: DUPLICATE_SYMBOLS_43=0, FORBIDDEN_TOPLEVEL_11_43=0"
 
 echo "[3/7] Verifying all pre-run prediction SHA-256 hashes..."
 pred_ok=0
@@ -105,15 +110,23 @@ if [ "$pred_fail" -ne 0 ]; then
 fi
 echo "  OK: PRED_SHA256 OK=$pred_ok FAIL=0"
 
-echo "[4/7] Running Layer 10 (R30) & Layer 11 (R31) integrated master suites on all 38 libraries..."
-out30=$("$HNY" merge "${LIBS38[@]}" fuzz/r30_honeysound_all4.hny | "$HNY" run - 2>&1)
+echo "[4/7] Running Layer 10 (R30), Layer 11 (R31), & Layer 12 (R35..R38) master suites on all 43 libraries..."
+out30=$("$HNY" merge "${LIBS43[@]}" fuzz/r30_honeysound_all4.hny | "$HNY" run - 2>&1)
 printf "%s\n" "$out30" | grep -q "decided  \[25439654452887726151667110739, 1\]" || { echo "FAIL: R30_ALL_PASS != 1"; exit 1; }
-out31=$("$HNY" merge "${LIBS38[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - 2>&1)
+out31=$("$HNY" merge "${LIBS43[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - 2>&1)
 printf "%s\n" "$out31" | grep -q "decided  \[25439659175254209021312324435, 1\]" || { echo "FAIL: R31_ALL_PASS != 1"; exit 1; }
-echo "  OK: R30_ALL_PASS=1, R31_ALL_PASS=1 on all 38 unified libraries"
+out35=$("$HNY" merge "${LIBS43[@]}" fuzz/r35_world_physics_pbr.hny | "$HNY" run - --values 2>&1)
+printf "%s\n" "$out35" | grep -q 'R35_ALL_PASS.*1' || printf "%s\n" "$out35" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: R35_ALL_PASS != 1"; exit 1; }
+out36=$("$HNY" merge "${LIBS43[@]}" fuzz/r36_world_scene_graph.hny | "$HNY" run - --values 2>&1)
+printf "%s\n" "$out36" | grep -q 'R36_ALL_PASS.*1' || printf "%s\n" "$out36" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: R36_ALL_PASS != 1"; exit 1; }
+out37=$("$HNY" merge "${LIBS43[@]}" fuzz/r37_world_camera.hny | "$HNY" run - --values 2>&1)
+printf "%s\n" "$out37" | grep -q 'R37_ALL_PASS.*1' || printf "%s\n" "$out37" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: R37_ALL_PASS != 1"; exit 1; }
+out38=$("$HNY" merge "${LIBS43[@]}" fuzz/r38_world_export.hny | "$HNY" run - --values 2>&1)
+printf "%s\n" "$out38" | grep -q 'R38_ALL_PASS.*1' || printf "%s\n" "$out38" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: R38_ALL_PASS != 1"; exit 1; }
+echo "  OK: R30=1, R31=1, R35=1, R36=1, R37=1, R38=1 on all 43 unified libraries"
 
-echo "[5/7] Running --orders 12 order-independence audit across all 38 libraries..."
-o12=$("$HNY" merge "${LIBS38[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - --orders 12 2>&1)
+echo "[5/7] Running --orders 12 order-independence audit across all 43 libraries..."
+o12=$("$HNY" merge "${LIBS43[@]}" fuzz/r38_world_export.hny | "$HNY" run - --orders 12 2>&1)
 printf "%s\n" "$o12" | grep -q "The same answers in 12 other orders" || { echo "FAIL: --orders 12 did not confirm invariance"; exit 1; }
 o12_line=$(printf "%s\n" "$o12" | grep "The same answers in 12 other orders" | tail -n 1)
 echo "  OK: $o12_line"
@@ -132,7 +145,7 @@ fi
 "$HNY" measure fuzz/r31_honeymind_all6.hny >/dev/null 2>&1 || true
 
 if [ "$MODE" = "--full" ]; then
-  echo "[7/7] Running ALL 23 unified suites (r9..r31) on all 38 unified libraries..."
+  echo "[7/7] Running ALL 27 unified suites (r9..r31 + r35..r38) on all 43 unified libraries..."
   pass=0
   fail=0
   for f in \
@@ -142,8 +155,9 @@ if [ "$MODE" = "--full" ]; then
     fuzz/r18_yan_taddhita.hny fuzz/r19_krtya_consonant_stems.hny fuzz/r20_pronouns_numerals.hny \
     fuzz/r21_paricaya_ext_compounds.hny fuzz/r22_paricaya_any_numerals_l45.hny fuzz/r23_vakya_vkvak_ext.hny \
     fuzz/r25_native_frontier.hny fuzz/r27_honeyapi_all6.hny fuzz/r28_honeyextract_all4.hny \
-    fuzz/r29_honeymem_all3.hny fuzz/r30_honeysound_all4.hny fuzz/r31_honeymind_all6.hny; do
-    out=$("$HNY" merge "${LIBS38[@]}" "$f" | "$HNY" run - 2>&1)
+    fuzz/r29_honeymem_all3.hny fuzz/r30_honeysound_all4.hny fuzz/r31_honeymind_all6.hny \
+    fuzz/r35_world_physics_pbr.hny fuzz/r36_world_scene_graph.hny fuzz/r37_world_camera.hny fuzz/r38_world_export.hny; do
+    out=$("$HNY" merge "${LIBS43[@]}" "$f" | "$HNY" run - 2>&1)
     if ! printf "%s\n" "$out" | grep -q "a wall"; then
       pass=$((pass + 1))
     else
@@ -153,11 +167,11 @@ if [ "$MODE" = "--full" ]; then
   done
   (
     cd fuzz
-    LIBS38_P=("${LIBS38[@]/#/../}")
-    out=$("$HNY" merge "${LIBS38_P[@]}" r24_native_honey_all4.hny | "$HNY" run - 2>&1)
+    LIBS43_P=("${LIBS43[@]/#/../}")
+    out=$("$HNY" merge "${LIBS43_P[@]}" r24_native_honey_all4.hny | "$HNY" run - 2>&1)
     ! printf "%s\n" "$out" | grep -q "a wall"
   ) && pass=$((pass + 1)) || { echo "  FAIL: fuzz/r24_native_honey_all4.hny"; fail=$((fail + 1)); }
-  out26=$("$HNY" merge "${LIBS38[@]}" fuzz/r26_native_physics.hny | "$HNY" run - 2>&1)
+  out26=$("$HNY" merge "${LIBS43[@]}" fuzz/r26_native_physics.hny | "$HNY" run - 2>&1)
   last26=$(printf "%s\n" "$out26" | grep -E "decided|learned|a wall" | tail -n 1)
   if printf "%s\n" "$last26" | grep -q "decided  1"; then
     pass=$((pass + 1))
@@ -165,12 +179,12 @@ if [ "$MODE" = "--full" ]; then
     echo "  FAIL: fuzz/r26_native_physics.hny"
     fail=$((fail + 1))
   fi
-  echo "  FULL_SUITE_38LIB: PASS=$pass FAIL=$fail"
+  echo "  FULL_SUITE_43LIB: PASS=$pass FAIL=$fail"
   [ "$fail" -eq 0 ] || exit 1
 else
-  echo "[7/7] Skipping full 23-suite sweep in --quick mode (run './verify_all.sh --full' for all 23 suites)."
+  echo "[7/7] Skipping full 27-suite sweep in --quick mode (run './verify_all.sh --full' for all 27 suites)."
 fi
 
 echo "================================================================"
-echo "  HONEYSPEAK v1.0 VERIFICATION: ALL CHECKS PASSED"
+echo "  HONEYSPEAK v1.3 VERIFICATION: ALL CHECKS PASSED"
 echo "================================================================"

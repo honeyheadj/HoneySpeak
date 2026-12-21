@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.0 Interactive CLI Wrapper & REPL
+# HoneySpeak v1.3 Interactive CLI Wrapper & REPL
 # Pure bash + stock Honey Lang 2 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
-# Zero computation in bash: merges all 38 unified HoneySpeak libraries with your query and runs `hny`.
-# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 38 unified libraries.
+# Zero computation in bash: merges all 43 unified HoneySpeak libraries with your query and runs `hny`.
+# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 43 unified libraries.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
 
-LIBS38=(
+LIBS43=(
   "$ROOT/src/unified/core.hny"
   "$ROOT/src/unified/sandhi_tools.hny"
   "$ROOT/src/unified/rupa_engine.hny"
@@ -48,6 +48,11 @@ LIBS38=(
   "$ROOT/src/unified/im_rule_induce.hny"
   "$ROOT/src/unified/im_plant_measure.hny"
   "$ROOT/src/unified/im_memory_near.hny"
+  "$ROOT/src/unified/world_physics.hny"
+  "$ROOT/src/unified/world_pbr.hny"
+  "$ROOT/src/unified/world_scene_graph.hny"
+  "$ROOT/src/unified/world_camera.hny"
+  "$ROOT/src/unified/world_export.hny"
 )
 
 # Encode an arbitrary UTF-8 string into a safe Honey Lang 2 text expression.
@@ -134,7 +139,7 @@ run_query_code() {
   tmp="$(mktemp /tmp/honeyspeak_q.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS38[@]}" "$tmp" | "$HNY" run - "$@" || rc=$?
+  "$HNY" merge "${LIBS43[@]}" "$tmp" | "$HNY" run - "$@" || rc=$?
   rm -f "$tmp"
   return "$rc"
 }
@@ -146,7 +151,7 @@ run_bytes_to_file() {
   tmp="$(mktemp /tmp/honeyspeak_b.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS38[@]}" "$tmp" | "$HNY" run - --bytes > "$out_path" || rc=$?
+  "$HNY" merge "${LIBS43[@]}" "$tmp" | "$HNY" run - --bytes > "$out_path" || rc=$?
   rm -f "$tmp"
   if (( rc != 0 )); then
     rm -f "$out_path"
@@ -160,34 +165,39 @@ run_bytes_to_file() {
 
 print_help() {
   cat <<'EOF'
-HoneySpeak v1.0 Interactive CLI Wrapper (38 unified libraries, 11 layers, stock hny 1.0.0)
+HoneySpeak v1.3 Interactive CLI Wrapper (43 unified libraries, 12 layers, stock hny 1.0.0)
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
   ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression
-  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged with all 38 libs
+  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged with all 43 libs
   ./honeyspeak.sh word <deva|iast>                         Reverse-analyze a Sanskrit word (paricaya_any)
   ./honeyspeak.sh parse "<sentence>"                       Analyze sentence + scene_check + tour_check
   ./honeyspeak.sh sandhi <w1> <w2>                         External Pāṇinian sandhi (Deva & IAST)
   ./honeyspeak.sh meter "<verse>"                          16-syllable Anuṣṭubh meter & wall check
   ./honeyspeak.sh next <n1> <n2> ...                       4-form modular rule induction (lean/even/none)
   ./honeyspeak.sh stem <name>                              Foreign-name-to-Sanskrit stemmer (in_skt_stem)
+  ./honeyspeak.sh mat "<sentence>"                         PBR material & karaṇa/viśeṣaṇa check (Lib #40)
   ./honeyspeak.sh wav "<text>" <out.wav> [N=2000] [Hz=8000] Pure-Honey 16-bit PCM WAV export
   ./honeyspeak.sh film "<sent>" <out.ppm> [--480p|--hd|--1080p] [frame=36]  2D Sanskrit film frame P6 PPM
   ./honeyspeak.sh shape <word> <out.ppm> [tick=0]          3D CSG solid or O(1) wave P6 PPM (गोलः/golaḥ/...)
-  ./honeyspeak.sh libs                                     List all 38 unified libraries in merge order
+  ./honeyspeak.sh world <shape> <material> <out.ppm> [t=0] Unified physics+PBR+shadow+reflection 3D P6 PPM
+  ./honeyspeak.sh cam <preset> <out.ppm> [tick=0] [--dof]  Cinema camera preset render (मध्यमः/चित्रपटः/गोलनेत्रम्/...)
+  ./honeyspeak.sh export <wgsl|glsl|usda|sanskrit> <out> [shape] [mat] [preset] [tick=0]  Export GPU shader/USD
+  ./honeyspeak.sh libs                                     List all 43 unified libraries in merge order
   ./honeyspeak.sh help                                     Show this help
 
 REPL colon commands:
   :ask <expr> | = <expr> | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
-  :next <n1 n2 ...> | :stem <name> | :wav <out.wav> <text> | :film <out.ppm> <sent>
-  :shape <word> <out.ppm> [tick] | :values on|off | :libs | :help | :quit
+  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text> | :film <out.ppm> <sent>
+  :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick] | :cam <preset> <out.ppm> [tick] [--dof]
+  :export <fmt> <out> [shape] [mat] [preset] [tick] | :values on|off | :libs | :help | :quit
 EOF
 }
 
 print_libs() {
   local i=0 f
-  for f in "${LIBS38[@]}"; do
+  for f in "${LIBS43[@]}"; do
     i=$((i + 1))
     printf '%2d. %s\n' "$i" "${f#$ROOT/}"
   done
@@ -205,7 +215,7 @@ cmd_run() {
   local prog="$1"
   shift
   [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
-  "$HNY" merge "${LIBS38[@]}" "$prog" | "$HNY" run - "$@"
+  "$HNY" merge "${LIBS43[@]}" "$prog" | "$HNY" run - "$@"
 }
 
 cmd_word() {
@@ -319,12 +329,84 @@ cmd_shape() {
   run_bytes_to_file "ask bytes(hs_render_word_ppm($qw, $tick))" "$out"
 }
 
+cmd_mat() {
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh mat \"<sentence>\" [--values]" >&2; return 1; }
+  local sent="$1"
+  shift
+  local w8
+  w8="$(hny_words8 "$sent")" || return 1
+  run_query_code "hs_cli_mw = $w8
+ask [\"standing\", pm_mat_check(hs_cli_mw)]
+ask [\"material\", pm_sentence_mat(hs_cli_mw)]" "$@"
+}
+
+cmd_world() {
+  (( $# >= 3 )) || { echo "usage: honeyspeak.sh world <shape> <material> <out.ppm> [tick=0]" >&2; return 1; }
+  local shw="$1" matw="$2" out="$3" tick="${4:-0}"
+  [[ "$tick" =~ ^[0-9]+$ ]] || { echo "error: tick must be a non-negative integer" >&2; return 1; }
+  local qsh qmat
+  qsh="$(hny_quote "$shw")"
+  qmat="$(hny_quote "$matw")"
+  run_bytes_to_file "hs_cli_b1 = wp_body_sanskrit($qsh, [8, pm_mat_id($qmat)] at (pm_mat_id($qmat) > 0), 0 - 18, 22, 0, 2, 0, 0, \"प्रत्यावर्तनम्\", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+hs_cli_b2 = wp_body_sanskrit(\"गोलः\", pm_mat_id(\"अग्निना\"), 28, 28, 0 - 12, 3, 0, 0, \"भ्रमणम्\", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+hs_cli_b3 = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+hs_cli_sc = pm_world_cfg(0, [0, 0, 0, 0, 0, 0, 0, 0, 0], hs_cli_b1, hs_cli_b2, hs_cli_b3, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180])
+ask bytes(pm_render_world_ppm(hs_cli_sc, $tick))" "$out"
+}
+
+cmd_cam() {
+  (( $# >= 2 )) || { echo "usage: honeyspeak.sh cam <preset> <out.ppm> [tick=0] [--dof]" >&2; return 1; }
+  local preset="$1" out="$2"
+  shift 2
+  local tick="0" dof=0 a
+  for a in "$@"; do
+    case "$a" in
+      --dof) dof=1 ;;
+      *[!0-9]*) echo "error: unknown cam option: $a" >&2; return 1 ;;
+      *) tick="$a" ;;
+    esac
+  done
+  local qp fn
+  qp="$(hny_quote "$preset")"
+  if (( dof )); then fn="cm_render_dof_ppm"; else fn="cm_render_world_ppm"; fi
+  run_bytes_to_file "hs_cli_cb1 = wp_body_sanskrit(\"गोलः\", pm_mat_id(\"सुवर्णेन\"), 0 - 18, 22, 0, 2, 0, 0, \"प्रत्यावर्तनम्\", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+hs_cli_cb2 = wp_body_sanskrit(\"गोलः\", pm_mat_id(\"अग्निना\"), 28, 28, 0 - 12, 3, 0, 0, \"भ्रमणम्\", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+hs_cli_cb3 = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+hs_cli_csc = pm_world_cfg(0, [0, 0, 0, 0, 0, 0, 0, 0, 0], hs_cli_cb1, hs_cli_cb2, hs_cli_cb3, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180])
+hs_cli_cam = cm_lens_preset($qp, [0, 44, 0 - 110], [0, 18, 0])
+ask bytes($fn(hs_cli_csc, hs_cli_cam, $tick))" "$out"
+}
+
+cmd_export() {
+  (( $# >= 2 )) || { echo "usage: honeyspeak.sh export <wgsl|glsl|usda|sanskrit> <out> [shape=गोलः] [mat=सुवर्णेन] [preset=चित्रपटः] [tick=0]" >&2; return 1; }
+  local fmt="$1" out="$2" shw="${3:-गोलः}" matw="${4:-सुवर्णेन}" preset="${5:-चित्रपटः}" tick="${6:-0}"
+  [[ "$tick" =~ ^[0-9]+$ ]] || { echo "error: tick must be a non-negative integer" >&2; return 1; }
+  local fmt_w
+  case "$fmt" in
+    wgsl|WGSL) fmt_w="जालचित्रम्" ;;
+    glsl|GLSL) fmt_w="तेजःसूत्रम्" ;;
+    usda|usd|USDA|USD) fmt_w="विश्वलेखः" ;;
+    *) fmt_w="$fmt" ;;
+  esac
+  local qfmt qsh qmat qpre
+  qfmt="$(hny_quote "$fmt_w")"
+  qsh="$(hny_quote "$shw")"
+  qmat="$(hny_quote "$matw")"
+  qpre="$(hny_quote "$preset")"
+  run_bytes_to_file "hs_ex_g0 = sg_add_prim(sg_empty, sg_prim_sanskrit($qsh, $qmat, 14, 14, 14))
+hs_ex_g1 = sg_add_inst_sanskrit(hs_ex_g0, 0, \"काचेन\", 28, 18, 0)
+hs_ex_g2 = sg_add_op_sanskrit(hs_ex_g1, \"न्यासः\", 0, 0 - 1, 0 - 16, 18, 0)
+hs_ex_g3 = sg_add_op_sanskrit(hs_ex_g2, \"सन्धिः\", 1, 2, 6, 0, 0)
+hs_ex_cam = cm_lens_preset($qpre, [0, 38, 0 - 104], [6, 18, 0])
+ask bytes(we_export_word($qfmt, hs_ex_g3, 3, hs_ex_cam, [120, 190, 0 - 110], [255, 244, 224], [1, 36, 40, 0 - 30, 255, 190, 110, 220], $tick))" "$out"
+}
+
 run_repl() {
   local val_mode=0
   local interactive=0
   [[ -t 0 ]] && interactive=1
   if ((interactive)); then
-    echo "HoneySpeak v1.0 REPL (38 unified libraries, stock hny 1.0.0) — type :help or :quit"
+    echo "HoneySpeak v1.3 REPL (43 unified libraries, stock hny 1.0.0) — type :help or :quit"
   fi
   local line
   while true; do
@@ -364,6 +446,7 @@ run_repl() {
         cmd_next "${nums[@]}" "${vflag[@]}" || true
         ;;
       ":stem "*) cmd_stem "${line#:stem }" || true ;;
+      ":mat "*) cmd_mat "${line#:mat }" "${vflag[@]}" || true ;;
       ":wav "*)
         local rest="${line#:wav }"
         local out="${rest%% *}"
@@ -380,6 +463,21 @@ run_repl() {
         local -a parts=()
         read -r -a parts <<< "${line#:shape }"
         cmd_shape "${parts[0]:-}" "${parts[1]:-}" "${parts[2]:-0}" || true
+        ;;
+      ":world "*)
+        local -a wparts=()
+        read -r -a wparts <<< "${line#:world }"
+        cmd_world "${wparts[0]:-}" "${wparts[1]:-}" "${wparts[2]:-}" "${wparts[3]:-0}" || true
+        ;;
+      ":cam "*)
+        local -a cparts=()
+        read -r -a cparts <<< "${line#:cam }"
+        cmd_cam "${cparts[@]}" || true
+        ;;
+      ":export "*)
+        local -a eparts=()
+        read -r -a eparts <<< "${line#:export }"
+        cmd_export "${eparts[@]}" || true
         ;;
       :*) echo "unknown command: $line (try :help)" >&2 ;;
       *) cmd_parse "$line" || true ;;
@@ -403,9 +501,13 @@ case "$sub" in
   meter)  cmd_meter "$@" ;;
   next)   cmd_next "$@" ;;
   stem)   cmd_stem "$@" ;;
+  mat)    cmd_mat "$@" ;;
   wav)    cmd_wav "$@" ;;
   film)   cmd_film "$@" ;;
   shape)  cmd_shape "$@" ;;
+  world)  cmd_world "$@" ;;
+  cam)    cmd_cam "$@" ;;
+  export) cmd_export "$@" ;;
   libs)   print_libs ;;
   help|-h|--help) print_help ;;
   *) echo "error: unknown subcommand '$sub' (run './honeyspeak.sh help')" >&2; exit 1 ;;

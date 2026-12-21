@@ -1,0 +1,175 @@
+-- ROUND 35 VERIFICATION SUITE: `src/unified/world_pbr.hny` (Library #40) + `world_physics.hny` (Library #39)
+-- Tests all 4 parts of Gap 3 (Exact Integer PBR Materials, Bilingual Sanskrit Karana/Visesana Grammar,
+-- Microfacet BRDF & Inverse-Square Point Lights, Cast Shadows, Multi-Light, 1-Bounce Reflections,
+-- Glass Transmission, 240x180 Binary P6 PPM Serialization & SHA-256 Digests + O(1) at t=10^9).
+
+r35_px_ok(ppm, x, y, k) = ((ppm at (15 + 3 * (y * HS_W + x))) == g_red(k)) * ((ppm at (16 + 3 * (y * HS_W + x))) == g_green(k)) * ((ppm at (17 + 3 * (y * HS_W + x))) == g_blue(k))
+r35_luma(k) = g_red(k) + g_green(k) + g_blue(k)
+
+-- =============================================================================
+-- PART A: 12 CANONICAL MATERIALS & PURE-SCALAR ACCESSOR CONSISTENCY
+-- =============================================================================
+R35_T_MAT_TUPLES = mr_list_eq(pm_mat_by_id(1), [248, 200, 72, 48, 256, 256, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(2), [242, 244, 248, 28, 256, 256, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(3), [232, 134, 88, 64, 256, 256, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(4), [156, 160, 168, 128, 230, 256, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(5), [224, 242, 248, 16, 0, 384, 0, 0, 0, 230]) * mr_list_eq(pm_mat_by_id(6), [44, 154, 186, 24, 0, 341, 0, 0, 0, 200]) * mr_list_eq(pm_mat_by_id(7), [238, 244, 255, 12, 0, 397, 0, 0, 0, 240]) * mr_list_eq(pm_mat_by_id(8), [128, 130, 138, 224, 0, 384, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(9), [156, 106, 62, 192, 0, 384, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(10), [242, 246, 252, 212, 0, 335, 0, 0, 0, 0]) * mr_list_eq(pm_mat_by_id(11), [255, 140, 42, 180, 0, 256, 255, 160, 48, 0]) * mr_list_eq(pm_mat_by_id(12), [188, 96, 66, 208, 0, 384, 0, 0, 0, 0])
+
+R35_T_MAT_FALLBACK = mr_list_eq(pm_mat_by_id(0), pm_mat_by_id(8)) * mr_list_eq(pm_mat_by_id(13), pm_mat_by_id(8)) * mr_list_eq(pm_mat_by_id(0 - 5), pm_mat_by_id(8))
+
+r35_acc_ok(id) = (pm_mat_ar_s(id) == (pm_mat_by_id(id) at [0])) * (pm_mat_ag_s(id) == (pm_mat_by_id(id) at [1])) * (pm_mat_ab_s(id) == (pm_mat_by_id(id) at [2])) * (pm_mat_rough_s(id) == (pm_mat_by_id(id) at [3])) * (pm_mat_metal_s(id) == (pm_mat_by_id(id) at [4])) * (pm_mat_ior_s(id) == (pm_mat_by_id(id) at [5])) * (pm_mat_er_s(id) == (pm_mat_by_id(id) at [6])) * (pm_mat_eg_s(id) == (pm_mat_by_id(id) at [7])) * (pm_mat_eb_s(id) == (pm_mat_by_id(id) at [8])) * (pm_mat_trans_s(id) == (pm_mat_by_id(id) at [9]))
+R35_T_MAT_SCALARS = r35_acc_ok(1) * r35_acc_ok(2) * r35_acc_ok(3) * r35_acc_ok(4) * r35_acc_ok(5) * r35_acc_ok(6) * r35_acc_ok(7) * r35_acc_ok(8) * r35_acc_ok(9) * r35_acc_ok(10) * r35_acc_ok(11) * r35_acc_ok(12)
+
+-- =============================================================================
+-- PART B: BILINGUAL SANSKRIT MATERIAL & KARANA / VISESANA GRAMMAR (Deva == IAST)
+-- =============================================================================
+R35_T_MIDS_1_6 = (pm_mat_id("सुवर्ण") == 1) * (pm_mat_id("सुवर्णम्") == 1) * (pm_mat_id("सुवर्णेन") == 1) * (pm_mat_id("suvarṇa") == 1) * (pm_mat_id("suvarṇam") == 1) * (pm_mat_id("suvarṇena") == 1) * (pm_mat_id("रजतम्") == 2) * (pm_mat_id("रजतेन") == 2) * (pm_mat_id("rajatena") == 2) * (pm_mat_id("ताम्रम्") == 3) * (pm_mat_id("ताम्रेण") == 3) * (pm_mat_id("tāmreṇa") == 3) * (pm_mat_id("लोहम्") == 4) * (pm_mat_id("लोहेन") == 4) * (pm_mat_id("lohena") == 4) * (pm_mat_id("काचः") == 5) * (pm_mat_id("काचेन") == 5) * (pm_mat_id("kācaḥ") == 5) * (pm_mat_id("kācena") == 5) * (pm_mat_id("जलम्") == 6) * (pm_mat_id("जलेन") == 6) * (pm_mat_id("jalena") == 6)
+
+R35_T_MIDS_7_12 = (pm_mat_id("स्फटिकः") == 7) * (pm_mat_id("स्फटिकेन") == 7) * (pm_mat_id("sphaṭikena") == 7) * (pm_mat_id("शिला") == 8) * (pm_mat_id("शिलया") == 8) * (pm_mat_id("śilā") == 8) * (pm_mat_id("śilayā") == 8) * (pm_mat_id("काष्ठम्") == 9) * (pm_mat_id("काष्ठेन") == 9) * (pm_mat_id("kāṣṭhena") == 9) * (pm_mat_id("हिमम्") == 10) * (pm_mat_id("हिमेन") == 10) * (pm_mat_id("himena") == 10) * (pm_mat_id("अग्निः") == 11) * (pm_mat_id("अग्निना") == 11) * (pm_mat_id("agniḥ") == 11) * (pm_mat_id("agninā") == 11) * (pm_mat_id("मृत्तिका") == 12) * (pm_mat_id("मृत्तिकया") == 12) * (pm_mat_id("mṛttikayā") == 12) * (pm_mat_id("वनम्") == 0)
+
+R35_T_MODS = (pm_mod_id("स्निग्ध") == 1) * (pm_mod_id("स्निग्धम्") == 1) * (pm_mod_id("स्निग्धः") == 1) * (pm_mod_id("snigdham") == 1) * (pm_mod_id("रूक्ष") == 2) * (pm_mod_id("रूक्षम्") == 2) * (pm_mod_id("रूक्षः") == 2) * (pm_mod_id("rūkṣam") == 2) * (pm_mod_id("प्रभास्वर") == 3) * (pm_mod_id("प्रभास्वरम्") == 3) * (pm_mod_id("प्रभास्वरः") == 3) * (pm_mod_id("prabhāsvaram") == 3) * (pm_mod_id("स्वच्छ") == 4) * (pm_mod_id("स्वच्छम्") == 4) * (pm_mod_id("स्वच्छः") == 4) * (pm_mod_id("svaccham") == 4) * (pm_mod_id("रामः") == 0)
+
+R35_M_GOLD_SM = pm_apply_mod(pm_mat_by_id(1), 1)
+R35_M_GOLD_RG = pm_apply_mod(pm_mat_by_id(1), 2)
+R35_M_STONE_LM = pm_apply_mod(pm_mat_by_id(8), 3)
+R35_M_STONE_CL = pm_apply_mod(pm_mat_by_id(8), 4)
+R35_T_APPLY_MOD = ((R35_M_GOLD_SM at [3]) == 24) * ((R35_M_GOLD_RG at [3]) > 150) * ((R35_M_GOLD_RG at [3]) <= 240) * ((R35_M_STONE_LM at [6]) == 180) * ((R35_M_STONE_LM at [7]) == 140) * ((R35_M_STONE_LM at [8]) == 72) * ((R35_M_STONE_CL at [9]) >= 200) * ((R35_M_STONE_CL at [3]) < 100)
+
+R35_W_DEVA = ["गोलः", "स्निग्धम्", "प्रभास्वरम्", "सुवर्णेन", "भवति", "", "", ""]
+R35_W_IAST = ["golaḥ", "snigdham", "prabhāsvaram", "suvarṇena", "bhavati", "", "", ""]
+R35_W_CONFLICT = ["सुवर्णेन", "काचेन", "गोलः", "", "", "", "", ""]
+R35_W_SILENT = ["रामः", "वनम्", "गच्छति", "", "", "", "", ""]
+R35_W_REPEAT = ["सुवर्णम्", "सुवर्णेन", "स्निग्धम्", "", "", "", "", ""]
+
+R35_T_SENT_MAT = mr_list_eq(pm_sentence_mat(R35_W_DEVA), pm_sentence_mat(R35_W_IAST)) * ((pm_sentence_mat(R35_W_DEVA) at [0]) == 248) * ((pm_sentence_mat(R35_W_DEVA) at [3]) == 24) * ((pm_sentence_mat(R35_W_DEVA) at [6]) == 180) * mr_list_eq(pm_sentence_mat(R35_W_SILENT), pm_mat_by_id(8))
+
+R35_T_MAT_CHECK = (pm_mat_check(R35_W_DEVA) == "decided") * (pm_mat_check(R35_W_IAST) == "decided") * (pm_mat_check(R35_W_REPEAT) == "decided") * (pm_mat_check(R35_W_CONFLICT) == "a wall: conflicting materials on one line") * (pm_mat_check(R35_W_SILENT) == "silent: no material word found")
+
+-- =============================================================================
+-- PART C: EXACT INTEGER MICROFACET PBR BRDF & POINT-LIGHT ATTENUATION
+-- =============================================================================
+R35_T_IOR_F0 = (pm_ior_to_f0(256) == 0) * (pm_ior_to_f0(341) == 5) * (pm_ior_to_f0(384) == 10) * (pm_ior_to_f0(619) == 44)
+
+R35_T_FRESNEL = (pm_fresnel_q8(256, 10) == 10) * (pm_fresnel_q8(0, 10) == 256) * (pm_fresnel_q8(256, 248) == 248) * (pm_fresnel_q8(0, 248) == 256) * (pm_fresnel_q8(128, 10) > pm_fresnel_q8(256, 10)) * (pm_fresnel_q8(64, 10) > pm_fresnel_q8(128, 10)) * (pm_fresnel_q8(0, 10) > pm_fresnel_q8(64, 10))
+
+R35_T_SPEC = (pm_spec_lobe(0, 48) == 0) * (pm_spec_lobe(256, 48) > pm_spec_lobe(220, 48)) * (pm_spec_lobe(220, 48) > pm_spec_lobe(160, 48)) * (pm_spec_lobe(160, 48) > pm_spec_lobe(80, 48)) * (pm_spec_lobe(256, 48) > pm_spec_lobe(256, 128)) * (pm_spec_lobe(256, 128) > pm_spec_lobe(256, 224)) * (pm_spec_lobe(240, 16) < pm_spec_lobe(240, 48))
+
+R35_BRDF_GOLD = pm_brdf_light_s(248, 200, 72, 48, 256, 256, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256)
+R35_BRDF_GOLD_OFF = pm_brdf_light_s(248, 200, 72, 48, 256, 256, 0, 256, 0, 0, 256, 0, 181, 181, 0, 255, 255, 255, 256)
+R35_BRDF_STONE = pm_brdf_light_s(128, 130, 138, 224, 0, 384, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256)
+R35_BRDF_BACK = pm_brdf_light_s(128, 130, 138, 224, 0, 384, 0, 256, 0, 0, 256, 0, 0, 0 - 256, 0, 255, 255, 255, 256)
+R35_T_BRDF = (g_red(R35_BRDF_GOLD) >= g_green(R35_BRDF_GOLD)) * (g_green(R35_BRDF_GOLD) > g_blue(R35_BRDF_GOLD)) * (r35_luma(R35_BRDF_GOLD) > r35_luma(R35_BRDF_GOLD_OFF)) * (g_red(R35_BRDF_STONE) > 100) * (g_red(R35_BRDF_STONE) < 160) * (R35_BRDF_BACK == 0)
+
+R35_T_ATTEN = (pm_pt_atten(0, 0, 0, 0, 0, 0, 256) == 512) * (pm_pt_atten(0, 0, 0, 256, 0, 0, 256) == 255) * (pm_pt_atten(0, 0, 0, 512, 0, 0, 256) == 63) * (pm_pt_atten(0, 0, 0, 512, 0, 0, 256) < pm_pt_atten(0, 0, 0, 256, 0, 0, 256)) * (pm_pt_atten(0, 0, 0, 1024, 0, 0, 256) < pm_pt_atten(0, 0, 0, 512, 0, 0, 256)) * (pm_pt_atten(0, 0, 0, 10, 0, 0, 0) == 0)
+
+-- =============================================================================
+-- PART D: CAST SHADOWS, MULTI-LIGHT, 1-BOUNCE REFLECTIONS, GLASS & FULL PPM
+-- =============================================================================
+R35_ZF9 = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+R35_B_OFF = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35_PT_OFF = [0, 0, 60, 0, 0, 0, 0, 0]
+
+-- D1. Cast shadow test: sphere (r=22) centered at (0, 26, 0) on flat stone floor (y=0), sun straight above-right (128, 222, 0)
+-- Point (-14, 0, 0) on floor has ray toward sun passing directly through the sphere -> shadowed (40)!
+-- Point (48, 0, 0) on floor has clear sky toward sun -> unshadowed (256)!
+R35_SH_OCC = pm_shadow_s(0 - 14, 0, 0, 0, 256, 0, 128, 222, 0, 320, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35_SH_CLR = pm_shadow_s(48, 0, 0, 0, 256, 0, 128, 222, 0, 320, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 26, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+R35_B_CAST = wp_body(1, 1, 0, 26, 0, 0, 0, 0, 0, 22, 22, 22, 0, 0, 0, 0, 0, 0)
+R35_SC_SHAD = pm_world_cfg(0, R35_ZF9, R35_B_CAST, R35_B_OFF, R35_B_OFF, [0, 48, 0 - 110], [0, 10, 0], [128, 222, 0], [255, 248, 232], R35_PT_OFF, R35_PT_OFF)
+R35_SC_NOSH = pm_world_cfg(0, R35_ZF9, R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 48, 0 - 110], [0, 10, 0], [128, 222, 0], [255, 248, 232], R35_PT_OFF, R35_PT_OFF)
+-- Pixel (96, 110) hits the stone floor dead-center inside the cast shadow to the left of the sphere
+R35_PX_INSH = pm_world_pixel(R35_SC_SHAD, 0, 96, 110)
+R35_PX_NOSH = pm_world_pixel(R35_SC_NOSH, 0, 96, 110)
+R35_T_SHADOW = (R35_SH_OCC == 40) * (R35_SH_CLR == 256) * (r35_luma(R35_PX_INSH) < r35_luma(R35_PX_NOSH))
+
+-- D2. Multi-light test: dim sun + strong red point light 1 + strong blue point light 2
+R35_PT_RED = [1, 0 - 20, 24, 0 - 10, 255, 32, 16, 420]
+R35_PT_BLU = [1, 20, 24, 0 - 10, 16, 64, 255, 420]
+R35_SC_ML0 = pm_world_cfg(0, R35_ZF9, R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35_PT_OFF, R35_PT_OFF)
+R35_SC_ML1 = pm_world_cfg(0, R35_ZF9, R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35_PT_RED, R35_PT_OFF)
+R35_SC_ML2 = pm_world_cfg(0, R35_ZF9, R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 44, 0 - 100], [0, 0, 0], [0, 256, 0], [40, 40, 40], R35_PT_RED, R35_PT_BLU)
+R35_PX_ML0 = pm_world_pixel(R35_SC_ML0, 0, 90, 100)
+R35_PX_ML1 = pm_world_pixel(R35_SC_ML1, 0, 90, 100)
+R35_PX_ML2R = pm_world_pixel(R35_SC_ML2, 0, 150, 100)
+R35_PX_ML1R = pm_world_pixel(R35_SC_ML1, 0, 150, 100)
+R35_T_MULTILIGHT = (g_red(R35_PX_ML1) > g_red(R35_PX_ML0)) * (g_blue(R35_PX_ML2R) > g_blue(R35_PX_ML1R))
+
+-- D3. 1-Bounce Reflection test: mirror-smooth silver box facing camera at z=0, with emissive fire sphere behind camera/to-front at (0, 24, -44)
+-- Camera at (0, 24, -96) looking at (0, 24, 0): center ray hits silver box face (normal (0,0,-1)), reflects straight back toward (0,24,-44) fire sphere!
+R35_B_MIRR = wp_body(2, 2, 0, 24, 16, 0, 0, 0, 0, 28, 28, 8, 0, 0, 0, 0, 0, 0)
+R35_B_FIRE_F = wp_body(1, 11, 0, 24, 0 - 44, 0, 0, 0, 0, 18, 18, 18, 0, 0, 0, 0, 0, 0)
+R35_SC_RF_ON = pm_world_cfg(0, R35_ZF9, R35_B_MIRR, R35_B_FIRE_F, R35_B_OFF, [0, 24, 0 - 110], [0, 24, 0], [120, 190, 0 - 120], [80, 80, 90], R35_PT_OFF, R35_PT_OFF)
+R35_SC_RF_OFF = pm_world_cfg(0, R35_ZF9, R35_B_MIRR, R35_B_OFF, R35_B_OFF, [0, 24, 0 - 110], [0, 24, 0], [120, 190, 0 - 120], [80, 80, 90], R35_PT_OFF, R35_PT_OFF)
+-- Camera slightly to the right (x=36) looking at mirror at (0,24,16): reflected ray goes left (-x, -z) toward fire sphere at (-36, 24, -24)!
+R35_B_FIRE_L = wp_body(1, 11, 0 - 36, 24, 0 - 24, 0, 0, 0, 0, 20, 20, 20, 0, 0, 0, 0, 0, 0)
+R35_SC_REF1 = pm_world_cfg(0, R35_ZF9, R35_B_MIRR, R35_B_FIRE_L, R35_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35_PT_OFF, R35_PT_OFF)
+R35_SC_REF0 = pm_world_cfg(0, R35_ZF9, R35_B_MIRR, R35_B_OFF, R35_B_OFF, [36, 24, 0 - 24], [0, 24, 16], [0, 256, 0], [40, 40, 50], R35_PT_OFF, R35_PT_OFF)
+R35_PX_REF1 = pm_world_pixel(R35_SC_REF1, 0, 120, 90)
+R35_PX_REF0 = pm_world_pixel(R35_SC_REF0, 0, 120, 90)
+R35_T_REFLECT = (R35_PX_REF1 != R35_PX_REF0) * (g_red(R35_PX_REF1) > g_red(R35_PX_REF0))
+
+-- D4. Glass Transmission test: glass sphere (mat 5) at (0, 24, -20) in front of emissive fire sphere (mat 11) at (0, 24, 30)
+R35_B_GLASS = wp_body(1, 5, 0, 24, 0 - 20, 0, 0, 0, 0, 18, 18, 18, 0, 0, 0, 0, 0, 0)
+R35_B_FIRE_B = wp_body(1, 11, 0, 24, 30, 0, 0, 0, 0, 24, 24, 24, 0, 0, 0, 0, 0, 0)
+R35_SC_TR1 = pm_world_cfg(0, R35_ZF9, R35_B_GLASS, R35_B_FIRE_B, R35_B_OFF, [0, 24, 0 - 80], [0, 24, 0], [0, 256, 0], [60, 60, 70], R35_PT_OFF, R35_PT_OFF)
+R35_SC_TR0 = pm_world_cfg(0, R35_ZF9, R35_B_GLASS, R35_B_OFF, R35_B_OFF, [0, 24, 0 - 80], [0, 24, 0], [0, 256, 0], [60, 60, 70], R35_PT_OFF, R35_PT_OFF)
+R35_PX_TR1 = pm_world_pixel(R35_SC_TR1, 0, 120, 90)
+R35_PX_TR0 = pm_world_pixel(R35_SC_TR0, 0, 120, 90)
+R35_T_TRANS = (R35_PX_TR1 != R35_PX_TR0) * (g_red(R35_PX_TR1) > g_red(R35_PX_TR0))
+
+-- D5. Full 240x180 Binary P6 PPM Showcase (Gold + Glass + Emissive Fire + Sun + 2 Point Lights) & Bilingual Parity
+R35_B_GOLD_D = wp_body_sanskrit("गोलः", pm_mat_id("सुवर्णेन"), 0 - 28, 22, 0, 2, 0, 0, "प्रत्यावर्तनम्", 18, 18, 18, 0 - 40, 0, 0, 40, 0, 0)
+R35_B_GOLD_I = wp_body_sanskrit("golaḥ", pm_mat_id("suvarṇena"), 0 - 28, 22, 0, 2, 0, 0, "pratyāvartanam", 18, 18, 18, 0 - 40, 0, 0, 40, 0, 0)
+R35_B_GLS_D = wp_body_sanskrit("गोलः", pm_mat_id("काचेन"), 26, 20, 0 - 6, 0, 0, 0, "स्थिरम्", 16, 16, 16, 0, 0, 0, 0, 0, 0)
+R35_B_GLS_I = wp_body_sanskrit("golaḥ", pm_mat_id("kācena"), 26, 20, 0 - 6, 0, 0, 0, "sthiram", 16, 16, 16, 0, 0, 0, 0, 0, 0)
+R35_B_FIR_D = wp_body_sanskrit("गोलः", pm_mat_id("अग्निना"), 4, 18, 28, 0, 0, 0, "स्थिरम्", 14, 14, 14, 0, 0, 0, 0, 0, 0)
+R35_B_FIR_I = wp_body_sanskrit("golaḥ", pm_mat_id("agninā"), 4, 18, 28, 0, 0, 0, "sthiram", 14, 14, 14, 0, 0, 0, 0, 0, 0)
+
+R35_SC_DEVA = pm_world_cfg(0, R35_ZF9, R35_B_GOLD_D, R35_B_GLS_D, R35_B_FIR_D, [0, 46, 0 - 108], [0, 16, 4], [120, 190, 0 - 90], [255, 244, 220], [1, 0 - 44, 40, 0 - 24, 255, 168, 96, 260], [1, 48, 36, 0 - 28, 120, 186, 255, 220])
+R35_SC_IAST = pm_world_cfg(0, R35_ZF9, R35_B_GOLD_I, R35_B_GLS_I, R35_B_FIR_I, [0, 46, 0 - 108], [0, 16, 4], [120, 190, 0 - 90], [255, 244, 220], [1, 0 - 44, 40, 0 - 24, 255, 168, 96, 260], [1, 48, 36, 0 - 28, 120, 186, 255, 220])
+
+R35_PPM_D0 = pm_render_world_ppm(R35_SC_DEVA, 0)
+R35_DIG_D0 = digest(R35_PPM_D0)
+R35_HEX_D0 = nm_digest_hex(R35_DIG_D0)
+R35_DIG_I0 = pm_render_world_digest(R35_SC_IAST, 0)
+R35_DIG_D1B = pm_render_world_digest(R35_SC_DEVA, 1000000000)
+R35_DIG_D1B13 = pm_render_world_digest(R35_SC_DEVA, 1000000013)
+
+ask bytes(text(["PM_WORLD_T0_SHA256: ", R35_HEX_D0]))
+
+R35_T_PPM_LEN = (length(R35_PPM_D0) == 129615) * ((R35_PPM_D0 at [0, 15]) == HS_HDR) * (length(R35_HEX_D0) == 64)
+R35_T_PPM_PX = r35_px_ok(R35_PPM_D0, 0, 0, pm_world_pixel(R35_SC_DEVA, 0, 0, 0)) * r35_px_ok(R35_PPM_D0, 120, 90, pm_world_pixel(R35_SC_DEVA, 0, 120, 90)) * r35_px_ok(R35_PPM_D0, 76, 98, pm_world_pixel(R35_SC_DEVA, 0, 76, 98)) * r35_px_ok(R35_PPM_D0, 160, 100, pm_world_pixel(R35_SC_DEVA, 0, 160, 100))
+R35_T_PPM_PARITY = (R35_DIG_D0 == R35_DIG_I0) * (R35_DIG_D0 == R35_DIG_D1B) * (R35_DIG_D0 != R35_DIG_D1B13) * (pm_render_world_sha256(R35_SC_IAST, 0) == R35_HEX_D0)
+
+-- D6. Terrain (wmode=1) & Ocean Waves (wmode=2) PBR integration sanity
+R35_SC_TERR = pm_world_cfg(1, [1, 1, 1, 1, 1, 1, 1, 1, 0], R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 48, 0 - 110], [0, 12, 0], [120, 190, 0 - 90], [255, 244, 220], R35_PT_OFF, R35_PT_OFF)
+R35_SC_OCEAN = pm_world_cfg(2, R35_ZF9, R35_B_OFF, R35_B_OFF, R35_B_OFF, [0, 42, 0 - 100], [0, 0, 0], [120, 190, 0 - 90], [255, 244, 220], R35_PT_OFF, R35_PT_OFF)
+R35_PX_TERR = pm_world_pixel(R35_SC_TERR, 0, 120, 120)
+R35_PX_SEA0 = pm_world_pixel(R35_SC_OCEAN, 0, 120, 120)
+R35_PX_SEA17 = pm_world_pixel(R35_SC_OCEAN, 17, 120, 120)
+R35_T_WMODES = (r35_luma(R35_PX_TERR) > 0) * (r35_luma(R35_PX_SEA0) > 0) * (R35_PX_SEA0 != R35_PX_SEA17)
+
+-- =============================================================================
+-- AGGREGATE VERDICT
+-- =============================================================================
+R35_PBR_PASS = R35_T_MAT_TUPLES * R35_T_MAT_FALLBACK * R35_T_MAT_SCALARS * R35_T_MIDS_1_6 * R35_T_MIDS_7_12 * R35_T_MODS * R35_T_APPLY_MOD * R35_T_SENT_MAT * R35_T_MAT_CHECK * R35_T_IOR_F0 * R35_T_FRESNEL * R35_T_SPEC * R35_T_BRDF * R35_T_ATTEN * R35_T_SHADOW * R35_T_MULTILIGHT * R35_T_REFLECT * R35_T_TRANS * R35_T_PPM_LEN * R35_T_PPM_PX * R35_T_PPM_PARITY * R35_T_WMODES
+
+ask R35_T_MAT_TUPLES
+ask R35_T_MAT_FALLBACK
+ask R35_T_MAT_SCALARS
+ask R35_T_MIDS_1_6
+ask R35_T_MIDS_7_12
+ask R35_T_MODS
+ask R35_T_APPLY_MOD
+ask R35_T_SENT_MAT
+ask R35_T_MAT_CHECK
+ask R35_T_IOR_F0
+ask R35_T_FRESNEL
+ask R35_T_SPEC
+ask R35_T_BRDF
+ask R35_T_ATTEN
+ask R35_T_SHADOW
+ask R35_T_MULTILIGHT
+ask R35_T_REFLECT
+ask R35_T_TRANS
+ask R35_T_PPM_LEN
+ask R35_T_PPM_PX
+ask R35_T_PPM_PARITY
+ask R35_T_WMODES
+ask R35_PBR_PASS

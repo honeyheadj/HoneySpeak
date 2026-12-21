@@ -11,19 +11,20 @@ Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the co
 ```
 HoneySpeak/
 ├── README.md                    # This guide
-├── VERSION                      # v1.0.3
+├── VERSION                      # v1.3.0
 ├── CLAUDE.md                    # HoneySpeak-primary workspace rules
 ├── install.sh                   # Non-destructive installer (skills, CLI links, .mcp.json, verification)
-├── honeyspeak.sh                # Interactive CLI & REPL (13 subcommands, auto-merges all 38 libs)
+├── honeyspeak.sh                # Interactive CLI & REPL (17 subcommands, auto-merges all 43 libs)
 ├── honeyspeak_gate.sh           # Law L1 Epistemic Gate (hny check + hny run + --orders 12)
 ├── verify_all.sh                # Verification runner (--quick / --full)
 ├── RELEASE_v1.0.md              # v1.0 release notes
 ├── UPSTREAM_HANDOFF_MANIFEST.md # Upstream integration manifest
-├── src/                         # 38 collision-free unified pure-Honey libraries (11 layers, 7,704 lines, 4,607+ symbols)
-├── examples/                    # 12 verified natural-language Sanskrit programs (01..12)
-├── spec/                        # HONEYSPEAK_SPEC.md (v1.0) & HONEYSPEAK_API_REFERENCE.md
-├── tests/                       # 34 pre-run prediction sheets & SHA-256 hashes
-├── fuzz/                        # Verification suites (r9..r34) & CLI test suite (test_cli.sh)
+├── src/                         # 43 collision-free unified pure-Honey libraries (12 layers, 9,101 lines, 5,418 symbols)
+├── examples/                    # 16 verified natural-language Sanskrit programs (01..16)
+├── viewer/                      # Zero-dependency interactive tiled 4K/8K/16K WebGPU viewer (index.html, <= 16 MiB VRAM)
+├── spec/                        # HONEYSPEAK_SPEC.md (v1.3) & HONEYSPEAK_API_REFERENCE.md
+├── tests/                       # 38 pre-run prediction sheets & SHA-256 hashes
+├── fuzz/                        # Verification suites (r9..r38) & CLI test suite (test_cli.sh)
 ├── skills/                      # Complete Unified 6-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (16/16 checks)
@@ -64,6 +65,10 @@ HoneySpeak/
 ./honeyspeak.sh parse "रामः वनम् गच्छति"
 ./honeyspeak.sh sandhi "इति" "अपि"
 ./honeyspeak.sh meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+./honeyspeak.sh mat "स्निग्धेन सुवर्णेन गोलः"
+./honeyspeak.sh world "गोलः" "सुवर्णेन" out.ppm 0
+./honeyspeak.sh cam "चित्रपटः" cam.ppm 0 --dof
+./honeyspeak.sh export wgsl out.wgsl   # load in viewer/index.html for interactive tiled 4K/8K/16K WebGPU
 ./honeyspeak_gate.sh examples/01_grammar_vkvak.hny
 ./honeyspeak.sh repl
 

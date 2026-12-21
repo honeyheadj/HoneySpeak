@@ -1,0 +1,20 @@
+-- Example 14 (Layer 12c): Open Composable Scene Graph & SDF-CSG DAG (`world_scene_graph.hny`)
+-- Builds an editable multi-node Sanskrit SDF-CSG DAG (torus + instanced spheres + smooth union),
+-- verifies Law-L1 DAG check, surgical editing (`sg_set_mat`, `sg_set_pos`), and Deva == IAST PPM SHA-256.
+ex14_gd0 = sg_add_prim(sg_empty, sg_prim_sanskrit("गोलः", "सुवर्णेन", 14, 0, 0))
+ex14_gd1 = sg_add_inst_sanskrit(ex14_gd0, 0, "काचेन", 28, 18, 0)
+ex14_gd2 = sg_add_op_sanskrit(ex14_gd1, "न्यासः", 0, 0 - 1, 0 - 16, 18, 0)
+ex14_gd3 = sg_add_op_sanskrit(ex14_gd2, "सन्धिः", 1, 2, 6, 0, 0)
+
+ex14_gi0 = sg_add_prim(sg_empty, sg_prim_sanskrit("golaḥ", "suvarṇena", 14, 0, 0))
+ex14_gi1 = sg_add_inst_sanskrit(ex14_gi0, 0, "kācena", 28, 18, 0)
+ex14_gi2 = sg_add_op_sanskrit(ex14_gi1, "nyāsaḥ", 0, 0 - 1, 0 - 16, 18, 0)
+ex14_gi3 = sg_add_op_sanskrit(ex14_gi2, "sandhiḥ", 1, 2, 6, 0, 0)
+
+ex14_chk = (sg_check(ex14_gd3) == "decided") * (sg_check(sg_empty) == "a wall: empty scene graph")
+ex14_edit = sg_set_mat(ex14_gd3, 0, pm_mat_id("शिलया"))
+ex14_sha_d = sg_render_fast_sha256(ex14_gd3, 3, [0, 34, 0 - 96], [6, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 40, 0 - 30, 255, 190, 110, 220], 0)
+ex14_sha_i = sg_render_fast_sha256(ex14_gi3, 3, [0, 34, 0 - 96], [6, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 40, 0 - 30, 255, 190, 110, 220], 0)
+ex14_sha_e = sg_render_fast_sha256(ex14_edit, 3, [0, 34, 0 - 96], [6, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 40, 0 - 30, 255, 190, 110, 220], 0)
+ex14_ok = ex14_chk * (ex14_sha_d == ex14_sha_i) * (ex14_sha_d != ex14_sha_e)
+ask ["EX14_WORLD_SCENE_GRAPH_OK", ex14_ok]

@@ -1,0 +1,344 @@
+-- HONEYSPEAK UNIFIED LIBRARY #40: PHYSICALLY BASED MATERIALS, MICROFACET BRDF,
+-- MULTI-LIGHT CAST SHADOWS, 1-BOUNCE REFLECTIONS & GLASS TRANSMISSION
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/world_pbr.hny
+--
+-- Fixes Gap 3 ("Materials and lighting are still toy-level") in pure Honey Lang 2 (`~/bin/hny 1.0.0`).
+-- Joins as Library #40 right after Libraries #1-#38 and Library #39 (`src/unified/world_physics.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `pm_` or `PM_` (zero collisions with Libs #1-#39).
+-- Performance discipline: ZERO list literals or list indexing inside `pm_*_s` / `after 1` place rules.
+-- Depends on: `gfx.hny` (`g_*`), `tour3d.hny` (`t3_inlake`, `t3_inriv`, `t3_intmp`, `t3_inhouse`, `t3_intree`),
+--             `native_media.hny` (`nm_join_raw`, `nm_digest_hex`), `native_sound_agent.hny` (`nsa_sounds`),
+--             `hx_solids_waves.hny` (`HS_W`, `HS_H`, `HS_BYTES`, `HS_HDR`, `hs_ps`, `hs_tmod`),
+--             and `world_physics.hny` (`wp_body_eval`, `wp_ground_nx_s`, `wp_ground_nz_s`,
+--             `wp_body_nx_s`, `wp_body_ny_s`, `wp_body_nz_s`, `wp_scene_march_s`, `wp_occluded_s`).
+
+-- =============================================================================
+-- PART A: EXACT INTEGER PHYSICALLY BASED MATERIAL MODEL (Q8 0..256)
+-- =============================================================================
+-- 10-element material tuple: [ar, ag, ab, rough, metal, ior_q8, er, eg, eb, trans]
+-- Canonical IDs 1..12:
+--   1 gold (suvarṇa)      2 silver (rajata)    3 copper (tāmra)     4 iron (loha)
+--   5 glass (kāca)        6 water (jala)       7 crystal (sphaṭika) 8 stone (śilā)
+--   9 wood (kāṣṭha)      10 snow (hima)       11 fire (agni)       12 terracotta (mṛttikā)
+
+pm_mat(ar, ag, ab, rough, metal, ior_q8, er, eg, eb, trans) = [ar, ag, ab, rough, metal, ior_q8, er, eg, eb, trans]
+
+-- Pure-scalar material ID clamp (invalid IDs fall back to 8 = stone)
+pm_mid_s(id) = g_pick((id >= 1) * (id <= 12), id, 8)
+
+-- Pure-scalar material property accessors (ZERO list indexing; safe inside `after 1`)
+pm_mar_k(k) = 248 * (k == 1) + 242 * (k == 2) + 232 * (k == 3) + 156 * (k == 4) + 224 * (k == 5) + 44 * (k == 6) + 238 * (k == 7) + 128 * (k == 8) + 156 * (k == 9) + 242 * (k == 10) + 255 * (k == 11) + 188 * (k == 12)
+pm_mag_k(k) = 200 * (k == 1) + 244 * (k == 2) + 134 * (k == 3) + 160 * (k == 4) + 242 * (k == 5) + 154 * (k == 6) + 244 * (k == 7) + 130 * (k == 8) + 106 * (k == 9) + 246 * (k == 10) + 140 * (k == 11) + 96 * (k == 12)
+pm_mab_k(k) = 72 * (k == 1) + 248 * (k == 2) + 88 * (k == 3) + 168 * (k == 4) + 248 * (k == 5) + 186 * (k == 6) + 255 * (k == 7) + 138 * (k == 8) + 62 * (k == 9) + 252 * (k == 10) + 42 * (k == 11) + 66 * (k == 12)
+pm_mrgh_k(k) = 48 * (k == 1) + 28 * (k == 2) + 64 * (k == 3) + 128 * (k == 4) + 16 * (k == 5) + 24 * (k == 6) + 12 * (k == 7) + 224 * (k == 8) + 192 * (k == 9) + 212 * (k == 10) + 180 * (k == 11) + 208 * (k == 12)
+pm_mmet_k(k) = 256 * ((k == 1) + (k == 2) + (k == 3)) + 230 * (k == 4)
+pm_mior_k(k) = 256 * ((k <= 4) + (k == 11)) + 384 * ((k == 5) + (k == 8) + (k == 9) + (k == 12)) + 341 * (k == 6) + 397 * (k == 7) + 335 * (k == 10)
+pm_mer_k(k) = 255 * (k == 11)
+pm_meg_k(k) = 160 * (k == 11)
+pm_meb_k(k) = 48 * (k == 11)
+pm_mtrn_k(k) = 230 * (k == 5) + 200 * (k == 6) + 240 * (k == 7)
+
+pm_mat_ar_s(id) = pm_mar_k(pm_mid_s(id))
+pm_mat_ag_s(id) = pm_mag_k(pm_mid_s(id))
+pm_mat_ab_s(id) = pm_mab_k(pm_mid_s(id))
+pm_mat_rough_s(id) = pm_mrgh_k(pm_mid_s(id))
+pm_mat_metal_s(id) = pm_mmet_k(pm_mid_s(id))
+pm_mat_ior_s(id) = pm_mior_k(pm_mid_s(id))
+pm_mat_er_s(id) = pm_mer_k(pm_mid_s(id))
+pm_mat_eg_s(id) = pm_meg_k(pm_mid_s(id))
+pm_mat_eb_s(id) = pm_meb_k(pm_mid_s(id))
+pm_mat_trans_s(id) = pm_mtrn_k(pm_mid_s(id))
+
+pm_mat_by_id(id) = pm_mat(pm_mat_ar_s(id), pm_mat_ag_s(id), pm_mat_ab_s(id), pm_mat_rough_s(id), pm_mat_metal_s(id), pm_mat_ior_s(id), pm_mat_er_s(id), pm_mat_eg_s(id), pm_mat_eb_s(id), pm_mat_trans_s(id))
+
+-- =============================================================================
+-- PART B: BILINGUAL SANSKRIT MATERIAL & KARANA / VISESANA GRAMMAR (Deva == IAST)
+-- =============================================================================
+-- Canonical sound keys compiled via `nsa_sounds` so Devanagari and IAST match identically.
+-- 1. Gold (सुवर्ण)
+PM_S_M1A = nsa_sounds("सुवर्ण")
+PM_S_M1B = nsa_sounds("सुवर्णम्")
+PM_S_M1C = nsa_sounds("सुवर्णेन")
+PM_S_M1D = nsa_sounds("सुवर्णं")
+-- 2. Silver (रजत)
+PM_S_M2A = nsa_sounds("रजत")
+PM_S_M2B = nsa_sounds("रजतम्")
+PM_S_M2C = nsa_sounds("रजतेन")
+PM_S_M2D = nsa_sounds("रजतं")
+-- 3. Copper (ताम्र)
+PM_S_M3A = nsa_sounds("ताम्र")
+PM_S_M3B = nsa_sounds("ताम्रम्")
+PM_S_M3C = nsa_sounds("ताम्रेण")
+PM_S_M3D = nsa_sounds("ताम्रं")
+-- 4. Iron (लोह)
+PM_S_M4A = nsa_sounds("लोह")
+PM_S_M4B = nsa_sounds("लोहम्")
+PM_S_M4C = nsa_sounds("लोहेन")
+PM_S_M4D = nsa_sounds("लोहं")
+-- 5. Glass (काच)
+PM_S_M5A = nsa_sounds("काच")
+PM_S_M5B = nsa_sounds("काचः")
+PM_S_M5C = nsa_sounds("काचेन")
+PM_S_M5D = nsa_sounds("काचम्")
+-- 6. Water (जल)
+PM_S_M6A = nsa_sounds("जल")
+PM_S_M6B = nsa_sounds("जलम्")
+PM_S_M6C = nsa_sounds("जलेन")
+PM_S_M6D = nsa_sounds("जलं")
+-- 7. Crystal (स्फटिक)
+PM_S_M7A = nsa_sounds("स्फटिक")
+PM_S_M7B = nsa_sounds("स्फटिकः")
+PM_S_M7C = nsa_sounds("स्फटिकेन")
+PM_S_M7D = nsa_sounds("स्फटिकम्")
+-- 8. Stone (शिला)
+PM_S_M8A = nsa_sounds("शिला")
+PM_S_M8B = nsa_sounds("शिलया")
+PM_S_M8C = nsa_sounds("शिलाम्")
+-- 9. Wood (काष्ठ)
+PM_S_M9A = nsa_sounds("काष्ठ")
+PM_S_M9B = nsa_sounds("काष्ठम्")
+PM_S_M9C = nsa_sounds("काष्ठेन")
+PM_S_M9D = nsa_sounds("काष्ठं")
+-- 10. Snow (हिम)
+PM_S_M10A = nsa_sounds("हिम")
+PM_S_M10B = nsa_sounds("हिमम्")
+PM_S_M10C = nsa_sounds("हिमेन")
+PM_S_M10D = nsa_sounds("हिमं")
+-- 11. Fire / Emissive (अग्नि)
+PM_S_M11A = nsa_sounds("अग्नि")
+PM_S_M11B = nsa_sounds("अग्निः")
+PM_S_M11C = nsa_sounds("अग्निना")
+PM_S_M11D = nsa_sounds("अग्निम्")
+-- 12. Terracotta / Clay (मृत्तिका)
+PM_S_M12A = nsa_sounds("मृत्तिका")
+PM_S_M12B = nsa_sounds("मृत्तिकया")
+PM_S_M12C = nsa_sounds("मृत्तिकाम्")
+
+pm_eq4(s, a, b, c, d) = ((s == a) + (s == b) + (s == c) + (s == d)) > 0
+pm_eq3(s, a, b, c) = ((s == a) + (s == b) + (s == c)) > 0
+
+pm_mat_id_lo(s) = 1 * pm_eq4(s, PM_S_M1A, PM_S_M1B, PM_S_M1C, PM_S_M1D) + 2 * pm_eq4(s, PM_S_M2A, PM_S_M2B, PM_S_M2C, PM_S_M2D) + 3 * pm_eq4(s, PM_S_M3A, PM_S_M3B, PM_S_M3C, PM_S_M3D) + 4 * pm_eq4(s, PM_S_M4A, PM_S_M4B, PM_S_M4C, PM_S_M4D) + 5 * pm_eq4(s, PM_S_M5A, PM_S_M5B, PM_S_M5C, PM_S_M5D) + 6 * pm_eq4(s, PM_S_M6A, PM_S_M6B, PM_S_M6C, PM_S_M6D)
+pm_mat_id_hi(s) = 7 * pm_eq4(s, PM_S_M7A, PM_S_M7B, PM_S_M7C, PM_S_M7D) + 8 * pm_eq3(s, PM_S_M8A, PM_S_M8B, PM_S_M8C) + 9 * pm_eq4(s, PM_S_M9A, PM_S_M9B, PM_S_M9C, PM_S_M9D) + 10 * pm_eq4(s, PM_S_M10A, PM_S_M10B, PM_S_M10C, PM_S_M10D) + 11 * pm_eq4(s, PM_S_M11A, PM_S_M11B, PM_S_M11C, PM_S_M11D) + 12 * pm_eq3(s, PM_S_M12A, PM_S_M12B, PM_S_M12C)
+pm_mat_id_s(s) = pm_mat_id_lo(s) + pm_mat_id_hi(s)
+pm_mat_id(w) = pm_mat_id_s(nsa_sounds(w))
+
+-- 4 Viśeṣaṇa surface modifiers: 1=smooth, 2=rough, 3=luminous, 4=clear
+PM_S_V1A = nsa_sounds("स्निग्ध")
+PM_S_V1B = nsa_sounds("स्निग्धम्")
+PM_S_V1C = nsa_sounds("स्निग्धः")
+PM_S_V1D = nsa_sounds("स्निग्धा")
+PM_S_V1E = nsa_sounds("स्निग्धेन")
+PM_S_V1F = nsa_sounds("स्निग्धया")
+PM_S_V1G = nsa_sounds("स्निग्धं")
+
+PM_S_V2A = nsa_sounds("रूक्ष")
+PM_S_V2B = nsa_sounds("रूक्षम्")
+PM_S_V2C = nsa_sounds("रूक्षः")
+PM_S_V2D = nsa_sounds("रूक्षा")
+PM_S_V2E = nsa_sounds("रूक्षेण")
+PM_S_V2F = nsa_sounds("रूक्षया")
+PM_S_V2G = nsa_sounds("रूक्षं")
+
+PM_S_V3A = nsa_sounds("प्रभास्वर")
+PM_S_V3B = nsa_sounds("प्रभास्वरम्")
+PM_S_V3C = nsa_sounds("प्रभास्वरः")
+PM_S_V3D = nsa_sounds("प्रभास्वरा")
+PM_S_V3E = nsa_sounds("प्रभास्वरेण")
+PM_S_V3F = nsa_sounds("प्रभास्वरया")
+PM_S_V3G = nsa_sounds("प्रभास्वरं")
+
+PM_S_V4A = nsa_sounds("स्वच्छ")
+PM_S_V4B = nsa_sounds("स्वच्छम्")
+PM_S_V4C = nsa_sounds("स्वच्छः")
+PM_S_V4D = nsa_sounds("स्वच्छा")
+PM_S_V4E = nsa_sounds("स्वच्छेन")
+PM_S_V4F = nsa_sounds("स्वच्छया")
+PM_S_V4G = nsa_sounds("स्वच्छं")
+
+pm_eq7(s, a, b, c, d, e, f, g) = ((s == a) + (s == b) + (s == c) + (s == d) + (s == e) + (s == f) + (s == g)) > 0
+pm_mod_id_s(s) = 1 * pm_eq7(s, PM_S_V1A, PM_S_V1B, PM_S_V1C, PM_S_V1D, PM_S_V1E, PM_S_V1F, PM_S_V1G) + 2 * pm_eq7(s, PM_S_V2A, PM_S_V2B, PM_S_V2C, PM_S_V2D, PM_S_V2E, PM_S_V2F, PM_S_V2G) + 3 * pm_eq7(s, PM_S_V3A, PM_S_V3B, PM_S_V3C, PM_S_V3D, PM_S_V3E, PM_S_V3F, PM_S_V3G) + 4 * pm_eq7(s, PM_S_V4A, PM_S_V4B, PM_S_V4C, PM_S_V4D, PM_S_V4E, PM_S_V4F, PM_S_V4G)
+pm_mod_id(w) = pm_mod_id_s(nsa_sounds(w))
+
+-- Apply a surface modifier (1..4) to a 10-element material tuple M
+pm_am_rgh(rgh, m) = g_pick(m == 1, rgh div 2, g_pick(m == 2, g_top(rgh, (rgh + 720) div 4), g_pick(m == 4, g_low(rgh div 2, 32), rgh)))
+pm_apply_mod(M, mod_id) = pm_mat(M at [0], M at [1], M at [2], pm_am_rgh(M at [3], mod_id), M at [4], M at [5], g_pick(mod_id == 3, g_clamp((M at [6]) + 180, 0, 255), M at [6]), g_pick(mod_id == 3, g_clamp((M at [7]) + 140, 0, 255), M at [7]), g_pick(mod_id == 3, g_clamp((M at [8]) + 72, 0, 255), M at [8]), g_pick(mod_id == 4, g_top(M at [9], 200), M at [9]))
+
+-- 8-slot Sanskrit line W[0..7] material extraction & Law-L1 standing check
+pm_wslot(W, i) = ["", W at [i]] at (i < length(W))
+pm_fnz2(a, b) = g_pick(a > 0, a, b)
+pm_fnz8(a, b, c, d, e, f, g, h) = pm_fnz2(pm_fnz2(pm_fnz2(a, b), pm_fnz2(c, d)), pm_fnz2(pm_fnz2(e, f), pm_fnz2(g, h)))
+pm_conf8(fm, a, b, c, d, e, f, g, h) = (((a > 0) * (a != fm)) + ((b > 0) * (b != fm)) + ((c > 0) * (c != fm)) + ((d > 0) * (d != fm)) + ((e > 0) * (e != fm)) + ((f > 0) * (f != fm)) + ((g > 0) * (g != fm)) + ((h > 0) * (h != fm))) > 0
+
+pm_smat_apply8(M, W) = pm_apply_mod(pm_apply_mod(pm_apply_mod(pm_apply_mod(pm_apply_mod(pm_apply_mod(pm_apply_mod(pm_apply_mod(M, pm_mod_id(pm_wslot(W, 0))), pm_mod_id(pm_wslot(W, 1))), pm_mod_id(pm_wslot(W, 2))), pm_mod_id(pm_wslot(W, 3))), pm_mod_id(pm_wslot(W, 4))), pm_mod_id(pm_wslot(W, 5))), pm_mod_id(pm_wslot(W, 6))), pm_mod_id(pm_wslot(W, 7)))
+pm_smat_id8(W) = pm_fnz8(pm_mat_id(pm_wslot(W, 0)), pm_mat_id(pm_wslot(W, 1)), pm_mat_id(pm_wslot(W, 2)), pm_mat_id(pm_wslot(W, 3)), pm_mat_id(pm_wslot(W, 4)), pm_mat_id(pm_wslot(W, 5)), pm_mat_id(pm_wslot(W, 6)), pm_mat_id(pm_wslot(W, 7)))
+pm_sentence_mat(W) = pm_smat_apply8(pm_mat_by_id(g_pick(pm_smat_id8(W) > 0, pm_smat_id8(W), 8)), W)
+
+pm_mchk2(fm, a, b, c, d, e, f, g, h) = ["silent: no material word found", ["decided", "a wall: conflicting materials on one line"] at pm_conf8(fm, a, b, c, d, e, f, g, h)] at (fm > 0)
+pm_mchk1(a, b, c, d, e, f, g, h) = pm_mchk2(pm_fnz8(a, b, c, d, e, f, g, h), a, b, c, d, e, f, g, h)
+pm_mat_check(W) = pm_mchk1(pm_mat_id(pm_wslot(W, 0)), pm_mat_id(pm_wslot(W, 1)), pm_mat_id(pm_wslot(W, 2)), pm_mat_id(pm_wslot(W, 3)), pm_mat_id(pm_wslot(W, 4)), pm_mat_id(pm_wslot(W, 5)), pm_mat_id(pm_wslot(W, 6)), pm_mat_id(pm_wslot(W, 7)))
+
+-- =============================================================================
+-- PART C: EXACT INTEGER MICROFACET PBR BRDF (PURE SCALAR)
+-- =============================================================================
+-- Pure-scalar Q8 vector length (16x sub-integer precision) and RGB additive clamp
+pm_len16_s(vx, vy, vz) = g_top(1, g_root(256 * (vx * vx + vy * vy + vz * vz), 16 * (g_abs(vx) + g_abs(vy) + g_abs(vz))))
+pm_rgb_add_s(c1, c2) = g_rgb(g_clamp(g_red(c1) + g_red(c2), 0, 255), g_clamp(g_green(c1) + g_green(c2), 0, 255), g_clamp(g_blue(c1) + g_blue(c2), 0, 255))
+
+-- Exact dielectric Fresnel F0 in Q8 from IOR in Q8 (256=1.0, 341=water->5, 384=glass->10, 619=diamond->44)
+pm_ior_to_f0(ior_q8) = g_clamp((256 * (ior_q8 - 256) * (ior_q8 - 256)) div g_top(1, (ior_q8 + 256) * (ior_q8 + 256)), 0, 256)
+
+-- Exact Schlick Fresnel in Q8: F0 + (256 - F0) * (1 - cos)^5
+pm_fr_i2(inv, inv2, f0) = g_clamp(f0 + (((256 - f0) * (((((inv2 * inv2) div 256) * inv) div 256))) div 256), 0, 256)
+pm_fr_i(inv, f0) = pm_fr_i2(inv, (inv * inv) div 256, f0)
+pm_fresnel_q8(cos_q8, f0) = pm_fr_i(256 - g_clamp(cos_q8, 0, 256), g_clamp(f0, 0, 256))
+
+-- Pure-integer GGX-inspired microfacet specular lobe in Q8 (0..512, monotonic in ndoth & sharper for lower rough)
+pm_sl_d(a2, denom, pos_h) = pos_h * g_clamp((a2 * 16384) div g_top(1, denom * denom), 0, 512)
+pm_sl_a(a2, d2, pos_h) = pm_sl_d(a2, 256 - ((d2 * (256 - a2)) div 256), pos_h)
+pm_sl_c(nd, a) = pm_sl_a((a * a) div 256, (nd * nd) div 256, nd > 0)
+pm_spec_lobe(ndoth_q8, rough) = pm_sl_c(g_clamp(ndoth_q8, 0, 256), g_clamp(rough, 16, 256))
+
+-- Exact integer microfacet PBR BRDF for a single light (all vectors Q8 length ~256; returns packed g_rgb)
+pm_brdf_ch(ac, fc, kdc, sp, lc, irr) = g_clamp(((((kdc * ac) div 256) + ((fc * sp) div 256)) * lc * irr) div 65536, 0, 255)
+pm_brdf_f(ar, ag, ab, metal, fr, fg, fb, sp, lr, lg, lb, irr) = g_rgb(pm_brdf_ch(ar, fr, ((256 - fr) * (256 - metal)) div 256, sp, lr, irr), pm_brdf_ch(ag, fg, ((256 - fg) * (256 - metal)) div 256, sp, lg, irr), pm_brdf_ch(ab, fb, ((256 - fb) * (256 - metal)) div 256, sp, lb, irr))
+pm_brdf_d(ar, ag, ab, rough, metal, f0d, ndoth, vdoth, lr, lg, lb, irr) = pm_brdf_f(ar, ag, ab, metal, pm_fresnel_q8(vdoth, g_mix(f0d, ar, metal)), pm_fresnel_q8(vdoth, g_mix(f0d, ag, metal)), pm_fresnel_q8(vdoth, g_mix(f0d, ab, metal)), pm_spec_lobe(ndoth, rough), lr, lg, lb, irr)
+pm_brdf_h(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, hnx, hny, hnz, lr, lg, lb, irr) = pm_brdf_d(ar, ag, ab, rough, metal, pm_ior_to_f0(ior_q8), g_clamp((nx * hnx + ny * hny + nz * hnz) div 256, 0, 256), g_clamp((vx * hnx + vy * hny + vz * hnz) div 256, 0, 256), lr, lg, lb, irr)
+pm_brdf_hl(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, hsx, hsy, hsz, hl16, lr, lg, lb, irr) = pm_brdf_h(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, (hsx * 4096) div hl16, (hsy * 4096) div hl16, (hsz * 4096) div hl16, lr, lg, lb, irr)
+pm_brdf_light_s(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, lx, ly, lz, lr, lg, lb, atten) = pm_brdf_hl(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, lx + vx, ly + vy, lz + vz, pm_len16_s(lx + vx, ly + vy, lz + vz), lr, lg, lb, (g_clamp((nx * lx + ny * ly + nz * lz) div 256, 0, 256) * g_pos(atten)) div 256)
+
+-- Inverse-square point-light attenuation (clamped 0..512)
+pm_pt_atten2_s(dx, dy, dz, intensity) = g_clamp((g_pos(intensity) * 65536) div g_top(64, dx * dx + dy * dy + dz * dz + 256), 0, 512)
+pm_pt_atten(px, py, pz, lx, ly, lz, intensity) = pm_pt_atten2_s(lx - px, ly - py, lz - pz, intensity)
+
+-- =============================================================================
+-- PART D: MULTI-LIGHT, CAST SHADOWS, 1-BOUNCE REFLECTIONS & WORLD RENDERER
+-- =============================================================================
+-- Scene config builder (11 elements):
+--   wmode: 0=flat studio, 1=tour3d terrain, 2=ocean waves, 3=island+waves
+--   wflags9: [wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+--   body1, body2, body3: wp_body(...) tuples (shape_kind=0 disables slot)
+--   cam_eye: [ex, ey, ez], cam_tgt: [tx, ty, tz]
+--   sun_dir: [sx, sy, sz] (toward sun), sun_rgb: [sr, sg, sb]
+--   pt1, pt2: [on, lx, ly, lz, lr, lg, lb, intensity]
+pm_world_cfg(wmode, wflags9, body1, body2, body3, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, pt2) = [wmode, wflags9, body1, body2, body3, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, pt2]
+
+-- Pure-scalar sky dome with sun disc & warm horizon halo
+pm_sky2_s(dl, el, sdot, sr, sg, sb) = g_pick(sdot > 250, g_mixrgb(g_rgb(sr, sg, sb), g_rgb(255, 252, 232), 160), g_mixrgb(g_mixrgb(g_mixrgb(g_rgb(26, 32, 66), g_rgb(178, 212, 244), dl), g_mixrgb(g_rgb(10, 14, 40), g_rgb(44, 102, 202), dl), el), g_rgb(sr, sg, sb), g_ramp(sdot, 224, 252) div 2))
+pm_sky_s(dx, dy, dz, sx, sy, sz, sr, sg, sb) = pm_sky2_s(g_ramp(sy, 10, 180), g_ramp(dy, 0 - 16, 200), (dx * sx + dy * sy + dz * sz) div 256, sr, sg, sb)
+
+-- Ground PBR material ID selection (pure scalar, ZERO list indexing)
+-- wmode: 0=flat studio (stone), 1=terrain, 2=ocean waves (water), 3=island+waves
+pm_ground_mat_s(wmode, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, hx, hy, hz) = g_pick(wmode == 0, 8, g_pick(wmode == 2, 6, g_pick(t3_intmp(wtmp, hx, hz), g_pick(hy >= 32, 1, 8), g_pick(t3_inhouse(wvil, hx, hz), 12, g_pick(((t3_inlake(wlake, hx, hz) + t3_inriv(wriver, hx, hz)) > 0) + (hy <= 0) + ((wmode == 3) * (t3_h(hx, hz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) <= 0)) > 0, 6, g_pick(whima * (hy >= 34), 10, g_pick(t3_intree(wtree, hx, hz), 9, 8)))))))
+
+-- Cast shadow factor via `wp_occluded_s`: 256 if clear, 40 if shadowed
+pm_shadow_s(hx, hy, hz, nx, ny, nz, lx, ly, lz, max_t, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = g_pick(wp_occluded_s(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), lx, ly, lz, max_t, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 40, 256)
+
+-- Direct point-light PBR contribution (optional cast shadow when do_shad == 1)
+pm_pt_c3_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, prgb, eatt) = pm_brdf_light_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, g_red(prgb), g_green(prgb), g_blue(prgb), eatt)
+pm_pt_c2_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, pon, ulx, uly, ulz, ldist, prgb, att, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_pt_c3_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, prgb, (pon > 0) * ((att * g_pick((do_shad > 0) * (pon > 0), pm_shadow_s(hx, hy, hz, nx, ny, nz, ulx, uly, ulz, g_pos(ldist - 4), wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 256)) div 256))
+pm_pt_c1_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, pon, dlx, dly, dlz, l16, prgb, pint, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_pt_c2_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, pon, (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, l16 div 16, prgb, pm_pt_atten2_s(dlx, dly, dlz, pint), do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+pm_pt_lit_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, pon, px, py, pz, prgb, pint, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_pt_c1_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, pon, px - hx, py - hy, pz - hz, pm_len16_s(px - hx, py - hy, pz - hz), prgb, pint, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+
+-- Hemisphere sky/ground ambient + self-emission
+pm_amb2_s(ar, ag, ab, ak, er, eg, eb, ac) = g_rgb(g_clamp(((ar * g_red(ac) * ak) div 65536) + er, 0, 255), g_clamp(((ag * g_green(ac) * ak) div 65536) + eg, 0, 255), g_clamp(((ab * g_blue(ac) * ak) div 65536) + eb, 0, 255))
+pm_amb_s(ar, ag, ab, metal, er, eg, eb, ny) = pm_amb2_s(ar, ag, ab, 24 + (((256 - metal) * 64) div 256), er, eg, eb, g_mixrgb(g_rgb(36, 32, 44), g_rgb(108, 144, 192), g_ramp(ny, 0 - 256, 256)))
+
+-- 0-bounce direct PBR illumination (sun + pt1 + pt2 + ambient + emission), with toggleable cast shadows
+pm_direct_m_s(ar, ag, ab, rough, metal, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_rgb_add_s(pm_rgb_add_s(pm_amb_s(ar, ag, ab, metal, er, eg, eb, ny), pm_brdf_light_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb), g_pick(do_shad > 0, pm_shadow_s(hx, hy, hz, nx, ny, nz, sx, sy, sz, 320, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 256))), pm_rgb_add_s(pm_pt_lit_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, p1on, p1x, p1y, p1z, p1rgb, p1int, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), pm_pt_lit_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, p2on, p2x, p2y, p2z, p2rgb, p2int, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)))
+
+pm_direct_id_s(mid, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_direct_m_s(pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, do_shad, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+
+-- Pure-scalar surface normal evaluation for tag 1 (ground) or 2/3/4 (bodies 1..3)
+pm_hnx_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb) = g_pick(tag == 1, wp_ground_nx_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz), wp_body_nx_s(kb, cx, cy, cz, rb, hyb, hzb, hx, hy, hz))
+pm_hny_s(tag, hx, hy, hz, kb, cx, cy, cz, rb, hyb, hzb) = g_pick(tag == 1, wp_ground_ny_s, wp_body_ny_s(kb, cx, cy, cz, rb, hyb, hzb, hx, hy, hz))
+pm_hnz_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb) = g_pick(tag == 1, wp_ground_nz_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz), wp_body_nz_s(kb, cx, cy, cz, rb, hyb, hzb, hx, hy, hz))
+
+-- 0-bounce shader for secondary (reflected / transmitted) ray hits
+pm_sb_n2_s(mid, hx, hy, hz, rnx, rny, rnz, nl16, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_direct_id_s(mid, hx, hy, hz, (rnx * 4096) div nl16, (rny * 4096) div nl16, (rnz * 4096) div nl16, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, 0, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+pm_sb_n1_s(tag, mid, hx, hy, hz, rnx, rny, rnz, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_sb_n2_s(mid, hx, hy, hz, rnx, rny, rnz, pm_len16_s(rnx, rny, rnz), vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+pm_sb_b_s(tag, mid, hx, hy, hz, kb, cx, cy, cz, rb, hyb, hzb, vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = pm_sb_n1_s(tag, mid, hx, hy, hz, pm_hnx_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb), pm_hny_s(tag, hx, hy, hz, kb, cx, cy, cz, rb, hyb, hzb), pm_hnz_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb), vx, vy, vz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+pm_shade_base_s(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = g_pick(tag > 0, pm_sb_b_s(tag, g_pick(tag == 1, pm_ground_mat_s(wmode, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, hx, hy, hz), g_pick(tag == 2, m1, g_pick(tag == 3, m2, m3))), hx, hy, hz, g_pick(tag == 2, k1, g_pick(tag == 3, k2, k3)), g_pick(tag == 2, x1, g_pick(tag == 3, x2, x3)), g_pick(tag == 2, y1, g_pick(tag == 3, y2, y3)), g_pick(tag == 2, z1, g_pick(tag == 3, z2, z3)), g_pick(tag == 2, r1, g_pick(tag == 3, r2, r3)), g_pick(tag == 2, hy1, g_pick(tag == 3, hy2, hy3)), g_pick(tag == 2, hz1, g_pick(tag == 3, hz2, hz3)), 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), pm_sky_s(dx, dy, dz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb)))
+
+-- Cast a 0-bounce secondary ray (used for reflections and refracted transmission)
+pm_sec_eval_s(res, ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_shade_base_s(res div 1024, ox + ((dx * (res mod 1024)) div 256), oy + ((dy * (res mod 1024)) div 256), oz + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_sec_ray_s(ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_sec_eval_s(wp_scene_march_s(ox, oy, oz, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+
+-- Combine direct PBR + Fresnel 1-bounce reflection + glass/water transmission
+pm_comb_ch(dc, rc, tc, ac, fvc, sm, trans) = g_clamp(g_mix(dc, (tc * ac) div 256, ((256 - fvc) * trans) div 256) + ((((fvc * sm) div 256) * rc) div 256), 0, 255)
+pm_comb_f_s(direct, refl, trc, ar, ag, ab, rough, trans, fvr, fvg, fvb) = g_rgb(pm_comb_ch(g_red(direct), g_red(refl), g_red(trc), ar, fvr, 256 - rough, trans), pm_comb_ch(g_green(direct), g_green(refl), g_green(trc), ag, fvg, 256 - rough, trans), pm_comb_ch(g_blue(direct), g_blue(refl), g_blue(trc), ab, fvb, 256 - rough, trans))
+pm_comb_s(direct, refl, trc, ar, ag, ab, rough, metal, ior, trans, ndotv) = pm_comb_f_s(direct, refl, trc, ar, ag, ab, rough, trans, pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ar, metal)), pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ag, metal)), pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ab, metal)))
+
+-- 1-bounce reflection ray helper (R = normalize(D - 2*(D.N)*N))
+pm_refl_l_s(ox, oy, oz, rx0, ry0, rz0, rl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_sec_ray_s(ox, oy, oz, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_refl_d_s(ox, oy, oz, rx0, ry0, rz0, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_refl_l_s(ox, oy, oz, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_refl_ray_s(hx, hy, hz, dx, dy, dz, nx, ny, nz, ddotn, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_refl_d_s(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), dx - ((2 * ddotn * nx) div 256), dy - ((2 * ddotn * ny) div 256), dz - ((2 * ddotn * nz) div 256), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+
+-- Refracted transmission ray helper (for trans > 0; bypasses self-body via k*(tag!=id))
+pm_tr_l_s(tag, hx, hy, hz, tx0, ty0, tz0, tl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = g_pick(tag == 1, g_rgb(16, 62, 92), pm_sec_ray_s(hx, hy, hz, (tx0 * 4096) div tl16, (ty0 * 4096) div tl16, (tz0 * 4096) div tl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1 * (tag != 2), m1, x1, y1, z1, r1, hy1, hz1, k2 * (tag != 3), m2, x2, y2, z2, r2, hy2, hz2, k3 * (tag != 4), m3, x3, y3, z3, r3, hy3, hz3))
+pm_tr_d_s(tag, hx, hy, hz, tx0, ty0, tz0, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_tr_l_s(tag, hx, hy, hz, tx0, ty0, tz0, pm_len16_s(tx0, ty0, tz0), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_trans_ray_s(tag, hx, hy, hz, dx, dy, dz, nx, ny, nz, ior, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_tr_d_s(tag, hx, hy, hz, dx - (((ior - 256) * nx) div g_top(256, ior)), dy - (((ior - 256) * ny) div g_top(256, ior)), dz - (((ior - 256) * nz) div g_top(256, ior)), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+
+-- Primary 1-bounce PBR hit shader (direct + cast shadows + Fresnel reflection + glass transmission)
+pm_sh_m_s(tag, ar, ag, ab, rough, metal, ior, er, eg, eb, trans, hx, hy, hz, dx, dy, dz, nx, ny, nz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_comb_s(pm_direct_m_s(ar, ag, ab, rough, metal, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, 1, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), pm_refl_ray_s(hx, hy, hz, dx, dy, dz, nx, ny, nz, (dx * nx + dy * ny + dz * nz) div 256, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3), g_pick(trans > 0, pm_trans_ray_s(tag, hx, hy, hz, dx, dy, dz, nx, ny, nz, ior, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3), 0), ar, ag, ab, rough, metal, ior, trans, g_clamp((0 - (dx * nx + dy * ny + dz * nz)) div 256, 0, 256))
+
+pm_sh_n2_s(tag, mid, hx, hy, hz, dx, dy, dz, rnx, rny, rnz, nl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_sh_m_s(tag, pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), pm_mat_trans_s(mid), hx, hy, hz, dx, dy, dz, (rnx * 4096) div nl16, (rny * 4096) div nl16, (rnz * 4096) div nl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_sh_n1_s(tag, mid, hx, hy, hz, dx, dy, dz, rnx, rny, rnz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_sh_n2_s(tag, mid, hx, hy, hz, dx, dy, dz, rnx, rny, rnz, pm_len16_s(rnx, rny, rnz), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_sh_b_s(tag, mid, hx, hy, hz, dx, dy, dz, kb, cx, cy, cz, rb, hyb, hzb, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_sh_n1_s(tag, mid, hx, hy, hz, dx, dy, dz, pm_hnx_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb), pm_hny_s(tag, hx, hy, hz, kb, cx, cy, cz, rb, hyb, hzb), pm_hnz_s(tag, hx, hy, hz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, kb, cx, cy, cz, rb, hyb, hzb), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_shade_hit_s(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = g_pick(tag > 0, pm_sh_b_s(tag, g_pick(tag == 1, pm_ground_mat_s(wmode, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, hx, hy, hz), g_pick(tag == 2, m1, g_pick(tag == 3, m2, m3))), hx, hy, hz, dx, dy, dz, g_pick(tag == 2, k1, g_pick(tag == 3, k2, k3)), g_pick(tag == 2, x1, g_pick(tag == 3, x2, x3)), g_pick(tag == 2, y1, g_pick(tag == 3, y2, y3)), g_pick(tag == 2, z1, g_pick(tag == 3, z2, z3)), g_pick(tag == 2, r1, g_pick(tag == 3, r2, r3)), g_pick(tag == 2, hy1, g_pick(tag == 3, hy2, hy3)), g_pick(tag == 2, hz1, g_pick(tag == 3, hz2, hz3)), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3), pm_sky_s(dx, dy, dz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb)))
+
+-- Primary camera ray march + shade
+pm_pri_eval_s(res, ex, ey, ez, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_shade_hit_s(res div 1024, ex + ((dx * (res mod 1024)) div 256), ey + ((dy * (res mod 1024)) div 256), ez + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_pri_ray_s(ex, ey, ez, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_pri_eval_s(wp_scene_march_s(ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_pri_nrm_s(ex, ey, ez, rx0, ry0, rz0, rl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_pri_ray_s(ex, ey, ez, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+pm_pri_dir_s(ex, ey, ez, rx0, ry0, rz0, sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3) = pm_pri_nrm_s(ex, ey, ez, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, srgb, p1on, p1x, p1y, p1z, p1rgb, p1int, p2on, p2x, p2y, p2z, p2rgb, p2int, wmode, t1, t2, t3, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, m2, x2, y2, z2, r2, hy2, hz2, k3, m3, x3, y3, z3, r3, hy3, hz3)
+
+-- Compact Q10 integer bit-packing for fast scalar `after 1` place-rule broadcast (all packed ints < 2^30)
+pm_pk3_q10(a, b, c) = g_clamp(a + 512, 0, 1023) + 1024 * g_clamp(b + 512, 0, 1023) + 1048576 * g_clamp(c + 512, 0, 1023)
+pm_upk_a(pk) = (pk mod 1024) - 512
+pm_upk_b(pk) = ((pk div 1024) mod 1024) - 512
+pm_upk_c(pk) = (pk div 1048576) - 512
+
+pm_pk_rh(r, hy, hz) = g_clamp(r, 0, 1023) + 1024 * g_clamp(hy, 0, 1023) + 1048576 * g_clamp(hz, 0, 1023)
+pm_upk_r(pk) = pk mod 1024
+pm_upk_hy(pk) = (pk div 1024) mod 1024
+pm_upk_hz(pk) = pk div 1048576
+
+pm_pk_wf(wmode, wf) = (wmode mod 4) + 4 * ((wf at [0]) > 0) + 8 * ((wf at [1]) > 0) + 16 * ((wf at [2]) > 0) + 32 * g_clamp(wf at [3], 0, 3) + 128 * g_clamp(wf at [4], 0, 3) + 512 * ((wf at [5]) > 0) + 1024 * ((wf at [6]) > 0) + 2048 * ((wf at [7]) > 0)
+pm_pk_t(t) = hs_tmod(t, 120) + 256 * hs_tmod(t, 84) + 65536 * hs_tmod(t, 60)
+pm_pk_km(b1, b2, b3) = g_clamp(b1 at [0], 0, 15) + 16 * g_clamp(b1 at [1], 0, 15) + 256 * g_clamp(b2 at [0], 0, 15) + 4096 * g_clamp(b2 at [1], 0, 15) + 65536 * g_clamp(b3 at [0], 0, 15) + 1048576 * g_clamp(b3 at [1], 0, 15)
+pm_pk_oi(pt) = ((pt at [0]) > 0) + 2 * g_clamp(pt at [7], 0, 100000)
+
+-- Pure-scalar pixel entry point (unpacks compact scalar integers; ZERO list indexing inside `after 1`)
+pm_px_cam_s(x, y, wf_pk, t_pk, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = pm_pri_dir_s(ex, ey, ez, fx + ((rx * (x - (HS_W div 2))) div 160) + ((ux * ((HS_H div 2) - y)) div 160), fy + ((ry * (x - (HS_W div 2))) div 160) + ((uy * ((HS_H div 2) - y)) div 160), fz + ((rz * (x - (HS_W div 2))) div 160) + ((uz * ((HS_H div 2) - y)) div 160), sx, sy, sz, srgb, p1oi mod 2, p1x, p1y, p1z, p1rgb, p1oi div 2, p2oi mod 2, p2x, p2y, p2z, p2rgb, p2oi div 2, wf_pk mod 4, t_pk mod 256, (t_pk div 256) mod 256, t_pk div 65536, (wf_pk div 4) mod 2, (wf_pk div 8) mod 2, (wf_pk div 16) mod 2, (wf_pk div 32) mod 4, (wf_pk div 128) mod 4, (wf_pk div 512) mod 2, (wf_pk div 1024) mod 2, (wf_pk div 2048) mod 2, km_pk mod 16, (km_pk div 16) mod 16, x1, y1, z1, pm_upk_r(rh1), pm_upk_hy(rh1), pm_upk_hz(rh1), (km_pk div 256) mod 16, (km_pk div 4096) mod 16, x2, y2, z2, pm_upk_r(rh2), pm_upk_hy(rh2), pm_upk_hz(rh2), (km_pk div 65536) mod 16, (km_pk div 1048576) mod 16, x3, y3, z3, pm_upk_r(rh3), pm_upk_hy(rh3), pm_upk_hz(rh3))
+
+pm_px_pk_s(x, y, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = pm_px_cam_s(x, y, wf_pk, t_pk, ex, ey, ez, pm_upk_a(f_pk), pm_upk_b(f_pk), pm_upk_c(f_pk), pm_upk_a(r_pk), pm_upk_b(r_pk), pm_upk_c(r_pk), pm_upk_a(u_pk), pm_upk_b(u_pk), pm_upk_c(u_pk), pm_upk_a(s_pk), pm_upk_b(s_pk), pm_upk_c(s_pk), srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi)
+
+-- Place-rule full-plane 240x180 PBR renderer (single `after 1` pass, pure scalar fast path)
+pm_col_p(x, y, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = [pm_px_pk_s(x, y, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi), y, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi]
+pm_plane_pk(wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) = (pm_col_p(hs_ps at 0, hs_ps at 1, wf_pk, t_pk, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, km_pk, x1, y1, z1, rh1, x2, y2, z2, rh2, x3, y3, z3, rh3, p1x, p1y, p1z, p1rgb, p1oi, p2x, p2y, p2z, p2rgb, p2oi) after 1) at 0
+
+-- Outside-plane camera basis, normalized sun & evaluated body packing (runs ONCE per frame)
+pm_cam_u(fx, fy, fz, rx, ry, rz) = pm_pk3_q10((fy * rz - fz * ry) div 256, (fz * rx - fx * rz) div 256, (fx * ry - fy * rx) div 256)
+pm_cam_b3(fx, fy, fz, rl16) = pm_cam_b4(fx, fy, fz, g_pick((fx * fx + fz * fz) > 0, (fz * 4096) div rl16, 256), 0, g_pick((fx * fx + fz * fz) > 0, ((0 - fx) * 4096) div rl16, 0))
+pm_cam_b4(fx, fy, fz, rx, ry, rz) = [pm_pk3_q10(fx, fy, fz), pm_pk3_q10(rx, ry, rz), pm_cam_u(fx, fy, fz, rx, ry, rz)]
+pm_cam_b2(dx, dy, dz, fl16) = pm_cam_b2b((dx * 4096) div fl16, (dy * 4096) div fl16, (dz * 4096) div fl16)
+pm_cam_b2b(fx, fy, fz) = pm_cam_b3(fx, fy, fz, pm_len16_s(fx, 0, fz))
+pm_cam_basis(eye, tgt) = pm_cam_b2((tgt at [0]) - (eye at [0]), (tgt at [1]) - (eye at [1]), (tgt at [2]) - (eye at [2]), pm_len16_s((tgt at [0]) - (eye at [0]), (tgt at [1]) - (eye at [1]), (tgt at [2]) - (eye at [2])))
+
+pm_sun_pk2(sx, sy, sz, sl16) = pm_pk3_q10((sx * 4096) div sl16, (sy * 4096) div sl16, (sz * 4096) div sl16)
+pm_sun_pk(sd) = pm_sun_pk2(sd at [0], sd at [1], sd at [2], pm_len16_s(sd at [0], sd at [1], sd at [2]))
+pm_rgb_pk(c) = g_rgb(g_clamp(c at [0], 0, 255), g_clamp(c at [1], 0, 255), g_clamp(c at [2], 0, 255))
+
+pm_pack_scene2(SC, t, b1, b2, b3, cb, eye, p1, p2) = [pm_pk_wf(SC at [0], SC at [1]), pm_pk_t(t), eye at [0], eye at [1], eye at [2], cb at [0], cb at [1], cb at [2], pm_sun_pk(SC at [7]), pm_rgb_pk(SC at [8]), pm_pk_km(b1, b2, b3), b1 at [2], b1 at [3], b1 at [4], pm_pk_rh(b1 at [5], b1 at [6], b1 at [7]), b2 at [2], b2 at [3], b2 at [4], pm_pk_rh(b2 at [5], b2 at [6], b2 at [7]), b3 at [2], b3 at [3], b3 at [4], pm_pk_rh(b3 at [5], b3 at [6], b3 at [7]), p1 at [1], p1 at [2], p1 at [3], g_rgb(g_clamp(p1 at [4], 0, 255), g_clamp(p1 at [5], 0, 255), g_clamp(p1 at [6], 0, 255)), pm_pk_oi(p1), p2 at [1], p2 at [2], p2 at [3], g_rgb(g_clamp(p2 at [4], 0, 255), g_clamp(p2 at [5], 0, 255), g_clamp(p2 at [6], 0, 255)), pm_pk_oi(p2)]
+pm_pack_scene(SC, t) = pm_pack_scene2(SC, t, wp_body_eval(SC at [2], t), wp_body_eval(SC at [3], t), wp_body_eval(SC at [4], t), pm_cam_basis(SC at [5], SC at [6]), SC at [5], SC at [9], SC at [10])
+
+-- Top-level exports: pixel, plane, 129,615-byte binary P6 PPM, native SHA-256 digest & 64-char hex
+pm_wpix_u(P, x, y) = pm_px_pk_s(x, y, P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32])
+pm_wpln_u(P) = pm_plane_pk(P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24], P at [25], P at [26], P at [27], P at [28], P at [29], P at [30], P at [31], P at [32])
+
+pm_world_pixel(SC, t, x, y) = pm_wpix_u(pm_pack_scene(SC, t), x, y)
+pm_world_plane(SC, t) = pm_wpln_u(pm_pack_scene(SC, t))
+pm_render_world_ppm(SC, t) = nm_join_raw(HS_HDR, text(read(pm_world_plane(SC, t), 2, 24)), HS_BYTES)
+pm_render_world_digest(SC, t) = digest(pm_render_world_ppm(SC, t))
+pm_render_world_sha256(SC, t) = nm_digest_hex(pm_render_world_digest(SC, t))

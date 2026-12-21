@@ -1,0 +1,137 @@
+-- ROUND 38 VERIFICATION SUITE: Library #43 Pure-Honey GPU Shader (WGSL / GLSL 450)
+-- & Pixar OpenUSD (#usda 1.0) Scene Exporter (`src/unified/world_export.hny`).
+-- Proves predictions P38.1-P38.4 with 0 walls, 0 choices, and `--orders 12` invariance.
+
+-- Pure-Honey substring & forbidden-byte scanners (lazy-guarded 1st-byte prefilter for fast --orders 12)
+r38_eq_s(h, n, i, ln, res, d) = [h, n, i, ln, (h at [i, i + ln]) == n, 1]
+r38_eq_d(h, n, i, ln, res, d) = d
+r38_eq_at(h, n, i, ln, b0) = until(r38_eq_s(h, n, i, ln, 0, (h at i) != b0), r38_eq_d) at 4
+r38_has_s(h, n, i, lh, ln, b0, fd) = [h, n, i + 1, lh, ln, b0, fd + r38_eq_at(h, n, i, ln, b0)]
+r38_has_d(h, n, i, lh, ln, b0, fd) = (fd > 0) + ((i + ln) > lh)
+r38_has(h, n) = [0, (until(r38_has_s(h, n, 0, length(h), length(n), n at 0, 0), r38_has_d) at 6) > 0] at [(length(n) > 0) * (length(h) >= length(n))]
+r38_starts(h, n) = [0, (h at [0, length(n)]) == n] at [length(h) >= length(n)]
+
+-- =============================================================================
+-- P38.1: INTEGER-TO-DECIMAL FORMATTING & LAW-L1 PRE-EXPORT GATE
+-- =============================================================================
+R38_T_F2 = (we_f2(384, 256) == "1.50") * (we_f2(0 - 128, 256) == "-0.50") * (we_f2(50, 1) == "50.00") * (we_f2(0, 256) == "0.00") * (we_f2(0 - 1, 1000) == "0.00") * (we_f2(256, 256) == "1.00") * (we_f2(0 - 256, 256) == "-1.00") * (we_f2(248, 255) == "0.97")
+R38_T_RGB = (we_rgb_f(248, 200, 72) == "(0.97, 0.78, 0.28)") * (we_rgb_f(0, 255, 128) == "(0.00, 1.00, 0.50)") * (we_rgb_f(300, 0 - 10, 0) == "(1.00, 0.00, 0.00)")
+
+R38_G1 = sg_add_prim(sg_empty, sg_sphere(1, 12))
+R38_C_OK = cm_cam(0, 44, 0 - 108, 0, 16, 0, 0, 50, 36, 27, 20, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R38_C_BAD_F = cm_cam(0, 44, 0 - 108, 0, 16, 0, 0, 0, 36, 27, 20, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R38_C_BAD_C = cm_cam(0, 44, 0 - 108, 0, 16, 0, 0, 50, 36, 27, 20, 108, 0, 600, 0, 80, 0, 180, 256, 32)
+R38_C_BAD_E = cm_cam(10, 10, 10, 10, 10, 10, 0, 50, 36, 27, 20, 108, 2, 600, 0, 80, 0, 180, 256, 32)
+R38_G_BAD_D = sg_add_prim(sg_empty, sg_sphere(1, 0))
+
+R38_T_GATE = (we_export_check(R38_G1, R38_C_OK) == "decided") * (we_export_check(sg_empty, R38_C_OK) == "a wall: empty scene graph") * (we_export_check(R38_G_BAD_D, R38_C_OK) == "a wall: non-positive primitive dimension") * (we_export_check(R38_G1, R38_C_BAD_F) == "a wall: non-positive focal length or sensor gate") * (we_export_check(R38_G1, R38_C_BAD_C) == "a wall: invalid clip planes (near <= 0 or far <= near)") * (we_export_check(R38_G1, R38_C_BAD_E) == "a wall: degenerate camera (eye == target)")
+
+R38_P1_PASS = R38_T_F2 * R38_T_RGB * R38_T_GATE
+
+-- =============================================================================
+-- P38.2: BILINGUAL SANSKRIT FORMAT DISPATCHER (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+R38_T_FMT = (we_format_id("जालचित्रम्") == 1) * (we_format_id("jālacitram") == 1) * (we_format_id("तेजःसूत्रम्") == 2) * (we_format_id("tejaḥsūtram") == 2) * (we_format_id("विश्वलेखः") == 3) * (we_format_id("viśvalekhaḥ") == 3) * (we_format_id("अज्ञातम्") == 0) * (we_format_id("") == 0)
+
+R38_SUN = [120, 190, 0 - 110]
+R38_SRGB = [255, 244, 224]
+R38_PT1 = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+
+R38_T_WALLS = (we_export_word("अज्ञातम्", R38_G1, 0, R38_C_OK, R38_SUN, R38_SRGB, R38_PT1, 0) == "a wall: unknown export format") * (we_export_word("जालचित्रम्", sg_empty, 0, R38_C_OK, R38_SUN, R38_SRGB, R38_PT1, 0) == "a wall: empty scene graph") * (we_export_word("viśvalekhaḥ", R38_G1, 0, R38_C_BAD_E, R38_SUN, R38_SRGB, R38_PT1, 0) == "a wall: degenerate camera (eye == target)")
+
+R38_P2_PASS = R38_T_FMT * R38_T_WALLS
+
+-- =============================================================================
+-- P38.3: WGSL, GLSL 450 & PIXAR USDA STRUCTURAL + ALL-7-PRIM / ALL-4-CSG CHECK
+-- =============================================================================
+-- Rich bilingual Sanskrit hero scene (4 compiled slots: stone plane + gold torus + silver sphere + instanced glass mover)
+R38_GD0 = sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0))
+R38_GD1 = sg_add_prim(R38_GD0, sg_prim_sanskrit("कङ्कणम्", "सुवर्णेन", 16, 5, 0))
+R38_GD2 = sg_add_op_sanskrit(R38_GD1, "न्यासः", 1, 0, 0 - 18, 18, 0)
+R38_GD3 = sg_add_prim(R38_GD2, sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0))
+R38_GD4 = sg_add_op_sanskrit(R38_GD3, "न्यासः", 3, 0, 20, 14, 0)
+R38_GD5 = sg_add_op_sanskrit(R38_GD4, "सन्धिः", 2, 4, 8, 0, 0)
+R38_GD6 = sg_add_inst_sanskrit(R38_GD5, 3, "काचेन", 0, 26, 12)
+R38_GD7 = sg_add_op_sanskrit(R38_GD6, "गतिः", 6, 0, 1, 1, 0)
+R38_GD8 = sg_add_op_sanskrit(R38_GD7, "योगः", 0, 5, 0, 0, 0)
+R38_GD9 = sg_add_op_sanskrit(R38_GD8, "योगः", 8, 7, 0, 0, 0)
+
+R38_GI0 = sg_add_prim(sg_empty, sg_prim_sanskrit("talam", "śilayā", 0, 0, 0))
+R38_GI1 = sg_add_prim(R38_GI0, sg_prim_sanskrit("kaṅkaṇam", "suvarṇena", 16, 5, 0))
+R38_GI2 = sg_add_op_sanskrit(R38_GI1, "nyāsaḥ", 1, 0, 0 - 18, 18, 0)
+R38_GI3 = sg_add_prim(R38_GI2, sg_prim_sanskrit("golaḥ", "rajatena", 12, 0, 0))
+R38_GI4 = sg_add_op_sanskrit(R38_GI3, "nyāsaḥ", 3, 0, 20, 14, 0)
+R38_GI5 = sg_add_op_sanskrit(R38_GI4, "sandhiḥ", 2, 4, 8, 0, 0)
+R38_GI6 = sg_add_inst_sanskrit(R38_GI5, 3, "kācena", 0, 26, 12)
+R38_GI7 = sg_add_op_sanskrit(R38_GI6, "gatiḥ", 6, 0, 1, 1, 0)
+R38_GI8 = sg_add_op_sanskrit(R38_GI7, "yogaḥ", 0, 5, 0, 0, 0)
+R38_GI9 = sg_add_op_sanskrit(R38_GI8, "yogaḥ", 8, 7, 0, 0, 0)
+
+R38_CAM_D = cm_lens_preset("चित्रपटः", [0, 44, 0 - 108], [0, 16, 0])
+R38_CAM_I = cm_lens_preset("citrapaṭaḥ", [0, 44, 0 - 108], [0, 16, 0])
+
+-- Second scene covering remaining primitives (box, cyl_y, cone_y, capsule_y) + CSG inter & diff
+R38_GX0 = sg_add_prim(sg_empty, sg_box(9, 10, 8, 6))
+R38_GX1 = sg_add_prim(R38_GX0, sg_cyl_y(3, 6, 14))
+R38_GX2 = sg_add_prim(R38_GX1, sg_cone_y(11, 8, 18))
+R38_GX3 = sg_add_prim(R38_GX2, sg_capsule_y(7, 5, 10))
+R38_GX4 = sg_add_diff(R38_GX3, 0, 1)
+R38_GX5 = sg_add_inter(R38_GX4, 2, 3)
+R38_GX6 = sg_add_union(R38_GX5, 4, 5)
+
+R38_WGSL_D = we_export_word("जालचित्रम्", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_WGSL_I = we_export_word("jālacitram", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_GLSL_D = we_export_word("तेजःसूत्रम्", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_GLSL_I = we_export_word("tejaḥsūtram", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_USDA_D = we_export_word("विश्वलेखः", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_USDA_I = we_export_word("viśvalekhaḥ", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+
+R38_WGSL_X = we_emit_wgsl(R38_GX6, 6, R38_C_OK, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_USDA_X = we_emit_usda(R38_GX6, 6, R38_C_OK, R38_SUN, R38_SRGB, R38_PT1, 0)
+
+R38_T_WGSL = r38_has(R38_WGSL_D, "struct Uniforms") * r38_has(R38_WGSL_D, "@group(0) @binding(0) var<uniform> u: Uniforms;") * r38_has(R38_WGSL_D, "@group(0) @binding(1) var<storage, read_write> pixels: array<u32>;") * r38_has(R38_WGSL_D, "@compute @workgroup_size(16, 16, 1)") * r38_has(R38_WGSL_D, "fn main(@builtin(global_invocation_id) gid: vec3<u32>)") * r38_has(R38_WGSL_D, "sd_plane_y(p0, 0.00)") * r38_has(R38_WGSL_D, "sd_torus_y(p1, 16.00, 5.00)") * r38_has(R38_WGSL_D, "sd_sphere(p2, 12.00)") * r38_has(R38_WGSL_D, "13i, 8.00") * r38_has(R38_WGSL_D, "aces_tonemap") * r38_has(R38_WGSL_D, "0xFF000000u | (b_u << 16u) | (g_u << 8u) | r_u") * (1 - r38_has(R38_WGSL_D, text([92]))) * r38_has(R38_WGSL_X, "sd_box(") * r38_has(R38_WGSL_X, "sd_cyl_y(") * r38_has(R38_WGSL_X, "sd_cone_y(") * r38_has(R38_WGSL_X, "sd_capsule_y(")
+
+R38_T_GLSL = r38_starts(R38_GLSL_D, "#version 450") * r38_has(R38_GLSL_D, "layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;") * r38_has(R38_GLSL_D, "layout(std140, binding = 0) uniform Uniforms") * r38_has(R38_GLSL_D, "layout(std430, binding = 1) buffer Pixels") * r38_has(R38_GLSL_D, "gl_GlobalInvocationID") * r38_has(R38_GLSL_D, "sd_torus_y(p1, 16.00, 5.00)") * r38_has(R38_GLSL_D, "aces_tonemap") * r38_has(R38_GLSL_D, "0xFF000000u | (b_u << 16u) | (g_u << 8u) | r_u") * (1 - r38_has(R38_GLSL_D, text([92])))
+
+R38_T_USDA = r38_starts(R38_USDA_D, "#usda 1.0") * r38_has(R38_USDA_D, "UsdPreviewSurface") * r38_has(R38_USDA_D, "def DistantLight") * r38_has(R38_USDA_D, "def SphereLight") * r38_has(R38_USDA_D, "def Camera") * r38_has(R38_USDA_D, "float focalLength = 35.00") * r38_has(R38_USDA_D, "float horizontalAperture = 36.00") * r38_has(R38_USDA_D, "float verticalAperture = 27.00") * r38_has(R38_USDA_D, "float fStop = 2.00") * r38_has(R38_USDA_D, "float focusDistance =") * r38_has(R38_USDA_D, "float2 clippingRange = (2.00, 600.00)") * r38_has(R38_USDA_D, "def Plane") * r38_has(R38_USDA_D, "def Sphere") * r38_has(R38_USDA_X, "def Cube") * r38_has(R38_USDA_X, "def Cylinder") * r38_has(R38_USDA_X, "def Cone") * r38_has(R38_USDA_X, "def Capsule") * (1 - r38_has(R38_USDA_D, text([92])))
+
+R38_P3_PASS = R38_T_WGSL * R38_T_GLSL * R38_T_USDA
+
+-- =============================================================================
+-- P38.4: DEVA == IAST PARITY, SHA-256 DIGESTS & PLANTED-FAULT SENSITIVITY
+-- =============================================================================
+R38_SHA_W_D = we_export_sha256("जालचित्रम्", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_W_I = we_export_sha256("jālacitram", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_G_D = we_export_sha256("तेजःसूत्रम्", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_G_I = we_export_sha256("tejaḥsūtram", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_U_D = we_export_sha256("विश्वलेखः", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_U_I = we_export_sha256("viśvalekhaḥ", R38_GI9, 9, R38_CAM_I, R38_SUN, R38_SRGB, R38_PT1, 0)
+
+-- Planted faults: surgical material edit, camera preset swap, time tick t=20
+R38_GD_EDIT = sg_set_mat(R38_GD9, 1, pm_mat_id("अग्निना"))
+R38_CAM_ALT = cm_lens_preset("गोलनेत्रम्", [0, 44, 0 - 108], [0, 16, 0])
+
+R38_SHA_W_EM = we_export_sha256("जालचित्रम्", R38_GD_EDIT, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_W_EC = we_export_sha256("जालचित्रम्", R38_GD9, 9, R38_CAM_ALT, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_W_ET = we_export_sha256("जालचित्रम्", R38_GD9, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 20)
+R38_SHA_G_EM = we_export_sha256("तेजःसूत्रम्", R38_GD_EDIT, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_U_EM = we_export_sha256("विश्वलेखः", R38_GD_EDIT, 9, R38_CAM_D, R38_SUN, R38_SRGB, R38_PT1, 0)
+R38_SHA_U_EC = we_export_sha256("विश्वलेखः", R38_GD9, 9, R38_CAM_ALT, R38_SUN, R38_SRGB, R38_PT1, 0)
+
+R38_T_PARITY = (R38_WGSL_D == R38_WGSL_I) * (R38_GLSL_D == R38_GLSL_I) * (R38_USDA_D == R38_USDA_I) * (R38_SHA_W_D == R38_SHA_W_I) * (R38_SHA_G_D == R38_SHA_G_I) * (R38_SHA_U_D == R38_SHA_U_I) * (length(R38_SHA_W_D) == 64) * (length(R38_SHA_G_D) == 64) * (length(R38_SHA_U_D) == 64)
+R38_T_DISTINCT = (R38_SHA_W_D != R38_SHA_G_D) * (R38_SHA_W_D != R38_SHA_U_D) * (R38_SHA_G_D != R38_SHA_U_D) * (R38_SHA_W_D != R38_SHA_W_EM) * (R38_SHA_W_D != R38_SHA_W_EC) * (R38_SHA_W_D != R38_SHA_W_ET) * (R38_SHA_G_D != R38_SHA_G_EM) * (R38_SHA_U_D != R38_SHA_U_EM) * (R38_SHA_U_D != R38_SHA_U_EC)
+
+R38_P4_PASS = R38_T_PARITY * R38_T_DISTINCT
+R38_ALL_PASS = R38_P1_PASS * R38_P2_PASS * R38_P3_PASS * R38_P4_PASS
+
+ask bytes(text(["R38_WGSL_BYTES:  ", text(length(R38_WGSL_D), 10)]))
+ask bytes(text(["R38_GLSL_BYTES:  ", text(length(R38_GLSL_D), 10)]))
+ask bytes(text(["R38_USDA_BYTES:  ", text(length(R38_USDA_D), 10)]))
+ask bytes(text(["R38_WGSL_SHA256: ", R38_SHA_W_D]))
+ask bytes(text(["R38_GLSL_SHA256: ", R38_SHA_G_D]))
+ask bytes(text(["R38_USDA_SHA256: ", R38_SHA_U_D]))
+ask ["R38_P1_PASS", R38_P1_PASS]
+ask ["R38_P2_PASS", R38_P2_PASS]
+ask ["R38_P3_PASS", R38_P3_PASS]
+ask ["R38_P4_PASS", R38_P4_PASS]
+ask ["R38_ALL_PASS", R38_ALL_PASS]

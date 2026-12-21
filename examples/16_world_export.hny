@@ -1,0 +1,39 @@
+-- Example 16 (Layer 12e): Pure-Honey GPU Shader (WGSL / GLSL 450) & Pixar OpenUSD Exporter (`world_export.hny`)
+-- Builds a bilingual Sanskrit SDF-CSG world + cinema camera, verifies the Law-L1 pre-export gate,
+-- and exports identical byte-for-byte WGSL, GLSL 450, and #usda 1.0 assets from Devanagari & IAST.
+ex16_gd0 = sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0))
+ex16_gd1 = sg_add_prim(ex16_gd0, sg_prim_sanskrit("कङ्कणम्", "सुवर्णेन", 16, 5, 0))
+ex16_gd2 = sg_add_op_sanskrit(ex16_gd1, "न्यासः", 1, 0, 0 - 18, 18, 0)
+ex16_gd3 = sg_add_prim(ex16_gd2, sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0))
+ex16_gd4 = sg_add_op_sanskrit(ex16_gd3, "न्यासः", 3, 0, 20, 14, 0)
+ex16_gd5 = sg_add_op_sanskrit(ex16_gd4, "सन्धिः", 2, 4, 8, 0, 0)
+ex16_gd6 = sg_add_inst_sanskrit(ex16_gd5, 3, "काचेन", 0, 26, 12)
+ex16_gd7 = sg_add_op_sanskrit(ex16_gd6, "योगः", 0, 5, 0, 0, 0)
+ex16_gd8 = sg_add_op_sanskrit(ex16_gd7, "योगः", 7, 6, 0, 0, 0)
+
+ex16_gi0 = sg_add_prim(sg_empty, sg_prim_sanskrit("talam", "śilayā", 0, 0, 0))
+ex16_gi1 = sg_add_prim(ex16_gi0, sg_prim_sanskrit("kaṅkaṇam", "suvarṇena", 16, 5, 0))
+ex16_gi2 = sg_add_op_sanskrit(ex16_gi1, "nyāsaḥ", 1, 0, 0 - 18, 18, 0)
+ex16_gi3 = sg_add_prim(ex16_gi2, sg_prim_sanskrit("golaḥ", "rajatena", 12, 0, 0))
+ex16_gi4 = sg_add_op_sanskrit(ex16_gi3, "nyāsaḥ", 3, 0, 20, 14, 0)
+ex16_gi5 = sg_add_op_sanskrit(ex16_gi4, "sandhiḥ", 2, 4, 8, 0, 0)
+ex16_gi6 = sg_add_inst_sanskrit(ex16_gi5, 3, "kācena", 0, 26, 12)
+ex16_gi7 = sg_add_op_sanskrit(ex16_gi6, "yogaḥ", 0, 5, 0, 0, 0)
+ex16_gi8 = sg_add_op_sanskrit(ex16_gi7, "yogaḥ", 7, 6, 0, 0, 0)
+
+ex16_cam_d = cm_lens_preset("चित्रपटः", [0, 44, 0 - 108], [0, 16, 0])
+ex16_cam_i = cm_lens_preset("citrapaṭaḥ", [0, 44, 0 - 108], [0, 16, 0])
+ex16_sun = [120, 190, 0 - 110]
+ex16_srgb = [255, 244, 224]
+ex16_pt1 = [1, 36, 42, 0 - 30, 255, 190, 110, 220]
+
+ex16_chk = (we_export_check(ex16_gd8, ex16_cam_d) == "decided") * (we_export_check(sg_empty, ex16_cam_d) == "a wall: empty scene graph")
+ex16_w_d = we_export_sha256("जालचित्रम्", ex16_gd8, 8, ex16_cam_d, ex16_sun, ex16_srgb, ex16_pt1, 0)
+ex16_w_i = we_export_sha256("jālacitram", ex16_gi8, 8, ex16_cam_i, ex16_sun, ex16_srgb, ex16_pt1, 0)
+ex16_g_d = we_export_sha256("तेजःसूत्रम्", ex16_gd8, 8, ex16_cam_d, ex16_sun, ex16_srgb, ex16_pt1, 0)
+ex16_g_i = we_export_sha256("tejaḥsūtram", ex16_gi8, 8, ex16_cam_i, ex16_sun, ex16_srgb, ex16_pt1, 0)
+ex16_u_d = we_export_sha256("विश्वलेखः", ex16_gd8, 8, ex16_cam_d, ex16_sun, ex16_srgb, ex16_pt1, 0)
+ex16_u_i = we_export_sha256("viśvalekhaḥ", ex16_gi8, 8, ex16_cam_i, ex16_sun, ex16_srgb, ex16_pt1, 0)
+
+ex16_ok = ex16_chk * (ex16_w_d == ex16_w_i) * (ex16_g_d == ex16_g_i) * (ex16_u_d == ex16_u_i) * (ex16_w_d != ex16_g_d) * (ex16_w_d != ex16_u_d) * (ex16_g_d != ex16_u_d)
+ask ["EX16_WORLD_EXPORT_OK", ex16_ok]

@@ -1,0 +1,24 @@
+-- Example 15 (Layer 12d): Beyond-Standard Physical Cinema & Interactive Camera (`world_camera.hny`)
+-- Demonstrates bilingual Sanskrit lens presets, Hitchcock dolly zoom, O(1) orbit at t=10^12,
+-- interactive commands, 6-plane AABB frustum culling on Lib #41 `sg_bounds`, and multi-projection PPM parity.
+ex15_cam_d = cm_lens_preset("चित्रपटः", [0, 44, 0 - 110], [0, 18, 0])
+ex15_cam_i = cm_lens_preset("citrapaṭaḥ", [0, 44, 0 - 110], [0, 18, 0])
+ex15_cam_mv = cm_apply_cmd(cm_apply_cmd(ex15_cam_d, "अग्रे", 10), "घूर्णनम्", 15)
+ex15_cam_dz = cm_dolly_zoom(cm_lens_preset("मध्यमः", [0, 0, 0 - 100], [0, 0, 0]), 200)
+ex15_orb1 = cm_orbit_cam(ex15_cam_d, 0, 0, 1, 1000000000000)
+ex15_orb2 = cm_orbit_cam(ex15_cam_d, 0, 0, 1, 1000000000360)
+
+ex15_g = sg_add_prim(sg_empty, sg_prim_sanskrit("गोलः", "सुवर्णेन", 14, 0, 0))
+ex15_vis_in = cm_aabb_visible(ex15_cam_d, 240, 180, sg_bounds(ex15_g, 0))
+ex15_vis_out = cm_aabb_visible(ex15_cam_d, 240, 180, [0 - 10, 0 - 10, 0 - 260, 10, 10, 0 - 220])
+
+ex15_b1 = wp_body_sanskrit("गोलः", pm_mat_id("सुवर्णेन"), 0 - 18, 22, 0, 2, 0, 0, "प्रत्यावर्तनम्", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+ex15_b2 = wp_body_sanskrit("गोलः", pm_mat_id("अग्निना"), 28, 28, 0 - 12, 3, 0, 0, "भ्रमणम्", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+ex15_b3 = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+ex15_sc = pm_world_cfg(0, [0, 0, 0, 0, 0, 0, 0, 0, 0], ex15_b1, ex15_b2, ex15_b3, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180])
+ex15_sha_d = cm_render_world_sha256(ex15_sc, ex15_cam_d, 0)
+ex15_sha_i = cm_render_world_sha256(ex15_sc, ex15_cam_i, 0)
+ex15_sha_fish = cm_render_world_sha256(ex15_sc, cm_lens_preset("गोलनेत्रम्", [0, 44, 0 - 110], [0, 18, 0]), 0)
+
+ex15_ok = (cm_check(ex15_cam_d) == "decided") * (cm_check(ex15_cam_mv) == "decided") * ((ex15_cam_dz at [7]) == 100) * ((ex15_orb1 at [0]) == (ex15_orb2 at [0])) * ((ex15_orb1 at [2]) == (ex15_orb2 at [2])) * (ex15_vis_in == 1) * (ex15_vis_out == 0) * (ex15_sha_d == ex15_sha_i) * (ex15_sha_d != ex15_sha_fish)
+ask ["EX15_WORLD_CAMERA_OK", ex15_ok]

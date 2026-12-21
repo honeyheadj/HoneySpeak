@@ -1,0 +1,160 @@
+-- HONEYSPEAK UNIFIED LIBRARY #39: WORLD PHYSICS-GEOMETRY ENGINE (AGDEV/honeyspeak/src/unified/world_physics.hny).
+-- Closes Gap 2: wires exact O(1) movers, clock-folded bouncing, 360-clock orbits, wave buoyancy,
+-- analytic 3D & bouncing-wall collisions (`hx_movers_exact.hny`), 3D CSG solids & ocean waves
+-- (`hx_solids_waves.hny`), 3D terrain heightfields (`tour3d.hny`), and native engine physics
+-- (`native_physics.hny`) into a unified pure-scalar ray-marched dynamic 3D world with bilingual
+-- Sanskrit Devanagari == IAST dispatch (`native_sound_agent.hny`).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers start with `wp_` or `WP_` (zero collisions with Libraries #1-#38).
+-- Pure-scalar discipline: ZERO list literals or list indexing inside any `wp_*_s` function (safe inside `after 1`).
+
+-- =============================================================================
+-- PART 1: DYNAMIC BODY TUPLE (18 ELEMENTS), O(1) KINEMATICS & LAW-L1 CHECK
+-- =============================================================================
+-- Shape kinds: 0=inactive, 1=sphere, 2=box, 3=cylinder_y, 4=round_cube, 5=hollow_cube, 6=pillar
+-- Motion kinds: 0=static, 1=linear jump, 2=clock-folded 3D bounce, 3=360-clock XZ orbit, 4=wave-buoyant
+wp_body(shape_kind, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_kind, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) = [shape_kind, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_kind, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z]
+
+-- Lazy `until`-guarded single-axis bounce: evaluates `hm_bounce` ONLY when active & walls valid (`hi > lo`, `lo <= p0 <= hi`)
+wp_bax_ok(p0, lo, hi) = (hi > lo) * (p0 >= lo) * (p0 <= hi)
+wp_bax_st(p0, v, t, lo, hi, res, d) = [p0, v, t, lo, hi, hm_rd(hm_bounce(p0, v, t, lo, hi) at [0]), 1]
+wp_bax_dn(p0, v, t, lo, hi, res, d) = d
+wp_bax(p0, v, t, lo, hi, act) = until(wp_bax_st(p0, v, t, lo, hi, hm_rd(p0), 1 - act * wp_bax_ok(p0, lo, hi)), wp_bax_dn) at 5
+
+-- Lazy `until`-guarded 360-clock XZ orbit around `(lo_x, lo_z)` by `vx * t` degrees, Y = `p0y + vy * t`
+wp_orb_r(pt, y) = [hm_rd(pt at [0]), hm_rd(y), hm_rd(pt at [1])]
+wp_orb_st(p0x, p0y, p0z, vx, vy, lx, lz, t, res, d) = [p0x, p0y, p0z, vx, vy, lx, lz, t, wp_orb_r(hm_turn_about([p0x, p0z], [lx, lz], vx * t), p0y + vy * t), 1]
+wp_orb_dn(p0x, p0y, p0z, vx, vy, lx, lz, t, res, d) = d
+wp_orb(p0x, p0y, p0z, vx, vy, lx, lz, t, act) = until(wp_orb_st(p0x, p0y, p0z, vx, vy, lx, lz, t, [hm_rd(p0x), hm_rd(p0y), hm_rd(p0z)], 1 - act), wp_orb_dn) at 8
+
+-- Lazy `until`-guarded wave-buoyant motion on live ocean waves
+wp_wav_pos(x, p0y, z, t) = [x, hm_rd(p0y) + (hs_wave_h(x, z, t) div 3), z]
+wp_wav_st(p0x, p0y, p0z, vx, vz, t, res, d) = [p0x, p0y, p0z, vx, vz, t, wp_wav_pos(hm_rd(p0x + vx * t), p0y, hm_rd(p0z + vz * t), t), 1]
+wp_wav_dn(p0x, p0y, p0z, vx, vz, t, res, d) = d
+wp_wav(p0x, p0y, p0z, vx, vz, t, act) = until(wp_wav_st(p0x, p0y, p0z, vx, vz, t, [hm_rd(p0x), hm_rd(p0y), hm_rd(p0z)], 1 - act), wp_wav_dn) at 6
+
+-- O(1) exact integer body position at ANY tick `t` (including `t = 10^9` or `t = 10^12`)
+wp_bp2(p0x, p0y, p0z, vx, vy, vz, mk, lx, ly, lz, hx, hy, hz, t) = [[hm_rd(p0x), hm_rd(p0y), hm_rd(p0z)], [hm_rd(hm_pos1(p0x, vx, t)), hm_rd(hm_pos1(p0y, vy, t)), hm_rd(hm_pos1(p0z, vz, t))], [wp_bax(p0x, vx, t, lx, hx, mk == 2), wp_bax(p0y, vy, t, ly, hy, mk == 2), wp_bax(p0z, vz, t, lz, hz, mk == 2)], wp_orb(p0x, p0y, p0z, vx, vy, lx, lz, t, mk == 3), wp_wav(p0x, p0y, p0z, vx, vz, t, mk == 4)] at [g_pick((mk >= 0) * (mk <= 4), mk, 0)]
+wp_body_pos(B, t) = wp_bp2(B at [2], B at [3], B at [4], B at [5], B at [6], B at [7], B at [8], B at [12], B at [13], B at [14], B at [15], B at [16], B at [17], t)
+
+-- Evaluate dynamic body at tick `t` -> `[shape_kind, mat_id, px, py, pz, r, hy, hz]` (8 integers)
+wp_be2(B, p) = [B at [0], B at [1], p at [0], p at [1], p at [2], B at [9], B at [10], B at [11]]
+wp_body_eval(B, t) = wp_be2(B, wp_body_pos(B, t))
+
+-- Law-L1 body standing check -> `"decided"` or exact `"a wall: ..."` diagnostic string
+WP_CHK_MSGS = ["decided", "a wall: non-positive body radius", "a wall: invalid bounce walls (hi <= lo)", "a wall: body starts outside bounce walls", "a wall: invalid shape kind", "a wall: invalid motion kind"]
+wp_chk_bw(mk, vx, vy, vz, lx, ly, lz, hx, hy, hz) = (mk == 2) * (((hx < lx) + (hy < ly) + (hz < lz) + ((hx <= lx) * (hy <= ly) * (hz <= lz)) + ((vx != 0) * (hx <= lx)) + ((vy != 0) * (hy <= ly)) + ((vz != 0) * (hz <= lz))) > 0)
+wp_chk_out(mk, p0x, p0y, p0z, lx, ly, lz, hx, hy, hz) = (mk == 2) * ((((hx > lx) * ((p0x < lx) + (p0x > hx))) + ((hy > ly) * ((p0y < ly) + (p0y > hy))) + ((hz > lz) * ((p0z < lz) + (p0z > hz)))) > 0)
+wp_chk_code(sk, r, mk, p0x, p0y, p0z, vx, vy, vz, lx, ly, lz, hx, hy, hz) = g_pick((sk > 0) * (r <= 0), 1, g_pick(wp_chk_bw(mk, vx, vy, vz, lx, ly, lz, hx, hy, hz), 2, g_pick(wp_chk_out(mk, p0x, p0y, p0z, lx, ly, lz, hx, hy, hz), 3, g_pick((sk < 0) + (sk > 6) > 0, 4, g_pick((mk < 0) + (mk > 4) > 0, 5, 0)))))
+wp_body_check(B) = WP_CHK_MSGS at [wp_chk_code(B at [0], B at [9], B at [8], B at [2], B at [3], B at [4], B at [5], B at [6], B at [7], B at [12], B at [13], B at [14], B at [15], B at [16], B at [17])]
+
+-- =============================================================================
+-- PART 2: PURE-SCALAR 3D GEOMETRY, GROUND, RAY-MARCHER, NORMALS & OCCLUSION
+-- (ZERO list literals or list indexing — safe inside `after 1`)
+-- =============================================================================
+wp_hit_pillar_s(cx, cy, cz, r, hy, x, y, z) = hs_union(hs_union(hs_block(x, y, z, cx - r, cy - hy, cz - r, cx + r, cy - (hy div 2), cz + r), hs_cyl_y(x, y, z, cx, cz, cy - (hy div 2), cy + (hy div 2), g_top(1, r div 2))), hs_ball(x, y, z, cx, cy + (hy div 2), cz, g_top(1, (2 * r) div 3)))
+wp_body_hit_s(k, cx, cy, cz, r, hy, hz, x, y, z) = (r > 0) * ((k == 1) * hs_ball(x, y, z, cx, cy, cz, r) + (k == 2) * hs_block(x, y, z, cx - r, cy - hy, cz - hz, cx + r, cy + hy, cz + hz) + (k == 3) * hs_cyl_y(x, y, z, cx, cz, cy - hy, cy + hy, r) + (k == 4) * hs_round_cube(x, y, z, cx, cy, cz, r, g_pos(hz)) + (k == 5) * hs_diff(hs_round_cube(x, y, z, cx, cy, cz, r, g_pos(hz)), hs_cyl_y(x, y, z, cx, cz, cy - (r + 4), cy + (r + 4), r div 2)) + (k == 6) * wp_hit_pillar_s(cx, cy, cz, r, hy, x, y, z))
+
+-- Unified ground heightfield: 0=flat, 1=tour3d terrain, 2=ocean waves, 3=island+waves
+wp_gh2_s(wmode, th, wh) = g_pick(wmode == 0, 0, g_pick(wmode == 1, th, g_pick(wmode == 2, wh, g_top(th, wh))))
+wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, x, z) = wp_gh2_s(wmode, t3_h(x, z, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), hs_wave_h_s(x, z, t1, t2, t3) div 3)
+
+-- Scene hit test: 0=miss, 1=ground, 2=body1, 3=body2, 4=body3 (bodies take priority over ground)
+wp_sh_pick_s(hg, h1, h2, h3) = g_pick(h1, 2, g_pick(h2, 3, g_pick(h3, 4, hg)))
+wp_scene_hit_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3, px, py, pz) = wp_sh_pick_s(py <= wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, px, pz), wp_body_hit_s(k1, x1, y1, z1, r1, hy1, hz1, px, py, pz), wp_body_hit_s(k2, x2, y2, z2, r2, hy2, hz2, px, py, pz), wp_body_hit_s(k3, x3, y3, z3, r3, hy3, hz3, px, py, pz))
+
+-- Integer-packed 3D scene ray marcher: internal acc = t_lo + 1024 * t_hi + 1048576 * hit_tag;
+-- returns packed `t_hit + 1024 * hit_tag` (`hit_tag` in 0..4, `t_hit` in 0..1023, Q8 direction `(dx, dy, dz)`).
+wp_cs2_s(acc, tp, tc, ht) = g_pick(((acc div 1048576) == 0) * (ht > 0), tp + 1024 * tc + 1048576 * ht, acc)
+wp_cs_s(acc, tp, tc, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_cs2_s(acc, tp, tc, wp_scene_hit_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3, ex + ((dx * tc) div 256), ey + ((dy * tc) div 256), ez + ((dz * tc) div 256)))
+
+wp_bs4_s(tag, t0, t1, tm, hm) = g_pick(hm > 0, t0 + 1024 * tm + 1048576 * hm, tm + 1024 * t1 + 1048576 * tag)
+wp_bs3_s(tag, t0, t1, tm, ex, ey, ez, dx, dy, dz, wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_bs4_s(tag, t0, t1, tm, wp_scene_hit_s(wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3, ex + ((dx * tm) div 256), ey + ((dy * tm) div 256), ez + ((dz * tm) div 256)))
+wp_bs2_s(tag, t0, t1, ex, ey, ez, dx, dy, dz, wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = g_pick(tag > 0, wp_bs3_s(tag, t0, t1, (t0 + t1) div 2, ex, ey, ez, dx, dy, dz, wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 0)
+wp_bs_s(acc, ex, ey, ez, dx, dy, dz, wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_bs2_s(acc div 1048576, acc mod 1024, (acc div 1024) mod 1024, ex, ey, ez, dx, dy, dz, wmode, t1w, t2w, t3w, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+
+-- 16 coarse steps (t = 8..340) + 4 binary halving steps
+wp_ma_s(ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(0, 2, 8, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 8, 16, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 16, 26, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 26, 38, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 38, 52, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 52, 68, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 68, 84, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 84, 100, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+wp_mb_s(acc, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(wp_cs_s(acc, 100, 118, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 118, 136, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 136, 156, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 156, 178, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 178, 204, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 204, 238, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 238, 284, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), 284, 340, ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)
+wp_mpack_s(acc) = ((acc div 1024) mod 1024) + 1024 * (acc div 1048576)
+wp_scene_march_s(ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = wp_mpack_s(wp_bs_s(wp_bs_s(wp_bs_s(wp_bs_s(wp_mb_s(wp_ma_s(ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3), ex, ey, ez, dx, dy, dz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3))
+
+-- Outward ground normals (pure scalar)
+wp_ground_nx_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz) = wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx - 2, hz) - wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx + 2, hz)
+wp_ground_ny_s = 4
+wp_ground_nz_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz) = wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz - 2) - wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, hx, hz + 2)
+
+-- Outward 8-corner finite-diff body normals (step 2, pure scalar; outward sign verified)
+wp_body_nx_s(k, cx, cy, cz, r, hy, hz, px, py, pz) = (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz + 2)) - (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz + 2))
+wp_body_ny_s(k, cx, cy, cz, r, hy, hz, px, py, pz) = (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz + 2)) - (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz + 2))
+wp_body_nz_s(k, cx, cy, cz, r, hy, hz, px, py, pz) = (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz - 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz - 2)) - (wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py - 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px - 2, py + 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py - 2, pz + 2) + wp_body_hit_s(k, cx, cy, cz, r, hy, hz, px + 2, py + 2, pz + 2))
+
+-- Shadow occlusion ray marcher (8 sample steps from t=6 up to max_t along Q8 direction `(lx, ly, lz)`)
+wp_occ_pt_s(ts, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = (ts < max_t) * (wp_scene_hit_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3, ox + ((lx * ts) div 256), oy + ((ly * ts) div 256), oz + ((lz * ts) div 256)) > 0)
+wp_occluded_s(ox, oy, oz, lx, ly, lz, max_t, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) = (wp_occ_pt_s(6, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(14, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(24, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(38, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(56, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(80, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(112, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3) + wp_occ_pt_s(156, max_t, ox, oy, oz, lx, ly, lz, wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, r2, hy2, hz2, k3, x3, y3, z3, r3, hy3, hz3)) > 0
+
+-- =============================================================================
+-- PART 3: ANALYTIC COLLISIONS & NATIVE ENGINE PHYSICS COUPLING
+-- =============================================================================
+wp_meet_ok_act(B1, B2) = ((B1 at [0]) > 0) * ((B2 at [0]) > 0)
+wp_meet_is_lin(B1, B2) = wp_meet_ok_act(B1, B2) * ((B1 at [8]) >= 0) * ((B1 at [8]) <= 1) * ((B2 at [8]) >= 0) * ((B2 at [8]) <= 1)
+wp_meet_bnc_xz(B1, B2) = wp_meet_ok_act(B1, B2) * ((B1 at [8]) == 2) * ((B2 at [8]) == 2) * ((B1 at [12]) == (B2 at [12])) * ((B1 at [15]) == (B2 at [15])) * ((B1 at [15]) > (B1 at [12])) * ((B1 at [14]) == (B2 at [14])) * ((B1 at [17]) == (B2 at [17])) * ((B1 at [17]) > (B1 at [14])) * ((B1 at [2]) >= (B1 at [12])) * ((B1 at [2]) <= (B1 at [15])) * ((B2 at [2]) >= (B1 at [12])) * ((B2 at [2]) <= (B1 at [15])) * ((B1 at [4]) >= (B1 at [14])) * ((B1 at [4]) <= (B1 at [17])) * ((B2 at [4]) >= (B1 at [14])) * ((B2 at [4]) <= (B1 at [17]))
+wp_meet_bnc_x1(B1, B2) = wp_meet_ok_act(B1, B2) * ((B1 at [8]) == 2) * ((B2 at [8]) == 2) * (1 - wp_meet_bnc_xz(B1, B2)) * ((B1 at [12]) == (B2 at [12])) * ((B1 at [15]) == (B2 at [15])) * ((B1 at [15]) > (B1 at [12])) * ((B1 at [14]) == (B1 at [17])) * ((B2 at [14]) == (B2 at [17])) * ((B1 at [7]) == 0) * ((B2 at [7]) == 0) * ((B1 at [4]) == (B2 at [4])) * ((B1 at [2]) >= (B1 at [12])) * ((B1 at [2]) <= (B1 at [15])) * ((B2 at [2]) >= (B1 at [12])) * ((B2 at [2]) <= (B1 at [15]))
+
+-- Lazy `until`-guarded exact rational meeting time
+wp_mlt_st(B1, B2, res, d) = [B1, B2, hm_meet_time_3d(B1 at [2], B1 at [3], B1 at [4], (B1 at [5]) * ((B1 at [8]) == 1), (B1 at [6]) * ((B1 at [8]) == 1), (B1 at [7]) * ((B1 at [8]) == 1), B2 at [2], B2 at [3], B2 at [4], (B2 at [5]) * ((B2 at [8]) == 1), (B2 at [6]) * ((B2 at [8]) == 1), (B2 at [7]) * ((B2 at [8]) == 1), (B1 at [9]) + (B2 at [9])), 1]
+wp_mlt_dn(B1, B2, res, d) = d
+wp_mbt_st(B1, B2, res, d) = [B1, B2, hm_meet_bounce_2d(B1 at [2], B1 at [4], B1 at [5], B1 at [7], B2 at [2], B2 at [4], B2 at [5], B2 at [7], B1 at [12], B1 at [14], B1 at [15], B1 at [17]), 1]
+wp_mbt_dn(B1, B2, res, d) = d
+wp_mb1t_st(B1, B2, res, d) = [B1, B2, hm_meet_bounce_1d(B1 at [2], B1 at [5], B2 at [2], B2 at [5], B1 at [12], B1 at [15]), 1]
+wp_mb1t_dn(B1, B2, res, d) = d
+wp_mt_go(B1, B2, il, bx2, bx1) = [0 - 1, until(wp_mlt_st(B1, B2, 0 - 1, 1 - il), wp_mlt_dn) at 2, until(wp_mbt_st(B1, B2, 0 - 1, 1 - bx2), wp_mbt_dn) at 2, until(wp_mb1t_st(B1, B2, 0 - 1, 1 - bx1), wp_mb1t_dn) at 2] at [il + 2 * bx2 + 3 * bx1]
+wp_bodies_meet_time(B1, B2) = wp_mt_go(B1, B2, wp_meet_is_lin(B1, B2), wp_meet_bnc_xz(B1, B2), wp_meet_bnc_x1(B1, B2))
+
+-- Lazy `until`-guarded exact first whole collision tick (`-1` if never)
+wp_mlk_st(B1, B2, res, d) = [B1, B2, hm_meet_tick_3d(B1 at [2], B1 at [3], B1 at [4], (B1 at [5]) * ((B1 at [8]) == 1), (B1 at [6]) * ((B1 at [8]) == 1), (B1 at [7]) * ((B1 at [8]) == 1), B2 at [2], B2 at [3], B2 at [4], (B2 at [5]) * ((B2 at [8]) == 1), (B2 at [6]) * ((B2 at [8]) == 1), (B2 at [7]) * ((B2 at [8]) == 1), (B1 at [9]) + (B2 at [9])), 1]
+wp_mlk_dn(B1, B2, res, d) = d
+wp_mbk_st(B1, B2, res, d) = [B1, B2, hm_meet_cseg(0, 0, 1, [2, B1 at [2], B1 at [4], 0, B1 at [5], B1 at [7], 0], [2, B2 at [2], B2 at [4], 0, B2 at [5], B2 at [7], 0], [1, B1 at [12], B1 at [14], 0, B1 at [15], B1 at [17], 0], [1, B1 at [12], B1 at [14], 0, B1 at [15], B1 at [17], 0], 0) at [5], 1]
+wp_mbk_dn(B1, B2, res, d) = d
+wp_mb1k_st(B1, B2, res, d) = [B1, B2, hm_meet_cseg(0, 0, 1, [1, B1 at [2], 0, 0, B1 at [5], 0, 0], [1, B2 at [2], 0, 0, B2 at [5], 0, 0], [1, B1 at [12], 0, 0, B1 at [15], 0, 0], [1, B1 at [12], 0, 0, B1 at [15], 0, 0], 0) at [5], 1]
+wp_mb1k_dn(B1, B2, res, d) = d
+wp_mk_go(B1, B2, il, bx2, bx1) = [0 - 1, until(wp_mlk_st(B1, B2, 0 - 1, 1 - il), wp_mlk_dn) at 2, until(wp_mbk_st(B1, B2, 0 - 1, 1 - bx2), wp_mbk_dn) at 2, until(wp_mb1k_st(B1, B2, 0 - 1, 1 - bx1), wp_mb1k_dn) at 2] at [il + 2 * bx2 + 3 * bx1]
+wp_bodies_meet_tick(B1, B2) = wp_mk_go(B1, B2, wp_meet_is_lin(B1, B2), wp_meet_bnc_xz(B1, B2), wp_meet_bnc_x1(B1, B2))
+
+-- Ocean wave buoyancy & native engine physics bridges (`native_physics.hny`)
+wp_wave_buoyancy_y(x, z, t) = hs_wave_h(x, z, t) div 3
+wp_fluid_info(n) = [np_fluid_shear(n), np_fluid_bulk(n), np_fluid_keeps(n)]
+wp_front_radius_word(w, k) = np_front_places(w, k)
+
+-- =============================================================================
+-- PART 4: BILINGUAL SANSKRIT PHYSICS-WORLD DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+WP_M_STHIRAM         = nsa_sounds("sthiram")
+WP_M_GAMANAM         = nsa_sounds("gamanam")
+WP_M_PRATYAVARTANAM  = nsa_sounds("pratyāvartanam")
+WP_M_BHRAMANAM       = nsa_sounds("bhramaṇam")
+WP_M_TARANGAPLAVANAM = nsa_sounds("taraṅgaplavanam")
+
+wp_motion_id_s(s) = g_pick(s == WP_M_STHIRAM, 0, g_pick(s == WP_M_GAMANAM, 1, g_pick(s == WP_M_PRATYAVARTANAM, 2, g_pick(s == WP_M_BHRAMANAM, 3, g_pick(s == WP_M_TARANGAPLAVANAM, 4, 0 - 1)))))
+wp_motion_id(w) = wp_motion_id_s(nsa_sounds(w))
+
+WP_S_GOLA         = nsa_sounds("golaḥ")
+WP_S_PETI         = nsa_sounds("peṭī")
+WP_S_VALAYA       = nsa_sounds("valayaḥ")
+WP_S_GHANAKRTI    = nsa_sounds("ghanākṛtiḥ")
+WP_S_RANDHRAGHANA = nsa_sounds("randhraghanaḥ")
+WP_S_STAMBHA      = nsa_sounds("stambhaḥ")
+
+wp_shape_id_s(s) = (s == WP_S_GOLA) + 2 * (s == WP_S_PETI) + 3 * (s == WP_S_VALAYA) + 4 * (s == WP_S_GHANAKRTI) + 5 * (s == WP_S_RANDHRAGHANA) + 6 * (s == WP_S_STAMBHA)
+wp_shape_id(w) = wp_shape_id_s(nsa_sounds(w))
+
+WP_W_SAMABHUMI   = nsa_sounds("samabhūmiḥ")
+WP_W_PARVATALOKA = nsa_sounds("parvatalokaḥ")
+WP_W_SAMUDRALOKA = nsa_sounds("samudralokaḥ")
+WP_W_DVIPALOKA   = nsa_sounds("dvīpalokaḥ")
+
+wp_wmode_id_s(s) = g_pick(s == WP_W_SAMABHUMI, 0, g_pick(s == WP_W_PARVATALOKA, 1, g_pick(s == WP_W_SAMUDRALOKA, 2, g_pick(s == WP_W_DVIPALOKA, 3, 0 - 1))))
+wp_wmode_id(w) = wp_wmode_id_s(nsa_sounds(w))
+
+wp_body_sanskrit(shape_w, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_w, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) = wp_body(wp_shape_id(shape_w), mat_id, p0x, p0y, p0z, vx, vy, vz, wp_motion_id(motion_w), r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)

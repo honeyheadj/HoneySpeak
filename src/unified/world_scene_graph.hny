@@ -1,0 +1,432 @@
+-- HONEYSPEAK UNIFIED LIBRARY #41: COMPOSABLE 3D SCENE GRAPH, CSG SDF DAG,
+-- INSTANCING, AUTOMATIC AABB BOUNDS, SPHERE TRACING, PBR INTEGRATION &
+-- FAST SCALAR-COMPILED 240x180 BINARY P6 PPM RENDERER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/world_scene_graph.hny
+--
+-- Fixes Gap 1 ("Fixed world vocabulary vs. open scene graph") in pure Honey Lang 2 (`~/bin/hny 1.0.0`).
+-- Joins as Library #41 right after Libraries #1-#38, #39 (`world_physics.hny`), and #40 (`world_pbr.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers start with `sg_` or `SG_` (zero collisions with Libs #1-#40;
+-- avoids `sg_s` and `sg_d` already present in `src/scene.hny`).
+-- Performance discipline: ZERO list literals or list indexing inside any `sg_*_s` pure-scalar function
+-- called inside `after 1`.
+-- Depends on: `gfx.hny` (`g_*`), `native_media.hny` (`nm_join_raw`, `nm_digest_hex`),
+--             `native_sound_agent.hny` (`nsa_sounds`), `hx_movers_exact.hny` (`hm_*`),
+--             `hx_solids_waves.hny` (`hs_rot_x`, `hs_rot_z`, `HS_W`, `HS_H`, `HS_BYTES`, `HS_HDR`, `hs_ps`),
+--             `world_physics.hny` (`wp_body`, `wp_body_pos`, `wp_motion_id`),
+--             `world_pbr.hny` (`pm_mat_by_id`, `pm_mat_id`, `pm_brdf_light_s`, `pm_pt_atten`, `pm_pt_atten2_s`,
+--             `pm_fresnel_q8`, `pm_ior_to_f0`, `pm_sky_s`, `pm_amb_s`, `pm_rgb_add_s`, `pm_len16_s`,
+--             `pm_pk3_q10`, `pm_upk_a`, `pm_upk_b`, `pm_upk_c`, `pm_pk_rh`, `pm_upk_r`, `pm_upk_hy`, `pm_upk_hz`,
+--             `pm_cam_basis`, `pm_sun_pk`, `pm_rgb_pk`, `pm_pk_oi`, `pm_mat_ar_s`..`pm_mat_trans_s`).
+
+-- =============================================================================
+-- PART A: SCENE-GRAPH CONSTANTS, 16-ELEMENT NODE FORMAT & EXACT Q4 SDFS
+-- =============================================================================
+-- Fixed-point SDF scale: 1 world unit = 16 Q4 units (`SG_SCALE = 16`).
+SG_SCALE = 16
+SG_INF = 100000
+SG_DAG_TAG = 7777777
+
+-- Primitive op codes (1..7)
+SG_OP_SPHERE = 1
+SG_OP_BOX = 2
+SG_OP_CYL_Y = 3
+SG_OP_TORUS_Y = 4
+SG_OP_CONE_Y = 5
+SG_OP_PLANE_Y = 6
+SG_OP_CAPSULE_Y = 7
+
+-- CSG combinator op codes (10..13)
+SG_OP_UNION = 10
+SG_OP_INTER = 11
+SG_OP_DIFF = 12
+SG_OP_SMOOTH_UNION = 13
+
+-- Transform & instancing op codes (20..25, 30)
+SG_OP_TRANSLATE = 20
+SG_OP_ROT_Y = 21
+SG_OP_SCALE = 22
+SG_OP_REPEAT_XZ = 23
+SG_OP_MIRROR_X = 24
+SG_OP_MOVER = 25
+SG_OP_INSTANCE = 30
+
+-- 16-element flat node constructor:
+--   [op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, bx0, by0, bz0, bx1, by1, bz1]
+sg_node(op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, bx0, by0, bz0, bx1, by1, bz1) = [op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, bx0, by0, bz0, bx1, by1, bz1]
+SG_ZERO_NODE = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+-- Pure-scalar exact integer square root & 2D/3D Euclidean lengths (4 Newton steps; ZERO list literals/indexing)
+sg_isqrt_s(s, ab) = ((s > 0) * (ab > 0)) * g_half(g_half(g_half(g_half(g_top(1, ab), s), s), s), s)
+sg_len2_s(a, b) = sg_isqrt_s(a * a + b * b, g_abs(a) + g_abs(b))
+sg_len3_s(a, b, c) = sg_isqrt_s(a * a + b * b + c * c, g_abs(a) + g_abs(b) + g_abs(c))
+
+-- Pure-scalar periodic wrap into `[-n/2, +n/2)` with `0 -> 0`
+sg_wrap_s(q, n) = g_wrap(q + (n div 2), g_top(1, n))
+
+-- Pure-scalar exact Q4 SDF primitives (coordinates x,y,z in Q4; parameters p0..p2 in world units)
+-- 1. Sphere: centered at origin, radius r
+sg_sdf_sphere_s(x, y, z, r) = sg_len3_s(x, y, z) - r * 16
+
+-- 2. Axis-aligned Box: centered at origin, half-extents (hx, hy, hz)
+sg_sdf_box2_s(qx, qy, qz) = sg_len3_s(g_pos(qx), g_pos(qy), g_pos(qz)) + g_low(g_top(qx, g_top(qy, qz)), 0)
+sg_sdf_box_s(x, y, z, hx, hy, hz) = sg_sdf_box2_s(g_abs(x) - hx * 16, g_abs(y) - hy * 16, g_abs(z) - hz * 16)
+
+-- 3. Capped Y-Cylinder: radius r, half-height hy (`y in [-hy, +hy]`)
+sg_sdf_cyl2_s(dr, dy) = sg_len2_s(g_pos(dr), g_pos(dy)) + g_low(g_top(dr, dy), 0)
+sg_sdf_cyl_y_s(x, y, z, r, hy) = sg_sdf_cyl2_s(sg_len2_s(x, z) - r * 16, g_abs(y) - hy * 16)
+
+-- 4. Torus in XZ plane around Y axis: major radius R, minor tube radius r
+sg_sdf_torus_y_s(x, y, z, R, r) = sg_len2_s(sg_len2_s(x, z) - R * 16, y) - r * 16
+
+-- 5. Exact capped Y-Cone: base disc radius r at y = 0, apex at (0, h, 0) (`y in [0, h]`)
+sg_sdf_cn4_s(qr, qy, rq, hq, ax, ay, bx, by) = g_pick((qy >= 0) * (qy <= hq) * (qr * hq <= rq * (hq - qy)), 0 - g_low(sg_len2_s(ax, ay), sg_len2_s(bx, by)), g_low(sg_len2_s(ax, ay), sg_len2_s(bx, by)))
+sg_sdf_cn3_s(qr, qy, rq, hq, ee, tn) = sg_sdf_cn4_s(qr, qy, rq, hq, qr - ((rq * tn) div ee), (qy - hq) + ((hq * tn) div ee), g_pos(qr - rq), qy)
+sg_sdf_cn2_s(qr, qy, rq, hq, ee) = sg_sdf_cn3_s(qr, qy, rq, hq, ee, g_clamp(qr * rq - (qy - hq) * hq, 0, ee))
+sg_sdf_cone_y_s(x, y, z, r, h) = sg_sdf_cn2_s(sg_len2_s(x, z), y, r * 16, h * 16, g_top(1, (r * 16) * (r * 16) + (h * 16) * (h * 16)))
+
+-- 6. Horizontal Plane: y = y_level (solid below y_level)
+sg_sdf_plane_y_s(y, y0) = y - y0 * 16
+
+-- 7. Vertical Capsule along Y: radius r around vertical segment y in [-hh, +hh]
+sg_sdf_capsule_y_s(x, y, z, r, hh) = sg_len3_s(x, y - g_clamp(y, 0 - hh * 16, hh * 16), z) - r * 16
+
+-- Pure-scalar primitive SDF dispatcher (op 1..7)
+sg_eval_prim_s(op, x, y, z, p0, p1, p2) = g_pick(op == 1, sg_sdf_sphere_s(x, y, z, p0), g_pick(op == 2, sg_sdf_box_s(x, y, z, p0, p1, p2), g_pick(op == 3, sg_sdf_cyl_y_s(x, y, z, p0, p1), g_pick(op == 4, sg_sdf_torus_y_s(x, y, z, p0, p1), g_pick(op == 5, sg_sdf_cone_y_s(x, y, z, p0, p1), g_pick(op == 6, sg_sdf_plane_y_s(y, p0), g_pick(op == 7, sg_sdf_capsule_y_s(x, y, z, p0, p1), SG_INF * 16)))))))
+
+-- Pure-scalar smooth-min polynomial blend (Q4): strictly < min(d0, d1) inside |d0 - d1| < k*16
+sg_smin2_s(d0, d1, kq, h) = g_low(d0, d1) - ((h * h) div g_top(1, 4 * kq))
+sg_smin_s(d0, d1, k) = sg_smin2_s(d0, d1, g_top(1, k * 16), g_pos(k * 16 - g_abs(d0 - d1)))
+
+-- Pure-scalar CSG distance and material combinators (ops 10..13)
+sg_csg_d_s(op, k, d0, d1) = g_pick(op == 10, g_low(d0, d1), g_pick(op == 11, g_top(d0, d1), g_pick(op == 12, g_top(d0, 0 - d1), g_pick(op == 13, sg_smin_s(d0, d1, k), g_low(d0, d1)))))
+sg_csg_m_s(op, d0, m0, d1, m1) = g_pick((op == 10) + (op == 13) > 0, g_pick(d0 <= d1, m0, m1), g_pick(op == 11, g_pick(d0 >= d1, m0, m1), g_pick(d0 >= (0 - d1), m0, g_pick(m1 > 0, m1, m0))))
+
+-- =============================================================================
+-- PART B: UNBOUNDED SCENE-GRAPH CONTAINER, BUILDERS, AABB BOUNDS & LAW-L1 CHECK
+-- =============================================================================
+-- Unbounded DAG container supporting BOTH:
+--   - `sg_empty = []` + O(1) `sg_add(G, node)` (snoc-list `[SG_DAG_TAG, n, prev, node]`, unbounded N)
+--   - Direct flat list literals `[node_0, node_1, ...]` (each element a 16-element node)
+sg_empty = []
+sg_head0(G) = ([[0], G] at [length(G) > 0]) at [0]
+sg_is_snoc(G) = (length(G) == 4) * (length(sg_head0(G)) != 16)
+sg_len(G) = [length(G), ([[0, 0, 0, 0], G] at [sg_is_snoc(G)]) at [1]] at [sg_is_snoc(G)]
+sg_add(G, nd) = [SG_DAG_TAG, sg_len(G) + 1, G, nd]
+
+sg_safe_node(L, i) = ([[SG_ZERO_NODE], L] at [(i >= 0) * (i < length(L))]) at [i * (i >= 0) * (i < length(L))]
+sg_na_st(cur, idx, fd, res) = [cur at [2], idx, ((cur at [1]) - 1) == idx, cur at [3]]
+sg_na_dn(cur, idx, fd, res) = fd + (1 - sg_is_snoc(cur))
+sg_na_fin(r, idx) = [sg_safe_node(r at 0, idx), r at 3] at [r at 2]
+sg_node_at(G, idx) = [SG_ZERO_NODE, sg_na_fin(until(sg_na_st(G, idx, 0, SG_ZERO_NODE), sg_na_dn), idx)] at [(idx >= 0) * (idx < sg_len(G))]
+
+-- Convert flat list literal to snoc-list if needed (O(1) no-op on empty or existing snoc-list)
+sg_ts_st(L, i, n, acc) = [L, i + 1, n, sg_add(acc, L at [i])]
+sg_ts_dn(L, i, n, acc) = i >= n
+sg_to_snoc(G) = [until(sg_ts_st(G, 0, length(G), sg_empty), sg_ts_dn) at 3, G] at [(length(G) == 0) + sg_is_snoc(G) > 0]
+
+-- Bounds extractor: `sg_bounds(G, idx)` -> `[bx0, by0, bz0, bx1, by1, bz1]`
+sg_nd_bounds(nd) = [nd at [10], nd at [11], nd at [12], nd at [13], nd at [14], nd at [15]]
+sg_bounds(G, idx) = sg_nd_bounds(sg_node_at(G, idx))
+
+-- Primitive constructors (auto-compute exact AABB)
+sg_sphere(mat_id, r) = sg_node(SG_OP_SPHERE, mat_id, 0, 0, r, 0, 0, 0, 0, 0, 0 - r, 0 - r, 0 - r, r, r, r)
+sg_box(mat_id, hx, hy, hz) = sg_node(SG_OP_BOX, mat_id, 0, 0, hx, hy, hz, 0, 0, 0, 0 - hx, 0 - hy, 0 - hz, hx, hy, hz)
+sg_cyl_y(mat_id, r, hy) = sg_node(SG_OP_CYL_Y, mat_id, 0, 0, r, hy, 0, 0, 0, 0, 0 - r, 0 - hy, 0 - r, r, hy, r)
+sg_torus_y(mat_id, R, r) = sg_node(SG_OP_TORUS_Y, mat_id, 0, 0, R, r, 0, 0, 0, 0, 0 - (R + r), 0 - r, 0 - (R + r), R + r, r, R + r)
+sg_cone_y(mat_id, r, h) = sg_node(SG_OP_CONE_Y, mat_id, 0, 0, r, h, 0, 0, 0, 0, 0 - r, 0, 0 - r, r, h, r)
+sg_plane_y(mat_id, y0) = sg_node(SG_OP_PLANE_Y, mat_id, 0, 0, y0, 0, 0, 0, 0, 0, 0 - SG_INF, 0 - SG_INF, 0 - SG_INF, SG_INF, y0, SG_INF)
+sg_capsule_y(mat_id, r, hh) = sg_node(SG_OP_CAPSULE_Y, mat_id, 0, 0, r, hh, 0, 0, 0, 0, 0 - r, 0 - (hh + r), 0 - r, r, hh + r, r)
+sg_add_prim(G, nd) = sg_add(G, nd)
+
+-- AABB computation helpers for CSG & transforms
+sg_ab_uni(b0, b1) = [g_low(b0 at [0], b1 at [0]), g_low(b0 at [1], b1 at [1]), g_low(b0 at [2], b1 at [2]), g_top(b0 at [3], b1 at [3]), g_top(b0 at [4], b1 at [4]), g_top(b0 at [5], b1 at [5])]
+sg_ab_int(b0, b1) = [g_top(b0 at [0], b1 at [0]), g_top(b0 at [1], b1 at [1]), g_top(b0 at [2], b1 at [2]), g_low(b0 at [3], b1 at [3]), g_low(b0 at [4], b1 at [4]), g_low(b0 at [5], b1 at [5])]
+sg_ab_sm2(u, pad) = [g_clamp((u at [0]) - pad, 0 - SG_INF, SG_INF), g_clamp((u at [1]) - pad, 0 - SG_INF, SG_INF), g_clamp((u at [2]) - pad, 0 - SG_INF, SG_INF), g_clamp((u at [3]) + pad, 0 - SG_INF, SG_INF), g_clamp((u at [4]) + pad, 0 - SG_INF, SG_INF), g_clamp((u at [5]) + pad, 0 - SG_INF, SG_INF)]
+sg_ab_sm(b0, b1, k) = sg_ab_sm2(sg_ab_uni(b0, b1), (g_pos(k) + 3) div 4)
+sg_ab_tr(b, tx, ty, tz) = [g_clamp((b at [0]) + tx, 0 - SG_INF, SG_INF), g_clamp((b at [1]) + ty, 0 - SG_INF, SG_INF), g_clamp((b at [2]) + tz, 0 - SG_INF, SG_INF), g_clamp((b at [3]) + tx, 0 - SG_INF, SG_INF), g_clamp((b at [4]) + ty, 0 - SG_INF, SG_INF), g_clamp((b at [5]) + tz, 0 - SG_INF, SG_INF)]
+
+sg_ab_ry3(x0, x1, x2, x3, z0, z1, z2, z3, by0, by1) = [g_low(g_low(x0, x1), g_low(x2, x3)) - 1, by0, g_low(g_low(z0, z1), g_low(z2, z3)) - 1, g_top(g_top(x0, x1), g_top(x2, x3)) + 1, by1, g_top(g_top(z0, z1), g_top(z2, z3)) + 1]
+sg_ab_ry(b, ca, sa, h) = sg_ab_ry3(hs_rot_x(b at [0], b at [2], ca, sa, h), hs_rot_x(b at [0], b at [5], ca, sa, h), hs_rot_x(b at [3], b at [2], ca, sa, h), hs_rot_x(b at [3], b at [5], ca, sa, h), hs_rot_z(b at [0], b at [2], ca, sa, h), hs_rot_z(b at [0], b at [5], ca, sa, h), hs_rot_z(b at [3], b at [2], ca, sa, h), hs_rot_z(b at [3], b at [5], ca, sa, h), b at [1], b at [4])
+
+sg_sc_lo_s(v, num, den) = g_pick(v >= 0, (v * num) div g_top(1, den), 0 - (((0 - v) * num + g_top(1, den) - 1) div g_top(1, den)))
+sg_sc_hi_s(v, num, den) = g_pick(v >= 0, (v * num + g_top(1, den) - 1) div g_top(1, den), 0 - (((0 - v) * num) div g_top(1, den)))
+sg_ab_sc(b, num, den) = [g_clamp(sg_sc_lo_s(b at [0], num, den), 0 - SG_INF, SG_INF), g_clamp(sg_sc_lo_s(b at [1], num, den), 0 - SG_INF, SG_INF), g_clamp(sg_sc_lo_s(b at [2], num, den), 0 - SG_INF, SG_INF), g_clamp(sg_sc_hi_s(b at [3], num, den), 0 - SG_INF, SG_INF), g_clamp(sg_sc_hi_s(b at [4], num, den), 0 - SG_INF, SG_INF), g_clamp(sg_sc_hi_s(b at [5], num, den), 0 - SG_INF, SG_INF)]
+
+sg_ab_rep(b) = [0 - SG_INF, b at [1], 0 - SG_INF, SG_INF, b at [4], SG_INF]
+sg_ab_mir2(mx, b) = [0 - mx, b at [1], b at [2], mx, b at [4], b at [5]]
+sg_ab_mir(b) = sg_ab_mir2(g_top(g_abs(b at [0]), g_abs(b at [3])), b)
+sg_ab_mv3(b, vy, rad) = [g_clamp((b at [0]) - rad, 0 - SG_INF, SG_INF), g_pick(vy == 0, b at [1], 0 - SG_INF), g_clamp((b at [2]) - rad, 0 - SG_INF, SG_INF), g_clamp((b at [3]) + rad, 0 - SG_INF, SG_INF), g_pick(vy == 0, b at [4], SG_INF), g_clamp((b at [5]) + rad, 0 - SG_INF, SG_INF)]
+sg_ab_mv1(b, vx, vy, vz) = [g_pick(vx == 0, b at [0], 0 - SG_INF), g_pick(vy == 0, b at [1], 0 - SG_INF), g_pick(vz == 0, b at [2], 0 - SG_INF), g_pick(vx == 0, b at [3], SG_INF), g_pick(vy == 0, b at [4], SG_INF), g_pick(vz == 0, b at [5], SG_INF)]
+sg_ab_mv2(b, lo, hi) = [g_clamp((b at [0]) + lo, 0 - SG_INF, SG_INF), b at [1], b at [2], g_clamp((b at [3]) + hi, 0 - SG_INF, SG_INF), b at [4], b at [5]]
+sg_ab_mv(b, mk, vx, vy, vz, lo, hi) = [b, sg_ab_mv1(b, vx, vy, vz), sg_ab_mv2(b, lo, hi), sg_ab_mv3(b, vy, sg_len2_s(lo, hi) + 1)] at [g_pick((mk >= 0) * (mk <= 3), mk, 0)]
+
+sg_mk_with_ab(op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, ab) = sg_node(op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, ab at [0], ab at [1], ab at [2], ab at [3], ab at [4], ab at [5])
+
+-- High-level DAG builders with automatic AABB propagation
+sg_add_union(G, c0, c1) = sg_add(G, sg_mk_with_ab(SG_OP_UNION, 0, c0, c1, 0, 0, 0, 0, 0, 0, sg_ab_uni(sg_bounds(G, c0), sg_bounds(G, c1))))
+sg_add_inter(G, c0, c1) = sg_add(G, sg_mk_with_ab(SG_OP_INTER, 0, c0, c1, 0, 0, 0, 0, 0, 0, sg_ab_int(sg_bounds(G, c0), sg_bounds(G, c1))))
+sg_add_diff(G, c0, c1) = sg_add(G, sg_mk_with_ab(SG_OP_DIFF, 0, c0, c1, 0, 0, 0, 0, 0, 0, sg_bounds(G, c0)))
+sg_add_smooth(G, c0, c1, k) = sg_add(G, sg_mk_with_ab(SG_OP_SMOOTH_UNION, 0, c0, c1, k, 0, 0, 0, 0, 0, sg_ab_sm(sg_bounds(G, c0), sg_bounds(G, c1), k)))
+sg_add_translate(G, c0, tx, ty, tz) = sg_add(G, sg_mk_with_ab(SG_OP_TRANSLATE, 0, c0, 0, tx, ty, tz, 0, 0, 0, sg_ab_tr(sg_bounds(G, c0), tx, ty, tz)))
+sg_add_rot_y(G, c0, ca, sa, h) = sg_add(G, sg_mk_with_ab(SG_OP_ROT_Y, 0, c0, 0, ca, sa, h, 0, 0, 0, sg_ab_ry(sg_bounds(G, c0), ca, sa, h)))
+sg_add_scale(G, c0, num, den) = sg_add(G, sg_mk_with_ab(SG_OP_SCALE, 0, c0, 0, num, den, 0, 0, 0, 0, sg_ab_sc(sg_bounds(G, c0), num, den)))
+sg_add_repeat_xz(G, c0, cx, cz) = sg_add(G, sg_mk_with_ab(SG_OP_REPEAT_XZ, 0, c0, 0, cx, cz, 0, 0, 0, 0, sg_ab_rep(sg_bounds(G, c0))))
+sg_add_mirror_x(G, c0) = sg_add(G, sg_mk_with_ab(SG_OP_MIRROR_X, 0, c0, 0, 0, 0, 0, 0, 0, 0, sg_ab_mir(sg_bounds(G, c0))))
+sg_add_mover(G, c0, mkind, vx, vy, vz, lo, hi) = sg_add(G, sg_mk_with_ab(SG_OP_MOVER, 0, c0, 0, mkind, vx, vy, vz, lo, hi, sg_ab_mv(sg_bounds(G, c0), mkind, vx, vy, vz, lo, hi)))
+sg_add_instance(G, target_idx, mat_id, tx, ty, tz) = sg_add(G, sg_mk_with_ab(SG_OP_INSTANCE, mat_id, target_idx, 0, tx, ty, tz, 0, 0, 0, sg_ab_tr(sg_bounds(G, target_idx), tx, ty, tz)))
+
+-- Recompute AABB of an existing node against prefix graph `Gp` (preserves primitives verbatim)
+sg_reab_sel(Gp, op, c0, c1, p0, p1, p2, p3, p4, p5, old_ab) = [old_ab, sg_ab_uni(sg_bounds(Gp, c0), sg_bounds(Gp, c1)), sg_ab_int(sg_bounds(Gp, c0), sg_bounds(Gp, c1)), sg_bounds(Gp, c0), sg_ab_sm(sg_bounds(Gp, c0), sg_bounds(Gp, c1), p0), sg_ab_tr(sg_bounds(Gp, c0), p0, p1, p2), sg_ab_ry(sg_bounds(Gp, c0), p0, p1, p2), sg_ab_sc(sg_bounds(Gp, c0), p0, p1), sg_ab_rep(sg_bounds(Gp, c0)), sg_ab_mir(sg_bounds(Gp, c0)), sg_ab_mv(sg_bounds(Gp, c0), p0, p1, p2, p3, p4, p5)] at [1 * (op == 10) + 2 * (op == 11) + 3 * (op == 12) + 4 * (op == 13) + 5 * ((op == 20) + (op == 30) > 0) + 6 * (op == 21) + 7 * (op == 22) + 8 * (op == 23) + 9 * (op == 24) + 10 * (op == 25)]
+sg_rebound_node(Gp, nd) = sg_mk_with_ab(nd at [0], nd at [1], nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], sg_reab_sel(Gp, nd at [0], nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], sg_nd_bounds(nd)))
+
+-- Incremental surgical editing (O(N - idx) snoc-peel + re-attach with ancestor AABB refresh)
+sg_pl_st(cur, idx, stk) = [cur at [2], idx, [cur at [3], stk]]
+sg_pl_dn(cur, idx, stk) = (1 - sg_is_snoc(cur)) + (((cur at [1]) - 1) <= idx)
+sg_ra_st(acc, stk, reb) = [sg_add(acc, [stk at [0], sg_rebound_node(acc, stk at [0])] at [reb]), stk at [1], reb]
+sg_ra_dn(acc, stk, reb) = length(stk) == 0
+sg_rep_fin(r, new_nd, reb) = until(sg_ra_st(sg_add((r at 0) at [2], new_nd), r at 2, reb), sg_ra_dn) at 0
+sg_rep_go(S, idx, new_nd, reb) = sg_rep_fin(until(sg_pl_st(S, idx, []), sg_pl_dn), new_nd, reb)
+sg_replace_node(G, idx, new_nd) = [G, sg_rep_go(sg_to_snoc(G), idx, new_nd, 0)] at [(idx >= 0) * (idx < sg_len(G))]
+
+sg_sm_nd(nd, m) = sg_node(nd at [0], m, nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], nd at [10], nd at [11], nd at [12], nd at [13], nd at [14], nd at [15])
+sg_set_mat(G, idx, new_mat_id) = [G, sg_rep_go(sg_to_snoc(G), idx, sg_sm_nd(sg_node_at(G, idx), new_mat_id), 0)] at [(idx >= 0) * (idx < sg_len(G))]
+
+sg_sp_nd(nd, tx, ty, tz) = sg_node(nd at [0], nd at [1], nd at [2], nd at [3], tx, ty, tz, nd at [7], nd at [8], nd at [9], g_clamp((nd at [10]) + tx - (nd at [4]), 0 - SG_INF, SG_INF), g_clamp((nd at [11]) + ty - (nd at [5]), 0 - SG_INF, SG_INF), g_clamp((nd at [12]) + tz - (nd at [6]), 0 - SG_INF, SG_INF), g_clamp((nd at [13]) + tx - (nd at [4]), 0 - SG_INF, SG_INF), g_clamp((nd at [14]) + ty - (nd at [5]), 0 - SG_INF, SG_INF), g_clamp((nd at [15]) + tz - (nd at [6]), 0 - SG_INF, SG_INF))
+sg_set_pos(G, idx, tx, ty, tz) = [G, sg_rep_go(sg_to_snoc(G), idx, sg_sp_nd(sg_node_at(G, idx), tx, ty, tz), 1)] at [(idx >= 0) * (idx < sg_len(G))]
+
+-- Law-L1 Scene-Graph Validator: returns `"decided"` or exact `"a wall: ..."` diagnostic
+SG_CHK_MSGS = ["decided", "a wall: empty scene graph", "a wall: cycle or out-of-range child index", "a wall: non-positive primitive dimension", "a wall: invalid scale or zero divisor", "a wall: invalid material id", "a wall: unknown node op"]
+
+sg_op_known(op) = (((op >= 1) * (op <= 7)) + ((op >= 10) * (op <= 13)) + ((op >= 20) * (op <= 25)) + (op == 30)) > 0
+sg_op_is_prim(op) = (op >= 1) * (op <= 7)
+sg_op_is_bin(op) = (op >= 10) * (op <= 13)
+sg_op_is_un(op) = (((op >= 20) * (op <= 25)) + (op == 30)) > 0
+
+sg_chk_child_bad(op, c0, c1, i) = sg_op_is_un(op) * (((c0 < 0) + (c0 >= i)) > 0) + sg_op_is_bin(op) * (((c0 < 0) + (c0 >= i) + (c1 < 0) + (c1 >= i)) > 0)
+sg_chk_dim_bad(op, p0, p1, p2) = (((op == 1) * (p0 <= 0)) + ((op == 2) * (((p0 <= 0) + (p1 <= 0) + (p2 <= 0)) > 0)) + ((op == 3) * (((p0 <= 0) + (p1 <= 0)) > 0)) + ((op == 4) * (((p0 <= 0) + (p1 <= 0)) > 0)) + ((op == 5) * (((p0 <= 0) + (p1 <= 0)) > 0)) + ((op == 7) * (((p0 <= 0) + (p1 <= 0)) > 0)) + ((op == 13) * (p0 <= 0)) + ((op == 23) * (((p0 <= 0) + (p1 <= 0)) > 0))) > 0
+sg_chk_sc_bad(op, p0, p1, p2, p4, p5) = (((op == 21) * (p2 <= 0)) + ((op == 22) * (((p0 <= 0) + (p1 <= 0)) > 0)) + ((op == 25) * (((p0 < 0) + (p0 > 3) + ((p0 == 2) * (p5 <= p4))) > 0))) > 0
+sg_chk_mat_bad(op, m) = sg_op_is_prim(op) * (((m < 1) + (m > 12)) > 0) + (1 - sg_op_is_prim(op)) * (((m < 0) + (m > 12)) > 0)
+
+sg_chk_nd_code(nd, i) = g_pick(1 - sg_op_known(nd at [0]), 6, g_pick(sg_chk_child_bad(nd at [0], nd at [2], nd at [3], i) > 0, 2, g_pick(sg_chk_dim_bad(nd at [0], nd at [4], nd at [5], nd at [6]) > 0, 3, g_pick(sg_chk_sc_bad(nd at [0], nd at [4], nd at [5], nd at [6], nd at [8], nd at [9]) > 0, 4, g_pick(sg_chk_mat_bad(nd at [0], nd at [1]) > 0, 5, 0)))))
+sg_chk_st(G, i, n, err) = [G, i + 1, n, g_pick(err > 0, err, sg_chk_nd_code(sg_node_at(G, i), i))]
+sg_chk_dn(G, i, n, err) = (i >= n) + (err > 0)
+sg_check(G) = SG_CHK_MSGS at [[1, until(sg_chk_st(G, 0, sg_len(G), 0), sg_chk_dn) at 3] at [sg_len(G) > 0]]
+
+-- =============================================================================
+-- PART C: ITERATIVE DAG SDF EVALUATOR, SPHERE TRACER, SHADOWS, PBR & FAST PPM
+-- =============================================================================
+-- Lazy `until`-guarded O(1) mover offset via `wp_body_pos` (evaluates ONLY when `act == 1`)
+sg_mv_body(mk, vx, vy, vz, lo, hi) = [wp_body(1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0), wp_body(1, 1, 0, 0, 0, vx, vy, vz, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0), wp_body(1, 1, g_clamp(0, lo, hi), 0, 0, vx, vy, vz, 2, 1, 1, 1, lo, 0, 0, hi, 0, 0), wp_body(1, 1, lo, 0, hi, vx, vy, 0, 3, 1, 1, 1, 0, 0, 0, 0, 0, 0)] at [g_pick((mk >= 0) * (mk <= 3), mk, 0)]
+sg_mv_st(mk, vx, vy, vz, lo, hi, t, res, d) = [mk, vx, vy, vz, lo, hi, t, wp_body_pos(sg_mv_body(mk, vx, vy, vz, lo, hi), t), 1]
+sg_mv_dn(mk, vx, vy, vz, lo, hi, t, res, d) = d
+sg_mover_pos(mk, vx, vy, vz, lo, hi, t, act) = until(sg_mv_st(mk, vx, vy, vz, lo, hi, t, [0, 0, 0], 1 - act), sg_mv_dn) at 7
+
+-- Safe cons-stack pop helpers (empty stack = `[]`)
+sg_stk_top(s) = ([[[0, 0], []], s] at [length(s) > 0]) at [0]
+sg_stk_pop(s) = ([[[0, 0], []], s] at [length(s) > 0]) at [1]
+
+-- Explicit-stack iterative `until` DAG evaluator: `sg_eval_sdf(G, root, x_q4, y_q4, z_q4, t)` -> `[dist_q4, mat_id]`
+-- Frame layout: `[mode, idx, x, y, z, a0, a1]`
+--   mode 0: evaluate node `idx` at Q4 `(x, y, z)`
+--   mode 1: binary CSG combine (`a0 = op`, `a1 = k`)
+--   mode 2: post-scale (`a0 = num`, `a1 = den`)
+--   mode 3: post-material override (`a0 = mat_id`)
+sg_ev_un_pt(op, x, y, z, p0, p1, p2, mv) = [[x, y, z], [x - p0 * 16, y - p1 * 16, z - p2 * 16], [(x * p0 + z * p1) div g_top(1, p2), y, ((0 - x) * p1 + z * p0) div g_top(1, p2)], [(x * p1) div g_top(1, p0), (y * p1) div g_top(1, p0), (z * p1) div g_top(1, p0)], [sg_wrap_s(x, g_top(1, p0) * 16), y, sg_wrap_s(z, g_top(1, p1) * 16)], [g_abs(x), y, z], [x - (mv at [0]) * 16, y - (mv at [1]) * 16, z - (mv at [2]) * 16]] at [1 * ((op == 20) + (op == 30) > 0) + 2 * (op == 21) + 3 * (op == 22) + 4 * (op == 23) + 5 * (op == 24) + 6 * (op == 25)]
+
+sg_ev_m0_k(op) = 1 * ((op >= 10) * (op <= 13)) + 2 * (op == 22) + 3 * ((op == 30) + ((op >= 20) * (op <= 25)) > 0) * (op != 22)
+sg_ev_m0_f(rest, op, mat, c0, c1, p0, p1, x, y, z, up) = [rest, [[0, c0, x, y, z, 0, 0], [[0, c1, x, y, z, 0, 0], [[1, 0, 0, 0, 0, op, p0], rest]]], [[0, c0, up at [0], up at [1], up at [2], 0, 0], [[2, 0, 0, 0, 0, p0, p1], rest]], [[0, c0, up at [0], up at [1], up at [2], 0, 0], [rest, [[3, 0, 0, 0, 0, mat, 0], rest]] at [(op == 30) * (mat > 0)]]] at [sg_ev_m0_k(op)]
+sg_ev_m0_v(vstk, op, mat, x, y, z, p0, p1, p2) = [vstk, [[sg_eval_prim_s(op, x, y, z, p0, p1, p2), mat], vstk]] at [(op >= 1) * (op <= 7)]
+sg_ev_m0_n(G, t, rest, vstk, x, y, z, nd) = [G, t, sg_ev_m0_f(rest, nd at [0], nd at [1], nd at [2], nd at [3], nd at [4], nd at [5], x, y, z, sg_ev_un_pt(nd at [0], x, y, z, nd at [4], nd at [5], nd at [6], sg_mover_pos(nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], t, (nd at [0]) == 25))), sg_ev_m0_v(vstk, nd at [0], nd at [1], x, y, z, nd at [4], nd at [5], nd at [6])]
+
+sg_ev_m1_c(G, t, rest, vstk2, op, k, v0, v1) = [G, t, rest, [[sg_csg_d_s(op, k, v0 at [0], v1 at [0]), sg_csg_m_s(op, v0 at [0], v0 at [1], v1 at [0], v1 at [1])], vstk2]]
+sg_ev_m1(G, t, rest, vstk, op, k) = sg_ev_m1_c(G, t, rest, sg_stk_pop(sg_stk_pop(vstk)), op, k, sg_stk_top(sg_stk_pop(vstk)), sg_stk_top(vstk))
+sg_ev_m2_c(G, t, rest, vstk1, num, den, v0) = [G, t, rest, [[((v0 at [0]) * num) div g_top(1, den), v0 at [1]], vstk1]]
+sg_ev_m2(G, t, rest, vstk, num, den) = sg_ev_m2_c(G, t, rest, sg_stk_pop(vstk), num, den, sg_stk_top(vstk))
+sg_ev_m3_c(G, t, rest, vstk1, mat_ov, v0) = [G, t, rest, [[v0 at [0], mat_ov], vstk1]]
+sg_ev_m3(G, t, rest, vstk, mat_ov) = sg_ev_m3_c(G, t, rest, sg_stk_pop(vstk), mat_ov, sg_stk_top(vstk))
+
+sg_ev_disp(G, t, fr, rest, vstk) = [sg_ev_m0_n(G, t, rest, vstk, fr at [2], fr at [3], fr at [4], sg_node_at(G, fr at [1])), sg_ev_m1(G, t, rest, vstk, fr at [5], fr at [6]), sg_ev_m2(G, t, rest, vstk, fr at [5], fr at [6]), sg_ev_m3(G, t, rest, vstk, fr at [5])] at [g_clamp(fr at [0], 0, 3)]
+sg_ev_st(G, t, fstk, vstk) = sg_ev_disp(G, t, sg_stk_top(fstk), sg_stk_pop(fstk), vstk)
+sg_ev_dn(G, t, fstk, vstk) = length(fstk) == 0
+sg_eval_sdf(G, root, x_q4, y_q4, z_q4, t) = [[SG_INF * 16, 0], sg_stk_top(until(sg_ev_st(G, t, [[0, root, x_q4, y_q4, z_q4, 0, 0], []], []), sg_ev_dn) at 3)] at [(root >= 0) * (root < sg_len(G))]
+
+-- World-coordinate convenience wrapper
+sg_sdf_at(G, root, x, y, z, t) = sg_eval_sdf(G, root, x * 16, y * 16, z * 16, t)
+
+-- Central-difference Q8 surface normal `[nx, ny, nz]` at Q4 point `(x_q4, y_q4, z_q4)`
+sg_nrm_q8_l(gx, gy, gz, l16) = [[0, 256, 0], [(gx * 4096) div l16, (gy * 4096) div l16, (gz * 4096) div l16]] at [(gx * gx + gy * gy + gz * gz) > 0]
+sg_nrm_q8(gx, gy, gz) = sg_nrm_q8_l(gx, gy, gz, pm_len16_s(gx, gy, gz))
+sg_eval_normal(G, root, x_q4, y_q4, z_q4, t) = sg_nrm_q8((sg_eval_sdf(G, root, x_q4 + 2, y_q4, z_q4, t) at [0]) - (sg_eval_sdf(G, root, x_q4 - 2, y_q4, z_q4, t) at [0]), (sg_eval_sdf(G, root, x_q4, y_q4 + 2, z_q4, t) at [0]) - (sg_eval_sdf(G, root, x_q4, y_q4 - 2, z_q4, t) at [0]), (sg_eval_sdf(G, root, x_q4, y_q4, z_q4 + 2, t) at [0]) - (sg_eval_sdf(G, root, x_q4, y_q4, z_q4 - 2, t) at [0]))
+
+-- General Q4 sphere tracer: returns `[hit, dist_world, mat_id, hx_q4, hy_q4, hz_q4]`
+sg_st_step2(G, root, ox, oy, oz, dx, dy, dz, t, dist_q4, step, ms, md_q4, px, py, pz, ev) = [G, root, ox, oy, oz, dx, dy, dz, t, g_pick((ev at [0]) <= 2, dist_q4, dist_q4 + g_top(4, ev at [0])), step + 1, ms, md_q4, (ev at [0]) <= 2, ev at [1], px, py, pz]
+sg_st_step(G, root, ox, oy, oz, dx, dy, dz, t, dist_q4, step, ms, md_q4, hit, mat, hx, hy, hz) = sg_st_step2(G, root, ox, oy, oz, dx, dy, dz, t, dist_q4, step, ms, md_q4, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256), sg_eval_sdf(G, root, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256), t))
+sg_st_dn(G, root, ox, oy, oz, dx, dy, dz, t, dist_q4, step, ms, md_q4, hit, mat, hx, hy, hz) = hit + (step >= ms) + (dist_q4 >= md_q4)
+sg_st_fin(r) = [r at 13, g_pick(r at 13, ((r at 9) + 8) div 16, 0), g_pick(r at 13, r at 14, 0), r at 15, r at 16, r at 17]
+sg_sphere_trace_q4(G, root, ox_q4, oy_q4, oz_q4, dx, dy, dz, t, max_steps, max_dist_q4) = sg_st_fin(until(sg_st_step(G, root, ox_q4, oy_q4, oz_q4, dx, dy, dz, t, 0, 0, max_steps, max_dist_q4, 0, 0, ox_q4, oy_q4, oz_q4), sg_st_dn))
+sg_sphere_trace(G, root, ex, ey, ez, dx, dy, dz, t, max_steps, max_dist) = sg_sphere_trace_q4(G, root, ex * 16, ey * 16, ez * 16, dx, dy, dz, t, max_steps, max_dist * 16)
+
+-- General SDF cast shadow: traces from `P + 16*L_unit` toward Q8 light direction `(lx, ly, lz)`
+sg_shadow(G, root, hx_q4, hy_q4, hz_q4, lx, ly, lz, max_dist, t) = g_pick(sg_sphere_trace_q4(G, root, hx_q4 + ((lx * 16) div 256), hy_q4 + ((ly * 16) div 256), hz_q4 + ((lz * 16) div 256), lx, ly, lz, t, 48, g_pos(max_dist - 1) * 16) at [0], 40, 256)
+sg_shl_st(G, root, hx, hy, hz, lx, ly, lz, md, t, res, d) = [G, root, hx, hy, hz, lx, ly, lz, md, t, sg_shadow(G, root, hx, hy, hz, lx, ly, lz, md, t), 1]
+sg_shl_dn(G, root, hx, hy, hz, lx, ly, lz, md, t, res, d) = d
+sg_shadow_lazy(G, root, hx, hy, hz, lx, ly, lz, md, t, act) = until(sg_shl_st(G, root, hx, hy, hz, lx, ly, lz, md, t, 256, 1 - act), sg_shl_dn) at 10
+
+-- General PBR ray shader on arbitrary scene-graph DAG (sun + pt1 + cast shadow + ambient + emission + 1-bounce Fresnel reflection)
+sg_pbr_pt2(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, vx, vy, vz, t, pon, dlx, dly, dlz, l16, lr, lg, lb, pint, do_shad) = g_pick(pon > 0, pm_brdf_light_s(M at [0], M at [1], M at [2], M at [3], M at [4], M at [5], nx, ny, nz, vx, vy, vz, (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, lr, lg, lb, (pm_pt_atten2_s(dlx, dly, dlz, pint) * sg_shadow_lazy(G, root, hx_q4 + (nx div 16), hy_q4 + (ny div 16), hz_q4 + (nz div 16), (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, g_pos((l16 div 16) - 3), t, (pon > 0) * (do_shad > 0))) div 256), 0)
+sg_pbr_pt(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, vx, vy, vz, t, pt1, do_shad) = sg_pbr_pt2(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, vx, vy, vz, t, pt1 at [0], (pt1 at [1]) - (hx_q4 div 16), (pt1 at [2]) - (hy_q4 div 16), (pt1 at [3]) - (hz_q4 div 16), pm_len16_s((pt1 at [1]) - (hx_q4 div 16), (pt1 at [2]) - (hy_q4 div 16), (pt1 at [3]) - (hz_q4 div 16)), pt1 at [4], pt1 at [5], pt1 at [6], pt1 at [7], do_shad)
+
+sg_pbr_direct(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, vx, vy, vz, t, sx, sy, sz, sr, sg, sb, pt1, do_shad) = pm_rgb_add_s(pm_rgb_add_s(pm_amb_s(M at [0], M at [1], M at [2], M at [4], M at [6], M at [7], M at [8], ny), pm_brdf_light_s(M at [0], M at [1], M at [2], M at [3], M at [4], M at [5], nx, ny, nz, vx, vy, vz, sx, sy, sz, sr, sg, sb, sg_shadow_lazy(G, root, hx_q4 + (nx div 16), hy_q4 + (ny div 16), hz_q4 + (nz div 16), sx, sy, sz, 240, t, do_shad > 0))), sg_pbr_pt(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, vx, vy, vz, t, pt1, do_shad))
+
+sg_pbr_sec_hit(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, N2) = sg_pbr_direct(G, root, pm_mat_by_id(tr at [2]), tr at [3], tr at [4], tr at [5], N2 at [0], N2 at [1], N2 at [2], 0 - rx, 0 - ry, 0 - rz, t, sx, sy, sz, sr, sg, sb, pt1, 0)
+sg_pbr_sh_st(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = [G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, sg_pbr_sec_hit(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, sg_eval_normal(G, root, tr at [3], tr at [4], tr at [5], t)), 1]
+sg_pbr_sh_dn(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = d
+sg_pbr_sec_ev(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1) = until(sg_pbr_sh_st(G, root, tr, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, pm_sky_s(rx, ry, rz, sx, sy, sz, sr, sg, sb), 1 - (tr at [0])), sg_pbr_sh_dn) at 14
+sg_pbr_rf_go(G, root, ox, oy, oz, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1) = sg_pbr_sec_ev(G, root, sg_sphere_trace_q4(G, root, ox, oy, oz, rx, ry, rz, t, 48, 240 * 16), rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1)
+sg_pbr_rf_st(G, root, ox, oy, oz, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = [G, root, ox, oy, oz, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, sg_pbr_rf_go(G, root, ox, oy, oz, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1), 1]
+sg_pbr_rf_dn(G, root, ox, oy, oz, rx, ry, rz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = d
+sg_pbr_rf_lazy(G, root, ox, oy, oz, rvec, t, sx, sy, sz, sr, sg, sb, pt1, act) = until(sg_pbr_rf_st(G, root, ox, oy, oz, rvec at [0], rvec at [1], rvec at [2], t, sx, sy, sz, sr, sg, sb, pt1, 0, 1 - act), sg_pbr_rf_dn) at 16
+
+sg_pbr_comb_ch_s(dc, rc, fvc, sm) = g_clamp(dc + ((((fvc * sm) div 256) * rc) div 256), 0, 255)
+sg_pbr_comb_f_s(direct, refl, rough, fvr, fvg, fvb) = g_rgb(sg_pbr_comb_ch_s(g_red(direct), g_red(refl), fvr, 256 - rough), sg_pbr_comb_ch_s(g_green(direct), g_green(refl), fvg, 256 - rough), sg_pbr_comb_ch_s(g_blue(direct), g_blue(refl), fvb, 256 - rough))
+sg_pbr_comb_s(direct, refl, ar, ag, ab, rough, metal, ior, ndotv) = sg_pbr_comb_f_s(direct, refl, rough, pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ar, metal)), pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ag, metal)), pm_fresnel_q8(ndotv, g_mix(pm_ior_to_f0(ior), ab, metal)))
+
+sg_pbr_hit3(G, root, M, hx_q4, hy_q4, hz_q4, dx, dy, dz, nx, ny, nz, ddotn, t, sx, sy, sz, sr, sg, sb, pt1) = sg_pbr_comb_s(sg_pbr_direct(G, root, M, hx_q4, hy_q4, hz_q4, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, t, sx, sy, sz, sr, sg, sb, pt1, 1), sg_pbr_rf_lazy(G, root, hx_q4 + (nx div 16), hy_q4 + (ny div 16), hz_q4 + (nz div 16), sg_nrm_q8(dx - ((2 * ddotn * nx) div 256), dy - ((2 * ddotn * ny) div 256), dz - ((2 * ddotn * nz) div 256)), t, sx, sy, sz, sr, sg, sb, pt1, (M at [3]) < 128), M at [0], M at [1], M at [2], M at [3], M at [4], M at [5], g_clamp(0 - ddotn, 0, 256))
+sg_pbr_hit2(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, N) = sg_pbr_hit3(G, root, pm_mat_by_id(tr at [2]), tr at [3], tr at [4], tr at [5], dx, dy, dz, N at [0], N at [1], N at [2], (dx * (N at [0]) + dy * (N at [1]) + dz * (N at [2])) div 256, t, sx, sy, sz, sr, sg, sb, pt1)
+sg_pbr_h1_st(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = [G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, sg_pbr_hit2(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, sg_eval_normal(G, root, tr at [3], tr at [4], tr at [5], t)), 1]
+sg_pbr_h1_dn(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, res, d) = d
+sg_pbr_hit1(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1) = until(sg_pbr_h1_st(G, root, tr, dx, dy, dz, t, sx, sy, sz, sr, sg, sb, pt1, pm_sky_s(dx, dy, dz, sx, sy, sz, sr, sg, sb), 1 - (tr at [0])), sg_pbr_h1_dn) at 14
+sg_pbr_go(G, root, ex, ey, ez, dvec, t, svec, sun_rgb, pt1) = sg_pbr_hit1(G, root, sg_sphere_trace(G, root, ex, ey, ez, dvec at [0], dvec at [1], dvec at [2], t, 64, 360), dvec at [0], dvec at [1], dvec at [2], t, svec at [0], svec at [1], svec at [2], g_clamp(sun_rgb at [0], 0, 255), g_clamp(sun_rgb at [1], 0, 255), g_clamp(sun_rgb at [2], 0, 255), pt1)
+sg_pbr_shade_ray(G, root, ex, ey, ez, dx, dy, dz, t, sun_dir, sun_rgb, pt1) = sg_pbr_go(G, root, ex, ey, ez, sg_nrm_q8(dx, dy, dz), t, sg_nrm_q8(sun_dir at [0], sun_dir at [1], sun_dir at [2]), sun_rgb, pt1)
+
+-- =============================================================================
+-- FAST SCALAR-COMPILED `after 1` 240x180 BINARY P6 PPM RENDERER
+-- =============================================================================
+-- `sg_compile_fast(G, root, t)` flattens up to 4 leaf/instanced/transformed/CSG primitives
+-- into a 40-element list: 4 slots x 10 integers `[op, mat, cx, cy, cz, p0, p1, p2, cop, ck]`.
+SG_EMPTY_SLOT = [0, 0, 0, 0, 0, 0, 0, 0, 10, 0]
+
+sg_cf_put(s0, s1, s2, s3, cnt, sl) = [[sl, s1, s2, s3], [s0, sl, s2, s3], [s0, s1, sl, s3], [s0, s1, s2, sl], [s0, s1, s2, s3]] at [g_clamp(cnt, 0, 4)]
+sg_cf_leaf(op, mat, mat_ov, tx, ty, tz, p0, p1, p2, sn, sd, cop, ck) = [op, g_pick(mat_ov > 0, mat_ov, mat), tx, ty, tz, g_pick(op == 6, (p0 * sn) div g_top(1, sd), g_top(1, (p0 * sn) div g_top(1, sd))), g_pick(p1 > 0, g_top(1, (p1 * sn) div g_top(1, sd)), 0), g_pick(p2 > 0, g_top(1, (p2 * sn) div g_top(1, sd)), 0), cop, ck]
+
+sg_cf_push_n(rest, op, mat, c0, c1, p0, p1, p2, tx, ty, tz, mat_ov, sn, sd, cop, ck, mv) = [rest, [[c0, tx, ty, tz, mat_ov, sn, sd, cop, ck], [[c1, tx, ty, tz, mat_ov, sn, sd, op, p0], rest]], [[c0, tx + p0, ty + p1, tz + p2, mat_ov, sn, sd, cop, ck], rest], [[c0, tx, ty, tz, mat_ov, sn * g_top(1, p0), sd * g_top(1, p1), cop, ck], rest], [[c0, tx + (mv at [0]), ty + (mv at [1]), tz + (mv at [2]), mat_ov, sn, sd, cop, ck], rest], [[c0, tx + p0, ty + p1, tz + p2, g_pick(mat_ov > 0, mat_ov, mat), sn, sd, cop, ck], rest], [[c0, tx, ty, tz, mat_ov, sn, sd, cop, ck], rest]] at [1 * ((op >= 10) * (op <= 13)) + 2 * (op == 20) + 3 * (op == 22) + 4 * (op == 25) + 5 * (op == 30) + 6 * ((op == 21) + (op == 23) + (op == 24) > 0)]
+
+sg_cf_step2(G, t, rest, fr, nd, s0, s1, s2, s3, cnt, is_p, sl, put4) = [G, t, sg_cf_push_n(rest, nd at [0], nd at [1], nd at [2], nd at [3], nd at [4], nd at [5], nd at [6], fr at [1], fr at [2], fr at [3], fr at [4], fr at [5], fr at [6], fr at [7], fr at [8], sg_mover_pos(nd at [4], nd at [5], nd at [6], nd at [7], nd at [8], nd at [9], t, (nd at [0]) == 25)), [s0, put4 at [0]] at [is_p], [s1, put4 at [1]] at [is_p], [s2, put4 at [2]] at [is_p], [s3, put4 at [3]] at [is_p], cnt + is_p]
+sg_cf_step1(G, t, rest, fr, nd, s0, s1, s2, s3, cnt) = sg_cf_step2(G, t, rest, fr, nd, s0, s1, s2, s3, cnt, ((nd at [0]) >= 1) * ((nd at [0]) <= 7), sg_cf_leaf(nd at [0], nd at [1], fr at [4], fr at [1], fr at [2], fr at [3], nd at [4], nd at [5], nd at [6], fr at [5], fr at [6], fr at [7], fr at [8]), sg_cf_put(s0, s1, s2, s3, cnt, sg_cf_leaf(nd at [0], nd at [1], fr at [4], fr at [1], fr at [2], fr at [3], nd at [4], nd at [5], nd at [6], fr at [5], fr at [6], fr at [7], fr at [8])))
+sg_cf_st(G, t, fstk, s0, s1, s2, s3, cnt) = sg_cf_step1(G, t, sg_stk_pop(fstk), sg_stk_top(fstk), sg_node_at(G, sg_stk_top(fstk) at [0]), s0, s1, s2, s3, cnt)
+sg_cf_dn(G, t, fstk, s0, s1, s2, s3, cnt) = (length(fstk) == 0) + (cnt >= 4)
+
+sg_cf_flat(a, b, c, d) = [a at [0], a at [1], a at [2], a at [3], a at [4], a at [5], a at [6], a at [7], a at [8], a at [9], b at [0], b at [1], b at [2], b at [3], b at [4], b at [5], b at [6], b at [7], b at [8], b at [9], c at [0], c at [1], c at [2], c at [3], c at [4], c at [5], c at [6], c at [7], c at [8], c at [9], d at [0], d at [1], d at [2], d at [3], d at [4], d at [5], d at [6], d at [7], d at [8], d at [9]]
+sg_cf_fin(r) = sg_cf_flat(r at 3, r at 4, r at 5, r at 6)
+sg_compile_fast(G, root, t) = [sg_cf_flat(SG_EMPTY_SLOT, SG_EMPTY_SLOT, SG_EMPTY_SLOT, SG_EMPTY_SLOT), sg_cf_fin(until(sg_cf_st(G, t, [[root, 0, 0, 0, 0, 1, 1, 10, 0], []], SG_EMPTY_SLOT, SG_EMPTY_SLOT, SG_EMPTY_SLOT, SG_EMPTY_SLOT, 0), sg_cf_dn))] at [(root >= 0) * (root < sg_len(G))]
+
+-- Compact scalar bit-packing of compiled slots (all packed ints < 2^30)
+sg_pk_omc(op, mat, cop, ck) = g_clamp(op, 0, 7) + 8 * g_clamp(mat, 0, 15) + 128 * g_clamp(cop, 0, 15) + 2048 * g_clamp(ck, 0, 63)
+sg_pk_p3(p0, p1, p2) = pm_pk_rh(g_clamp(p0 + 256, 0, 1023), g_clamp(p1, 0, 1023), g_clamp(p2, 0, 1023))
+
+-- Pure-scalar compiled scene SDF (ZERO list literals or indexing — safe inside `after 1`)
+-- Packed SDF+mat word: `pk = (d + 131072) * 16 + mat`
+sg_pk_dm_s(d, m) = (g_clamp(d, 0 - 130000, 130000) + 131072) * 16 + g_clamp(m, 0, 15)
+sg_upk_d_s(pk) = (pk div 16) - 131072
+sg_upk_m_s(pk) = pk mod 16
+
+sg_fslot_d_s(op, pos, prm, x, y, z) = sg_eval_prim_s(op, x - pm_upk_a(pos) * 16, y - pm_upk_b(pos) * 16, z - pm_upk_c(pos) * 16, pm_upk_r(prm) - 256, pm_upk_hy(prm), pm_upk_hz(prm))
+sg_fcomb2_s(d0, m0, d1, m1, cop, ck) = sg_pk_dm_s(sg_csg_d_s(cop, ck, d0, d1), sg_csg_m_s(cop, d0, m0, d1, m1))
+sg_fcomb_s(acc, omc, pos, prm, x, y, z) = g_pick((omc mod 8) > 0, sg_fcomb2_s(sg_upk_d_s(acc), sg_upk_m_s(acc), sg_fslot_d_s(omc mod 8, pos, prm, x, y, z), (omc div 8) mod 16, (omc div 128) mod 16, omc div 2048), acc)
+sg_fslot0_s(omc, pos, prm, x, y, z) = g_pick((omc mod 8) > 0, sg_pk_dm_s(sg_fslot_d_s(omc mod 8, pos, prm, x, y, z), (omc div 8) mod 16), sg_pk_dm_s(SG_INF * 16, 0))
+sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, x, y, z) = sg_fcomb_s(sg_fcomb_s(sg_fcomb_s(sg_fslot0_s(om0, ps0, pr0, x, y, z), om1, ps1, pr1, x, y, z), om2, ps2, pr2, x, y, z), om3, ps3, pr3, x, y, z)
+
+-- Pure-scalar unrolled 16-step sphere tracer (packed state: `st = dist_q4 + 65536 * mat + 1048576 * hit`)
+sg_fst1_b_s(dist_q4, dm) = g_pick(sg_upk_d_s(dm) <= 3, g_clamp(dist_q4, 0, 65535) + 65536 * sg_upk_m_s(dm) + 1048576, g_clamp(dist_q4 + g_top(8, sg_upk_d_s(dm)), 0, 65535))
+sg_fst1_a_s(st, dist_q4, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = g_pick(((st div 1048576) == 0) * (dist_q4 < 5600), sg_fst1_b_s(dist_q4, sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, ox + ((dx * dist_q4) div 256), oy + ((dy * dist_q4) div 256), oz + ((dz * dist_q4) div 256))), st)
+sg_fst1_s(st, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fst1_a_s(st, st mod 65536, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fst4_s(st, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fst1_s(sg_fst1_s(sg_fst1_s(sg_fst1_s(st, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fst16_s(ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fst4_s(sg_fst4_s(sg_fst4_s(sg_fst4_s(0, ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+
+-- Pure-scalar 6-step shadow marcher (returns 40 if occluded, 256 if clear)
+sg_fsh1_a_s(st, dist_q4, ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = g_pick(((st div 1048576) == 0) * (dist_q4 < 3600), sg_fst1_b_s(dist_q4, sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, ox + ((lx * dist_q4) div 256), oy + ((ly * dist_q4) div 256), oz + ((lz * dist_q4) div 256))), st)
+sg_fsh1_s(st, ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fsh1_a_s(st, st mod 65536, ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fsh6_s(ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = g_pick(sg_fsh1_s(sg_fsh1_s(sg_fsh1_s(sg_fsh1_s(sg_fsh1_s(sg_fsh1_s(16, ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, lx, ly, lz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) div 1048576, 40, 256)
+
+-- Pure-scalar PBR shading for fast compiled ray hits (sun + pt1 + shadow + ambient + emission + Fresnel sky reflection)
+sg_fpt2_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, pon, dlx, dly, dlz, l16, p1rgb, p1int) = g_pick(pon > 0, pm_brdf_light_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, g_red(p1rgb), g_green(p1rgb), g_blue(p1rgb), pm_pt_atten2_s(dlx, dly, dlz, p1int)), 0)
+sg_fpt_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, p1x, p1y, p1z, p1rgb, p1oi) = sg_fpt2_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, vx, vy, vz, p1oi mod 2, p1x - (hx div 16), p1y - (hy div 16), p1z - (hz div 16), pm_len16_s(p1x - (hx div 16), p1y - (hy div 16), p1z - (hz div 16)), p1rgb, p1oi div 2)
+
+sg_fsh_m2_s(ar, ag, ab, rough, metal, ior, er, eg, eb, hx, hy, hz, dx, dy, dz, nx, ny, nz, ddotn, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_pbr_comb_s(pm_rgb_add_s(pm_rgb_add_s(pm_amb_s(ar, ag, ab, metal, er, eg, eb, ny), pm_brdf_light_s(ar, ag, ab, rough, metal, ior, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb), sg_fsh6_s(hx + (nx div 16), hy + (ny div 16), hz + (nz div 16), sx, sy, sz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3))), sg_fpt_s(ar, ag, ab, rough, metal, ior, hx, hy, hz, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, p1x, p1y, p1z, p1rgb, p1oi)), pm_sky_s(dx - ((2 * ddotn * nx) div 256), dy - ((2 * ddotn * ny) div 256), dz - ((2 * ddotn * nz) div 256), sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb)), ar, ag, ab, rough, metal, ior, g_clamp(0 - ddotn, 0, 256))
+
+sg_fsh_n2_s(mid, hx, hy, hz, dx, dy, dz, gx, gy, gz, l16, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fsh_m2_s(pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), hx, hy, hz, dx, dy, dz, (gx * 4096) div l16, (gy * 4096) div l16, (gz * 4096) div l16, ((dx * ((gx * 4096) div l16)) + (dy * ((gy * 4096) div l16)) + (dz * ((gz * 4096) div l16))) div 256, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fsh_n1_s(mid, hx, hy, hz, dx, dy, dz, gx, gy, gz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fsh_n2_s(mid, hx, hy, hz, dx, dy, dz, gx, gy, gz, pm_len16_s(gx, gy, gz), sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+
+-- 4-sample tetrahedron gradient normal (pure scalar, ZERO lists)
+sg_fsh_tet_s(mid, hx, hy, hz, dx, dy, dz, d1, d2, d3, d4, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fsh_n1_s(mid, hx, hy, hz, dx, dy, dz, d1 - d2 - d3 + d4, 0 - d1 - d2 + d3 + d4, 0 - d1 + d2 - d3 + d4, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fsh_hit_s(mid, hx, hy, hz, dx, dy, dz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fsh_tet_s(mid, hx, hy, hz, dx, dy, dz, sg_upk_d_s(sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, hx + 2, hy - 2, hz - 2)), sg_upk_d_s(sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, hx - 2, hy - 2, hz + 2)), sg_upk_d_s(sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, hx - 2, hy + 2, hz - 2)), sg_upk_d_s(sg_fast_sdf_s(om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3, hx + 2, hy + 2, hz + 2)), sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+
+sg_fpri_ev_s(st, ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = g_pick(st div 1048576, sg_fsh_hit_s((st div 65536) mod 16, ox + ((dx * (st mod 65536)) div 256), oy + ((dy * (st mod 65536)) div 256), oz + ((dz * (st mod 65536)) div 256), dx, dy, dz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), pm_sky_s(dx, dy, dz, sx, sy, sz, g_red(srgb), g_green(srgb), g_blue(srgb)))
+sg_fpri_ray_s(ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fpri_ev_s(sg_fst16_s(ox, oy, oz, dx, dy, dz, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), ox, oy, oz, dx, dy, dz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fpri_nrm_s(ox, oy, oz, rx0, ry0, rz0, rl16, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fpri_ray_s(ox, oy, oz, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fpri_dir_s(ox, oy, oz, rx0, ry0, rz0, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fpri_nrm_s(ox, oy, oz, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+
+sg_fpx_cam_s(x, y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fpri_dir_s(ex * 16, ey * 16, ez * 16, fx + ((rx * (x - (HS_W div 2))) div 160) + ((ux * ((HS_H div 2) - y)) div 160), fy + ((ry * (x - (HS_W div 2))) div 160) + ((uy * ((HS_H div 2) - y)) div 160), fz + ((rz * (x - (HS_W div 2))) div 160) + ((uz * ((HS_H div 2) - y)) div 160), sx, sy, sz, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+sg_fpx_pk_s(x, y, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = sg_fpx_cam_s(x, y, ex, ey, ez, pm_upk_a(f_pk), pm_upk_b(f_pk), pm_upk_c(f_pk), pm_upk_a(r_pk), pm_upk_b(r_pk), pm_upk_c(r_pk), pm_upk_a(u_pk), pm_upk_b(u_pk), pm_upk_c(u_pk), pm_upk_a(s_pk), pm_upk_b(s_pk), pm_upk_c(s_pk), srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3)
+
+-- Place-rule full-plane 240x180 fast compiled renderer (single `after 1` pass, pure scalar)
+sg_fcol_p(x, y, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = [sg_fpx_pk_s(x, y, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3), y, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3]
+sg_fplane_pk(ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) = (sg_fcol_p(hs_ps at 0, hs_ps at 1, ex, ey, ez, f_pk, r_pk, u_pk, s_pk, srgb, p1x, p1y, p1z, p1rgb, p1oi, om0, ps0, pr0, om1, ps1, pr1, om2, ps2, pr2, om3, ps3, pr3) after 1) at 0
+
+-- Outside-plane packing (runs ONCE per frame)
+sg_pack_fast2(cf, cb, eye, sun_dir, sun_rgb, pt1) = [eye at [0], eye at [1], eye at [2], cb at [0], cb at [1], cb at [2], pm_sun_pk(sun_dir), pm_rgb_pk(sun_rgb), pt1 at [1], pt1 at [2], pt1 at [3], g_rgb(g_clamp(pt1 at [4], 0, 255), g_clamp(pt1 at [5], 0, 255), g_clamp(pt1 at [6], 0, 255)), pm_pk_oi(pt1), sg_pk_omc(cf at [0], cf at [1], cf at [8], cf at [9]), pm_pk3_q10(cf at [2], cf at [3], cf at [4]), sg_pk_p3(cf at [5], cf at [6], cf at [7]), sg_pk_omc(cf at [10], cf at [11], cf at [18], cf at [19]), pm_pk3_q10(cf at [12], cf at [13], cf at [14]), sg_pk_p3(cf at [15], cf at [16], cf at [17]), sg_pk_omc(cf at [20], cf at [21], cf at [28], cf at [29]), pm_pk3_q10(cf at [22], cf at [23], cf at [24]), sg_pk_p3(cf at [25], cf at [26], cf at [27]), sg_pk_omc(cf at [30], cf at [31], cf at [38], cf at [39]), pm_pk3_q10(cf at [32], cf at [33], cf at [34]), sg_pk_p3(cf at [35], cf at [36], cf at [37])]
+sg_pack_fast(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t) = sg_pack_fast2(sg_compile_fast(G, root, t), pm_cam_basis(cam_eye, cam_tgt), cam_eye, sun_dir, sun_rgb, pt1)
+
+sg_fpix_u(P, x, y) = sg_fpx_pk_s(x, y, P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24])
+sg_fpln_u(P) = sg_fplane_pk(P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6], P at [7], P at [8], P at [9], P at [10], P at [11], P at [12], P at [13], P at [14], P at [15], P at [16], P at [17], P at [18], P at [19], P at [20], P at [21], P at [22], P at [23], P at [24])
+
+-- Top-level fast renderer exports (129,615-byte binary P6 PPM & 64-char SHA-256 hex)
+sg_fast_pixel(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t, x, y) = sg_fpix_u(sg_pack_fast(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t), x, y)
+sg_render_fast_plane(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t) = sg_fpln_u(sg_pack_fast(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t))
+sg_render_fast_ppm(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t) = nm_join_raw(HS_HDR, text(read(sg_render_fast_plane(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t), 2, 24)), HS_BYTES)
+sg_render_fast_digest(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t) = digest(sg_render_fast_ppm(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t))
+sg_render_fast_sha256(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t) = nm_digest_hex(sg_render_fast_digest(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t))
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT SCENE-GRAPH LANGUAGE (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Canonical sound keys compiled via `nsa_sounds` so Devanagari and IAST match identically:
+SG_W_GOLA       = nsa_sounds("गोलः")
+SG_W_PETI       = nsa_sounds("पेटी")
+SG_W_VALAYA     = nsa_sounds("वलयः")
+SG_W_KANKANA    = nsa_sounds("कङ्कणम्")
+SG_W_SANKU      = nsa_sounds("शङ्कुः")
+SG_W_TALA       = nsa_sounds("तलम्")
+SG_W_SAMPUTA    = nsa_sounds("संपुटः")
+SG_W_YOGA       = nsa_sounds("योगः")
+SG_W_CHEDA      = nsa_sounds("छेदः")
+SG_W_ANTARA     = nsa_sounds("अन्तरम्")
+SG_W_SANDHI     = nsa_sounds("सन्धिः")
+SG_W_NYASA      = nsa_sounds("न्यासः")
+SG_W_AVARTANA   = nsa_sounds("आवर्तनम्")
+SG_W_MANA       = nsa_sounds("मानम्")
+SG_W_AVRTTI     = nsa_sounds("आवृत्तिः")
+SG_W_DARPANA    = nsa_sounds("दर्पणम्")
+SG_W_GATI       = nsa_sounds("गतिः")
+SG_W_PRATIRUPA  = nsa_sounds("प्रतिरूपम्")
+
+sg_op_id_prim(s) = 1 * (s == SG_W_GOLA) + 2 * (s == SG_W_PETI) + 3 * (s == SG_W_VALAYA) + 4 * (s == SG_W_KANKANA) + 5 * (s == SG_W_SANKU) + 6 * (s == SG_W_TALA) + 7 * (s == SG_W_SAMPUTA)
+sg_op_id_csg(s) = 10 * (s == SG_W_YOGA) + 11 * (s == SG_W_CHEDA) + 12 * (s == SG_W_ANTARA) + 13 * (s == SG_W_SANDHI)
+sg_op_id_xf(s) = 20 * (s == SG_W_NYASA) + 21 * (s == SG_W_AVARTANA) + 22 * (s == SG_W_MANA) + 23 * (s == SG_W_AVRTTI) + 24 * (s == SG_W_DARPANA) + 25 * (s == SG_W_GATI) + 30 * (s == SG_W_PRATIRUPA)
+sg_op_id_w(s) = sg_op_id_prim(s) + sg_op_id_csg(s) + sg_op_id_xf(s)
+sg_op_id(w) = sg_op_id_w(nsa_sounds(w))
+
+-- Sanskrit primitive constructor (`pm_mat_id(mat_w)`, defaults to 8 = stone if unknown)
+sg_prim_by_op(op, mat_id, p0, p1, p2) = [sg_node(0, mat_id, 0, 0, p0, p1, p2, 0, 0, 0, 0, 0, 0, 0, 0, 0), sg_sphere(mat_id, p0), sg_box(mat_id, p0, p1, p2), sg_cyl_y(mat_id, p0, p1), sg_torus_y(mat_id, p0, p1), sg_cone_y(mat_id, p0, p1), sg_plane_y(mat_id, p0), sg_capsule_y(mat_id, p0, p1)] at [op * (op >= 1) * (op <= 7)]
+sg_mat_or_stone(m) = g_pick(m > 0, m, 8)
+sg_prim_sanskrit(shape_w, mat_w, p0, p1, p2) = sg_prim_by_op(sg_op_id(shape_w), sg_mat_or_stone(pm_mat_id(mat_w)), p0, p1, p2)
+
+-- Sanskrit instance node constructors (mat_w = "" preserves child material, else overrides via `pm_mat_id`)
+sg_inst_sanskrit(target_idx, mat_w, tx, ty, tz) = sg_node(SG_OP_INSTANCE, pm_mat_id(mat_w), target_idx, 0, tx, ty, tz, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+sg_add_inst_sanskrit(G, target_idx, mat_w, tx, ty, tz) = sg_add_instance(G, target_idx, pm_mat_id(mat_w), tx, ty, tz)
+
+-- Sanskrit CSG / transform / instance graph builder by Sanskrit op word
+sg_add_op_id(G, op, c0, c1, p0, p1, p2) = [sg_add(G, sg_node(op, 0, c0, c1, p0, p1, p2, 0, 0, 0, 0, 0, 0, 0, 0, 0)), sg_add_union(G, c0, c1), sg_add_inter(G, c0, c1), sg_add_diff(G, c0, c1), sg_add_smooth(G, c0, c1, p0), sg_add_translate(G, c0, p0, p1, p2), sg_add_rot_y(G, c0, p0, p1, p2), sg_add_scale(G, c0, p0, p1), sg_add_repeat_xz(G, c0, p0, p1), sg_add_mirror_x(G, c0), sg_add_mover(G, c0, p0, p1, p2, 0, 0 - 40, 40), sg_add_instance(G, c0, c1, p0, p1, p2)] at [1 * (op == 10) + 2 * (op == 11) + 3 * (op == 12) + 4 * (op == 13) + 5 * (op == 20) + 6 * (op == 21) + 7 * (op == 22) + 8 * (op == 23) + 9 * (op == 24) + 10 * (op == 25) + 11 * (op == 30)]
+sg_add_op_sanskrit(G, op_w, c0, c1, p0, p1, p2) = sg_add_op_id(G, sg_op_id(op_w), c0, c1, p0, p1, p2)
+sg_op_sanskrit(G, op_w, c0, c1, p0, p1, p2) = sg_add_op_sanskrit(G, op_w, c0, c1, p0, p1, p2)

@@ -1,0 +1,24 @@
+-- Example 13 (Layer 12): Unified Physics-Geometry World & PBR Materials (`world_physics` + `world_pbr`)
+-- Bilingual Sanskrit karaṇa/viśeṣaṇa materials, O(1) clock-folded kinematics, analytic collisions,
+-- and bit-for-bit script-invariant 240x180 P6 PPM SHA-256 rendering (Deva == IAST).
+ex13_w_d = ["गोलः", "स्निग्धम्", "सुवर्णेन", "भवति", "", "", "", ""]
+ex13_w_i = ["golaḥ", "snigdham", "suvarṇena", "bhavati", "", "", "", ""]
+ex13_w_c = ["सुवर्णेन", "काचेन", "गोलः", "", "", "", "", ""]
+ex13_mat = mr_list_eq(pm_sentence_mat(ex13_w_d), pm_sentence_mat(ex13_w_i)) * (pm_mat_check(ex13_w_d) == "decided") * (pm_mat_check(ex13_w_c) == "a wall: conflicting materials on one line")
+
+ex13_b1_d = wp_body_sanskrit("गोलः", pm_mat_id("सुवर्णेन"), 0 - 18, 22, 0, 2, 0, 0, "प्रत्यावर्तनम्", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+ex13_b1_i = wp_body_sanskrit("golaḥ", pm_mat_id("suvarṇena"), 0 - 18, 22, 0, 2, 0, 0, "pratyāvartanam", 16, 16, 14, 0 - 40, 10, 0 - 20, 40, 40, 20)
+ex13_b2_d = wp_body_sanskrit("गोलः", pm_mat_id("अग्निना"), 28, 28, 0 - 12, 3, 0, 0, "भ्रमणम्", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+ex13_b2_i = wp_body_sanskrit("golaḥ", pm_mat_id("agninā"), 28, 28, 0 - 12, 3, 0, 0, "bhramaṇam", 10, 10, 10, 0, 28, 0, 0, 28, 0)
+ex13_b0   = wp_body(0, 8, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+
+ex13_c1   = wp_body_sanskrit("गोलः", 1, 0, 10, 0, 2, 0, 0, "गमनम्", 2, 2, 2, 0, 0, 0, 0, 0, 0)
+ex13_c2   = wp_body_sanskrit("golaḥ", 2, 25, 10, 0, 0 - 3, 0, 0, "gamanam", 3, 3, 3, 0, 0, 0, 0, 0, 0)
+ex13_phys = (wp_body_check(ex13_b1_d) == "decided") * hm_eq3(wp_body_pos(ex13_b1_d, 0), wp_body_pos(ex13_b1_i, 1000000000)) * (wp_bodies_meet_time(ex13_c1, ex13_c2) == 4)
+
+ex13_sc_d = pm_world_cfg(0, [0, 0, 0, 0, 0, 0, 0, 0, 0], ex13_b1_d, ex13_b2_d, ex13_b0, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180])
+ex13_sc_i = pm_world_cfg(0, [0, 0, 0, 0, 0, 0, 0, 0, 0], ex13_b1_i, ex13_b2_i, ex13_b0, [0, 44, 0 - 110], [0, 18, 0], [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], [1, 0 - 42, 30, 0 - 24, 120, 190, 255, 180])
+ex13_ppm  = (pm_render_world_sha256(ex13_sc_d, 0) == pm_render_world_sha256(ex13_sc_i, 0))
+ex13_ok   = ex13_mat * ex13_phys * ex13_ppm
+
+ask ["EX13_WORLD_PHYSICS_PBR_OK", ex13_ok]

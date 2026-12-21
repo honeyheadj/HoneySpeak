@@ -1,16 +1,16 @@
-# HoneySpeak — Complete API Reference (v1.0.3)
+# HoneySpeak — Complete API Reference (v1.3.0)
 
 - **Role:** Primary programming and agent-communication language across the Honey workspace (`CLAUDE.md`)
 - **Host Runtime:** Stock **Honey V1 (`hny`)** (`~/bin/hny`; check live build via `hny version`)
-- **Unified Stack:** **38** collision-free pure-Honey libraries across **11** layers (`7,704` source lines, `4,607` top-level symbols, `0` duplicate symbols, `0` Python in core & skills)
+- **Unified Stack:** **43** collision-free pure-Honey libraries across **12** layers (`9,101` source lines, `5,418` top-level symbols, `0` duplicate symbols, `0` Python in core & skills)
 - **Core Invariant (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Devanagari and IAST compile bit-for-bit identically to canonical 50-element Pāṇinian *varṇamālā* codes (`0..49` stored as bytes `48..97`). Use explicit middle dot `·` (`U+00B7`) in IAST only to separate adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
-- **Source Verification:** Every symbol signature documented below is verified directly against the 38 `.hny` libraries in `src/`.
+- **Source Verification:** Every symbol signature documented below is verified directly against the 43 `.hny` libraries in `src/`.
 
 ---
 
 ## 1. Interactive CLI & REPL (`honeyspeak.sh`)
 
-`honeyspeak.sh` automatically merges all 38 unified libraries with your query or `.hny` file and runs them on stock `hny`.
+`honeyspeak.sh` automatically merges all 43 unified libraries with your query or `.hny` file and runs them on stock `hny`.
 
 ### Subcommands
 
@@ -18,22 +18,26 @@
 |---|---|
 | `./honeyspeak.sh` | Open interactive REPL (`honeyspeak>`) |
 | `./honeyspeak.sh ask <expr> [--values] [--orders N]` | Evaluate any HoneySpeak expression |
-| `./honeyspeak.sh run <file.hny> [--values] [--orders N]` | Run a `.hny` file merged with all 38 libraries |
+| `./honeyspeak.sh run <file.hny> [--values] [--orders N]` | Run a `.hny` file merged with all 43 libraries |
 | `./honeyspeak.sh word <deva\|iast>` | Reverse-analyze a Sanskrit word across all 7 strata (`paricaya_any`) |
 | `./honeyspeak.sh parse "<sentence>"` | Parse Sanskrit sentence (`scene_check` + `tour_check`) |
 | `./honeyspeak.sh sandhi <w1> <w2>` | External Pāṇinian sandhi in both Devanagari & IAST (`jn`) |
 | `./honeyspeak.sh meter "<verse>"` | 16-syllable Anuṣṭubh meter weights, cadence & wall check (`sd_anustubh_*`) |
 | `./honeyspeak.sh next <n1> <n2> ...` | 4-form modular sequence induction (`lean` / `even` / `none`, `ir_*`) |
 | `./honeyspeak.sh stem <name>` | Foreign-name-to-Sanskrit stemmer (`in_skt_stem`) |
+| `./honeyspeak.sh mat "<sentence>" [--values]` | PBR material & *karaṇa*/*viśeṣaṇa* standing check (`pm_mat_check`, `pm_sentence_mat`) |
 | `./honeyspeak.sh wav "<text>" <out.wav> [N=2000] [Hz=8000]` | Pure-Honey 16-bit PCM RIFF/WAVE `.wav` export (`sd_sanskrit_tone_wav`) |
 | `./honeyspeak.sh film "<sent>" <out.ppm> [--480p\|--hd\|--1080p] [frame=36]` | 2D Sanskrit film frame P6 PPM (`nm_film_ppm*` / `nf_film_ppm_1080p`) |
 | `./honeyspeak.sh shape <word> <out.ppm> [tick=0]` | 3D CSG solid or $O(1)$ wave P6 PPM (`गोलः`/`golaḥ`/`घनः`/`तरङ्गः`) |
-| `./honeyspeak.sh libs` | List all 38 unified libraries in canonical merge order |
+| `./honeyspeak.sh world <shape> <material> <out.ppm> [tick=0]` | Unified physics + PBR + cast-shadow + 1-bounce reflection 240×180 P6 PPM (`pm_render_world_ppm`) |
+| `./honeyspeak.sh cam <preset> <out.ppm> [tick=0] [--dof]` | Physical cinema camera preset render (`cm_lens_preset` + `cm_render_world_ppm` / `cm_render_dof_ppm`) |
+| `./honeyspeak.sh export <wgsl\|glsl\|usda\|sanskrit> <out> [shape] [mat] [preset] [tick=0]` | Export WGSL / GLSL 450 compute shader or Pixar OpenUSD `#usda 1.0` (`we_export_word`) |
+| `./honeyspeak.sh libs` | List all 43 unified libraries in canonical merge order |
 | `./honeyspeak.sh help` | Print CLI and REPL help |
 
 ### REPL Colon Commands
 
-`:ask <expr>` (or `= <expr>`), `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:wav <out.wav> <text>`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:values on|off`, `:libs`, `:help`, `:quit`.
+`:ask <expr>` (or `= <expr>`), `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:mat <sent>`, `:wav <out.wav> <text>`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:world <shape> <mat> <out.ppm> [tick]`, `:cam <preset> <out.ppm> [tick] [--dof]`, `:export <fmt> <out> [shape] [mat] [preset] [tick]`, `:values on|off`, `:libs`, `:help`, `:quit`.
 
 ---
 
@@ -56,13 +60,13 @@
 ### Consolidated Verification Runner
 
 ```bash
-./verify_all.sh --quick   # Zero-Python core+skills audit, 0 collisions, 34 .pred.sha256, R30+R31 masters, --orders 12, WAV SHA-256
-./verify_all.sh --full    # Everything in --quick PLUS all 23 unified suites (r9..r31) on all 38 libraries
+./verify_all.sh --quick   # Zero-Python core+skills audit, 0 collisions, 38 .pred.sha256, R30+R31+R35..R38 masters, --orders 12, WAV/PPM/WGSL SHA-256
+./verify_all.sh --full    # Everything in --quick PLUS all unified suites (r9..r38) on all 43 libraries
 ```
 
 ---
 
-## 3. 38-Library Summary Index
+## 3. 43-Library Summary Index
 
 | # | Library | Layer | Prefix | Lines | Symbols |
 |---:|---|---|---|---:|---:|
@@ -104,13 +108,18 @@
 | 36 | `src/unified/im_rule_induce.hny` | 11d: 4-Form Modular Rule Induction & `.hny` Emitter | `ir_` | 195 | 105 |
 | 37 | `src/unified/im_plant_measure.hny` | 11e: 6-Axis Semantic Fidelity & `HE-OLN-01` Alignment | `im_` | 220 | 96 |
 | 38 | `src/unified/im_memory_near.hny` | 11f: MEM3 Firewall Crystals, `samīpe`, Kinship & Stemmer | `in_` | 227 | 111 |
-| **Total** | **38 Unified Libraries** | **11 Layers (0 Collisions)** | — | **7,704** | **4,607** |
+| 39 | `src/unified/world_physics.hny` | 12a: Unified $O(1)$ Kinematics, Collisions & Pure-Scalar 3D Ray-Marcher | `wp_`/`WP_` | 160 | 91 |
+| 40 | `src/unified/world_pbr.hny` | 12b: Q8 Microfacet PBR, Sanskrit Material Grammar, Shadows & 1-Bounce Reflections | `pm_`/`PM_` | 344 | 210 |
+| 41 | `src/unified/world_scene_graph.hny` | 12c: Open Composable 3D CSG SDF DAG, Instancing, AABBs & Fast Sphere Tracer | `sg_`/`SG_` | 432 | 262 |
+| 42 | `src/unified/world_camera.hny` | 12d: Physical Cinema Camera, 5 Projections, Frustum Culling, Filmic & 4-Tap DoF | `cm_`/`CM_` | 272 | 160 |
+| 43 | `src/unified/world_export.hny` | 12e: Pure-Honey GPU Shader (WGSL / GLSL 450) & Pixar OpenUSD (`#usda 1.0`) Exporter | `we_`/`WE_` | 189 | 88 |
+| **Total** | **43 Unified Libraries** | **12 Layers (0 Collisions)** | — | **9,101** | **5,418** |
 
 ---
 
 ## 4. Bilingual Sanskrit Dispatch Index (`Deva == IAST`)
 
-Every Layer 6–11 dispatcher resolves Devanagari and IAST identically via `nsa_sounds(w)`:
+Every Layer 6–12 dispatcher resolves Devanagari and IAST identically via `nsa_sounds(w)`:
 
 | Layer / Lib | Dispatcher | Sanskrit Keywords (Devanagari / IAST) |
 |---|---|---|
@@ -134,10 +143,15 @@ Every Layer 6–11 dispatcher resolves Devanagari and IAST identically via `nsa_
 | L11d (`ir_`) | `ir_query` | `अनुक्रमः`/`anukramaḥ`, `नियमः`/`niyamaḥ`, `आगामि`/`āgāmi` |
 | L11e (`im_`) | `im_query` | `मापनम्`/`māpanam`, `भेदः`/`bhedaḥ`, `क्रमसमता`/`kramasamatā` |
 | L11f (`in_`) | `in_dispatch`, `in_dispatch_count`, `in_query_num` | `समीपे`/`samīpe`, `बन्धुत्वम्`/`bandhutvam`, `प्रातिपदिकम्`/`prātipadikam` |
+| L12a (`wp_`) | `wp_motion_id`, `wp_shape_id`, `wp_wmode_id`, `wp_body_sanskrit` | Motions: `स्थिरम्`/`sthiram`, `गमनम्`/`gamanam`, `प्रत्यावर्तनम्`/`pratyāvartanam`, `भ्रमणम्`/`bhramaṇam`, `तरङ्गप्लवनम्`/`taraṅgaplavanam` · Shapes: `गोलः`/`golaḥ`, `पेटी`/`peṭī`, `वलयः`/`valayaḥ`, `घनाकृतिः`/`ghanākṛtiḥ`, `रन्ध्रघनः`/`randhraghanaḥ`, `स्तम्भः`/`stambhaḥ` · Worlds: `समभूमिः`/`samabhūmiḥ`, `पर्वतलोकः`/`parvatalokaḥ`, `समुद्रलोकः`/`samudralokaḥ`, `द्वीपलोकः`/`dvīpalokaḥ` |
+| L12b (`pm_`) | `pm_mat_id`, `pm_mod_id`, `pm_sentence_mat`, `pm_mat_check` | Materials (stem/nom/acc/*karaṇa*): `सुवर्ण`/`suvarṇa` (`सुवर्णेन`), `रजत`/`rajata`, `ताम्र`/`tāmra`, `लोह`/`loha`, `काच`/`kāca`, `जल`/`jala`, `स्फटिक`/`sphaṭika`, `शिला`/`śilā`, `काष्ठ`/`kāṣṭha`, `हिम`/`hima`, `अग्नि`/`agni`, `मृत्तिका`/`mṛttikā` · *Viśeṣaṇas*: `स्निग्ध`/`snigdha`, `रूक्ष`/`rūkṣa`, `प्रभास्वर`/`prabhāsvara`, `स्वच्छ`/`svaccha` |
+| L12c (`sg_`) | `sg_op_id`, `sg_prim_sanskrit`, `sg_add_inst_sanskrit`, `sg_add_op_sanskrit`, `sg_op_sanskrit` | Primitives: `गोलः`/`golaḥ`, `पेटी`/`peṭī`, `वलयः`/`valayaḥ`, `कङ्कणम्`/`kaṅkaṇam`, `शङ्कुः`/`śaṅkuḥ`, `तलम्`/`talam`, `संपुटः`/`saṃpuṭaḥ` · CSG: `योगः`/`yogaḥ`, `छेदः`/`chedaḥ`, `अन्तरम्`/`antaram`, `सन्धिः`/`sandhiḥ` · Transforms/Instance: `न्यासः`/`nyāsaḥ`, `आवर्तनम्`/`āvartanam`, `मानम्`/`mānam`, `आवृत्तिः`/`āvṛttiḥ`, `दर्पणम्`/`darpaṇam`, `गतिः`/`gatiḥ`, `प्रतिरूपम्`/`pratirūpam` |
+| L12d (`cm_`) | `cm_proj_id`, `cm_cmd_id`, `cm_apply_cmd`, `cm_preset_id`, `cm_lens_preset` | Projections: `यथादृष्टिः`/`yathādṛṣṭiḥ`, `समदृष्टिः`/`samadṛṣṭiḥ`, `मत्स्यनेत्रम्`/`matsyanetram`, `सर्वदृष्टिः`/`sarvadṛṣṭiḥ`, `विस्तृतदृष्टिः`/`vistṛtadṛṣṭiḥ` · Commands: `अग्रे`/`agre`, `पृष्ठे`/`pṛṣṭhe`, `वामे`/`vāme`, `दक्षिणे`/`dakṣiṇe`, `ऊर्ध्वम्`/`ūrdhvam`, `अधः`/`adhaḥ`, `आवर्तः`/`āvartaḥ`, `नतिः`/`natiḥ`, `घूर्णनम्`/`ghūrṇanam`, `सङ्कोचः`/`saṅkocaḥ`, `दृष्टिबन्धः`/`dṛṣṭibandhaḥ` · Lens Presets: `विस्तारः`/`vistāraḥ`, `मध्यमः`/`madhyamaḥ`, `दूरदर्शी`/`dūradarśī`, `चित्रपटः`/`citrapaṭaḥ`, `गोलनेत्रम्`/`golanetram`, `विश्वचक्षुः`/`viśvacakṣuḥ` |
+| L12e (`we_`) | `we_format_id`, `we_export_word`, `we_export_sha256` | Formats: `जालचित्रम्`/`jālacitram` (WGSL), `तेजःसूत्रम्`/`tejaḥsūtram` (GLSL 450), `विश्वलेखः`/`viśvalekhaḥ` (`#usda 1.0`) |
 
 ---
 
-## 5. Layer-by-Layer Verified API Reference (Libraries #1–#38)
+## 5. Layer-by-Layer Verified API Reference (Libraries #1–#43)
 
 ### Layers 1–2: Varṇamālā, Sandhi & Pāṇinian Morphology (Libs #1–#3)
 
@@ -341,9 +355,49 @@ Bridges Layer 4 Sanskrit scenes/tours to native Honey V1 `whole(R)`, `newcomer(6
 
 ---
 
-## 6. 12 Verified Sanskrit Examples (`examples/01..12`)
+### Layer 12: Unified 3D World Engine — Physics, PBR, Scene Graph, Cinema Camera & GPU/USD Export (Libs #39–#43)
 
-All 12 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `--orders 12` invariant):
+#### #39 `src/unified/world_physics.hny` (160 lines, 91 symbols)
+Wires exact $O(1)$ movers, clock-folded bouncing, 360-clock orbits, wave buoyancy, analytic 3D & bouncing-wall collisions (`hx_movers_exact.hny`), 3D CSG solids & ocean waves (`hx_solids_waves.hny`), 3D terrain heightfields (`tour3d.hny`), and native engine physics (`native_physics.hny`) into a unified pure-scalar ray-marched dynamic 3D world with `Deva == IAST` Sanskrit dispatch.
+- **Dynamic body tuple (18 elements), $O(1)$ kinematics & Law-L1 check:** `wp_body(shape_kind, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_kind, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)` *(shapes `0..6`: inactive, sphere, box, cylinder_y, round_cube, hollow_cube, pillar; motions `0..4`: static, linear jump, clock-folded 3D bounce, 360-clock XZ orbit, wave-buoyant)*, `wp_body_pos(B, t)` *($O(1)$ integer `[px, py, pz]` at any tick `t`)*, `wp_body_eval(B, t)` *(`[shape_kind, mat_id, px, py, pz, r, hy, hz]`)*, `wp_body_check(B)` *(`"decided"` or `"a wall: ..."` via `WP_CHK_MSGS`)*.
+- **Pure-scalar 3D geometry, ray-marcher, normals & occlusion (ZERO list literals/indexing — safe inside `after 1`):** `wp_hit_pillar_s(cx, cy, cz, r, hy, x, y, z)`, `wp_body_hit_s(k, cx, cy, cz, r, hy, hz, x, y, z)`, `wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, x, z)` *(`wmode`: `0` flat, `1` terrain, `2` ocean waves, `3` island+waves)*, `wp_scene_hit_s(...)` *(returns hit tag `0..4`: miss, ground, body1..3)*, `wp_scene_march_s(...)` *(16 coarse steps `t = 8..340` + 4 binary halving steps; returns packed `t_hit + 1024 * hit_tag`)*, `wp_ground_nx_s(...)`, `wp_ground_ny_s` (`4`), `wp_ground_nz_s(...)`, `wp_body_nx_s(k, cx, cy, cz, r, hy, hz, px, py, pz)`, `wp_body_ny_s(...)`, `wp_body_nz_s(...)`, `wp_occluded_s(ox, oy, oz, lx, ly, lz, max_t, ...)` *(8-step shadow occlusion ray marcher)*.
+- **Analytic collisions & native engine physics bridges:** `wp_bodies_meet_time(B1, B2)` *(exact rational meeting time via `hm_meet_time_3d` / `hm_meet_bounce_2d` / `hm_meet_bounce_1d`; `-1` if never)*, `wp_bodies_meet_tick(B1, B2)` *(exact first whole collision tick; `-1` if never)*, `wp_wave_buoyancy_y(x, z, t)`, `wp_fluid_info(n)` *(`[shear, bulk, keeps]`)*, `wp_front_radius_word(w, k)`.
+- **Bilingual Sanskrit physics-world dispatch (`Deva == IAST` via `nsa_sounds`):** `wp_motion_id(w)`, `wp_shape_id(w)`, `wp_wmode_id(w)`, `wp_body_sanskrit(shape_w, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_w, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)`.
+
+#### #40 `src/unified/world_pbr.hny` (344 lines, 210 symbols)
+Exact integer Q8 (`0..256`) physically based material model, Sanskrit *karaṇa*/*viśeṣaṇa* material grammar, GGX microfacet BRDF, multi-light (sun + 2 inverse-square point lights), cast shadows, 1-bounce reflections, refracted glass/water transmission, and single-pass `after 1` 240×180 P6 PPM + SHA-256 world renderer.
+- **12 canonical Q8 materials & pure-scalar accessors:** `pm_mat(ar, ag, ab, rough, metal, ior_q8, er, eg, eb, trans)`, `pm_mat_by_id(id)` *(`1` gold, `2` silver, `3` copper, `4` iron, `5` glass, `6` water, `7` crystal, `8` stone, `9` wood, `10` snow, `11` fire, `12` terracotta; fallback `8`)*, `pm_mid_s(id)`, `pm_mat_ar_s(id)`, `pm_mat_ag_s(id)`, `pm_mat_ab_s(id)`, `pm_mat_rough_s(id)`, `pm_mat_metal_s(id)`, `pm_mat_ior_s(id)`, `pm_mat_er_s(id)`, `pm_mat_eg_s(id)`, `pm_mat_eb_s(id)`, `pm_mat_trans_s(id)`.
+- **Bilingual Sanskrit material & *karaṇa*/*viśeṣaṇa* grammar (`Deva == IAST`):** `pm_mat_id(w)` *(stem/nom/acc/instrumental for all 12 materials)*, `pm_mod_id(w)` *(`1` smooth `स्निग्ध`, `2` rough `रूक्ष`, `3` luminous `प्रभास्वर`, `4` clear `स्वच्छ`)*, `pm_apply_mod(M, mod_id)`, `pm_sentence_mat(W)` *(extracts base material & applies all modifiers across 8-slot line `W[0..7]`)*, `pm_mat_check(W)` *(`"decided"`, `"silent: no material word found"`, or `"a wall: conflicting materials on one line"`)*.
+- **Exact integer microfacet PBR BRDF & attenuation (pure scalar):** `pm_ior_to_f0(ior_q8)`, `pm_fresnel_q8(cos_q8, f0)`, `pm_spec_lobe(ndoth_q8, rough)`, `pm_brdf_light_s(ar, ag, ab, rough, metal, ior_q8, nx, ny, nz, vx, vy, vz, lx, ly, lz, lr, lg, lb, atten)`, `pm_pt_atten(px, py, pz, lx, ly, lz, intensity)`.
+- **Multi-light, cast shadows, 1-bounce reflections, transmission & 240×180 world renderer:** `pm_world_cfg(wmode, wflags9, body1, body2, body3, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, pt2)`, `pm_sky_s(...)`, `pm_ground_mat_s(...)`, `pm_shadow_s(...)`, `pm_direct_m_s(...)`, `pm_direct_id_s(...)`, `pm_refl_ray_s(...)`, `pm_trans_ray_s(...)`, `pm_shade_hit_s(...)`, `pm_pack_scene(SC, t)`, `pm_world_pixel(SC, t, x, y)`, `pm_world_plane(SC, t)`, `pm_render_world_ppm(SC, t)` *(129,615-byte binary P6 PPM)*, `pm_render_world_digest(SC, t)`, `pm_render_world_sha256(SC, t)`.
+
+#### #41 `src/unified/world_scene_graph.hny` (432 lines, 262 symbols)
+Open composable 3D scene graph & CSG SDF DAG with instancing, automatic AABB propagation, incremental surgical editing, Law-L1 validation, general iterative sphere tracing + PBR shading, fast scalar-compiled `after 1` 240×180 P6 PPM rendering, and bilingual Sanskrit scene-graph language.
+- **Constants & 16-element node format (Q4 scale `SG_SCALE = 16`):** `SG_SCALE`, `SG_INF`, `SG_DAG_TAG`, `SG_ZERO_NODE`, `SG_EMPTY_SLOT`, `SG_CHK_MSGS`, `SG_OP_SPHERE`..`SG_OP_CAPSULE_Y` (`1..7`), `SG_OP_UNION`..`SG_OP_SMOOTH_UNION` (`10..13`), `SG_OP_TRANSLATE`..`SG_OP_MOVER` (`20..25`), `SG_OP_INSTANCE` (`30`), `sg_node(op, mat_id, c0, c1, p0, p1, p2, p3, p4, p5, bx0, by0, bz0, bx1, by1, bz1)`.
+- **Pure-scalar Q4 SDF primitives & CSG combinators:** `sg_sdf_sphere_s(x, y, z, r)`, `sg_sdf_box_s(x, y, z, hx, hy, hz)`, `sg_sdf_cyl_y_s(x, y, z, r, hy)`, `sg_sdf_torus_y_s(x, y, z, R, r)`, `sg_sdf_cone_y_s(x, y, z, r, h)`, `sg_sdf_plane_y_s(y, y0)`, `sg_sdf_capsule_y_s(x, y, z, r, hh)`, `sg_eval_prim_s(op, x, y, z, p0, p1, p2)`, `sg_smin_s(d0, d1, k)`, `sg_csg_d_s(op, k, d0, d1)`, `sg_csg_m_s(op, d0, m0, d1, m1)`.
+- **Unbounded DAG container, builders, automatic AABBs, surgical edits & Law-L1 validator:** `sg_empty`, `sg_len(G)`, `sg_add(G, nd)`, `sg_node_at(G, idx)`, `sg_bounds(G, idx)` *(`[bx0, by0, bz0, bx1, by1, bz1]`)*, `sg_sphere(mat_id, r)`, `sg_box(mat_id, hx, hy, hz)`, `sg_cyl_y(mat_id, r, hy)`, `sg_torus_y(mat_id, R, r)`, `sg_cone_y(mat_id, r, h)`, `sg_plane_y(mat_id, y0)`, `sg_capsule_y(mat_id, r, hh)`, `sg_add_prim(G, nd)`, `sg_add_union(G, c0, c1)`, `sg_add_inter(G, c0, c1)`, `sg_add_diff(G, c0, c1)`, `sg_add_smooth(G, c0, c1, k)`, `sg_add_translate(G, c0, tx, ty, tz)`, `sg_add_rot_y(G, c0, ca, sa, h)`, `sg_add_scale(G, c0, num, den)`, `sg_add_repeat_xz(G, c0, cx, cz)`, `sg_add_mirror_x(G, c0)`, `sg_add_mover(G, c0, mkind, vx, vy, vz, lo, hi)`, `sg_add_instance(G, target_idx, mat_id, tx, ty, tz)`, `sg_replace_node(G, idx, new_nd)`, `sg_set_mat(G, idx, new_mat_id)`, `sg_set_pos(G, idx, tx, ty, tz)`, `sg_check(G)` *(`"decided"` or `"a wall: ..."` diagnostic)*.
+- **Iterative DAG evaluator, sphere tracer, PBR shader & fast scalar-compiled 240×180 PPM renderer:** `sg_eval_sdf(G, root, x_q4, y_q4, z_q4, t)` *(`[dist_q4, mat_id]`)*, `sg_sdf_at(G, root, x, y, z, t)`, `sg_eval_normal(G, root, x_q4, y_q4, z_q4, t)`, `sg_sphere_trace_q4(...)`, `sg_sphere_trace(G, root, ex, ey, ez, dx, dy, dz, t, max_steps, max_dist)` *(`[hit, dist_world, mat_id, hx_q4, hy_q4, hz_q4]`)*, `sg_shadow(G, root, hx_q4, hy_q4, hz_q4, lx, ly, lz, max_dist, t)`, `sg_pbr_shade_ray(G, root, ex, ey, ez, dx, dy, dz, t, sun_dir, sun_rgb, pt1)`, `sg_compile_fast(G, root, t)`, `sg_fast_pixel(G, root, cam_eye, cam_tgt, sun_dir, sun_rgb, pt1, t, x, y)`, `sg_render_fast_plane(...)`, `sg_render_fast_ppm(...)` *(129,615-byte binary P6 PPM)*, `sg_render_fast_digest(...)`, `sg_render_fast_sha256(...)`.
+- **Bilingual Sanskrit scene-graph builders (`Deva == IAST` via `nsa_sounds`):** `sg_op_id(w)`, `sg_prim_sanskrit(shape_w, mat_w, p0, p1, p2)`, `sg_inst_sanskrit(target_idx, mat_w, tx, ty, tz)`, `sg_add_inst_sanskrit(G, target_idx, mat_w, tx, ty, tz)`, `sg_add_op_sanskrit(G, op_w, c0, c1, p0, p1, p2)`, `sg_op_sanskrit(G, op_w, c0, c1, p0, p1, p2)`.
+
+#### #42 `src/unified/world_camera.hny` (272 lines, 160 symbols)
+Physical cinema camera rig (20-element tuple), 5 optical projections, 6-plane AABB frustum culling (`sg_bounds` compatible), interactive Sanskrit camera control algebra, $O(1)$ choreography, ACES filmic curve, radial vignetting, and deterministic 4-tap thin-lens Depth-of-Field rendering.
+- **Cinema rig, Law-L1 validator & updaters:** `cm_cam(ex, ey, ez, tx, ty, tz, roll_deg, focal_mm, sensor_w_mm, sensor_h_mm, aperture_f10, focus_dist, near_clip, far_clip, proj_kind, ortho_w, k1_q8, shutter_deg, ev_q8, vignette_q8)`, `CM_CHK_MSGS`, `cm_check(cam)` *(`"decided"` or `"a wall: ..."`)*, `cm_set_eye_tgt(...)`, `cm_set_eye(C, ex, ey, ez)`, `cm_set_tgt(C, tx, ty, tz)`, `cm_dist3(x0, y0, z0, x1, y1, z1)`.
+- **Orthonormal basis, projection & 6-plane AABB frustum culling:** `cm_basis(cam)` *(`[fx, fy, fz, rx, ry, rz, ux, uy, uz, dist]` with exact 360-clock Dutch roll)*, `cm_focal_px(cam, w)`, `cm_focal_py(cam, h)`, `cm_focal_px_eff(cam, w)`, `cm_project_point(cam, w, h, px, py, pz)` *(`[sx, sy, depth, in_view]`)*, `cm_aabb_visible(cam, w, h, aabb6)`.
+- **Thin-lens optics, ACES filmic curve, vignetting & $O(1)$ choreography:** `cm_coc_radius(dist, focus_dist, focal_mm, aperture_f10)`, `cm_tonemap_ch_s(c, ev_q8)`, `cm_tonemap_rgb_s(rgb, ev_q8)`, `cm_vignette_s(rgb, u_q8, v_q8, vig_q8)`, `cm_orbit_cam(cam, cx, cz, deg_per_tick, t)`, `cm_dolly_zoom(cam, new_dist)`, `cm_spline_cam(c0, c1, c2, c3, tau_q8)`, `cm_autofocus_body(cam, body, t)`.
+- **Interactive camera algebra & bilingual Sanskrit dispatch (`Deva == IAST`):** `cm_move_forward(cam, step)`, `cm_strafe(cam, step)`, `cm_elevate(cam, step)`, `cm_yaw(cam, deg)`, `cm_pitch(cam, deg)`, `cm_roll(cam, deg)`, `cm_zoom(cam, delta_mm)`, `cm_rack_focus(cam, new_focus)`, `cm_proj_id(w)`, `cm_cmd_id(w)`, `cm_apply_cmd(cam, cmd_w, amt)`, `cm_preset_id(w)`, `cm_lens_preset(w, eye, target)`.
+- **Pure-scalar multi-projection & deterministic 4-tap DoF 240×180 PPM renderer:** `cm_sin_q8_s(a)`, `cm_cos_q8_s(a)` *(Bhāskara I)*, `cm_dist_q8_s(u_q8, v_q8, k1_q8)`, `cm_ray_org_x_s`/`y_s`/`z_s`, `cm_ray_dir_x_s`/`y_s`/`z_s`, `cm_world_pixel(SC, cam, t, x, y)`, `cm_world_plane(SC, cam, t)`, `cm_render_world_ppm(SC, cam, t)`, `cm_render_world_digest(SC, cam, t)`, `cm_render_world_sha256(SC, cam, t)`, `cm_dof_pixel(SC, cam, t, x, y)`, `cm_dof_plane(SC, cam, t)`, `cm_render_dof_ppm(SC, cam, t)`, `cm_render_dof_digest(SC, cam, t)`, `cm_render_dof_sha256(SC, cam, t)`.
+
+#### #43 `src/unified/world_export.hny` (189 lines, 88 symbols)
+Pure-Honey GPU compute shader (WebGPU WGSL & Vulkan/OpenGL GLSL `#version 450`, sharing the 96-byte tiled 4K/8K/16K `Uniforms` contract with `viewer/index.html`) and Pixar OpenUSD (`#usda 1.0`) scene exporter.
+- **Formatting & Law-L1 pre-export gate:** `WE_NL`, `WE_Q`, `we_f2(v_scaled, scale)` *(exact 2-decimal integer formatter)*, `we_i_s(v)`, `we_rgb_f(r, g, b)`, `we_v3_f(x, y, z, s)`, `we_v4_f(x, y, z, w, sx, sy, sz, sw)`, `we_export_check(G, cam)` *(`"decided"` iff both `sg_check(G)` and `cm_check(cam)` are `"decided"`)*, `we_cam_fdist(cam)`.
+- **Direct target exporters:** `we_emit_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(WGSL `@workgroup_size(16, 16, 1)` compute shader with 12 PBR materials, 7 SDFs, 4 CSGs, shadows, 1-bounce reflection, glass refraction, 5 projections, DoF & ACES filmic)*, `we_emit_glsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(GLSL `#version 450` compute shader matching the 96-byte tiled contract)*, `we_emit_usda(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(Pixar OpenUSD `#usda 1.0` with `UsdGeom*`, `UsdShadeMaterial`/`UsdPreviewSurface`, `UsdLux*` & physical `UsdGeomCamera`)*.
+- **Bilingual Sanskrit export dispatcher (`Deva == IAST` via `nsa_sounds`):** `we_format_id(w)` *(`1` `जालचित्रम्`/`jālacitram` WGSL, `2` `तेजःसूत्रम्`/`tejaḥsūtram` GLSL, `3` `विश्वलेखः`/`viśvalekhaḥ` USDA)*, `we_export_word(fmt_w, G, root, cam, sun_dir, sun_rgb, pt1, t)` *(Law-L1 gated, lazy `until`-guarded)*, `we_export_sha256(fmt_w, G, root, cam, sun_dir, sun_rgb, pt1, t)`.
+
+---
+
+## 6. 16 Verified Sanskrit Examples (`examples/01..16`)
+
+All 16 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `--orders 12` invariant):
 
 | Example | Layers | Demonstrates |
 |---|---|---|
@@ -359,3 +413,7 @@ All 12 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `-
 | `examples/10_honeymind_search_tower.hny` | 11a–11b | `ip_sanskrit_find`, `ic_skt_next_sound`, `ic_dispatch` |
 | `examples/11_honeymind_epistemic_induce.hny` | 11c–11e | `ie_dispatch`, `ir_query`, `im_order_audit` |
 | `examples/12_honeymind_samipe_stem.hny` | 11f | `in_query_num`, `in_skt_stem`, `in_phon_near` (`समीपे`/`बन्धुत्वम्`) |
+| `examples/13_world_physics_pbr.hny` | 12a–12b | `wp_body_sanskrit`, `wp_bodies_meet_time`, `pm_mat_check`, `pm_sentence_mat`, `pm_render_world_sha256` |
+| `examples/14_world_scene_graph.hny` | 12c | `sg_prim_sanskrit`, `sg_add_inst_sanskrit`, `sg_add_op_sanskrit`, `sg_set_mat`, `sg_render_fast_sha256` |
+| `examples/15_world_camera.hny` | 12d | `cm_lens_preset`, `cm_apply_cmd`, `cm_dolly_zoom`, `cm_orbit_cam`, `cm_aabb_visible`, `cm_render_world_sha256` |
+| `examples/16_world_export.hny` | 12e | `we_export_check`, `we_export_sha256` (`जालचित्रम्` WGSL / `तेजःसूत्रम्` GLSL / `विश्वलेखः` OpenUSD, Deva == IAST) |

@@ -139,5 +139,68 @@ else
   fail "quote safety failed: q_out=$q_out q_stem=$q_stem"
 fi
 
+# 14. mat (Layer 12 PBR material Deva == IAST + conflicting material wall)
+mat_d="$("$CLI" mat "गोलः स्निग्धम् सुवर्णेन भवति" --values)"
+mat_i="$("$CLI" mat "golaḥ snigdham suvarṇena bhavati" --values)"
+mat_w="$("$CLI" mat "सुवर्णेन काचेन गोलः" --values)"
+mat_w_str="$("$CLI" ask 'bytes(pm_mat_check(["सुवर्णेन", "काचेन", "गोलः", "", "", "", "", ""]))' --values)"
+if [[ -n "$mat_d" && "$mat_d" == "$mat_i" ]] \
+  && printf "%s\n" "$mat_d" | grep -q "28258975315420516" \
+  && printf "%s\n" "$mat_d" | grep -q "\[248, 200, 72, 24, 256, 256, 0, 0, 0, 0\]" \
+  && printf "%s\n" "$mat_w" | grep -q "207461631783769098010567480971803026209875388938650027224522419959390431726449547560299312695570021" \
+  && [[ "$mat_w_str" == *"a wall: conflicting materials on one line"* ]]; then
+  ok "mat Deva == IAST (snigdham suvarṇena) + conflicting-material wall"
+else
+  fail "mat check failed: deva=$mat_d iast=$mat_i wall=$mat_w str=$mat_w_str"
+fi
+
+# 15. world (Layer 12 unified physics+PBR 129,615-byte P6 PPM Deva == IAST + 40 libs in :libs)
+"$CLI" world "गोलः" "सुवर्णेन" "$ROOT/fuzz/out/r35_world_deva.ppm" 0 >/dev/null
+"$CLI" world "golaḥ" "suvarṇena" "$ROOT/fuzz/out/r35_world_iast.ppm" 0 >/dev/null
+sha_wld_d="$(sha256sum "$ROOT/fuzz/out/r35_world_deva.ppm" | awk '{print $1}')"
+sha_wld_i="$(sha256sum "$ROOT/fuzz/out/r35_world_iast.ppm" | awk '{print $1}')"
+sz_wld_d="$(wc -c < "$ROOT/fuzz/out/r35_world_deva.ppm" | tr -d ' ')"
+libs40_out="$(printf ':libs\n:quit\n' | "$CLI")"
+if [[ "$sha_wld_d" == "$sha_wld_i" && "$sz_wld_d" -eq 129615 ]] \
+  && printf "%s\n" "$libs40_out" | grep -q "40. src/unified/world_pbr.hny"; then
+  ok "world Deva == IAST bit-for-bit SHA-256 ($sz_wld_d B, $sha_wld_d) + 40 libs in :libs"
+else
+  fail "world/libs40 mismatch: sz=$sz_wld_d, $sha_wld_d vs $sha_wld_i"
+fi
+
+# 16. cam (Layer 12d cinema presets Deva == IAST + --dof + 42 libs in :libs)
+"$CLI" cam "चित्रपटः" "$ROOT/fuzz/out/r37_cli_cam_deva.ppm" 0 >/dev/null
+"$CLI" cam "citrapaṭaḥ" "$ROOT/fuzz/out/r37_cli_cam_iast.ppm" 0 >/dev/null
+"$CLI" cam "मध्यमः" "$ROOT/fuzz/out/r37_cli_cam_dof.ppm" 0 --dof >/dev/null
+sha_cd="$(sha256sum "$ROOT/fuzz/out/r37_cli_cam_deva.ppm" | awk '{print $1}')"
+sha_ci="$(sha256sum "$ROOT/fuzz/out/r37_cli_cam_iast.ppm" | awk '{print $1}')"
+sha_dof="$(sha256sum "$ROOT/fuzz/out/r37_cli_cam_dof.ppm" | awk '{print $1}')"
+sz_cd="$(wc -c < "$ROOT/fuzz/out/r37_cli_cam_deva.ppm" | tr -d ' ')"
+sz_dof="$(wc -c < "$ROOT/fuzz/out/r37_cli_cam_dof.ppm" | tr -d ' ')"
+if [[ "$sha_cd" == "$sha_ci" && "$sz_cd" -eq 129615 && "$sz_dof" -eq 129615 && "$sha_cd" != "$sha_dof" ]] \
+  && printf "%s\n" "$libs40_out" | grep -q "41. src/unified/world_scene_graph.hny" \
+  && printf "%s\n" "$libs40_out" | grep -q "42. src/unified/world_camera.hny"; then
+  ok "cam चित्रपटः == citrapaṭaḥ ($sz_cd B, $sha_cd) + --dof ($sha_dof) + 42 libs in :libs"
+else
+  fail "cam/libs42 mismatch: sz=$sz_cd/$sz_dof, $sha_cd vs $sha_ci vs $sha_dof"
+fi
+
+# 17. export (Path 1 WGSL/GLSL/USDA Deva == IAST bit-for-bit SHA-256 + 43 libs in :libs)
+"$CLI" export wgsl "$ROOT/fuzz/out/r38_cli_deva.wgsl" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null
+"$CLI" export "jālacitram" "$ROOT/fuzz/out/r38_cli_iast.wgsl" "golaḥ" "suvarṇena" "citrapaṭaḥ" 0 >/dev/null
+"$CLI" export glsl "$ROOT/fuzz/out/r38_cli.glsl" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null
+"$CLI" export usda "$ROOT/fuzz/out/r38_cli.usda" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null
+sha_ex_d="$(sha256sum "$ROOT/fuzz/out/r38_cli_deva.wgsl" | awk '{print $1}')"
+sha_ex_i="$(sha256sum "$ROOT/fuzz/out/r38_cli_iast.wgsl" | awk '{print $1}')"
+if [[ "$sha_ex_d" == "$sha_ex_i" ]] \
+  && grep -q "@compute @workgroup_size(16, 16, 1)" "$ROOT/fuzz/out/r38_cli_deva.wgsl" \
+  && grep -q "#version 450" "$ROOT/fuzz/out/r38_cli.glsl" \
+  && grep -q "#usda 1.0" "$ROOT/fuzz/out/r38_cli.usda" \
+  && printf "%s\n" "$libs40_out" | grep -q "43. src/unified/world_export.hny"; then
+  ok "export WGSL Deva == IAST ($sha_ex_d) + GLSL + USDA + 43 libs in :libs"
+else
+  fail "export/libs43 check failed: $sha_ex_d vs $sha_ex_i"
+fi
+
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 [ "$FAIL" -eq 0 ]
