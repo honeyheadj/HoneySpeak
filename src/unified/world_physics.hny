@@ -158,3 +158,46 @@ wp_wmode_id_s(s) = g_pick(s == WP_W_SAMABHUMI, 0, g_pick(s == WP_W_PARVATALOKA, 
 wp_wmode_id(w) = wp_wmode_id_s(nsa_sounds(w))
 
 wp_body_sanskrit(shape_w, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_w, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z) = wp_body(wp_shape_id(shape_w), mat_id, p0x, p0y, p0z, vx, vy, vz, wp_motion_id(motion_w), r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)
+
+-- =============================================================================
+-- PART 5: COUPLED STREAM-TO-VESSEL COLLISION & CONTAINMENT PHYSICS (Q4 FIXED-POINT)
+-- =============================================================================
+-- Pure-scalar O(1) exact integer square root for 0 <= n < 2^52 (zero lists / zero `until`, safe inside `after 1`).
+ph_cp_isqrt_g0(n) = g_pick(n >= 281474976710656, 67108864, g_pick(n >= 17592186044416, 16777216, g_pick(n >= 1099511627776, 4194304, g_pick(n >= 68719476736, 1048576, g_pick(n >= 4294967296, 262144, g_pick(n >= 268435456, 65536, g_pick(n >= 16777216, 16384, g_pick(n >= 1048576, 4096, g_pick(n >= 65536, 1024, g_pick(n >= 4096, 256, g_pick(n >= 256, 64, g_pick(n >= 16, 16, 4))))))))))))
+ph_cp_isqrt_fix(n, r) = r - ((r * r) > n) + (((r + 1) * (r + 1)) <= n)
+ph_cp_isqrt_s(n) = (n > 0) * ph_cp_isqrt_fix(n, g_half(g_half(g_half(g_half(g_half(g_half(g_half(ph_cp_isqrt_g0(n), n), n), n), n), n), n), n))
+
+-- Arbitrary-precision exact integer square root `ph_isqrt(n)` = floor(sqrt(n)) for all n >= 0 (0 for n <= 0).
+-- Uses O(1) `ph_cp_isqrt_s` for n < 2^52 (0 `until` steps) and list-carrying Newton `until` for arbitrarily large n.
+ph_cp_snxt(n, x) = (x + (n div g_top(1, x))) div 2
+ph_cp_sstep2(n, x, nx, tag) = [n, g_pick(nx >= x, x, nx), nx >= x, tag]
+ph_cp_sstep(n, x, d, tag) = ph_cp_sstep2(n, x, ph_cp_snxt(n, x), tag)
+ph_cp_sdone(n, x, d, tag) = d
+ph_cp_sgo(n, x0) = until(ph_cp_sstep(n, x0, ((x0 * x0) <= n) * (((x0 + 1) * (x0 + 1)) > n), [0]), ph_cp_sdone) at 1
+ph_isqrt(n) = (n > 0) * ph_cp_sgo(g_top(1, n), g_pick(n < 4503599627370496, g_top(1, ph_cp_isqrt_s(g_top(1, n))), (g_top(1, n) + 1) div 2))
+
+-- Symmetric signed round-to-nearest division by 16 (Q4 fixed-point helper)
+ph_cp_div16(v) = g_pick(v >= 0, (v + 8) div 16, 0 - ((0 - v + 8) div 16))
+
+-- Exact Q4 ballistic flight time `t_q4` solving `vy0*t + 0.5*g*t^2 = dy` (`dy_q4 = sy - target_y`).
+ph_cp_ft_g(g_q4, num) = g_pick(num > 0, (num + (g_q4 div 2)) div g_q4, 0)
+ph_cp_ft_posg(vy0_q4, g_q4, disc) = g_pick(disc >= 0, ph_cp_ft_g(g_q4, g_pos(ph_isqrt(256 * g_pos(disc)) - 16 * vy0_q4)), 0)
+ph_cp_ft_zero(dy_q4, vy0_q4) = g_pick((vy0_q4 > 0) * (dy_q4 > 0), (16 * dy_q4 + (vy0_q4 div 2)) div g_top(1, vy0_q4), 0)
+ph_fall_time_q4(dy_q4, vy0_q4, g_q4) = g_pick(g_q4 > 0, ph_cp_ft_posg(vy0_q4, g_top(1, g_q4), vy0_q4 * vy0_q4 + 2 * g_q4 * dy_q4), ph_cp_ft_zero(dy_q4, vy0_q4))
+
+-- Exact Q4 landing x-coordinate where parabolic stream from `(sx, sy)` crosses plane `y = target_y`.
+ph_stream_landing_x_q4(sx_q4, sy_q4, vx_q4, vy0_q4, g_q4, target_y_q4) = sx_q4 + ph_cp_div16(vx_q4 * ph_fall_time_q4(sy_q4 - target_y_q4, vy0_q4, g_q4))
+
+-- Coupled stream-to-vessel rim containment test at `y = gh_q4`:
+-- returns 1 (`decided` containment) iff `(lx - gx)^2 + (lz - gz)^2 <= gr^2` AND `sy_q4 > gh_q4`, else 0.
+ph_cp_in_rim(dx, dz, gr_q4) = (dx * dx + dz * dz) <= (gr_q4 * gr_q4)
+ph_stream_hits_vessel(sx_q4, sy_q4, sz_q4, vx_q4, vy0_q4, g_q4, gx_q4, gz_q4, gr_q4, gh_q4) = (sy_q4 > gh_q4) * (gr_q4 > 0) * (((g_q4 > 0) + (vy0_q4 > 0)) > 0) * ph_cp_in_rim(ph_stream_landing_x_q4(sx_q4, sy_q4, vx_q4, vy0_q4, g_q4, gh_q4) - gx_q4, sz_q4 - gz_q4, gr_q4)
+
+-- Coupled water level height `h_q4(t_q4)` (pure-scalar, safe inside `after 1`):
+-- rises smoothly from `h_start_q4` to `rim_h_q4` at `rate_q4` per second when `hits_vessel == 1`; stays flat when 0.
+ph_coupled_fill_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel) = g_pick(hits_vessel == 1, g_low(rim_h_q4, h_start_q4 + ((g_pos(rate_q4) * g_pos(t_q4)) div 16)), h_start_q4)
+
+-- Coupled overflow elapsed time `ov_q4(t_q4)` since water reached `rim_h_q4` (pure-scalar, safe inside `after 1`):
+-- 0 whenever `hits_vessel == 0`, `rate_q4 <= 0`, or vessel is not yet full.
+ph_cp_tfull_q4(h_start_q4, rim_h_q4, rate_q4) = (g_pos(rim_h_q4 - h_start_q4) * 16 + g_top(1, rate_q4) - 1) div g_top(1, rate_q4)
+ph_coupled_overflow_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel) = ((hits_vessel == 1) * (rate_q4 > 0)) * g_pos(g_pos(t_q4) - ph_cp_tfull_q4(h_start_q4, rim_h_q4, rate_q4))

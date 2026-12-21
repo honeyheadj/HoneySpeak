@@ -1,16 +1,16 @@
-# HoneySpeak — Complete API Reference (v1.3.0)
+# HoneySpeak — Complete API Reference (v1.5.0)
 
 - **Role:** Primary programming and agent-communication language across the Honey workspace (`CLAUDE.md`)
-- **Host Runtime:** Stock **Honey V1 (`hny`)** (`~/bin/hny`; check live build via `hny version`)
-- **Unified Stack:** **43** collision-free pure-Honey libraries across **12** layers (`9,101` source lines, `5,418` top-level symbols, `0` duplicate symbols, `0` Python in core & skills)
+- **Host Runtime:** Stock **Honey V1 (`hny`)** (`~/bin/hny`; check live build via `hny version`) + native `hny_gpu` production GPU binary (`~/HoneyDev/Honey Lang2/honey/target/release/hny_gpu`)
+- **Unified Stack:** **45** collision-free pure-Honey libraries across **12** layers (`9,726` source lines, `5,756` top-level symbols, `0` duplicate symbols, `0` Python in core & skills)
 - **Core Invariant (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Devanagari and IAST compile bit-for-bit identically to canonical 50-element Pāṇinian *varṇamālā* codes (`0..49` stored as bytes `48..97`). Use explicit middle dot `·` (`U+00B7`) in IAST only to separate adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
-- **Source Verification:** Every symbol signature documented below is verified directly against the 43 `.hny` libraries in `src/`.
+- **Source Verification:** Every symbol signature documented below is verified directly against the 45 `.hny` libraries in `src/`.
 
 ---
 
 ## 1. Interactive CLI & REPL (`honeyspeak.sh`)
 
-`honeyspeak.sh` automatically merges all 43 unified libraries with your query or `.hny` file and runs them on stock `hny`.
+`honeyspeak.sh` automatically merges all 45 unified libraries with your query or `.hny` file and runs them on stock `hny` (and invokes `hny_gpu` for native GPU stills, 4D-ESFR video, shader validation, and live playback).
 
 ### Subcommands
 
@@ -18,7 +18,7 @@
 |---|---|
 | `./honeyspeak.sh` | Open interactive REPL (`honeyspeak>`) |
 | `./honeyspeak.sh ask <expr> [--values] [--orders N]` | Evaluate any HoneySpeak expression |
-| `./honeyspeak.sh run <file.hny> [--values] [--orders N]` | Run a `.hny` file merged with all 43 libraries |
+| `./honeyspeak.sh run <file.hny> [--values] [--orders N]` | Run a `.hny` file merged with all 45 libraries |
 | `./honeyspeak.sh word <deva\|iast>` | Reverse-analyze a Sanskrit word across all 7 strata (`paricaya_any`) |
 | `./honeyspeak.sh parse "<sentence>"` | Parse Sanskrit sentence (`scene_check` + `tour_check`) |
 | `./honeyspeak.sh sandhi <w1> <w2>` | External Pāṇinian sandhi in both Devanagari & IAST (`jn`) |
@@ -27,17 +27,24 @@
 | `./honeyspeak.sh stem <name>` | Foreign-name-to-Sanskrit stemmer (`in_skt_stem`) |
 | `./honeyspeak.sh mat "<sentence>" [--values]` | PBR material & *karaṇa*/*viśeṣaṇa* standing check (`pm_mat_check`, `pm_sentence_mat`) |
 | `./honeyspeak.sh wav "<text>" <out.wav> [N=2000] [Hz=8000]` | Pure-Honey 16-bit PCM RIFF/WAVE `.wav` export (`sd_sanskrit_tone_wav`) |
+| `./honeyspeak.sh pour-wav <out.wav> [dur_s=10] [hz=16000] [hits=1]` | Pure-Honey physics-coupled Helmholtz water-pour 16-bit PCM `.wav` export (`wa_pour_wav`, Lib #45) |
 | `./honeyspeak.sh film "<sent>" <out.ppm> [--480p\|--hd\|--1080p] [frame=36]` | 2D Sanskrit film frame P6 PPM (`nm_film_ppm*` / `nf_film_ppm_1080p`) |
 | `./honeyspeak.sh shape <word> <out.ppm> [tick=0]` | 3D CSG solid or $O(1)$ wave P6 PPM (`गोलः`/`golaḥ`/`घनः`/`तरङ्गः`) |
 | `./honeyspeak.sh world <shape> <material> <out.ppm> [tick=0]` | Unified physics + PBR + cast-shadow + 1-bounce reflection 240×180 P6 PPM (`pm_render_world_ppm`) |
 | `./honeyspeak.sh cam <preset> <out.ppm> [tick=0] [--dof]` | Physical cinema camera preset render (`cm_lens_preset` + `cm_render_world_ppm` / `cm_render_dof_ppm`) |
 | `./honeyspeak.sh export <wgsl\|glsl\|usda\|sanskrit> <out> [shape] [mat] [preset] [tick=0]` | Export WGSL / GLSL 450 compute shader or Pixar OpenUSD `#usda 1.0` (`we_export_word`) |
-| `./honeyspeak.sh libs` | List all 43 unified libraries in canonical merge order |
+| `./honeyspeak.sh esfr <out.wgsl> [shape] [mat] [preset] [tick=0]` | Export 3-pass indirect 4D-ESFR WebGPU WGSL (`ef_emit_esfr_wgsl`) |
+| `./honeyspeak.sh render <scene.hny\|shader.wgsl> <out.png\|out.ppm> [flags]` | Native `hny_gpu` GPU still render (`--hd`/`--1080p`/`--4k`/`--8k`/`--16k`/`--32k`, `--w`/`--h`, `--aa`, `--t`, `--expr`, `--eye`, `--look`, `--focal`, `--ev`, `--crop`) |
+| `./honeyspeak.sh video <scene.hny\|shader.wgsl> <out.mp4> [flags]` | Native `hny_gpu` 4D Temporal-ESFR MP4 render (`--720p`..`--16k`, `--fps`, `--dur`/`--frames`, `--aa`, `--t0`, `--no-temporal`, `--audio WAV`, `--with-pour-audio`, `--expr`, `--eye`/`--look`/`--focal`/`--ev`, `--no-gate`) |
+| `./honeyspeak.sh validate-esfr <scene.hny\|shader_esfr.wgsl> [--expr SYM] [flags]` | Validate 4D-ESFR WGSL shader via `hny_gpu validate` (`--w`, `--h`, `--stages`, `--t0`, `--t1`, `--out`) |
+| `./honeyspeak.sh play <scene.hny\|shader.wgsl> [flags]` | Native X11/Vulkan live interactive player via `hny_gpu play` (`--esfr`, `--expr SYM`, `--w`, `--h`, `--stages`, `--dur`, `--speed`, `--eye`, `--look`, `--focal`, `--ev`, `--smoke-frames`; drag orbit, wheel zoom, Space pause, `R` reset, `T` temporal, `H` heatmap, `Q`/`Esc` quit) |
+| `./honeyspeak.sh studio [scene.hny\|shader_esfr.wgsl] [--port P] [--no-open] [--check]` | Launch local Node.js static server for the live WebGPU 4D-ESFR Studio (`viewer/index.html`) |
+| `./honeyspeak.sh libs` | List all 45 unified libraries in canonical merge order |
 | `./honeyspeak.sh help` | Print CLI and REPL help |
 
 ### REPL Colon Commands
 
-`:ask <expr>` (or `= <expr>`), `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:mat <sent>`, `:wav <out.wav> <text>`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:world <shape> <mat> <out.ppm> [tick]`, `:cam <preset> <out.ppm> [tick] [--dof]`, `:export <fmt> <out> [shape] [mat] [preset] [tick]`, `:values on|off`, `:libs`, `:help`, `:quit`.
+`:ask <expr>` (or `= <expr>`), `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:mat <sent>`, `:wav <out.wav> <text>`, `:pour-wav <out.wav> [dur_s] [hz] [hits]`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:world <shape> <mat> <out.ppm> [tick]`, `:cam <preset> <out.ppm> [tick] [--dof]`, `:export <fmt> <out> [shape] [mat] [preset] [tick]`, `:esfr <out.wgsl> [shape] [mat] [preset] [tick]`, `:render <in> <out> [flags]`, `:video <in> <out.mp4> [flags]`, `:play <in> [flags]`, `:validate-esfr <in> [flags]`, `:studio [in] [flags]`, `:values on|off`, `:libs`, `:help`, `:quit`.
 
 ---
 
@@ -57,16 +64,18 @@
   - `--verbose`: prints full `hny run` output before gating.
 - **Refusal classes (8):** `missing-file`, `pure-lib-violation`, `symbol-collision`, `merge-error`, `check/syntax`, `no-asks`, `problem` / `wall` / `choice` / `not-all-decided`, `assertion-zero`, `order-drift`.
 
-### Consolidated Verification Runner
+### Consolidated Verification Runner & CLI Suite
 
 ```bash
-./verify_all.sh --quick   # Zero-Python core+skills audit, 0 collisions, 38 .pred.sha256, R30+R31+R35..R38 masters, --orders 12, WAV/PPM/WGSL SHA-256
-./verify_all.sh --full    # Everything in --quick PLUS all unified suites (r9..r38) on all 43 libraries
+./verify_all.sh --quick   # Zero-Python core+skills audit, 0 collisions across 45 libs, 39 .pred.sha256, R30+R31+R35..R41 masters, --orders 12, WAV/PPM/WGSL SHA-256
+./verify_all.sh --full    # Everything in --quick PLUS all unified suites (r9..r41) on all 45 libraries
+./fuzz/test_cli.sh        # Automated CLI wrapper verification suite (honeyspeak.sh)
+./skills/verify_skills.sh # Unified 6-skill architecture frontmatter & terminology audit (16/16 checks)
 ```
 
 ---
 
-## 3. 43-Library Summary Index
+## 3. 45-Library Summary Index
 
 | # | Library | Layer | Prefix | Lines | Symbols |
 |---:|---|---|---|---:|---:|
@@ -108,12 +117,14 @@
 | 36 | `src/unified/im_rule_induce.hny` | 11d: 4-Form Modular Rule Induction & `.hny` Emitter | `ir_` | 195 | 105 |
 | 37 | `src/unified/im_plant_measure.hny` | 11e: 6-Axis Semantic Fidelity & `HE-OLN-01` Alignment | `im_` | 220 | 96 |
 | 38 | `src/unified/im_memory_near.hny` | 11f: MEM3 Firewall Crystals, `samīpe`, Kinship & Stemmer | `in_` | 227 | 111 |
-| 39 | `src/unified/world_physics.hny` | 12a: Unified $O(1)$ Kinematics, Collisions & Pure-Scalar 3D Ray-Marcher | `wp_`/`WP_` | 160 | 91 |
+| 39 | `src/unified/world_physics.hny` | 12a: Unified $O(1)$ Kinematics, Collisions, Pure-Scalar Ray-Marcher & Q4 Coupled Containment | `wp_`/`WP_`/`ph_` | 203 | 111 |
 | 40 | `src/unified/world_pbr.hny` | 12b: Q8 Microfacet PBR, Sanskrit Material Grammar, Shadows & 1-Bounce Reflections | `pm_`/`PM_` | 344 | 210 |
 | 41 | `src/unified/world_scene_graph.hny` | 12c: Open Composable 3D CSG SDF DAG, Instancing, AABBs & Fast Sphere Tracer | `sg_`/`SG_` | 432 | 262 |
 | 42 | `src/unified/world_camera.hny` | 12d: Physical Cinema Camera, 5 Projections, Frustum Culling, Filmic & 4-Tap DoF | `cm_`/`CM_` | 272 | 160 |
-| 43 | `src/unified/world_export.hny` | 12e: Pure-Honey GPU Shader (WGSL / GLSL 450) & Pixar OpenUSD (`#usda 1.0`) Exporter | `we_`/`WE_` | 189 | 88 |
-| **Total** | **43 Unified Libraries** | **12 Layers (0 Collisions)** | — | **9,101** | **5,418** |
+| 43 | `src/unified/world_export.hny` | 12e: Pure-Honey Declarative N-Node World Compiler + WGSL / GLSL 450 / OpenUSD (`#usda 1.0`) | `we_`/`WE_` | 350 | 187 |
+| 44 | `src/unified/world_esfr.hny` | 12f: 4D Temporal-Spatial ESFR (`कालस्थैर्यम्`), Dyadic Stage-Tower & 3-Pass Indirect WGSL | `ef_`/`EF_` | 309 | 174 |
+| 45 | `src/unified/world_audio.hny` | 12g: Unified Multimodal World Audio — Physics-Coupled Helmholtz Resonance 16-Bit PCM WAV | `wa_`/`WA_` | 112 | 45 |
+| **Total** | **45 Unified Libraries** | **12 Layers (0 Collisions)** | — | **9,726** | **5,756** |
 
 ---
 
@@ -147,11 +158,13 @@ Every Layer 6–12 dispatcher resolves Devanagari and IAST identically via `nsa_
 | L12b (`pm_`) | `pm_mat_id`, `pm_mod_id`, `pm_sentence_mat`, `pm_mat_check` | Materials (stem/nom/acc/*karaṇa*): `सुवर्ण`/`suvarṇa` (`सुवर्णेन`), `रजत`/`rajata`, `ताम्र`/`tāmra`, `लोह`/`loha`, `काच`/`kāca`, `जल`/`jala`, `स्फटिक`/`sphaṭika`, `शिला`/`śilā`, `काष्ठ`/`kāṣṭha`, `हिम`/`hima`, `अग्नि`/`agni`, `मृत्तिका`/`mṛttikā` · *Viśeṣaṇas*: `स्निग्ध`/`snigdha`, `रूक्ष`/`rūkṣa`, `प्रभास्वर`/`prabhāsvara`, `स्वच्छ`/`svaccha` |
 | L12c (`sg_`) | `sg_op_id`, `sg_prim_sanskrit`, `sg_add_inst_sanskrit`, `sg_add_op_sanskrit`, `sg_op_sanskrit` | Primitives: `गोलः`/`golaḥ`, `पेटी`/`peṭī`, `वलयः`/`valayaḥ`, `कङ्कणम्`/`kaṅkaṇam`, `शङ्कुः`/`śaṅkuḥ`, `तलम्`/`talam`, `संपुटः`/`saṃpuṭaḥ` · CSG: `योगः`/`yogaḥ`, `छेदः`/`chedaḥ`, `अन्तरम्`/`antaram`, `सन्धिः`/`sandhiḥ` · Transforms/Instance: `न्यासः`/`nyāsaḥ`, `आवर्तनम्`/`āvartanam`, `मानम्`/`mānam`, `आवृत्तिः`/`āvṛttiḥ`, `दर्पणम्`/`darpaṇam`, `गतिः`/`gatiḥ`, `प्रतिरूपम्`/`pratirūpam` |
 | L12d (`cm_`) | `cm_proj_id`, `cm_cmd_id`, `cm_apply_cmd`, `cm_preset_id`, `cm_lens_preset` | Projections: `यथादृष्टिः`/`yathādṛṣṭiḥ`, `समदृष्टिः`/`samadṛṣṭiḥ`, `मत्स्यनेत्रम्`/`matsyanetram`, `सर्वदृष्टिः`/`sarvadṛṣṭiḥ`, `विस्तृतदृष्टिः`/`vistṛtadṛṣṭiḥ` · Commands: `अग्रे`/`agre`, `पृष्ठे`/`pṛṣṭhe`, `वामे`/`vāme`, `दक्षिणे`/`dakṣiṇe`, `ऊर्ध्वम्`/`ūrdhvam`, `अधः`/`adhaḥ`, `आवर्तः`/`āvartaḥ`, `नतिः`/`natiḥ`, `घूर्णनम्`/`ghūrṇanam`, `सङ्कोचः`/`saṅkocaḥ`, `दृष्टिबन्धः`/`dṛṣṭibandhaḥ` · Lens Presets: `विस्तारः`/`vistāraḥ`, `मध्यमः`/`madhyamaḥ`, `दूरदर्शी`/`dūradarśī`, `चित्रपटः`/`citrapaṭaḥ`, `गोलनेत्रम्`/`golanetram`, `विश्वचक्षुः`/`viśvacakṣuḥ` |
-| L12e (`we_`) | `we_format_id`, `we_export_word`, `we_export_sha256` | Formats: `जालचित्रम्`/`jālacitram` (WGSL), `तेजःसूत्रम्`/`tejaḥsūtram` (GLSL 450), `विश्वलेखः`/`viśvalekhaḥ` (`#usda 1.0`) |
+| L12e (`we_`) | `we_format_id`, `we_export_word`, `we_export_sha256`, `we_shape_id`, `we_mat_style_id`, `we_node_skt` | Formats: `जालचित्रम्`/`jālacitram` (WGSL), `तेजःसूत्रम्`/`tejaḥsūtram` (GLSL 450), `विश्वलेखः`/`viśvalekhaḥ` (`#usda 1.0`) · Declarative Shapes (1..12): `गोलः`/`golaḥ`, `घनः`/`पेटी`, `स्तम्भः`, `वलयः`/`कङ्कणम्`, `शङ्कुः`, `तलम्`, `संपुटः`, `कलशः`/`kalaśaḥ` (lathe vessel), `दण्डः`/`daṇḍaḥ` (Bezier handle), `धारा`/`dhārā` (ballistic stream), `तरङ्गः`/`taraṅgaḥ` (rippling pool + overflow), `भित्तिः`/`bhittiḥ` (wall) · Procedural Optical Materials (13..18 + 1..12): `मृत्तिका`/`mṛttikā`, `स्वच्छजलम्`/`svacchajalam`, `काचः`/`kācaḥ`, `काष्ठपीठम्`/`kāṣṭhapīṭham`, `सुधाभित्तिः`/`sudhābhittiḥ`, `इन्द्रधनुष्पात्रम्`/`indradhanuṣpātram` |
+| L12f (`ef_`) | `ef_term_id` | ESFR Terms: `स्तरावधिः`/`starāvadhiḥ` (stage depth), `अग्रसीमा`/`agrasīmā` (active front), `दृष्टिकेन्द्रम्`/`dṛṣṭikendram` (gaze fovea), `कणजालम्`/`kaṇajālam` (quasicrystal lattice), `संकोचः`/`सङ्कोचः`/`saṃkocaḥ`/`saṅkocaḥ` (pruning savings, 8.4.58 parity), `कालस्थैर्यम्`/`kālasthairyam` (4D temporal stability/reuse) |
+| L12g (`wa_`) | `wa_sound_id`, `wa_sound_deva`, `wa_sound_iast`, `wa_mode_holding`, `wa_mode_wav`, `wa_mode_wav_sha256` | World Audio Modes: `जलनादः`/`jalanādaḥ` (pouring water), `पूरणस्वरः`/`pūraṇasvaraḥ` (Helmholtz cavity fill chirp), `प्रवाहध्वनिः`/`pravāhadhvaniḥ` (overflow cascade & tabletop splash), `स्थिरमौनम्`/`sthiramaunam` (ambient room silence) |
 
 ---
 
-## 5. Layer-by-Layer Verified API Reference (Libraries #1–#43)
+## 5. Layer-by-Layer Verified API Reference (Libraries #1–#45)
 
 ### Layers 1–2: Varṇamālā, Sandhi & Pāṇinian Morphology (Libs #1–#3)
 
@@ -355,14 +368,18 @@ Bridges Layer 4 Sanskrit scenes/tours to native Honey V1 `whole(R)`, `newcomer(6
 
 ---
 
-### Layer 12: Unified 3D World Engine — Physics, PBR, Scene Graph, Cinema Camera & GPU/USD Export (Libs #39–#43)
+### Layer 12: Unified 3D World Engine — Physics, PBR, Scene Graph, Cinema Camera, Declarative World Compiler, 4D-ESFR & World Audio (Libs #39–#45)
 
-#### #39 `src/unified/world_physics.hny` (160 lines, 91 symbols)
-Wires exact $O(1)$ movers, clock-folded bouncing, 360-clock orbits, wave buoyancy, analytic 3D & bouncing-wall collisions (`hx_movers_exact.hny`), 3D CSG solids & ocean waves (`hx_solids_waves.hny`), 3D terrain heightfields (`tour3d.hny`), and native engine physics (`native_physics.hny`) into a unified pure-scalar ray-marched dynamic 3D world with `Deva == IAST` Sanskrit dispatch.
+#### #39 `src/unified/world_physics.hny` (203 lines, 111 symbols)
+Wires exact $O(1)$ movers, clock-folded bouncing, 360-clock orbits, wave buoyancy, analytic 3D & bouncing-wall collisions (`hx_movers_exact.hny`), 3D CSG solids & ocean waves (`hx_solids_waves.hny`), 3D terrain heightfields (`tour3d.hny`), native engine physics (`native_physics.hny`), and **Q4 fixed-point coupled stream-to-vessel collision & containment physics** into a unified pure-scalar dynamic 3D world with `Deva == IAST` Sanskrit dispatch.
 - **Dynamic body tuple (18 elements), $O(1)$ kinematics & Law-L1 check:** `wp_body(shape_kind, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_kind, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)` *(shapes `0..6`: inactive, sphere, box, cylinder_y, round_cube, hollow_cube, pillar; motions `0..4`: static, linear jump, clock-folded 3D bounce, 360-clock XZ orbit, wave-buoyant)*, `wp_body_pos(B, t)` *($O(1)$ integer `[px, py, pz]` at any tick `t`)*, `wp_body_eval(B, t)` *(`[shape_kind, mat_id, px, py, pz, r, hy, hz]`)*, `wp_body_check(B)` *(`"decided"` or `"a wall: ..."` via `WP_CHK_MSGS`)*.
 - **Pure-scalar 3D geometry, ray-marcher, normals & occlusion (ZERO list literals/indexing — safe inside `after 1`):** `wp_hit_pillar_s(cx, cy, cz, r, hy, x, y, z)`, `wp_body_hit_s(k, cx, cy, cz, r, hy, hz, x, y, z)`, `wp_ground_h_s(wmode, t1, t2, t3, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver, x, z)` *(`wmode`: `0` flat, `1` terrain, `2` ocean waves, `3` island+waves)*, `wp_scene_hit_s(...)` *(returns hit tag `0..4`: miss, ground, body1..3)*, `wp_scene_march_s(...)` *(16 coarse steps `t = 8..340` + 4 binary halving steps; returns packed `t_hit + 1024 * hit_tag`)*, `wp_ground_nx_s(...)`, `wp_ground_ny_s` (`4`), `wp_ground_nz_s(...)`, `wp_body_nx_s(k, cx, cy, cz, r, hy, hz, px, py, pz)`, `wp_body_ny_s(...)`, `wp_body_nz_s(...)`, `wp_occluded_s(ox, oy, oz, lx, ly, lz, max_t, ...)` *(8-step shadow occlusion ray marcher)*.
 - **Analytic collisions & native engine physics bridges:** `wp_bodies_meet_time(B1, B2)` *(exact rational meeting time via `hm_meet_time_3d` / `hm_meet_bounce_2d` / `hm_meet_bounce_1d`; `-1` if never)*, `wp_bodies_meet_tick(B1, B2)` *(exact first whole collision tick; `-1` if never)*, `wp_wave_buoyancy_y(x, z, t)`, `wp_fluid_info(n)` *(`[shear, bulk, keeps]`)*, `wp_front_radius_word(w, k)`.
 - **Bilingual Sanskrit physics-world dispatch (`Deva == IAST` via `nsa_sounds`):** `wp_motion_id(w)`, `wp_shape_id(w)`, `wp_wmode_id(w)`, `wp_body_sanskrit(shape_w, mat_id, p0x, p0y, p0z, vx, vy, vz, motion_w, r, hy, hz, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z)`.
+- **Coupled stream-to-vessel collision & containment physics (Q4 fixed-point, shared with Lib #45 `world_audio.hny`):**
+  - Exact integer square roots & rounding: `ph_cp_isqrt_s(n)` *(pure-scalar $O(1)$ exact `isqrt` for $0 \le n < 2^{52}$, safe inside `after 1`)*, `ph_isqrt(n)` *(arbitrary-precision exact `floor(sqrt(n))` for all $n \ge 0$)*, `ph_cp_div16(v)` *(symmetric round-to-nearest division by 16)*.
+  - Ballistic trajectory & vessel rim containment: `ph_fall_time_q4(dy_q4, vy0_q4, g_q4)` *(exact Q4 flight time solving $v_{y0} t + \frac{1}{2} g t^2 = \Delta y$)*, `ph_stream_landing_x_q4(sx_q4, sy_q4, vx_q4, vy0_q4, g_q4, target_y_q4)`, `ph_stream_hits_vessel(sx_q4, sy_q4, sz_q4, vx_q4, vy0_q4, g_q4, gx_q4, gz_q4, gr_q4, gh_q4)` *(`1` iff stream lands within vessel rim $(l_x - g_x)^2 + (s_z - g_z)^2 \le g_r^2$ from above $s_y > g_h$, else `0`)*.
+  - Coupled fill & overflow clocks (pure scalar, safe inside `after 1`): `ph_coupled_fill_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel)` *(rises smoothly from `h_start_q4` to `rim_h_q4` when `hits_vessel == 1`, else flat)*, `ph_coupled_overflow_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits_vessel)` *(elapsed Q4 overflow time past rim saturation; `0` when miss or pre-full)*.
 
 #### #40 `src/unified/world_pbr.hny` (344 lines, 210 symbols)
 Exact integer Q8 (`0..256`) physically based material model, Sanskrit *karaṇa*/*viśeṣaṇa* material grammar, GGX microfacet BRDF, multi-light (sun + 2 inverse-square point lights), cast shadows, 1-bounce reflections, refracted glass/water transmission, and single-pass `after 1` 240×180 P6 PPM + SHA-256 world renderer.
@@ -387,17 +404,38 @@ Physical cinema camera rig (20-element tuple), 5 optical projections, 6-plane AA
 - **Interactive camera algebra & bilingual Sanskrit dispatch (`Deva == IAST`):** `cm_move_forward(cam, step)`, `cm_strafe(cam, step)`, `cm_elevate(cam, step)`, `cm_yaw(cam, deg)`, `cm_pitch(cam, deg)`, `cm_roll(cam, deg)`, `cm_zoom(cam, delta_mm)`, `cm_rack_focus(cam, new_focus)`, `cm_proj_id(w)`, `cm_cmd_id(w)`, `cm_apply_cmd(cam, cmd_w, amt)`, `cm_preset_id(w)`, `cm_lens_preset(w, eye, target)`.
 - **Pure-scalar multi-projection & deterministic 4-tap DoF 240×180 PPM renderer:** `cm_sin_q8_s(a)`, `cm_cos_q8_s(a)` *(Bhāskara I)*, `cm_dist_q8_s(u_q8, v_q8, k1_q8)`, `cm_ray_org_x_s`/`y_s`/`z_s`, `cm_ray_dir_x_s`/`y_s`/`z_s`, `cm_world_pixel(SC, cam, t, x, y)`, `cm_world_plane(SC, cam, t)`, `cm_render_world_ppm(SC, cam, t)`, `cm_render_world_digest(SC, cam, t)`, `cm_render_world_sha256(SC, cam, t)`, `cm_dof_pixel(SC, cam, t, x, y)`, `cm_dof_plane(SC, cam, t)`, `cm_render_dof_ppm(SC, cam, t)`, `cm_render_dof_digest(SC, cam, t)`, `cm_render_dof_sha256(SC, cam, t)`.
 
-#### #43 `src/unified/world_export.hny` (189 lines, 88 symbols)
-Pure-Honey GPU compute shader (WebGPU WGSL & Vulkan/OpenGL GLSL `#version 450`, sharing the 96-byte tiled 4K/8K/16K `Uniforms` contract with `viewer/index.html`) and Pixar OpenUSD (`#usda 1.0`) scene exporter.
+#### #43 `src/unified/world_export.hny` (350 lines, 187 symbols)
+Pure-Honey **Declarative N-Node World-to-GPU Compiler** (arbitrary $N$ nodes, 12 shapes, 18 procedural optical materials, auto-generated `cell_hits_dynamic_4d` & `ray_hits_dynamic_4d` envelopes, Snell refraction, Beer-Lambert absorption & caustics) plus 4-slot GPU compute shader (WebGPU WGSL & Vulkan/OpenGL GLSL `#version 450`, sharing the 96-byte tiled 4K/8K/16K/32K `Uniforms` contract) and Pixar OpenUSD (`#usda 1.0`) scene exporter.
 - **Formatting & Law-L1 pre-export gate:** `WE_NL`, `WE_Q`, `we_f2(v_scaled, scale)` *(exact 2-decimal integer formatter)*, `we_i_s(v)`, `we_rgb_f(r, g, b)`, `we_v3_f(x, y, z, s)`, `we_v4_f(x, y, z, w, sx, sy, sz, sw)`, `we_export_check(G, cam)` *(`"decided"` iff both `sg_check(G)` and `cm_check(cam)` are `"decided"`)*, `we_cam_fdist(cam)`.
-- **Direct target exporters:** `we_emit_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(WGSL `@workgroup_size(16, 16, 1)` compute shader with 12 PBR materials, 7 SDFs, 4 CSGs, shadows, 1-bounce reflection, glass refraction, 5 projections, DoF & ACES filmic)*, `we_emit_glsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(GLSL `#version 450` compute shader matching the 96-byte tiled contract)*, `we_emit_usda(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(Pixar OpenUSD `#usda 1.0` with `UsdGeom*`, `UsdShadeMaterial`/`UsdPreviewSurface`, `UsdLux*` & physical `UsdGeomCamera`)*.
+- **Direct Scene-Graph target exporters:** `we_emit_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(WGSL `@workgroup_size(16, 16, 1)` compute shader with 12 PBR materials, 7 SDFs, 4 CSGs, shadows, 1-bounce reflection, glass refraction, 5 projections, DoF & ACES filmic)*, `we_emit_glsl(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(GLSL `#version 450` compute shader matching the 96-byte tiled contract)*, `we_emit_usda(G, root, cam, sun_dir, sun_rgb, pt1, t)` *(Pixar OpenUSD `#usda 1.0` with `UsdGeom*`, `UsdShadeMaterial`/`UsdPreviewSurface`, `UsdLux*` & physical `UsdGeomCamera`)*.
 - **Bilingual Sanskrit export dispatcher (`Deva == IAST` via `nsa_sounds`):** `we_format_id(w)` *(`1` `जालचित्रम्`/`jālacitram` WGSL, `2` `तेजःसूत्रम्`/`tejaḥsūtram` GLSL, `3` `विश्वलेखः`/`viśvalekhaḥ` USDA)*, `we_export_word(fmt_w, G, root, cam, sun_dir, sun_rgb, pt1, t)` *(Law-L1 gated, lazy `until`-guarded)*, `we_export_sha256(fmt_w, G, root, cam, sun_dir, sun_rgb, pt1, t)`.
+- **Declarative N-Node World IR & Photorealistic GPU WGSL Compiler (Part F — zero 4-primitive cap, zero hand-written WGSL):**
+  - Arbitrary-length cons-list World IR (16-int node tuples): `we_world_empty`, `we_node(shape_id, mat_id, is_dyn, cx, cy, cz, p0, p1, p2, p3, p4, p5, b_rad, cop, ck, aux)`, `we_world_add(W, node)`, `we_world_len(W)`, `we_world_rev(W)`.
+  - Bilingual Sanskrit shape & procedural optical material resolvers (`Deva == IAST`): `we_shape_id(w)` *(`1..7` base SDFs + `8` `कलशः` hollow lathe vessel, `9` `दण्डः` 4th-degree Bezier handle, `10` `धारा` continuity-equation ballistic fluid stream + droplets, `11` `तरङ्गः` rising rippling pool + overflow curtain & tabletop puddle, `12` `भित्तिः` back studio wall)*, `we_mat_style_id(w)` *(`13` `मृत्तिका` artisan dual-glaze stoneware, `14` `स्वच्छजलम्` optical water IOR 1.333, `15` `काचः` crystal glass IOR 1.52, `16` `काष्ठपीठम्` walnut tabletop + caustics, `17` `सुधाभित्तिः` sunlit Venetian plaster wall, `18` `इन्द्रधनुष्पात्रम्` luminous alabaster, plus canonical `1..12` fallback via `pm_mat_id`)*, `we_node_skt(shape_w, mat_w, is_dyn, cx, cy, cz, p0, p1, p2, p3, p4, p5, b_rad, cop, ck, aux)`.
+  - Law-L1 validator & compiler entry points: `we_world_check(W, cam)` *(`"decided"` or `"a wall: ..."`)*, `we_cw_body(W, cam, sun_dir, sun_rgb, env_kind)` *(shared compiled SDF + 4D dynamic envelope + optical shader body reused by Lib #44 `ef_compile_world_esfr`)*, `we_compile_world_wgsl(W, cam, sun_dir, sun_rgb, env_kind)` *(emits complete 96-byte `Uniforms` WGSL with `proj_kind == 16u` 4D Temporal-ESFR fast path; `env_kind`: `0` sunlit studio, `1` daylight sky, `2` night sky)*, `we_compile_world_sha256(W, cam, sun_dir, sun_rgb, env_kind)`.
+
+#### #44 `src/unified/world_esfr.hny` (309 lines, 174 symbols)
+4D Temporal-Spatial Epistemic Stage-Front Resolution (**4D-ESFR**, `कालस्थैर्यम्`): sparse dyadic stage-tower, exact integer 4D temporal Lipschitz reuse certificates, optical defocus & fovea stage caps, aperiodic 8-fold quasicrystal sub-sampler (`HE-QPO-07`), and both Scene-Graph and 1-call-site Declarative N-Node World 3-pass indirect WebGPU WGSL emitters (128-byte `EsfrUniforms` contract, $\le 32\text{ MiB}$ VRAM, up to 64K virtual acuity).
+- **Configuration, flags, virtual acuity & Law-L1 validator:** `EF_FLAG_HEATMAP` (`1`), `EF_FLAG_COC` (`2`), `EF_FLAG_FOVEA` (`4`), `EF_FLAG_QC_AA` (`8`), `EF_FLAG_TEMPORAL` (`16`), `EF_POW2`, `ef_pow2(k)`, `ef_cfg(root_w, root_h, max_stage, color_thresh, max_cells, fovea_u_q8, fovea_v_q8, fovea_rad_q8, flags)`, `ef_effective_w(cfg)`, `ef_effective_h(cfg)`, `EF_CHK_STAGE`, `EF_CHK_GRID`, `ef_check(cfg, G, cam)`.
+- **Core exact integer ESFR & 4D Temporal Lipschitz primitives:** `ef_ilog2(n)`, `ef_coc_stage_cap_raw(dist, focus_dist, focal_mm, ap_f10, sw, max_stage, virt_w)`, `ef_coc_stage_cap(dist, cam, max_stage, virt_w)`, `ef_fovea_stage_cap(u_q8, v_q8, cfg)`, `ef_qc_offset_x(idx, span_q8)`, `ef_qc_offset_y(idx, span_q8)`, `ef_cone_decided(G, root, ex, ey, ez, dx, dy, dz, cell_tan_q8, max_dist, t)`, `ef_temp_disp_q4(vmax_q4, dt_q4)`, `ef_temp_decided(d_dyn_q4, r_cone_q4, vmax_q4, dt_q4, cam_static)`, `ef_cell_standing(c00, c10, c01, c11, m00, m10, m01, m11, thresh)` *(`0` `decided`, `1` `a choice` active front)*, `ef_cell_heatmap_rgb(standing, stage, max_stage)` *(`0` green decided, `1` gold→red front, `2` blue CoC-capped, `3` cyan `decided_temporal`)*.
+- **Sparse Dyadic Stage-Tower Evaluators:** `ef_eval_tower(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t)` *(`[eval_cells, d_sky, d_int, d_coc, f_esc, virt_px, savings_pct]`)*, `ef_eval_tower_4d(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t, vmax_q4, dt_q4, cam_static)` *(`[eval_cells, d_sky, d_int, d_coc, d_temp, f_esc, virt_px, savings_pct]`)*.
+- **Bilingual Sanskrit ESFR dispatcher (`Deva == IAST` via `nsa_sounds`):** `ef_term_id(w)` *(`1` `स्तरावधिः`/`starāvadhiḥ`, `2` `अग्रसीमा`/`agrasīmā`, `3` `दृष्टिकेन्द्रम्`/`dṛṣṭikendram`, `4` `कणजालम्`/`kaṇajālam`, `5` `संकोचः`/`सङ्कोचः`/`saṃkocaḥ`/`saṅkocaḥ` with Pāṇini 8.4.58 parity, `6` `कालस्थैर्यम्`/`kālasthairyam`)*.
+- **3-Pass Indirect 128-Byte GPU 4D-ESFR WGSL Emitters (`esfr_seed` / `esfr_refine` / `esfr_prep_indirect`):**
+  - Scene-Graph DAG target: `ef_emit_esfr_wgsl(G, root, cam, sun_dir, sun_rgb, pt1, t)`, `ef_emit_esfr_sha256(G, root, cam, sun_dir, sun_rgb, pt1, t)`, `ef_emit_esfr_checked(cfg, G, root, cam, sun_dir, sun_rgb, pt1, t)`.
+  - Declarative N-Node World target (1-call-site `trace_and_shade` in `esfr_refine`, 0 in `esfr_seed`, auto-generated `cell_hits_dynamic_4d`): `ef_compile_world_esfr(W, cam, sun_dir, sun_rgb, env_kind)`, `ef_compile_world_esfr_sha256(W, cam, sun_dir, sun_rgb, env_kind)`, `ef_compile_world_esfr_checked(W, cam, sun_dir, sun_rgb, env_kind)`.
+
+#### #45 `src/unified/world_audio.hny` (112 lines, 45 symbols)
+Unified Multimodal World Audio Synthesis — pure-Honey physics-coupled acoustic synthesis driven by the exact same coupled world physics clock & fill/overflow equations (`ph_coupled_fill_q4`, `ph_coupled_overflow_q4` in Lib #39) as the visual renderer, reusing RIFF/WAVE 16-bit PCM framing (`sd_wav_encode` in Lib #29) and native SHA-256 digesting (`nm_sha256_hex` in Lib #12). All sample synthesizers are strictly pure-scalar (zero list literals/indexing/`until`), executing in one parallel native `after 1` pass over `[n_samples, 1]`.
+- **Constants, bilingual Sanskrit acoustics dispatch (`Deva == IAST`) & Law-L1 validator:** `WA_MAX_AMP` (`32767`), `WA_BASE_HZ` (`320`), `WA_TERMS_DEVA`, `WA_TERMS_IAST`, `WA_CHK_MSGS`, `wa_sound_id(w)` *(`1` `जलनादः`/`jalanādaḥ`, `2` `पूरणस्वरः`/`pūraṇasvaraḥ`, `3` `प्रवाहध्वनिः`/`pravāhadhvaniḥ`, `4` `स्थिरमौनम्`/`sthiramaunam`)*, `wa_sound_deva(k)`, `wa_sound_iast(k)`, `wa_check(n_samples, hz, rim_h_q4)` *(`"decided"` or `"a wall: ..."` diagnostic)*.
+- **Physical Helmholtz Cavity Resonance (coupled to `ph_coupled_fill_q4`):** `wa_isqrt_s(n)`, `wa_air_col_q4(water_h_q4, rim_h_q4)` *(end-corrected air column depth $\max(16, h_{\text{rim}} - h_{\text{water}} + 16)$)*, `wa_helmholtz_hz(water_h_q4, rim_h_q4, base_hz)` *(rises physically from `base_hz` at empty to $\sim 3\times$ at brim)*.
+- **Pure-scalar deterministic DSP synthesizers (safe inside `after 1`):** `wa_helm_phase(i, hz_s, r_s, hs, rt)` *(analytical phase-continuous Helmholtz chirp integral — zero phase clicks)*, `wa_helm_wave(ph)`, `wa_hash(x)`, `wa_noise(k)`, `wa_bubbles(i, hz_s)` *(two staggered upward-chirping Minnaert micro-oscillators)*, `wa_rush(i)`, `wa_fizz(i)`, `wa_patter(i, hz_s)`, `wa_env(i, n_samples, hz_s)` *(smooth 50ms fade-in/out envelope, strictly 0 at endpoints)*, `wa_pour_sample_i16(i, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)` *(16-bit signed PCM sample in `[-32767, +32767]`)*, `wa_mode_sample_i16(mode_id, i, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)`.
+- **Pure-Honey RIFF/WAVE 16-bit PCM Exporters & SHA-256 Digests:** `wa_pour_holding(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)`, `wa_pour_wav(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)` *(exact `44 + 2 * n_samples` byte RIFF/WAVE)*, `wa_pour_wav_sha256(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)`, `wa_mode_holding(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)`, `wa_mode_wav(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)` *(Deva == IAST byte-for-byte identical)*, `wa_mode_wav_sha256(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel)`.
 
 ---
 
-## 6. 16 Verified Sanskrit Examples (`examples/01..16`)
+## 6. 20 Verified Sanskrit Examples (`examples/01..20`)
 
-All 16 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `--orders 12` invariant):
+All 20 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `--orders 12` invariant):
 
 | Example | Layers | Demonstrates |
 |---|---|---|
@@ -417,3 +455,7 @@ All 16 examples pass `./honeyspeak_gate.sh <file> --assert-pass` (`ADMITTED`, `-
 | `examples/14_world_scene_graph.hny` | 12c | `sg_prim_sanskrit`, `sg_add_inst_sanskrit`, `sg_add_op_sanskrit`, `sg_set_mat`, `sg_render_fast_sha256` |
 | `examples/15_world_camera.hny` | 12d | `cm_lens_preset`, `cm_apply_cmd`, `cm_dolly_zoom`, `cm_orbit_cam`, `cm_aabb_visible`, `cm_render_world_sha256` |
 | `examples/16_world_export.hny` | 12e | `we_export_check`, `we_export_sha256` (`जालचित्रम्` WGSL / `तेजःसूत्रम्` GLSL / `विश्वलेखः` OpenUSD, Deva == IAST) |
+| `examples/17_world_esfr.hny` | 12f | `ef_cfg`, `ef_check`, `ef_eval_tower`, `ef_eval_tower_4d`, `ef_term_id` (`कालस्थैर्यम्`), `ef_emit_esfr_sha256` |
+| `examples/18_vessel_living_rainbow.hny` | 12a–12e | *The Vessel of the Living Rainbow* (`जीवेंद्रधनुषः कलशः`): Law-L1 materials/camera/DAG + 96-byte tiled 4K/8K/16K WGSL |
+| `examples/19_realistic_water_pour.hny` | 12a–12f | *Sunlit Stoneware Pitcher Pouring Water* (`शुद्धजलधारा घटः`): Snell glass/water refraction, 96-byte WGSL + 128-byte 4D-ESFR |
+| `examples/20_declarative_water_pour.hny` | 12e–12g | 38-line zero-WGSL declarative 7-node water pour (`we_node_skt`, `we_compile_world_wgsl`, `ef_compile_world_esfr`) |

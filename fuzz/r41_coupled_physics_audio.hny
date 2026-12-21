@@ -1,0 +1,123 @@
+-- ROUND 41 VERIFICATION SUITE: Phase 2 Coupled Stream-to-Vessel Physics & Unified Multimodal World Audio (Lib #45)
+-- Tests `world_physics.hny` Part 5 (`ph_isqrt`, `ph_fall_time_q4`, `ph_stream_landing_x_q4`,
+-- `ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`) and Library #45
+-- `world_audio.hny` (`wa_sound_id`, `wa_helmholtz_hz`, `wa_pour_sample_i16`, `wa_pour_wav`,
+-- `wa_pour_wav_sha256`, `wa_mode_wav`, `wa_check`) with 0 walls, 0 choices, and `--orders 4` invariance.
+
+-- =============================================================================
+-- P41.1: EXACT INTEGER SQRT & Q4 BALLISTIC FLIGHT / LANDING KINEMATICS
+-- =============================================================================
+R41_T_ISQRT = (ph_isqrt(0 - 9) == 0) * (ph_isqrt(0) == 0) * (ph_isqrt(1) == 1) * (ph_isqrt(2) == 1) * (ph_isqrt(3) == 1) * (ph_isqrt(4) == 2) * (ph_isqrt(8) == 2) * (ph_isqrt(9) == 3) * (ph_isqrt(99) == 9) * (ph_isqrt(100) == 10) * (ph_isqrt(1000000000000) == 1000000) * (ph_isqrt(100000000000000000000) == 10000000000)
+
+-- Exact Q4 ballistic flight time:
+--   dy=16.0 (256), vy0=0, g=32.0 (512) -> 0.5*32*t^2 = 16 -> t = 1.0s (16 Q4)
+--   dy=15.0 (240), vy0=0, g=9.8125 (157) -> t = sqrt(30/9.8125) ~ 1.7485s (28 Q4)
+--   dy=0, vy0=16, g=157 -> t = 0
+--   dy=10.0 (160), vy0=2.0 (32), g=0 -> t = 5.0s (80 Q4)
+--   dy=0, vy0=-16 (-1.0 upward), g=32 (2.0) -> 0.5*2*t^2 - t = 0 -> t = 1.0s (16 Q4)
+R41_T_FALL = (ph_fall_time_q4(256, 0, 512) == 16) * (ph_fall_time_q4(240, 0, 157) == 28) * (ph_fall_time_q4(0, 16, 157) == 0) * (ph_fall_time_q4(160, 32, 0) == 80) * (ph_fall_time_q4(0, 0 - 16, 32) == 16)
+
+-- Stream landing x at target_y:
+--   Spout (sx=32 [2.0], sy=448 [28.0]), vx=80 [5.0], vy0=0, g=157, rim target_y=208 [13.0]
+--   t_q4 = 28 -> dx = (80*28)/16 = 140 -> lx = 32 + 140 = 172 [10.75]
+--   Negative vx=-80 -> lx = 32 - 140 = -108
+R41_T_LAND = (ph_stream_landing_x_q4(32, 448, 80, 0, 157, 208) == 172) * (ph_stream_landing_x_q4(32, 448, 0 - 80, 0, 157, 208) == (0 - 108))
+
+-- =============================================================================
+-- P41.2: COUPLED STREAM-TO-VESSEL CONTAINMENT (HIT VS MISS)
+-- =============================================================================
+-- Pitcher spout at (2.0, 28.0, 0.0) -> Q4 (32, 448, 0), vx=80 (5.0 u/s), vy0=0, g=157 (9.8125 u/s^2)
+-- Glass centered at gx=176 (11.0), gz=0, radius gr=72 (4.5), rim height gh=208 (13.0)
+-- Stream lands at lx=172, lz=0 -> distance 4 Q4 <= 72 Q4 -> HIT (1)!
+R41_HITS_IN = ph_stream_hits_vessel(32, 448, 0, 80, 0, 157, 176, 0, 72, 208)
+R41_RIM_H = 144
+R41_H_START = 16
+R41_RATE = 32
+
+R41_FILL_EARLY_HIT = ph_coupled_fill_q4(16, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_IN)
+R41_FILL_MID_HIT   = ph_coupled_fill_q4(48, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_IN)
+R41_FILL_LATE_HIT  = ph_coupled_fill_q4(96, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_IN)
+R41_OV_EARLY_HIT   = ph_coupled_overflow_q4(16, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_IN)
+R41_OV_LATE_HIT    = ph_coupled_overflow_q4(96, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_IN)
+
+-- t_full = (144 - 16) * 16 / 32 = 64 Q4 (4.0s); at t=96 (6.0s), fill=144 and ov=32 (2.0s)
+R41_T_COUPLED_HIT = (R41_HITS_IN == 1) * (R41_FILL_EARLY_HIT == 48) * (R41_FILL_MID_HIT == 112) * (R41_FILL_LATE_HIT == R41_RIM_H) * (R41_FILL_LATE_HIT > R41_FILL_EARLY_HIT) * (R41_OV_EARLY_HIT == 0) * (R41_OV_LATE_HIT == 32) * (R41_OV_LATE_HIT > 0)
+
+-- Move glass 12 cm away (+192 Q4 -> gx = 368): stream misses completely -> hits == 0!
+-- Also verify spout below rim (sy <= gh) returns 0.
+R41_HITS_OUT = ph_stream_hits_vessel(32, 448, 0, 80, 0, 157, 368, 0, 72, 208)
+R41_HITS_LOW = ph_stream_hits_vessel(32, 160, 0, 80, 0, 157, 176, 0, 72, 208)
+R41_FILL_EARLY_MISS = ph_coupled_fill_q4(16, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_OUT)
+R41_FILL_LATE_MISS  = ph_coupled_fill_q4(96, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_OUT)
+R41_OV_LATE_MISS    = ph_coupled_overflow_q4(96, R41_H_START, R41_RIM_H, R41_RATE, R41_HITS_OUT)
+
+R41_T_COUPLED_MISS = (R41_HITS_OUT == 0) * (R41_HITS_LOW == 0) * (R41_FILL_EARLY_MISS == R41_H_START) * (R41_FILL_LATE_MISS == R41_H_START) * (R41_OV_LATE_MISS == 0)
+
+-- =============================================================================
+-- P41.3: PHYSICAL HELMHOLTZ CAVITY RESONANCE (STRICTLY RISING EMPTY -> FULL)
+-- =============================================================================
+R41_HZ_EMPTY = wa_helmholtz_hz(0, R41_RIM_H, WA_BASE_HZ)
+R41_HZ_EARLY = wa_helmholtz_hz(R41_FILL_EARLY_HIT, R41_RIM_H, WA_BASE_HZ)
+R41_HZ_MID   = wa_helmholtz_hz(R41_FILL_MID_HIT, R41_RIM_H, WA_BASE_HZ)
+R41_HZ_FULL  = wa_helmholtz_hz(R41_RIM_H, R41_RIM_H, WA_BASE_HZ)
+R41_HZ_128_F = wa_helmholtz_hz(128, 128, 320)
+
+R41_T_HELMHOLTZ_RISE = (R41_HZ_EMPTY == 320) * (R41_HZ_EARLY > R41_HZ_EMPTY) * (R41_HZ_MID > R41_HZ_EARLY) * (R41_HZ_FULL > R41_HZ_MID) * (R41_HZ_FULL > 800) * (R41_HZ_128_F == 960)
+
+-- =============================================================================
+-- P41.4: BILINGUAL SANSKRIT ACOUSTICS DISPATCH (`Deva == IAST`) & LAW-L1 CHECK
+-- =============================================================================
+R41_T_SANSKRIT = (wa_sound_id("जलनादः") == 1) * (wa_sound_id("jalanādaḥ") == 1) * (wa_sound_id("पूरणस्वरः") == 2) * (wa_sound_id("pūraṇasvaraḥ") == 2) * (wa_sound_id("प्रवाहध्वनिः") == 3) * (wa_sound_id("pravāhadhvaniḥ") == 3) * (wa_sound_id("स्थिरमौनम्") == 4) * (wa_sound_id("sthiramaunam") == 4) * (wa_sound_id("अज्ञातम्") == 0) * (nsa_sounds(wa_sound_deva(1)) == nsa_sounds(wa_sound_iast(1))) * (nsa_sounds(wa_sound_deva(2)) == nsa_sounds(wa_sound_iast(2))) * (nsa_sounds(wa_sound_deva(3)) == nsa_sounds(wa_sound_iast(3))) * (nsa_sounds(wa_sound_deva(4)) == nsa_sounds(wa_sound_iast(4)))
+
+R41_T_L1 = (wa_check(800, 8000, R41_RIM_H) == "decided") * (wa_check(0, 8000, R41_RIM_H) == "a wall: non-positive sample count") * (wa_check(800, 0, R41_RIM_H) == "a wall: non-positive sample rate") * (wa_check(800, 8000, 0) == "a wall: non-positive vessel rim height")
+
+-- =============================================================================
+-- P41.5: PURE-HONEY 16-BIT PCM RIFF/WAVE SYNTHESIS & DETERMINISTIC SHA-256
+-- =============================================================================
+-- Verify endpoints are strictly 0 (zero click/pop) and interior samples are in [-32767, +32767]
+R41_S0   = wa_pour_sample_i16(0, 800, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_SMID = wa_pour_sample_i16(400, 800, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_SEND = wa_pour_sample_i16(799, 800, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_SMIS = wa_pour_sample_i16(400, 800, 8000, R41_RIM_H, R41_H_START, R41_RATE, 0)
+
+R41_T_SAMPLES = (R41_S0 == 0) * (R41_SEND == 0) * (R41_SMID >= (0 - 32767)) * (R41_SMID <= 32767) * (R41_SMIS >= (0 - 32767)) * (R41_SMIS <= 32767) * (R41_SMID != R41_SMIS)
+
+-- Generate 800-sample (0.1s @ 8kHz) WAV for HIT and MISS + Sanskrit Deva/IAST mode parity
+R41_WAV_HIT  = wa_pour_wav(800, 8000, R41_RIM_H, R41_H_START, R41_RATE, R41_HITS_IN)
+R41_WAV_MISS = wa_pour_wav(800, 8000, R41_RIM_H, R41_H_START, R41_RATE, R41_HITS_OUT)
+R41_SHA_HIT  = nm_sha256_hex(R41_WAV_HIT)
+R41_SHA_HIT2 = wa_pour_wav_sha256(800, 8000, R41_RIM_H, R41_H_START, R41_RATE, R41_HITS_IN)
+R41_SHA_MISS = nm_sha256_hex(R41_WAV_MISS)
+
+-- Deva == IAST mode WAV parity (128 samples for quick multi-mode sweep)
+R41_MW_D1 = wa_mode_wav("जलनादः", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_I1 = wa_mode_wav("jalanādaḥ", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_D2 = wa_mode_wav("पूरणस्वरः", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_I2 = wa_mode_wav("pūraṇasvaraḥ", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_D3 = wa_mode_wav("प्रवाहध्वनिः", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_I3 = wa_mode_wav("pravāhadhvaniḥ", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_D4 = wa_mode_wav("स्थिरमौनम्", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+R41_MW_I4 = wa_mode_wav("sthiramaunam", 128, 8000, R41_RIM_H, R41_H_START, R41_RATE, 1)
+
+R41_T_WAV_HDR = (length(R41_WAV_HIT) == 1644) * (length(R41_WAV_MISS) == 1644) * ((R41_WAV_HIT at 0) == 82) * ((R41_WAV_HIT at 1) == 73) * ((R41_WAV_HIT at 2) == 70) * ((R41_WAV_HIT at 3) == 70) * ((R41_WAV_HIT at 8) == 87) * ((R41_WAV_HIT at 9) == 65) * ((R41_WAV_HIT at 10) == 86) * ((R41_WAV_HIT at 11) == 69) * ((R41_WAV_HIT at 36) == 100) * ((R41_WAV_HIT at 37) == 97) * ((R41_WAV_HIT at 38) == 116) * ((R41_WAV_HIT at 39) == 97)
+
+R41_T_WAV_MODES = (R41_MW_D1 == R41_MW_I1) * (R41_MW_D2 == R41_MW_I2) * (R41_MW_D3 == R41_MW_I3) * (R41_MW_D4 == R41_MW_I4) * (R41_MW_D1 != R41_MW_D2) * (R41_MW_D2 != R41_MW_D3) * (R41_MW_D3 != R41_MW_D4) * (length(R41_MW_D4) == 300)
+
+R41_T_WAV = R41_T_WAV_HDR * R41_T_SAMPLES * R41_T_WAV_MODES * (length(R41_SHA_HIT) == 64) * (R41_SHA_HIT == R41_SHA_HIT2) * (R41_SHA_HIT != R41_SHA_MISS)
+
+R41_ALL_PASS = R41_T_ISQRT * R41_T_FALL * R41_T_LAND * R41_T_COUPLED_HIT * R41_T_COUPLED_MISS * R41_T_HELMHOLTZ_RISE * R41_T_SANSKRIT * R41_T_L1 * R41_T_WAV
+
+ask ["R41_T_ISQRT", R41_T_ISQRT]
+ask ["R41_T_FALL", R41_T_FALL]
+ask ["R41_T_LAND", R41_T_LAND]
+ask ["R41_T_COUPLED_HIT", R41_T_COUPLED_HIT]
+ask ["R41_T_COUPLED_MISS", R41_T_COUPLED_MISS]
+ask ["R41_T_HELMHOLTZ_RISE", R41_T_HELMHOLTZ_RISE]
+ask ["R41_T_SANSKRIT", R41_T_SANSKRIT]
+ask ["R41_T_L1", R41_T_L1]
+ask ["R41_T_WAV", R41_T_WAV]
+ask bytes(text(["R41_HZ_PROGRESSION: ", text(R41_HZ_EMPTY, 10), " -> ", text(R41_HZ_EARLY, 10), " -> ", text(R41_HZ_MID, 10), " -> ", text(R41_HZ_FULL, 10), " Hz"]))
+ask bytes(text(["R41_WAV_BYTES:      ", text(length(R41_WAV_HIT), 10)]))
+ask bytes(text(["R41_WAV_HIT_SHA256: ", R41_SHA_HIT]))
+ask bytes(text(["R41_WAV_MIS_SHA256: ", R41_SHA_MISS]))
+ask ["R41_ALL_PASS", R41_ALL_PASS]

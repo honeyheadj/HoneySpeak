@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.4 Interactive CLI Wrapper & REPL
+# HoneySpeak v1.5.0 Interactive CLI Wrapper & REPL
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils (+ Node.js for `studio` HTTP).
-# Zero computation in bash: merges all 44 unified HoneySpeak libraries with your query and runs `hny`.
-# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 44 unified libraries.
+# Zero computation in bash: merges all 45 unified HoneySpeak libraries with your query and runs `hny`.
+# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 45 unified libraries.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
 
-LIBS44=(
+LIBS45=(
   "$ROOT/src/unified/core.hny"
   "$ROOT/src/unified/sandhi_tools.hny"
   "$ROOT/src/unified/rupa_engine.hny"
@@ -54,6 +54,7 @@ LIBS44=(
   "$ROOT/src/unified/world_camera.hny"
   "$ROOT/src/unified/world_export.hny"
   "$ROOT/src/unified/world_esfr.hny"
+  "$ROOT/src/unified/world_audio.hny"
 )
 
 # Encode an arbitrary UTF-8 string into a safe Honey V1 (`hny`) text expression.
@@ -140,7 +141,7 @@ run_query_code() {
   tmp="$(mktemp /tmp/honeyspeak_q.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS44[@]}" "$tmp" | "$HNY" run - "$@" || rc=$?
+  "$HNY" merge "${LIBS45[@]}" "$tmp" | "$HNY" run - "$@" || rc=$?
   rm -f "$tmp"
   return "$rc"
 }
@@ -152,7 +153,7 @@ run_bytes_to_file() {
   tmp="$(mktemp /tmp/honeyspeak_b.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS44[@]}" "$tmp" | "$HNY" run - --bytes > "$out_path" || rc=$?
+  "$HNY" merge "${LIBS45[@]}" "$tmp" | "$HNY" run - --bytes > "$out_path" || rc=$?
   rm -f "$tmp"
   if (( rc != 0 )); then
     rm -f "$out_path"
@@ -162,6 +163,32 @@ run_bytes_to_file() {
   sz="$(wc -c < "$out_path" | tr -d ' ')"
   sha="$(sha256sum "$out_path" | awk '{print $1}')"
   echo "wrote $out_path ($sz bytes, sha256: $sha)"
+}
+
+# Pure integer decimal multiplication: n_samples = round(dur_s * hz) (ZERO Python).
+dur_hz_to_samples() {
+  local dur_s="$1" hz="$2"
+  [[ "$dur_s" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "error: duration must be a non-negative number, got: $dur_s" >&2; return 1; }
+  [[ "$hz" =~ ^[1-9][0-9]*$ ]] || { echo "error: sample rate must be a positive integer, got: $hz" >&2; return 1; }
+  local int_p="${dur_s%%.*}"
+  local frac_p=""
+  if [[ "$dur_s" == *.* ]]; then
+    frac_p="${dur_s#*.}"
+    frac_p="${frac_p:0:6}"
+  fi
+  local n=$(( 10#${int_p:-0} * hz ))
+  if [[ -n "$frac_p" ]]; then
+    local scale=1 i
+    for ((i = 0; i < ${#frac_p}; i++)); do
+      scale=$(( scale * 10 ))
+    done
+    n=$(( n + (10#$frac_p * hz + scale / 2) / scale ))
+  fi
+  if (( n <= 0 )); then
+    echo "error: duration '$dur_s' at ${hz} Hz yields 0 samples" >&2
+    return 1
+  fi
+  printf '%d\n' "$n"
 }
 
 # Locate the native Honey V1 GPU renderer binary (`hny_gpu`).
@@ -269,7 +296,7 @@ emit_wgsl_from_hny() {
   printf '\nask bytes(%s)\n' "$sym" >> "$tmp_hny"
 
   local rc=0
-  "$HNY" merge "${LIBS44[@]}" "$tmp_hny" | "$HNY" run - --bytes > "$out_wgsl" || rc=$?
+  "$HNY" merge "${LIBS45[@]}" "$tmp_hny" | "$HNY" run - --bytes > "$out_wgsl" || rc=$?
   rm -f "$tmp_hny"
   if (( rc != 0 )); then
     rm -f "$out_wgsl"
@@ -289,12 +316,12 @@ emit_wgsl_from_hny() {
 
 print_help() {
   cat <<'EOF'
-HoneySpeak v1.4 Interactive CLI Wrapper (44 unified libraries, 12 layers, stock Honey V1 hny 1.0.0)
+HoneySpeak v1.5.0 Interactive CLI Wrapper (45 unified libraries, 12 layers, stock Honey V1 hny 1.0.0)
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
   ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression
-  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged with all 44 libs
+  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged with all 45 libs
   ./honeyspeak.sh word <deva|iast>                         Reverse-analyze a Sanskrit word (paricaya_any)
   ./honeyspeak.sh parse "<sentence>"                       Analyze sentence + scene_check + tour_check
   ./honeyspeak.sh sandhi <w1> <w2>                         External Pāṇinian sandhi (Deva & IAST)
@@ -303,6 +330,7 @@ Usage:
   ./honeyspeak.sh stem <name>                              Foreign-name-to-Sanskrit stemmer (in_skt_stem)
   ./honeyspeak.sh mat "<sentence>"                         PBR material & karaṇa/viśeṣaṇa check (Lib #40)
   ./honeyspeak.sh wav "<text>" <out.wav> [N=2000] [Hz=8000] Pure-Honey 16-bit PCM WAV export
+  ./honeyspeak.sh pour-wav <out.wav> [dur_s=10] [hz=16000] [hits=1]  Pure-Honey physics-coupled water-pour WAV (Lib #45)
   ./honeyspeak.sh film "<sent>" <out.ppm> [--480p|--hd|--1080p] [frame=36]  2D Sanskrit film frame P6 PPM
   ./honeyspeak.sh shape <word> <out.ppm> [tick=0]          3D CSG solid or O(1) wave P6 PPM (गोलः/golaḥ/...)
   ./honeyspeak.sh world <shape> <material> <out.ppm> [t=0] Unified physics+PBR+shadow+reflection 3D P6 PPM
@@ -314,27 +342,32 @@ Usage:
       --aa N (default 4 <=4K, 1 >=16K) --t T --expr SYM --eye X,Y,Z --look X,Y,Z --focal F --ev E --crop SPEC
   ./honeyspeak.sh video <scene.hny|shader.wgsl> <out.mp4> [flags]
       4D Temporal-ESFR GPU video via hny_gpu: --720p|--1080p|--4k|--8k|--16k | --w W --h H
-      --fps F (default 60 <=4K, 24 >=8K) --dur S --frames N --aa N --t0 T --no-temporal --audio WAV --expr SYM --eye ... --look ...
+      --fps F (default 60 <=4K, 24 >=8K) --dur S --frames N --aa N --t0 T --no-temporal
+      --audio WAV | --with-pour-audio --expr SYM --eye ... --look ...
+  ./honeyspeak.sh play <scene.hny|shader.wgsl> [flags]
+      Native Vulkan/X11 live GPU player via hny_gpu play: [--esfr] [--expr SYM]
+      --w W --h H --dur S --speed F --stages N --eye ... --look ... --smoke-frames N
   ./honeyspeak.sh validate-esfr <scene.hny|shader_esfr.wgsl> [--expr SYM] [flags]
       Validate 4D-ESFR WGSL shader via hny_gpu validate
   ./honeyspeak.sh studio [scene.hny|shader_esfr.wgsl] [--port P] [--no-open] [--check]
       Launch local Node.js static server for the live WebGPU 4D-ESFR Studio (viewer/index.html)
-  ./honeyspeak.sh libs                                     List all 44 unified libraries in merge order
+  ./honeyspeak.sh libs                                     List all 45 unified libraries in merge order
   ./honeyspeak.sh help                                     Show this help
 
 REPL colon commands:
   :ask <expr> | = <expr> | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
-  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text> | :film <out.ppm> <sent>
-  :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick] | :cam <preset> <out.ppm> [tick] [--dof]
-  :export <fmt> <out> [shape] [mat] [preset] [tick] | :esfr <out.wgsl> [shape] [mat] [preset] [tick]
-  :render <in> <out> [flags] | :video <in> <out.mp4> [flags] | :validate-esfr <in> [flags] | :studio [in] [flags]
+  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text> | :pour-wav <out.wav> [dur_s] [hz] [hits]
+  :film <out.ppm> <sent> | :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick]
+  :cam <preset> <out.ppm> [tick] [--dof] | :export <fmt> <out> [shape] [mat] [preset] [tick]
+  :esfr <out.wgsl> [shape] [mat] [preset] [tick] | :render <in> <out> [flags] | :video <in> <out.mp4> [flags]
+  :play <in> [flags] | :validate-esfr <in> [flags] | :studio [in] [flags]
   :values on|off | :libs | :help | :quit
 EOF
 }
 
 print_libs() {
   local i=0 f
-  for f in "${LIBS44[@]}"; do
+  for f in "${LIBS45[@]}"; do
     i=$((i + 1))
     printf '%2d. %s\n' "$i" "${f#$ROOT/}"
   done
@@ -352,7 +385,7 @@ cmd_run() {
   local prog="$1"
   shift
   [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
-  "$HNY" merge "${LIBS44[@]}" "$prog" | "$HNY" run - "$@"
+  "$HNY" merge "${LIBS45[@]}" "$prog" | "$HNY" run - "$@"
 }
 
 cmd_word() {
@@ -430,6 +463,25 @@ cmd_wav() {
   local qt
   qt="$(hny_quote "$txt")"
   run_bytes_to_file "ask bytes(sd_sanskrit_tone_wav($qt, $n, $rate))" "$out"
+}
+
+cmd_pour_wav() {
+  if (( $# >= 1 )) && [[ "$1" == "--help" || "$1" == "-h" ]]; then
+    cat <<'EOF'
+usage: honeyspeak.sh pour-wav <out.wav> [dur_s=10] [hz=16000] [hits=1]
+Synthesize pure-Honey physics-coupled water-pour 16-bit PCM WAV (Lib #45 `wa_pour_wav`):
+  rim_h_q4=232 (14.5 cm), h_start_q4=38 (2.4 cm), rate_q4=28 (1.75 cm/s -> reaches rim at t~6.9s).
+  hits=1 (hits vessel: rising Helmholtz chirp + overflow) | hits=0 (misses vessel: direct splash).
+EOF
+    return 0
+  fi
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh pour-wav <out.wav> [dur_s=10] [hz=16000] [hits=1]" >&2; return 1; }
+  local out="$1" dur_s="${2:-10}" hz="${3:-16000}" hits="${4:-1}"
+  [[ "$hits" == "0" || "$hits" == "1" ]] || { echo "error: hits must be 0 or 1, got: $hits" >&2; return 1; }
+  local n_samples
+  n_samples="$(dur_hz_to_samples "$dur_s" "$hz")" || return 1
+  mkdir -p "$(dirname "$out")"
+  run_bytes_to_file "ask bytes(wa_pour_wav($n_samples, $hz, 232, 38, 28, $hits))" "$out"
 }
 
 cmd_film() {
@@ -667,7 +719,7 @@ cmd_render() {
 
 cmd_video() {
   (( $# >= 2 )) || {
-    echo "usage: honeyspeak.sh video <scene.hny|shader.wgsl> <out.mp4> [--720p|--1080p|--4k|--8k|--16k|--w W --h H] [--fps F] [--dur S|--frames N] [--aa N] [--t0 T] [--no-temporal] [--audio WAV] [--expr SYM] [--eye X,Y,Z] [--look X,Y,Z]" >&2
+    echo "usage: honeyspeak.sh video <scene.hny|shader.wgsl> <out.mp4> [--720p|--1080p|--4k|--8k|--16k|--w W --h H] [--fps F] [--dur S|--frames N] [--aa N] [--t0 T] [--no-temporal] [--audio WAV|--with-pour-audio] [--expr SYM] [--eye X,Y,Z] [--look X,Y,Z]" >&2
     return 1
   }
   local src="$1" out="$2"
@@ -675,7 +727,7 @@ cmd_video() {
   [[ -f "$src" ]] || { echo "error: input file not found: $src" >&2; return 1; }
 
   local w=1920 h=1080 fps="" dur="10.0" dur_set=0 frames="" aa=1 t0=""
-  local temporal="" audio="" expr_sym="" eye="" look="" focal="" ev=""
+  local temporal="" audio="" with_pour_audio=0 expr_sym="" eye="" look="" focal="" ev=""
   local -a extra=()
 
   while (( $# > 0 )); do
@@ -722,6 +774,8 @@ cmd_video() {
         (( $# >= 2 )) || { echo "error: --audio requires a WAV path" >&2; return 1; }
         [[ -f "$2" ]] || { echo "error: audio file not found: $2" >&2; return 1; }
         audio="$2"; shift 2 ;;
+      --with-pour-audio)
+        with_pour_audio=1; shift ;;
       --expr)
         (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
         expr_sym="$2"; shift 2 ;;
@@ -749,6 +803,11 @@ cmd_video() {
     esac
   done
 
+  if (( with_pour_audio )) && [[ -n "$audio" ]]; then
+    echo "error: --audio and --with-pour-audio are mutually exclusive" >&2
+    return 1
+  fi
+
   if [[ -z "$fps" ]]; then
     if (( w <= 3840 )); then
       fps=60
@@ -773,6 +832,24 @@ cmd_video() {
     wgsl_path="$tmp_wgsl"
   fi
 
+  local tmp_wav=""
+  if (( with_pour_audio )); then
+    local pour_hz=16000 pour_n
+    if [[ -n "$frames" ]]; then
+      pour_n=$(( (frames * pour_hz + fps / 2) / fps ))
+      (( pour_n < 1 )) && pour_n=1
+    else
+      pour_n="$(dur_hz_to_samples "$dur" "$pour_hz")" || { [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"; return 1; }
+    fi
+    tmp_wav="$(mktemp /tmp/honeyspeak_pour_audio.XXXXXX.wav)"
+    if ! run_bytes_to_file "ask bytes(wa_pour_wav($pour_n, $pour_hz, 232, 38, 28, 1))" "$tmp_wav"; then
+      rm -f "$tmp_wav"
+      [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+      return 1
+    fi
+    audio="$tmp_wav"
+  fi
+
   mkdir -p "$(dirname "$out")"
   local -a gpu_args=(video "$wgsl_path" "$out" --w "$w" --h "$h" --fps "$fps" --aa "$aa")
   if [[ -n "$frames" ]]; then
@@ -792,6 +869,79 @@ cmd_video() {
 
   local rc=0
   "$gpu_bin" "${gpu_args[@]}" || rc=$?
+  [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+  [[ -n "$tmp_wav" ]]  && rm -f "$tmp_wav"
+  return "$rc"
+}
+
+cmd_play() {
+  if (( $# == 0 )); then
+    echo "usage: honeyspeak.sh play <scene.hny|shader.wgsl> [--esfr] [--expr SYM] [--w W] [--h H] [--dur S] [--speed F] [--stages N] [--eye X,Y,Z] [--look X,Y,Z] [--focal F] [--ev E] [--smoke-frames N]" >&2
+    return 1
+  fi
+  local arg
+  for arg in "$@"; do
+    if [[ "$arg" == "--help" || "$arg" == "-h" ]]; then
+      cat <<'EOF'
+usage: honeyspeak.sh play <scene.hny|shader.wgsl> [flags]
+Launch native Vulkan/X11 interactive GPU player via hny_gpu play:
+  --esfr                   Prefer 4D-ESFR WGSL when auto-emitting from .hny (default: 96-byte uniform for 50+ FPS)
+  --expr SYM               Explicit WGSL symbol name when emitting from .hny
+  --w W --h H              Viewport dimensions (default: 1280x720)
+  --dur S                  Loop duration in seconds (default: 10.0)
+  --speed F                Playback speed multiplier (default: 1.0)
+  --stages N               ESFR refinement stages (default: 5; ESFR shaders only)
+  --eye/--look/--focal/--ev  Camera overrides
+  --smoke-frames N         Render N frames cleanly and exit 0 (works headless or with X11)
+EOF
+      return 0
+    fi
+  done
+
+  local src="" expr_sym="" prefer_esfr=0
+  local -a fwd=()
+  while (( $# > 0 )); do
+    case "$1" in
+      --esfr)
+        prefer_esfr=1; shift ;;
+      --expr)
+        (( $# >= 2 )) || { echo "error: --expr requires a symbol name" >&2; return 1; }
+        expr_sym="$2"; shift 2 ;;
+      --w|--h|--stages|--dur|--speed|--eye|--look|--focal|--ev|--smoke-frames)
+        (( $# >= 2 )) || { echo "error: $1 requires a value" >&2; return 1; }
+        fwd+=("$1" "$2"); shift 2 ;;
+      -*)
+        fwd+=("$1"); shift ;;
+      *)
+        if [[ -z "$src" ]]; then
+          src="$1"; shift
+        else
+          fwd+=("$1"); shift
+        fi ;;
+    esac
+  done
+
+  [[ -n "$src" ]] || { echo "error: play requires <scene.hny|shader.wgsl>" >&2; return 1; }
+  [[ -f "$src" ]] || { echo "error: input file not found: $src" >&2; return 1; }
+
+  local gpu_bin
+  gpu_bin="$(find_hny_gpu)" || return 1
+
+  local wgsl_path="" tmp_wgsl=""
+  if [[ "$src" == *.wgsl ]]; then
+    emit_wgsl_from_hny "$src" "-" "" "$prefer_esfr" || return 1
+    wgsl_path="$src"
+  else
+    tmp_wgsl="$(mktemp /tmp/honeyspeak_play.XXXXXX.wgsl)"
+    if ! emit_wgsl_from_hny "$src" "$tmp_wgsl" "$expr_sym" "$prefer_esfr"; then
+      rm -f "$tmp_wgsl"
+      return 1
+    fi
+    wgsl_path="$tmp_wgsl"
+  fi
+
+  local rc=0
+  "$gpu_bin" play "$wgsl_path" "${fwd[@]}" || rc=$?
   [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
   return "$rc"
 }
@@ -1026,7 +1176,7 @@ run_repl() {
   local interactive=0
   [[ -t 0 ]] && interactive=1
   if ((interactive)); then
-    echo "HoneySpeak v1.4 REPL (44 unified libraries, stock hny 1.0.0) — type :help or :quit"
+    echo "HoneySpeak v1.5.0 REPL (45 unified libraries, stock hny 1.0.0) — type :help or :quit"
   fi
   local line
   while true; do
@@ -1073,6 +1223,11 @@ run_repl() {
         local txt="${rest#* }"
         cmd_wav "$txt" "$out" || true
         ;;
+      ":pour-wav "*)
+        local -a pwparts=()
+        read -r -a pwparts <<< "${line#:pour-wav }"
+        cmd_pour_wav "${pwparts[@]}" || true
+        ;;
       ":film "*)
         local rest="${line#:film }"
         local out="${rest%% *}"
@@ -1114,6 +1269,11 @@ run_repl() {
         read -r -a vparts <<< "${line#:video }"
         cmd_video "${vparts[@]}" || true
         ;;
+      ":play "*)
+        local -a pparts=()
+        read -r -a pparts <<< "${line#:play }"
+        cmd_play "${pparts[@]}" || true
+        ;;
       ":validate-esfr "*)
         local -a veparts=()
         read -r -a veparts <<< "${line#:validate-esfr }"
@@ -1148,16 +1308,18 @@ case "$sub" in
   meter)  cmd_meter "$@" ;;
   next)   cmd_next "$@" ;;
   stem)   cmd_stem "$@" ;;
-  mat)    cmd_mat "$@" ;;
-  wav)    cmd_wav "$@" ;;
-  film)   cmd_film "$@" ;;
-  shape)  cmd_shape "$@" ;;
-  world)  cmd_world "$@" ;;
-  cam)    cmd_cam "$@" ;;
+  mat)      cmd_mat "$@" ;;
+  wav)      cmd_wav "$@" ;;
+  pour-wav) cmd_pour_wav "$@" ;;
+  film)     cmd_film "$@" ;;
+  shape)    cmd_shape "$@" ;;
+  world)    cmd_world "$@" ;;
+  cam)      cmd_cam "$@" ;;
   export)        cmd_export "$@" ;;
   esfr)          cmd_esfr "$@" ;;
   render)        cmd_render "$@" ;;
   video)         cmd_video "$@" ;;
+  play)          cmd_play "$@" ;;
   validate-esfr) cmd_validate_esfr "$@" ;;
   studio)        cmd_studio "$@" ;;
   libs)          print_libs ;;

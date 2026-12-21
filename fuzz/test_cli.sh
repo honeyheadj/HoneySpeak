@@ -202,30 +202,35 @@ else
   fail "export/libs43 check failed: $sha_ex_d vs $sha_ex_i"
 fi
 
-# 18. esfr (Layer 12f 3-pass indirect ESFR WGSL Deva == IAST bit-for-bit SHA-256 + 44 libs in :libs)
+# 18. esfr (Layer 12f 3-pass indirect ESFR WGSL Deva == IAST bit-for-bit SHA-256 + 45 libs in :libs)
 "$CLI" esfr "$ROOT/fuzz/out/r39_cli_deva.wgsl" "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 >/dev/null
 "$CLI" esfr "$ROOT/fuzz/out/r39_cli_iast.wgsl" "kaṅkaṇam" "suvarṇena" "madhyamaḥ" 0 >/dev/null
 sha_ef_d="$(sha256sum "$ROOT/fuzz/out/r39_cli_deva.wgsl" | awk '{print $1}')"
 sha_ef_i="$(sha256sum "$ROOT/fuzz/out/r39_cli_iast.wgsl" | awk '{print $1}')"
+libs_count="$(printf "%s\n" "$libs40_out" | grep -cE '^[[:space:]]*[0-9]+\. ' || true)"
 if [[ "$sha_ef_d" == "$sha_ef_i" ]] \
   && grep -q "fn esfr_seed(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
   && grep -q "fn esfr_refine(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
   && grep -q "fn esfr_prep_indirect(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
-  && printf "%s\n" "$libs40_out" | grep -q "44. src/unified/world_esfr.hny"; then
-  ok "esfr 3-pass indirect WGSL Deva == IAST ($sha_ef_d) + 44 libs in :libs"
+  && printf "%s\n" "$libs40_out" | grep -q "44. src/unified/world_esfr.hny" \
+  && printf "%s\n" "$libs40_out" | grep -q "45. src/unified/world_audio.hny" \
+  && [[ "$libs_count" -eq 45 ]]; then
+  ok "esfr 3-pass indirect WGSL Deva == IAST ($sha_ef_d) + 45 libs in :libs (Lib #45 world_audio.hny)"
 else
-  fail "esfr/libs44 check failed: $sha_ef_d vs $sha_ef_i"
+  fail "esfr/libs45 check failed: $sha_ef_d vs $sha_ef_i, libs_count=$libs_count"
 fi
 
-# 19. help lists render, video, validate-esfr, studio
+# 19. help lists render, video, play, pour-wav, validate-esfr, studio
 help_out="$("$CLI" help)"
 if printf "%s\n" "$help_out" | grep -q "honeyspeak.sh render " \
   && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh video " \
+  && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh play " \
+  && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh pour-wav " \
   && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh validate-esfr " \
   && printf "%s\n" "$help_out" | grep -q "honeyspeak.sh studio "; then
-  ok "help lists render, video, validate-esfr, and studio subcommands"
+  ok "help lists render, video, play, pour-wav, validate-esfr, and studio subcommands"
 else
-  fail "help missing one or more GPU/studio subcommands"
+  fail "help missing one or more v1.5.0 GPU/audio/studio subcommands"
 fi
 
 # 20. studio --check --no-open (standalone + direct .wgsl copy + .hny ESFR auto-emit)
@@ -289,21 +294,53 @@ r16k_out="$(HNY_GPU="$tmp_stub" "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl"
 r32k_out="$(HNY_GPU="$tmp_stub" "$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_32k.ppm" --32k)"
 v8k_out="$(HNY_GPU="$tmp_stub" "$CLI" video "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_8k.mp4" --8k --frames 12 --t0 1.5 --no-temporal --audio "$ROOT/fuzz/out/r33_cli_deva.wav")"
 val_out="$(HNY_GPU="$tmp_stub" "$CLI" validate-esfr "$ROOT/examples/19_realistic_water_pour.hny")"
+play_uni_out="$(HNY_GPU="$tmp_stub" "$CLI" play "$ROOT/examples/20_declarative_water_pour.hny" --w 640 --h 360 --dur 5.0 --speed 2.0 --smoke-frames 2)"
+play_esfr_out="$(HNY_GPU="$tmp_stub" "$CLI" play "$ROOT/examples/20_declarative_water_pour.hny" --esfr --w 640 --h 360 --stages 3 --smoke-frames 2)"
+vpour_out="$(HNY_GPU="$tmp_stub" "$CLI" video "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/stub_pour.mp4" --w 640 --h 360 --fps 30 --frames 6 --with-pour-audio)"
 rm -f "$tmp_stub"
 
+vpour_wav_path="$(printf "%s\n" "$vpour_out" | sed -nE 's/.*\|--audio\| \|([^|]+)\|.*/\1/p')"
 if [[ "$r4k_out" == *"SUB=render WGSL=$ROOT/fuzz/out/r38_cli_deva.wgsl"* ]] \
   && [[ "$r4k_out" == *"|--w| |3840| |--h| |2160| |--aa| |4| |--t| |2.5| |--eye| |1,2,3| |--look| |4,5,6| |--focal| |50| |--ev| |1.2| |--crop| |0,0,64,64|"* ]] \
   && [[ "$r16k_out" == *"|--w| |15360| |--h| |8640| |--aa| |1|"* ]] \
   && [[ "$r32k_out" == *"|--w| |30720| |--h| |17280| |--aa| |1|"* ]] \
   && [[ "$v8k_out" == *"SUB=video WGSL=$ROOT/fuzz/out/r38_cli_deva.wgsl"* ]] \
   && [[ "$v8k_out" == *"|--w| |7680| |--h| |4320| |--fps| |24| |--aa| |1| |--frames| |12| |--t0| |1.5| |--temporal| |0| |--audio| |$ROOT/fuzz/out/r33_cli_deva.wav|"* ]] \
-  && [[ "$val_out" == *"SUB=validate "* ]]; then
-  ok "render (--4k/--16k/--32k), video (--8k/--no-temporal/--audio), validate-esfr (.hny emit) dispatch verified"
+  && [[ "$val_out" == *"SUB=validate "* ]] \
+  && [[ "$play_uni_out" == *"SUB=play "* ]] \
+  && [[ "$play_uni_out" == *"|--w| |640| |--h| |360| |--dur| |5.0| |--speed| |2.0| |--smoke-frames| |2|"* ]] \
+  && [[ "$play_esfr_out" == *"SUB=play "* ]] \
+  && [[ "$play_esfr_out" == *"|--stages| |3| |--smoke-frames| |2|"* ]] \
+  && [[ "$vpour_out" == *"wrote "* && "$vpour_out" == *"(6444 bytes"* && "$vpour_out" == *"SUB=video "* && -n "$vpour_wav_path" && ! -e "$vpour_wav_path" ]]; then
+  ok "render, video (--8k/--with-pour-audio + cleanup), play (uniform/--esfr), validate-esfr stub dispatch verified"
 else
-  fail "GPU stub dispatch mismatch: r4k=$r4k_out | r16k=$r16k_out | v8k=$v8k_out | val=$val_out"
+  fail "GPU stub dispatch mismatch: r4k=$r4k_out | play_uni=$play_uni_out | play_esfr=$play_esfr_out | vpour=$vpour_out"
 fi
 
-# 23. Live hny_gpu render smoke check (if hny_gpu binary exists) or graceful missing-binary guidance
+# 23. pour-wav (0.2s @ 16000 Hz = 3200 samples -> 6444-byte RIFF/WAVE PCM WAV) & play --help
+pour_wav_path="$ROOT/fuzz/out/r41_cli_pour_02s.wav"
+rm -f "$pour_wav_path"
+pour_out="$("$CLI" pour-wav "$pour_wav_path" 0.2 16000 1)"
+pour_sz="$(wc -c < "$pour_wav_path" | tr -d ' ')"
+pour_riff="$(head -c 4 "$pour_wav_path" | tr -d '\0')"
+pour_wave="$(dd if="$pour_wav_path" bs=1 skip=8 count=4 2>/dev/null | tr -d '\0')"
+pour_data="$(dd if="$pour_wav_path" bs=1 skip=36 count=4 2>/dev/null | tr -d '\0')"
+if [[ "$pour_sz" -eq 6444 && "$pour_riff" == "RIFF" && "$pour_wave" == "WAVE" && "$pour_data" == "data" && "$pour_out" == *"6444 bytes"* ]]; then
+  ok "pour-wav 0.2s @ 16000Hz -> 6444 B valid RIFF/WAVE/data PCM ($pour_out)"
+else
+  fail "pour-wav check failed: sz=$pour_sz riff=$pour_riff wave=$pour_wave data=$pour_data out=$pour_out"
+fi
+
+play_help="$("$CLI" play --help)"
+if printf "%s\n" "$play_help" | grep -q "honeyspeak.sh play " \
+  && printf "%s\n" "$play_help" | grep -q -- "--esfr" \
+  && printf "%s\n" "$play_help" | grep -q -- "--smoke-frames"; then
+  ok "play --help prints usage with --esfr and --smoke-frames and exits 0"
+else
+  fail "play --help output unexpected: $play_help"
+fi
+
+# 24. Live hny_gpu render & play --smoke-frames 2 checks (if hny_gpu binary exists) or graceful missing-binary guidance
 real_gpu=""
 if [[ -n "${HNY_GPU:-}" && -x "${HNY_GPU}" ]]; then
   real_gpu="$HNY_GPU"
@@ -323,6 +360,13 @@ if [[ -n "$real_gpu" ]]; then
     ok "live hny_gpu render smoke check (128x72 -> $gpu_smoke_out)"
   else
     fail "live hny_gpu render smoke check failed (binary: $real_gpu)"
+  fi
+
+  play_smoke_out="$("$CLI" play "$ROOT/fuzz/out/r38_cli_deva.wgsl" --w 320 --h 180 --smoke-frames 2 2>&1)" || play_smoke_out=""
+  if printf "%s\n" "$play_smoke_out" | grep -q "HNY_GPU PLAY OK"; then
+    ok "live hny_gpu play --smoke-frames 2 check passed ($play_smoke_out)"
+  else
+    fail "live hny_gpu play --smoke-frames 2 failed: $play_smoke_out"
   fi
 else
   miss_err="$("$CLI" render "$ROOT/fuzz/out/r38_cli_deva.wgsl" "$ROOT/fuzz/out/r40_cli_gpu_smoke.ppm" --w 128 --h 72 2>&1 || true)"

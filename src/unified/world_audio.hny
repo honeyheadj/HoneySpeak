@@ -1,0 +1,112 @@
+-- HONEYSPEAK UNIFIED LIBRARY #45: UNIFIED MULTIMODAL WORLD AUDIO SYNTHESIS
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/world_audio.hny
+--
+-- Pure Honey V1 (`hny 1.0.0`, 0 Python) physics-coupled acoustic synthesis driven by the
+-- EXACT same coupled world physics clock & fill/overflow equations (`ph_coupled_fill_q4`,
+-- `ph_coupled_overflow_q4` in Library #39 `world_physics.hny`) as the visual renderer.
+-- Reuses battle-tested RIFF/WAVE 16-bit PCM framing (`sd_wav_encode` in Library #29) and
+-- in-language SHA-256 hex digesting (`nm_sha256_hex` in Library #12).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers start with `wa_` or `WA_` (0 collisions with Libs #1-#44).
+-- Pure-scalar DSP discipline: ZERO list literals, list indexing, or `until` inside sample synthesizers
+-- so full WAV synthesis runs in ONE parallel native `after 1` pass over a `[n_samples, 1]` holding.
+
+-- =============================================================================
+-- PART 1: CONSTANTS, BILINGUAL SANSKRIT DISPATCH & LAW-L1 VALIDATOR
+-- =============================================================================
+WA_MAX_AMP = 32767
+WA_BASE_HZ = 320
+
+-- Bilingual Sanskrit acoustics vocabulary (`Deva == IAST` via `nsa_sounds`):
+--   1 = जलनादः       / jalanādaḥ       (pouring water sound)
+--   2 = पूरणस्वरः     / pūraṇasvaraḥ    (rising Helmholtz glass fill resonance)
+--   3 = प्रवाहध्वनिः  / pravāhadhvaniḥ  (overflow rim cascade & tabletop splash)
+--   4 = स्थिरमौनम्    / sthiramaunam    (ambient room silence)
+WA_S_JALANADA     = nsa_sounds("jalanādaḥ")
+WA_S_PURANASVARA  = nsa_sounds("pūraṇasvaraḥ")
+WA_S_PRAVAHADHV   = nsa_sounds("pravāhadhvaniḥ")
+WA_S_STHIRAMAUNAM = nsa_sounds("sthiramaunam")
+
+WA_TERMS_DEVA = ["", "जलनादः", "पूरणस्वरः", "प्रवाहध्वनिः", "स्थिरमौनम्"]
+WA_TERMS_IAST = ["", "jalanādaḥ", "pūraṇasvaraḥ", "pravāhadhvaniḥ", "sthiramaunam"]
+
+wa_sound_id_s(s) = (s == WA_S_JALANADA) + 2 * (s == WA_S_PURANASVARA) + 3 * (s == WA_S_PRAVAHADHV) + 4 * (s == WA_S_STHIRAMAUNAM)
+wa_sound_id(w) = wa_sound_id_s(nsa_sounds(w))
+wa_sound_deva(k) = WA_TERMS_DEVA at [cl(k, 4)]
+wa_sound_iast(k) = WA_TERMS_IAST at [cl(k, 4)]
+
+-- Law-L1 validator -> `"decided"` or exact `"a wall: ..."` diagnostic string
+WA_CHK_MSGS = ["decided", "a wall: non-positive sample count", "a wall: non-positive sample rate", "a wall: non-positive vessel rim height"]
+wa_chk_code(n_samples, hz, rim_h_q4) = g_pick(n_samples <= 0, 1, g_pick(hz <= 0, 2, g_pick(rim_h_q4 <= 0, 3, 0)))
+wa_check(n_samples, hz, rim_h_q4) = WA_CHK_MSGS at [wa_chk_code(n_samples, hz, rim_h_q4)]
+
+-- =============================================================================
+-- PART 2: PHYSICAL HELMHOLTZ CAVITY RESONANCE (DRIVEN BY `ph_coupled_fill_q4`)
+-- =============================================================================
+-- Pure-scalar exact integer sqrt alias (safe inside `after 1`, exact up to 2^52)
+wa_isqrt_s(n) = ph_cp_isqrt_s(n)
+
+-- End-corrected air column depth L_q4 = max(16, rim_h_q4 - water_h_q4 + 16).
+-- Resonant frequency rises physically as the glass fills:
+--   f(h) = base_hz * sqrt((rim_h_q4 + 16) / L_q4)
+-- At water_h_q4 = 0 (empty): f = base_hz (e.g. 320 Hz).
+-- At water_h_q4 = rim_h_q4 (full, e.g. 128..160 Q4): f ~ 960..1061 Hz (> 800 Hz).
+wa_air_col_q4(water_h_q4, rim_h_q4) = g_top(16, g_top(16, rim_h_q4) - g_clamp(water_h_q4, 0, g_top(16, rim_h_q4)) + 16)
+wa_helmholtz_hz(water_h_q4, rim_h_q4, base_hz) = wa_isqrt_s((g_pos(base_hz) * g_pos(base_hz) * (g_top(16, rim_h_q4) + 16)) div wa_air_col_q4(water_h_q4, rim_h_q4))
+
+-- =============================================================================
+-- PART 3: PURE-SCALAR DETERMINISTIC POURING AUDIO SYNTHESIZER (SAFE IN `after 1`)
+-- =============================================================================
+-- 1. Analytical phase-continuous Helmholtz chirp integral (zero clicks/phase jumps):
+--    Exact integral of f(t) = f0 * sqrt(L0 / (L0 - r*t)) in 1024-tick cycle units.
+wa_helm_ph_fill(i, hz_s, r_s, hs, rt, l0_36) = (WA_BASE_HZ * wa_isqrt_s(l0_36) * g_pos(wa_isqrt_s((r_s + 16 - hs) * 4294967296) - wa_isqrt_s(g_top(16 * 4294967296, l0_36 - g_low(r_s * 4294967296, hs * 4294967296 + (rt * 4294967296 * i) div hz_s))))) div (g_top(1, rt) * 2097152)
+wa_helm_ph_ov(i, hz_s, r_s, hs, rt) = (wa_helmholtz_hz(r_s, r_s, WA_BASE_HZ) * 1024 * g_pos(i - ((g_pos(r_s - hs) * hz_s) div g_top(1, rt)))) div hz_s
+wa_helm_phase(i, hz_s, r_s, hs, rt) = g_pick(rt > 0, wa_helm_ph_fill(i, hz_s, r_s, hs, rt, (r_s + 16) * 4294967296) + wa_helm_ph_ov(i, hz_s, r_s, hs, rt), (wa_helmholtz_hz(hs, r_s, WA_BASE_HZ) * 1024 * i) div hz_s)
+wa_helm_wave(ph) = g_arc(ph, 1024) + (g_arc(2 * ph, 1024) div 4)
+
+-- 2. Deterministic integer LCG hash & zero-mean noise in [-256, +256]
+wa_hash(x) = (((g_pos(x) * 1103515245 + 12345) div 65536) mod 32768)
+wa_noise(k) = (wa_hash(k) mod 513) - 256
+
+-- 3. Effervescent Minnaert bubble chirps (two staggered upward-chirping micro-oscillators)
+wa_bub_ev(loc, b, hz_s, f_base, span) = ((wa_hash(b * 31 + 7) mod 3) == 0) * ((g_arc(((loc * (f_base + (wa_hash(b * 17 + 3) mod 1200) + loc * 10) * 1024) div hz_s), 1024) * g_pos(span - g_abs(loc - ((span * 3) div 4)))) div g_top(1, span))
+wa_bubbles(i, hz_s) = wa_bub_ev(i mod 96, i div 96, hz_s, 880, 48) * 14 + wa_bub_ev((i + 48) mod 128, ((i + 48) div 128) + 1000, hz_s, 1320, 64) * 10
+
+-- 4. Broadband filtered water rush, droplet fizz & tabletop impact patter
+wa_rush(i) = (wa_noise(i + 1) + 2 * wa_noise(i + 2) + 2 * wa_noise(i + 3) + wa_noise(i + 4)) div 6
+wa_fizz(i) = (wa_noise(i * 3 + 19) - wa_noise(i * 3 + 18)) div 2
+wa_patter(i, hz_s) = (g_arc(((i * 210 * 1024) div hz_s), 1024) * (128 + (wa_hash((i div 32) + 99) mod 128))) div 256
+
+-- 5. Smooth 50ms fade-in & fade-out envelope in [0, 256] (strictly 0 at endpoints -> zero click/pop)
+wa_fade_n(n_samples, hz_s) = g_top(1, g_low(n_samples div 2, (hz_s * 50) div 1000))
+wa_env(i, n_samples, hz_s) = g_low(g_low(256, (256 * g_pos(i)) div wa_fade_n(n_samples, hz_s)), g_low(256, (256 * g_pos(n_samples - 1 - i)) div wa_fade_n(n_samples, hz_s)))
+
+-- 6. Physics-coupled multi-component mixer (driven directly by `ph_coupled_fill_q4` & `ph_coupled_overflow_q4`)
+wa_pour_mix(i, hz_s, r_s, hs, rt, hits, wh, ov, f_helm) = g_pick(hits == 1, wa_helm_wave(wa_helm_phase(i, hz_s, r_s, hs, rt)) * g_pick(ov > 0, 26, 46) + wa_bubbles(i, hz_s) + wa_rush(i) * g_pick(ov > 0, 38, 20) + wa_fizz(i) * g_pick(ov > 0, 22, 10) + wa_patter(i, hz_s) * g_pick(ov > 0, 18, 0) + 0 * wh + 0 * f_helm, (wa_bubbles(i, hz_s) div 2) + wa_rush(i) * 42 + wa_fizz(i) * 24 + wa_patter(i, hz_s) * 28)
+
+wa_pour_eval(i, n_s, hz_s, rim_h_q4, h_start_q4, rate_q4, hits, wh, ov) = g_clamp((wa_pour_mix(i, hz_s, g_top(16, rim_h_q4), g_clamp(h_start_q4, 0, g_top(16, rim_h_q4)), g_pos(rate_q4), hits, wh, ov, wa_helmholtz_hz(wh, rim_h_q4, WA_BASE_HZ)) * wa_env(i, n_s, hz_s)) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP)
+
+wa_pour_at_t(i, n_s, hz_s, rim_h_q4, h_start_q4, rate_q4, hits, t_q4) = wa_pour_eval(i, n_s, hz_s, rim_h_q4, h_start_q4, rate_q4, hits, ph_coupled_fill_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits), ph_coupled_overflow_q4(t_q4, h_start_q4, rim_h_q4, rate_q4, hits))
+
+-- Public per-sample 16-bit signed PCM synthesizer in [-32767, +32767]
+wa_pour_sample_i16(i, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = wa_pour_at_t(g_pos(i), g_top(1, n_samples), g_top(1, hz), rim_h_q4, h_start_q4, rate_q4, hits_vessel == 1, (g_pos(i) * 16) div g_top(1, hz))
+
+-- Mode-selected sample synthesizer (1=जलनादः, 2=पूरणस्वरः, 3=प्रवाहध्वनिः, 4=स्थिरमौनम्)
+wa_mode_raw(mid, i, n_s, hz_s, rim_h_q4, h_start_q4, rate_q4, hits) = g_pick(mid == 1, wa_pour_sample_i16(i, n_s, hz_s, rim_h_q4, h_start_q4, rate_q4, hits), g_pick(mid == 2, g_clamp((wa_helm_wave(wa_helm_phase(i, hz_s, g_top(16, rim_h_q4), g_clamp(h_start_q4, 0, g_top(16, rim_h_q4)), g_pos(rate_q4))) * 64 * wa_env(i, n_s, hz_s)) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP), g_pick(mid == 3, g_clamp(((wa_rush(i) * 44 + wa_fizz(i) * 26 + wa_patter(i, hz_s) * 28) * wa_env(i, n_s, hz_s)) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP), 0)))
+wa_mode_sample_i16(mode_id, i, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = wa_mode_raw(mode_id, g_pos(i), g_top(1, n_samples), g_top(1, hz), rim_h_q4, h_start_q4, rate_q4, hits_vessel == 1)
+
+-- =============================================================================
+-- PART 4: PURE-HONEY RIFF/WAVE 16-BIT PCM EXPORTER & SHA-256 DIGEST
+-- =============================================================================
+-- Parallel `[n_samples, 1]` holding evaluation + `sd_wav_encode` (exact 44 + 2*n_samples bytes)
+wa_pour_r(u, n, hz, rim_h, h_start, rate, hits) = [0 * u + wa_pour_sample_i16(here at 0, n, hz, rim_h, h_start, rate, hits), n, hz, rim_h, h_start, rate, hits]
+wa_pour_holding(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = (wa_pour_r(holding(square(2), [g_top(1, n_samples), 1], 0), g_top(1, n_samples), g_top(1, hz), rim_h_q4, h_start_q4, rate_q4, hits_vessel) after 1) at 0
+wa_pour_wav(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = sd_wav_encode(wa_pour_holding(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel), g_top(1, n_samples), g_top(1, hz))
+wa_pour_wav_sha256(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = nm_sha256_hex(wa_pour_wav(n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel))
+
+-- Sanskrit mode WAV exporter (`Deva == IAST` byte-for-byte & SHA-256 invariant)
+wa_mode_r(u, mid, n, hz, rim_h, h_start, rate, hits) = [0 * u + wa_mode_sample_i16(mid, here at 0, n, hz, rim_h, h_start, rate, hits), mid, n, hz, rim_h, h_start, rate, hits]
+wa_mode_holding(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = (wa_mode_r(holding(square(2), [g_top(1, n_samples), 1], 0), wa_sound_id(mode_w), g_top(1, n_samples), g_top(1, hz), rim_h_q4, h_start_q4, rate_q4, hits_vessel) after 1) at 0
+wa_mode_wav(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = sd_wav_encode(wa_mode_holding(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel), g_top(1, n_samples), g_top(1, hz))
+wa_mode_wav_sha256(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel) = nm_sha256_hex(wa_mode_wav(mode_w, n_samples, hz, rim_h_q4, h_start_q4, rate_q4, hits_vessel))
