@@ -1,0 +1,12 @@
+circuit_adder16.hny:69: ask total(lift((wrong(done, want, mask) after 1) at 0, 7))
+  decided  0 at the stage 257^8
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 33792 places, closing on itself
+circuit_adder16.hny:73: ask [m_of(8), q_of(8), got(8)]
+  decided  [61881, 3655, 65536]
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 33792 places, closing on itself
+circuit_adder16.hny:74: ask [m_of(12), q_of(12), got(12)]
+  decided  [27285, 38250, 65535]
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 33792 places, closing on itself
+circuit_adder16.hny:75: ask [m_of(3), q_of(3), got(3)]
+  decided  [55974, 25274, 81248]
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 33792 places, closing on itself

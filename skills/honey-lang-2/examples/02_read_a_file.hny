@@ -1,0 +1,14 @@
+-- Read a file beside the program: one whole number a line. Give the count, the sum and the largest.
+-- A branch is a value: multiply by a comparison. `larger` keeps the bigger of two numbers.
+t = file("02_numbers.txt")
+n = length(t)
+newline(i) = (t at i) == 10
+figure(i) = (t at i) - 48
+larger(a, b) = a + (b - a) * (b > a)
+-- state: [place, lines, sum, largest, current]
+step(i, k, s, m, c) = [i + 1, k + newline(i), s + c * newline(i), larger(m, c * newline(i)), (c * 10 + figure(i)) * (1 - newline(i))]
+done(i, k, s, m, c) = i == n
+r = until(step(0, 0, 0, 0, 0), done)   -- choice step: each figure joins the number the last newline began
+ask r at 1      -- lines
+ask r at 2      -- sum
+ask r at 3      -- largest

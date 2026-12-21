@@ -1,0 +1,24 @@
+-- hny run library/light_engine.hny library/clocks.hny library/read_near.hny examples/planted_trinomial.hny
+-- Using the light engine skill: the world (1 + x + y)^T, one source, light u -> u + (step 0) + (step 1).
+-- Each place's light after T ticks is a coefficient of (1 + x + y)^T: the ways to choose, of T ticks, which step x,
+-- which step y, which stay. The three questions: the light stays on clocks; a choice stands only at "is it odd";
+-- the true size is wanted once, for one coefficient.
+beam(u) = u + along(u, 0) + 2 * along(u, 1)
+pl = places(plane(1024, 1024))
+sky = source(pl, 1023, 1023, 1)
+
+-- 1. True size: the middle coefficient of (1 + x + y)^60, at 20 steps in x and 20 in y. The tick is near, so the
+-- small primes of clocks_near serve (the light flows toward -x and -y: the source is in the far corner).
+reading(p) = jump(at_prime(sky, p), 60) at [1003, 1003]
+ask true_size(read_near)   -- no jump read_near: turns of order 1024 do not live at the small primes, so a near tick is stepped
+ask reach(read_near)
+-- the second script: 60! / (20! 20! 20!)
+fact60 = 1 * 2 * 3 * 4 * 5 * 6 * 7 * 8 * 9 * 10 * 11 * 12 * 13 * 14 * 15 * 16 * 17 * 18 * 19 * 20 * 21 * 22 * 23 * 24 * 25 * 26 * 27 * 28 * 29 * 30 * 31 * 32 * 33 * 34 * 35 * 36 * 37 * 38 * 39 * 40 * 41 * 42 * 43 * 44 * 45 * 46 * 47 * 48 * 49 * 50 * 51 * 52 * 53 * 54 * 55 * 56 * 57 * 58 * 59 * 60
+fact20 = 1 * 2 * 3 * 4 * 5 * 6 * 7 * 8 * 9 * 10 * 11 * 12 * 13 * 14 * 15 * 16 * 17 * 18 * 19 * 20
+ask fact60 div (fact20 * fact20 * fact20)
+
+-- 2. How many coefficients are odd: the light at the stage 2, jumped; the count lifted past the stage.
+odd(t) = total(lift(jump(read(sky, 2, 1), t), 20))   -- no jump ask: no turns of order 1024 live at the stage 2, so it is stepped in bits
+ask [odd(1000), odd(1023), odd(512)]
+-- the second script: 3 to the number of ones in t written in twos (1000 = 1111101000, six ones; 1023, ten; 512, one)
+ask [3 ^ 6, 3 ^ 10, 3 ^ 1]

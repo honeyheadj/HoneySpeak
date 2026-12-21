@@ -1,0 +1,13 @@
+-- Premises, not assignments. A bus comes at minute 5 of every 12; a train at minute 1 of every 8.
+-- When do both come at the same minute? The judge answers with a standing; read it, don't assume it.
+number m
+know m = 5 mod 12
+know m = 1 mod 8
+ask m mod 24          -- decided: every completion agrees
+ask m mod 48          -- a choice: 2 options, and the premise that would decide
+-- A third timetable that cannot hold with the first is a wall naming both lines; other questions still answer.
+number w
+know w = 1 mod 4
+know w = 2 mod 6
+ask w mod 12
+ask 2 + 3

@@ -1,0 +1,10 @@
+-- Sum the whole numbers in a comma-separated text, with no loop: a rule stepped `until` a test holds.
+-- The state is [i, total, current]: the place read, the sum so far, the number being read.
+t = text("12,7,30,1")
+n = length(t)
+figure(i) = (t at i) - 48
+comma(i) = (t at i) == 44
+step(i, s, c) = [i + 1, s + c * comma(i), (c * 10 + figure(i)) * (1 - comma(i))]
+done(i, s, c) = i == n
+r = until(step(0, 0, 0), done)   -- choice step: each figure joins the number the last comma began
+ask (r at 1) + (r at 2)        -- the last number has no comma after it

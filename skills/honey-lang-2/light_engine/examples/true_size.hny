@@ -1,0 +1,7 @@
+-- One source of 9, the light u -> u + (step 0) + 3 (step 1), 60 ticks, read at [0, 0], at its true size.
+pl = places(plane(64, 64))
+sky = source(pl, 10, 10, 9)
+beam(u) = u + along(u, 0) + 3 * along(u, 1)
+reading(p) = jump(at_prime(sky, p), 60) at [0, 0]
+ask true_size(read64)
+ask reach(read64)

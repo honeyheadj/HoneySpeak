@@ -1,0 +1,24 @@
+-- What changed in a file, read by its clocks (honeymcp's honey_changed, 12 December 2026).
+-- Beside it: "old" (the file as last read) and "new" (the file now). A text is one whole number in the base 256
+-- (HE-NLM-02); on a clock p it reads t round p. Two clocks below 2^30, so their reach is about 10^15.
+-- The answer: [old length, new length, bytes alike at the start, bytes alike at the end, new on clock 1, new on clock 2].
+-- Only the window between the two alike parts is new: an agent reads that, not the file.
+ot = file("old")
+nt = file("new")
+c1 = 1000003
+c2 = 998244353
+lo_len = length(ot)
+ln_len = length(nt)
+mn = lo_len * (lo_len <= ln_len) + ln_len * (ln_len < lo_len)
+alike(x, y) = zero((x mod c1) - (y mod c1)) * zero((x mod c2) - (y mod c2))
+-- The start alike for k bytes: true for every k up to the first change, false after, so halves find it (log2 of the length).
+head_ok(k) = alike(ot at [0, k], nt at [0, k])
+mid(lo, hi) = lo + ((hi - lo) div 2)
+hs(lo, hi, n) = [lo + head_ok(mid(lo, hi)) * (mid(lo, hi) - lo), mid(lo, hi) + head_ok(mid(lo, hi)) * (hi - mid(lo, hi)), n + 1]
+hd(lo, hi, n) = (hi - lo <= 1) + (n >= 64)
+pre = until(hs(0, mn + 1, 0), hd) at 0
+-- The end alike for k bytes, never reaching into the start already alike.
+tail_ok(k) = alike(ot at [lo_len - k, lo_len], nt at [ln_len - k, ln_len])
+ts(lo, hi, n) = [lo + tail_ok(mid(lo, hi)) * (mid(lo, hi) - lo), mid(lo, hi) + tail_ok(mid(lo, hi)) * (hi - mid(lo, hi)), n + 1]
+suf = until(ts(0, mn - pre + 1, 0), hd) at 0
+ask [lo_len, ln_len, pre, suf, nt mod c1, nt mod c2]

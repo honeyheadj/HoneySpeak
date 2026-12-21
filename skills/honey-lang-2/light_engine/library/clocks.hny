@@ -1,0 +1,18 @@
+-- Clocks for the light engine (sound agent, 4 December 2026): a world read at several primes, joined into its true number.
+--   hny run light_engine.hny clocks.hny your_world.hny
+-- Your program defines what one clock reads, at its stage or as a whole number:   reading(p) = jump(at_prime(sky, p), t) at [x, y]
+-- Nothing here is stepped. Clocks whose readings agree make one whole, of the order of their product (HE-RJW-01, HE-JON-02):
+-- the judge joins them, however large. A clock's age is a jump: 256 multiplied k times is the light 256 u at tick k (LFR-01).
+
+-- The true number the clocks read, and how far they reach (it holds only while the true number is below the reach).
+true_size(rs) = whole(rs) at "number"
+reach(rs) = whole(rs) at "order"
+-- Clocks ready made: primes w k + 1, where the turns of a w x w block live. read64.hny and read1024.hny list what your world reads there.
+clocks64 = [193, 257, 449, 577, 641, 769, 1153, 1217, 1409, 1601, 2113, 2689, 2753]
+clocks1024 = [12289, 13313, 15361, 18433, 19457, 25601, 37889, 39937, 40961, 50177, 58369, 59393, 61441, 64513, 65537]
+-- Clocks for a near tick: any primes do when the tick is short or the world is small (at most 4096 places). Twenty-four
+-- primes above 100, product about 10^52. read_near.hny lists what your world reads there.
+clocks_near = [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227]
+-- A clock aged k letters: 256^k at the prime p, for any k (a text read on a clock is its number round p, HE-NLM-02).
+by256(u) = 256 * u
+age(k, p) = ((by256(read(holding(2, [1, 0]), p, 1)) after k) at "steps") at 0

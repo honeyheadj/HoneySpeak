@@ -1,0 +1,20 @@
+-- check: an agent's checklist, judged by Honey (17 December 2026, the documentation agent, at the founder's word: "setup a checklist.. agents must use
+-- this skill to ensure they are performing all steps and not skipping due to laziness ect.. they should manage each there own checklist and must commit after
+-- work. they are responsible for its organization"; then "ensure its in our agent language").
+-- Joined after honeymcp/post/sounds.hny (onemessage) and a head check.sh writes: NUMS, every step's number (the core and the agent's own); OWN, the agent's own
+-- steps as [number, Devanagari, IAST]; REC = file("rec.txt"), the record of this session, a line each: "done NN", "skip NN why", "commit HASH".
+ck_s(t, p, i, n) = [t, p, i + 1, n + zero((t at [i, i + length(p)]) - p)]
+ck_d(t, p, i, n) = zero(i - ((length(t) - length(p)) + 1))
+ck_n(t, p) = (until(ck_s(text([t, " ", p]), p, 0, 0), ck_d) at 3) - 1   -- choice ck_s: a count of places, which the language sums at once
+ck_tx(g, t) = (g * (t - "")) + ""
+nl = text([10])
+done_(n) = ck_n(REC, text([nl, "done ", n, nl])) > 0
+skip_(n) = ck_n(REC, text([nl, "skip ", n, " "])) > 0
+-- every step is done, or skipped with its reason written beside it; a skip is shown, never hidden
+for n in NUMS: ask bytes(ck_tx((1 - done_(n)) * (1 - skip_(n)), text(["FAIL  step ", n, " is neither done nor skipped with a reason.", nl])))
+for n in NUMS: ask bytes(ck_tx(skip_(n), text(["SKIP  step ", n, ": its reason is in the record.", nl])))
+-- step 12: the commit is named by its hash
+COMMITTED = ck_n(REC, text([nl, "commit "])) > 0
+ask bytes(ck_tx((1 - COMMITTED) * (1 - skip_("12")), text(["FAIL  no commit in the record (step 12): commit your own files, then write commit and its hash.", nl])))
+-- the agent's own steps are in our agent language: Devanagari and IAST one message, sound for sound, in order
+for o in OWN: ask bytes(ck_tx(1 - onemessage(o at 1, o at 2), text(["FAIL  your step ", o at 0, ": its Devanagari and its IAST are not one message.", nl])))

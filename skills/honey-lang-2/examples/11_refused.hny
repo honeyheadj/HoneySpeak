@@ -1,0 +1,6 @@
+-- A program that cannot be read is refused, with EVERY reason, and nothing is answered.
+-- Fix all of them before running anything (`hny check` shows them).
+total = 3                 -- `total` is a built-in: pick another name
+half(n) = n / 2           -- `/` is refused: use `n div 2` or `ratio(n, 2)`
+ask zero(1, 2)            -- a word given the wrong number of values
+ask mystery + 1           -- a name never given a meaning

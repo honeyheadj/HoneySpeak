@@ -1,0 +1,16 @@
+-- The eight-fold chain (method 14), checked: at five units, no gap under a hill s reach, never two long gaps together;
+-- and the second-place image inside one window. Every answer is 0.
+sq = square(2)
+xyg(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+
+
+zr = holding(sq, [1000, 1], 0)
+pr = xyg(zr, zr) after 1
+gap(n, b, w) = [g_chain8(n + 1, w) - g_chain8(n, w), b, w]
+short(n, b, w, r) = [(g_chain8(n + 1, w) - g_chain8(n, w)) < r, b, w, r]
+long2(n, b, w) = [((g_chain8(n + 2, w) - g_chain8(n, w)) > ((2 * w) + ((w * 408) div 985) + 2)), b, w]
+img(n, b) = [(985 * n) - (2378 * ((408 * n) div 985)), b]
+for c in [[224, 192], [56, 48], [14, 12], [160, 96], [40, 24]]: ask [total((short(pr at 0, pr at 1, c at 0, c at 1) after 1) at 0), total((long2(pr at 0, pr at 1, c at 0) after 1) at 0)]
+big(n, b) = [((985 * n) - (2378 * ((408 * n) div 985))) > 2378, b]
+neg(n, b) = [((985 * n) - (2378 * ((408 * n) div 985))) < 0, b]
+ask [total((big(pr at 0, pr at 1) after 1) at 0), total((neg(pr at 0, pr at 1) after 1) at 0)]

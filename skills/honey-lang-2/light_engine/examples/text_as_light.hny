@@ -1,0 +1,57 @@
+-- A prompt read as light (sound agent, 4 December 2026). Honey Lang already holds a text as one whole number in
+-- the base 256 (HE-NLM-02): each letter carried one place on by every letter after it, which is the light's step,
+-- s -> 256 s + x. So the prompt laid is the light already run; reading it on a clock p is one reading, t mod p.
+-- On the clock p the step is a turn, r = 256 mod p, and the turn's order is the clock's day: two letters a day apart
+-- weigh the same there (HE-TIM-01). Several clocks: their day is the lcm of their days.
+t = "the cat sat on the mat"
+ctx(s, p) = s mod p
+ask [ctx(t, 13), ctx(t, 31), ctx(t, 65537), ctx(t, 1000003)]
+
+-- The second script: the prompt cut in two halves, the first aged by the length of the second (a jump, LFR-01):
+-- t = hi 256^m + lo, so t round p = (hi round p) 256^m + lo round p.
+by256(u) = 256 * u
+age(k, p) = ((by256(read(holding(2, [1, 0]), p, 1)) after k) at "steps") at 0
+halves(w, p) = (((w at [0, length(w) - (length(w) div 2)]) mod p) * age(length(w) div 2, p) + (w at [length(w) - (length(w) div 2), length(w)])) mod p
+ask [halves(t, 13), halves(t, 31), halves(t, 65537), halves(t, 1000003)]
+
+-- The clock's day: the order of the turn 256 round p. It divides p - 1 (HE-TIM-01): the divisors are tried in order,
+-- each by one jump, and the first that turns home is the day: a few choices between jumps, never a walk along k.
+dv_s(i, ds, p) = [i + 1, ds, p]
+dv_d(i, ds, p) = age(ds at i, p) == 1
+day(p) = divisors(p - 1) at (until(dv_s(0, divisors(p - 1), p), dv_d) at 0)   -- choice dv_s: the first divisor that turns home
+ask [day(13), day(31), day(257), day(65537), day(1000003)]
+
+-- Order matters: the same letters in another order read otherwise.
+u = "the mat sat on the cat"
+ask [ctx(u, 13), ctx(u, 31), ctx(u, 65537), ctx(u, 1000003)]
+ask zero(ctx(t, 1000003) - ctx(u, 1000003))
+
+-- The memory day, measured: prompt A puts "a" then d - 1 dashes then "b"; prompt B swaps the two letters. On a set of
+-- clocks they are confused where every clock reads them the same. The first distance confused is the set's day.
+-- (200 means none up to 200.)
+-- n dashes: the byte 45 in every one of n places, the number 45 (256^n - 1) / 255 (HE-NLM-02)
+dashes(n) = 45 * ((256 ^ n - 1) div 255)
+pa(d) = text(["the ", "a", dashes(d - 1), "b", " end"])
+pb(d) = text(["the ", "b", dashes(d - 1), "a", " end"])
+alike(d, p) = zero(ctx(pa(d), p) - ctx(pb(d), p))
+-- confused distances are tried among the divisors of lcm(p - 1, q - 1), the only places they can be; 200 means none below 200
+fc_s(i, ds, p, q) = [i + 1, ds, p, q]
+fc_d(i, ds, p, q) = (i >= length(ds) - 1) + conf(ds at i, p, q)
+fcd(p, q) = divisors(lcm(p - 1, q - 1))
+g200(d) = d * (d < 200) + (d >= 200)
+conf(d, p, q) = ((d >= 200) + (d < 200) * alike(g200(d), p) * alike(g200(d), q)) > 0
+cv(d, p, q) = 200 + (d - 200) * (d < 200) * alike(g200(d), p) * alike(g200(d), q)
+first_confused(p, q) = cv(fcd(p, q) at (until(fc_s(0, fcd(p, q), p, q), fc_d) at 0), p, q)   -- choice fc_s: the first divisor confused
+ask [first_confused(13, 13), first_confused(31, 31), first_confused(13, 31), first_confused(65537, 65537), first_confused(13, 65537), first_confused(31, 65537)]
+-- the second script: the lcm of the days, worked from day()
+ask [day(13), day(31), lcm(day(13), day(31)), day(65537), lcm(day(13), day(65537)), lcm(day(31), day(65537))]
+
+-- A clock also confuses letters: two letters whose difference p divides read the same there at any distance
+-- ("a" and "n" differ by 13). A clock above 255 never confuses two letters; then the day alone is the memory.
+ask [ctx("a", 13) == ctx("n", 13), ctx("a", 257) == ctx("n", 257)]
+-- Aging is a jump: the prompt after k silent letters reads t 256^k round p, any k at the cost of its bits.
+aged(s, k, p) = (ctx(s, p) * age(k, p)) mod p
+ask aged(t, 1000000000000000000000000000000, 1000003)
+-- second scripts: 3 silent letters are the whole number t 256^3; a full day of silence changes nothing
+ask [aged(t, 3, 1000003), ctx(t * 16777216, 1000003)]
+ask [aged(t, day(1000003), 1000003), ctx(t, 1000003)]

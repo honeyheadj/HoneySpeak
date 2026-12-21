@@ -1,0 +1,11 @@
+-- Two sources and a choice, at true size, against the same world stepped in whole numbers.
+pl = places(plane(64, 64))
+sky = source(pl, 10, 10, 9) + source(pl, 20, 5, 4)
+beam(u) = u + along(u, 0) + 3 * along(u, 1)
+cut(u) = u * (1 - zero(u - 9))
+-- 5 ticks of light, one step of the choice (a place holding exactly 9 goes dark: the first source, still burning, is put out), 6 more ticks
+run(s) = jump(cut(jump(s, 5)) after 1, 6)
+reading(p) = run(at_prime(sky, p)) at [8, 8]
+ask true_size(read64)
+-- the second script: every tick stepped, in whole numbers
+ask (beam(cut(beam(sky) after 5) after 1) after 6) at [8, 8]

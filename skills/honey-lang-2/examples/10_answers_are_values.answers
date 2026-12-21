@@ -1,0 +1,19 @@
+line 5: ask r
+  decided  `pour` stepped until `empty` holds: it holds at tick 7, at [0, 14]
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+line 6: ask (r at "tick") + 1
+  decided  8
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+line 7: ask r at 1
+  decided  14
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+line 9: ask status("HE-HLD-01") at "standing"
+  decided  decided
+    rests on HE-HLD-01 proved
+line 11: ask ratio(7, 2)
+  decided  7/2   [rational]
+line 12: ask 7 div 2
+  decided  3   [whole-number arithmetic]
+line 15: ask down(3)
+  a wall  `down` calls itself: a single judgement always finishes; what runs without bound is stepped in time
+    rests on HE-HLD-01 proved

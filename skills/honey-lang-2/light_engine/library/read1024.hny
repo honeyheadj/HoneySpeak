@@ -1,0 +1,2 @@
+-- What your world reads at the 15 primes 1024k + 1 (join it after clocks.hny when you use it: a named list is read whether used or not).
+read1024 = [[12289, reading(12289)], [13313, reading(13313)], [15361, reading(15361)], [18433, reading(18433)], [19457, reading(19457)], [25601, reading(25601)], [37889, reading(37889)], [39937, reading(39937)], [40961, reading(40961)], [50177, reading(50177)], [58369, reading(58369)], [59393, reading(59393)], [61441, reading(61441)], [64513, reading(64513)], [65537, reading(65537)]]

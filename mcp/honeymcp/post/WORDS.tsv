@@ -1,0 +1,79 @@
+# One word for one thing (post/RULE.md): Devanagari, tab, IAST, tab, what it means here. A new word is a line here, in both scripts.
+# The choice of words is the documentation agent's, 16 December 2026, open to the founder's and the model agent's correction.
+# Honey's standings are Honey's: these only name them. The test holds every line: its IAST is its Devanagari, read by Honey.
+संस्थापकः	saṃsthāpakaḥ	the founder
+अग्रणीः	agraṇīḥ	lead
+यन्त्रकारः	yantrakāraḥ	engine
+शिल्पकारः	śilpakāraḥ	assets
+लेखकः	lekhakaḥ	docs
+भाषाकारः	bhāṣākāraḥ	language
+सारकारः	sārakāraḥ	hx
+सिद्धान्तकारः	siddhāntakāraḥ	model
+मधुबुद्धिः	madhubuddhiḥ	honeymind
+द्वारकारः	dvārakāraḥ	api
+दूतः	dūtaḥ	mcp
+मधु	madhu	Honey
+पत्रम्	patram	a message
+संवादः	saṃvādaḥ	a conversation
+मधुकोशः	madhukośaḥ	the book of what is kept
+रक्षितम्	rakṣitam	kept
+लिपिः	lipiḥ	a script
+याचना	yācanā	a request
+उत्तरम्	uttaram	an answer
+सञ्चिका	sañcikā	a file
+संस्करणम्	saṃskaraṇam	a version
+नियमः	niyamaḥ	a rule
+पङ्क्तिः	paṅktiḥ	a line
+संख्या	saṃkhyā	a number
+अवयवः	avayavaḥ	a part
+परीक्षा	parīkṣā	a check
+दोषः	doṣaḥ	a fault
+चित्रम्	citram	a picture
+निश्चितम्	niścitam	decided
+विकल्पः	vikalpaḥ	a choice
+भित्तिः	bhittiḥ	a wall
+मौनम्	maunam	silent
+अधीतम्	adhītam	learned
+प्लुतिः	plutiḥ	a jump
+क्रमः	kramaḥ	a step
+घटी	ghaṭī	a clock
+स्फटिकः	sphaṭikaḥ	a crystal
+पोतः	potaḥ	a ship
+पोतनायकः	potanāyakaḥ	a captain
+नाविकः	nāvikaḥ	a hand of the crew
+शतघ्नी	śataghnī	a cannon
+गोलकः	golakaḥ	a ball, shot
+पोतपृष्ठम्	potapṛṣṭham	a deck
+कूपदण्डः	kūpadaṇḍaḥ	a mast
+वातपटः	vātapaṭaḥ	a sail
+रज्जुः	rajjuḥ	a rope
+समुद्रः	samudraḥ	the sea
+वेला	velā	the tide
+तरङ्गः	taraṅgaḥ	a wave
+झञ्झावातः	jhañjhāvātaḥ	a storm
+भूमिः	bhūmiḥ	land
+तीरम्	tīram	the shore
+प्रकाशः	prakāśaḥ	light
+श्रेणी	śreṇī	a tier
+चालितम्	cālitam	run
+पठितम्	paṭhitam	read
+गणितम्	gaṇitam	reckoned
+अनुमितम्	anumitam	guessed
+न परीक्षितम्	na parīkṣitam	not tried
+अवगतम्	avagatam	understood
+न अवगतम्	na avagatam	not understood
+अधुना	adhunā	now
+अनन्तरम्	anantaram	afterwards
+अवश्यम्	avaśyam	must
+सूची	sūcī	an agent's checklist (skill agent-checklist)
+वृत्तान्तः	vṛttāntaḥ	the record of one session (CHECKLIST_NAME/records)
+सत्रम्	satram	a session of work
+कोशः	kośaḥ	a repository (git); the book stays मधुकोशः
+नलिका	nalikā	the pipeline (bin/pipeline.sh)
+उपसर्गः	upasargaḥ	a prefix, split off by Pāṇini's rules (the Honey API)
+पाठकः	pāṭhakaḥ	the reader (vreal, the Honey API's fast verb reader)
+ध्वनिः	dhvaniḥ	a sound, what onemessage compares
+क्रमेण	krameṇa	in order
+आज्ञा	ājñā	an order, a command (a step of a checklist)
+प्रदेशः	pradeśaḥ	a domain (biome) of sea or land
+प्रतिलिपिः	pratilipiḥ	a copy (the Project's copies)

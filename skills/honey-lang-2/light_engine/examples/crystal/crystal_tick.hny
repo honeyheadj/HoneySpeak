@@ -1,0 +1,10 @@
+-- Time in a crystal: a tick multiplies every state by the turn, and every place repeats with its clock (HE-TIM-01).
+-- Read one place after a far tick, and after the same tick taken round the place's clock: the two must agree.
+sq = square(2)
+crystal c on sq size 11 stage 36
+plant c at [1, 0] = 1
+ask c at [3, 2]
+ask c at [3, 2] after 1000000007
+ask c at [3, 2] after (1000000007 mod 36)
+ask c at [3, 2] after 1000000000000000000000000000000
+ask c at [3, 2] after (1000000000000000000000000000000 mod 36)

@@ -1,0 +1,23 @@
+-- The shape of a task, before a line of it is written (honeymcp, 15 December 2026). Beside it the doorway lays one
+-- line, `s`: [linear, choice, ticks, places, cases, unknown, text, size, reach], as the agent told them. The first two
+-- and unknown, text and size are 1 or 0; the rest are how many (0 where not said).
+lin = s at 0
+cho = s at 1
+far = (s at 2) > 1
+wide = (s at 3) > 1
+many = (s at 4) > 1
+unk = s at 5
+-- each road 1 where the task takes it. Linear light is read at its tick (HE-FLR-03); only a choice is worked.
+known = unk
+jump_ = lin * far * (1 - cho)
+far_wide = lin * far * ((s at 3) > 4096)
+between = lin * far * cho
+laid = cho * wide * (1 - lin * far)
+cases = many
+halves = (s at 8) > 1
+letters = s at 6
+true_ = s at 7
+-- a walk is left only where a choice waits on the one before it and no place, case or light carries it
+walk = cho * far * (1 - lin) * (1 - wide) * (1 - many)
+once = zero(known + jump_ + between + laid + cases + halves + letters + walk)
+ask [known, jump_, far_wide, between, laid, cases, halves, letters, true_, walk, once]

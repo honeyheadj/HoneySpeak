@@ -1,0 +1,6 @@
+line 10: ask L
+  decided  4
+    rests on HE-WAL-01 numerical; HE-WAL-04 proved; HE-WAL-05 proved; HE-HST-01 numerical; HE-TKN-02 proved · weakest ground: numerical (HE-WAL-01)
+line 47: ask [zero(zero(total(domains(c1) at "wall")) - zero((1 + 0) mod L)), zero(zero(total(domains(c2) at "wall")) - zero((2 + 0) mod L)), zero(zero(total(domains(c3) at "wall")) - zero((3 + 0) mod L)), zero(zero(total(domains(c4) at "wall")) - zero((4 + 0) mod L)), zero(zero(total(domains(c5) at "wall")) - zero((5 + 0) mod L)), zero(zero(total(domains(c6) at "wall")) - zero((6 + 0) mod L)), zero(zero(total(domains(c7) at "wall")) - zero((7 + 0) mod L)), zero(zero(total(domains(c8) at "wall")) - zero((8 + 0) mod L)), zero(zero(total(domains(c9) at "wall")) - zero((9 + 0) mod L)), zero(zero(total(domains(c10) at "wall")) - zero((10 + 0) mod L)), zero(zero(total(domains(c11) at "wall")) - zero((11 + 0) mod L)), zero(zero(total(domains(c12) at "wall")) - zero((12 + 0) mod L))]
+  decided  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    rests on HE-WAL-01 numerical; HE-WAL-02 proved; HE-WAL-04 proved; HE-WAL-05 proved; HE-HST-01 numerical; HE-TKN-02 proved; HE-TSD-04 proved; HE-ONE-04 proved; HE-SIL-22 proved · weakest ground: numerical (HE-WAL-01)

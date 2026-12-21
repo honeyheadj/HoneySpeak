@@ -1,0 +1,6 @@
+line 6: ask (spread(start) after 1) at "steps"
+  decided  [0, 1, 0, 0, 0, 0, 0, 1]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved
+line 7: ask (spread(start) after 1000000000000000000000000000000) at "steps"
+  decided  [69, 0, 270, 0, 128, 0, 270, 0]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved

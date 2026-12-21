@@ -1,0 +1,19 @@
+-- Search on clocks: a million cases as lanes, the test one choice, the count one total.
+-- Every pair (x, y), 0 <= x, y < 1024, on the clock 12289: how many lie on x^2 + y^2 = 1 round 12289, and how many have
+-- x^3 + y = 7 round 12289. Each case is a place; the test is a choice stepped once at every place at once.
+pl = places(plane(1024, 1024))
+beam(u) = u
+X = at_prime(pl at 0, 12289)
+Y = at_prime(pl at 1, 12289)
+circle(x, y) = [zero(x * x + y * y - 1), y]
+cubic(x, y) = [zero(x * x * x + y - 7), y]
+-- a count past the stage is lifted first: 12289^2 holds any count of a million places
+tally(h) = total(lift(h, 1))
+ask tally((circle(X, Y) after 1) at 0)
+ask tally((cubic(X, Y) after 1) at 0)
+-- the second script: the same cases laid another way (2048 x 512: x = i mod 1024, y = 2 j + i div 1024), tested in
+-- whole numbers, not on the clock, every case at once
+q = places(plane(2048, 512))
+wc(i, j) = [(((i mod 1024) * (i mod 1024) + (2 * j + (i div 1024)) * (2 * j + (i div 1024)) - 1) mod 12289) == 0, j]
+wq(i, j) = [(((i mod 1024) * (i mod 1024) * (i mod 1024) + (2 * j + (i div 1024)) - 7) mod 12289) == 0, j]
+ask [total((wc(q at 0, q at 1) after 1) at 0), total((wq(q at 0, q at 1) after 1) at 0)]

@@ -1,0 +1,20 @@
+line 6: ask c at [3, 2]
+  decided  c at [3, 2] holds +t^1 at its clock 12   [crystal reading, crystal]
+    rests on Choices: c = 2, the least size that leaves a seed (HE-TWO-02), selected by leastness (HE-TRG-06); reach two, supplied (HE-INP-08)
+    certificate: 1 option proved: the digit classes, and 0 walks at 2
+line 7: ask c at [3, 2] after 1000000007
+  decided  c at [3, 2] after 1000000007 ticks holds +t^0 at its clock 12   [crystal reading, crystal, tick]
+    rests on Choices: c = 2, the least size that leaves a seed (HE-TWO-02), selected by leastness (HE-TRG-06); reach two, supplied (HE-INP-08)
+    certificate: 1 option proved: the digit classes, and 0 walks at 2
+line 8: ask c at [3, 2] after (1000000007 mod 36)
+  decided  c at [3, 2] after 35 ticks holds +t^0 at its clock 12   [crystal reading, crystal, tick]
+    rests on Choices: c = 2, the least size that leaves a seed (HE-TWO-02), selected by leastness (HE-TRG-06); reach two, supplied (HE-INP-08)
+    certificate: 1 option proved: the digit classes, and 0 walks at 2
+line 9: ask c at [3, 2] after 1000000000000000000000000000000
+  decided  c at [3, 2] after 1000000000000000000000000000000 ticks holds +t^5 at its clock 12   [crystal reading, crystal, tick]
+    rests on Choices: c = 2, the least size that leaves a seed (HE-TWO-02), selected by leastness (HE-TRG-06); reach two, supplied (HE-INP-08)
+    certificate: 1 option proved: the digit classes, and 0 walks at 2
+line 10: ask c at [3, 2] after (1000000000000000000000000000000 mod 36)
+  decided  c at [3, 2] after 28 ticks holds +t^5 at its clock 12   [crystal reading, crystal, tick]
+    rests on Choices: c = 2, the least size that leaves a seed (HE-TWO-02), selected by leastness (HE-TRG-06); reach two, supplied (HE-INP-08)
+    certificate: 1 option proved: the digit classes, and 0 walks at 2

@@ -1,0 +1,15 @@
+line 8: ask clear
+  decided  [0 at the stage 2^1, 1 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 1 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1]
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 4 by 4 places, closing on itself
+line 9: ask total(lift(clear, 7))
+  decided  2 at the stage 2^8
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 4 by 4 places, closing on itself
+line 10: ask total(lift(clear, 15))
+  decided  2 at the stage 2^16
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 4 by 4 places, closing on itself
+line 11: ask lift(clear, 7) * 200
+  decided  [0 at the stage 2^8, 200 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 200 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8, 0 at the stage 2^8]
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 4 by 4 places, closing on itself
+line 15: ask spread(p) after 2
+  decided  [4, 0, 2, 0, 0, 2, 0, 2, 2, 0, 0, 0, 0, 2, 0, 2]
+    rests on HE-EMF-06 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-TIM-01 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 4 by 4 places, closing on itself

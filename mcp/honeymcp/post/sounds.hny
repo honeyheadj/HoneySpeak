@@ -1,0 +1,402 @@
+-- post/sounds.hny: brought from honeyapi/runs/sanskrit/sounds/post_sounds.hny, where it grows (the founder, 16 December 2026: "ensure as we continue all new improvements in the languages are added to the honey mcp agent speak skill for agent use"). Use: honey_run with joins ["honeymcp/post/sounds.hny"].
+-- THE SOUNDS, apart from any script (16 December 2026). At the founder's word: "the corpus is written in an entirely
+-- different language.. we need to seperate and learn from the sanskrit and devandgari as well... learn from the honey
+-- model.. but dont make the same mistakes". The model: "Many scripts, one mathematics" (HE-HGA-04, in HE-1); a change
+-- of glyphs changes nothing said (HE-SCT-03). HoneyMind's varna.hny: the script's bytes are not read as numbers.
+-- So there are three layers. A script (IAST, Devanagari) is read into SOUNDS and written back from them; the grammar
+-- sees only the sounds. A sound is its number in the varṇamālā (the alphabet's own order), carried as one byte, the
+-- number plus 48. The rules name no glyph.
+--
+-- The varṇamālā: 0-13 vowels (a ā i ī u ū ṛ ṝ ḷ ḹ e ai o au); 14-38 the stops, five rows by five columns; 39-42 y r l
+-- v; 43-45 ś ṣ s; 46 h; 47 ṃ; 48 ḥ; 49 the avagraha (an a taken into the sound before it).
+-- A stop's number is 14 + 5 row + column. Row is the place in the mouth (Pāṇini 1.1.9 tulyāsyaprayatnaṃ savarṇam:
+-- sounds are one when place and effort are one): 0 throat, 1 palate, 2 roof, 3 teeth, 4 lips. Column is the effort:
+-- 0 hard, 1 hard with breath, 2 voiced, 3 voiced with breath, 4 through the nose.
+-- The places of the other sounds, as the tradition states them (on 1.1.9: a ku h ḥ the throat; i cu y ś the palate;
+-- ṛ ṭu r ṣ the roof; ḷ tu l s the teeth; u pu the lips; e ai throat and palate; o au throat and lips; v teeth and lips).
+VR = [0, 1, 4, 2, 3]
+rw(s) = (s < 10) * (VR at ((s div 2) * (s < 10))) + ((s >= 10) * (s < 14)) * (1 + 3 * (s >= 12)) + ((s >= 14) * (s < 39)) * ((s - 14) div 5) + ((s >= 39) * (s < 43)) * (s - 38) + ((s >= 43) * (s < 46)) * (s - 42)
+stop(s) = (s >= 14) * (s < 39)
+cm(s) = (s + 36) mod 5
+mk(r, c) = 14 + 5 * r + c
+sb(s) = text([48 + s])
+--
+-- Pāṇini's classes. The Śiva Sūtras as sounds (M a marker); each sound's first place in them (a long vowel takes its
+-- short one's, 1.1.69; ṃ ḥ and the avagraha are in none, 99); h has a second place, 55.
+M = 100
+SUTRA = [0, 2, 4, M, 6, 8, M, 10, 12, M, 11, 13, M, 46, 39, 42, 40, M, 41, M, 23, 38, 18, 28, 33, M, 22, 37, M, 17, 27, 32, M, 21, 36, 16, 26, 31, M, 15, 35, 20, 25, 30, 19, 24, 29, M, 14, 34, M, 43, 44, 45, M, 46, M]
+PLI = [0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 7, 10, 8, 11, 48, 39, 35, 29, 22, 44, 41, 33, 26, 20, 45, 42, 36, 30, 23, 46, 43, 37, 31, 24, 49, 40, 34, 27, 21, 14, 16, 18, 15, 51, 52, 53, 13, 99, 99, 99]
+sv(s) = s - (s < 10) * (s mod 2)
+-- a class from the place a to the marker's place b: ac 0-12, ak 0-6, ik 1-6, ec 7-12, eṅ 7-9, haś 13-38, khar 39-54
+cls(s, a, b) = (((PLI at s) >= a) * ((PLI at s) <= b) + (s == 46) * (55 >= a) * (55 <= b)) > 0
+--
+-- VOWEL MEETS VOWEL, x the last sound of the first word, y the first of the second; pd is 1 between words.
+-- 6.1.101 akaḥ savarṇe dīrghaḥ; 6.1.88 vṛddhir eci; 6.1.87 ād guṇaḥ; 6.1.77 iko yaṇ aci; 6.1.109 eṅaḥ padāntād ati;
+-- 6.1.78 eco 'yavāyāvaḥ (with 8.3.19 between words: the y goes).
+-- The substitute is the nearest in place (1.1.50 sthāne 'ntaratamaḥ): so guṇa of a with the palate's i is e (throat
+-- and palate), with the lips' u is o; with ṛ or ḷ no vowel of the class has the place, and 1.1.51 uraṇ raparaḥ gives a
+-- with r or l after it. vṛddhi is the next sound in the varṇamālā (e ai, o au). yaṇ is the semivowel of the same row
+-- (y r l v are 38 + row). And e, being a and i, is a and y before a vowel (6.1.78): the i part turns as i does.
+vrule(x, y, pd) = vr1(cls(x, 0, 6) * cls(y, 0, 12) * ((x div 2) == (y div 2)) * (x < 10) * (y < 10), (x < 2) * cls(y, 7, 12), (x < 2) * cls(y, 1, 6), cls(x, 1, 6) * cls(y, 0, 12), cls(x, 7, 9) * (y == 0) * pd, cls(x, 7, 12) * cls(y, 0, 12))
+vr1(d, v, g, w, p, ay) = [[[[[[0, 6] at ay, 5] at p, 4] at w, 3] at g, 2] at v, 1] at d
+gp(r) = [text([sb(0), sb(38 + r)]), sb(10), sb(12)] at ((r == 1) + 2 * (r == 4))
+vjn(a, b, x, y, ra, rb, pd) = [text([a, SP, b]), text([ra, sb(2 * (x div 2) + 1), rb]), text([ra, sb(11 + 2 * ((y - 10) div 2)), rb]), text([ra, gp(rw(y)), rb]), text([ra, sb(38 + rw(x)), b]), text([a, sb(49), rb]), [text([ra, sb((x + 10) mod 2), sb(39 + 3 * ((x - 10) div 2)), b]), text([ra, sb((x + 10) mod 2), SP, b])] at (pd * (x < 12))] at vrule(x, y, pd)
+--
+-- A STOP OR m MEETS THE NEXT WORD. 8.3.23 mo 'nusvāraḥ: m before a consonant is ṃ. A stop at a word's end is voiced
+-- (8.2.39 jhalāṃ jaśo 'nte: column 2), hard before a hard sound (8.4.55 khari ca: column 0), through the nose before
+-- a nasal (8.4.45: column 4); a dental takes the palate's row before a palatal (8.4.40 stoḥ ścunā ścuḥ) and the roof's
+-- before a retroflex (8.4.41), and is l before l (8.4.60); h after it is its own row's voiced breath (8.4.62: column 3);
+-- ś after it is ch (8.4.63).
+pal(y) = (stop(y) * (rw(y) == 1) + (y == 43)) > 0
+ret(y) = (stop(y) * (rw(y) == 2) + (y == 44)) > 0
+nrow(r, y) = r + (r == 3) * (pal(y) * (1 - r) + ret(y) * (2 - r))
+ncol(y) = [[2, 0] at cls(y, 39, 54), 4] at (stop(y) * (cm(y) == 4))
+mjn(a, b, x, y, ra, rb) = [text([a, SP, b]), text([ra, sb(47), SP, b])] at ((y >= 14) * (y < 47))
+-- 8.2.30 coḥ kuḥ: a palatal at a word's end takes the throat's row first (vāc: vāk)
+k30(r) = r * (r != 1)
+sjn(a, b, x, y, ra, rb) = sj2(a, b, x, y, ra, rb, k30((x - 14) div 5), [mk(nrow(k30((x - 14) div 5), y), ncol(y)), 41] at ((k30((x - 14) div 5) == 3) * (y == 41)))
+sj2(a, b, x, y, ra, rb, r, z) = [[text([ra, sb(z), SP, b]), text([ra, sb(z), SP, sb(20), rb])] at (y == 43), text([ra, sb(mk(r, 2)), SP, sb(mk(r, 3)), rb])] at (y == 46)
+--
+-- The join of two words in sounds: which kind of meeting, then its rule. (Other endings are not built here yet: they
+-- stay apart.)
+jn(a, b, pd) = jnp(a, b, pd, a)
+-- p: the first word as given (6.1.132 asks of the word, where a is a text already joined)
+jnp(a, b, pd, p) = jn2(a, b, (a at (length(a) - 1)) - 48, (b at 0) - 48, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), pd, p)
+jn2(a, b, x, y, ra, rb, pd, p) = [text([a, SP, b]), vjn(a, b, x, y, ra, rb, pd), mjn(a, b, x, y, ra, rb), sjn(a, b, x, y, ra, rb), hjn(a, b, y, ra, rb, p), njn(a, b, y, ra), rjn(a, b, y, ra)] at ((x < 14) * (y < 14) + 2 * (x == 38) + 3 * stop(x) * (cm(x) < 4) + 4 * ((x == 48) + (x == 45) > 0) + 5 * (x == 33) + 6 * (x == 40))
+--
+--
+-- VISARGA (ḥ, the ru of 8.2.66; an s at a word's end is the same) MEETS THE NEXT WORD. xv is the vowel before it.
+-- 6.1.132 etattadoḥ sulopo 'kor anañsamāse hali: saḥ and eṣaḥ lose it before a consonant; 6.1.113 ato ror aplutād
+-- aplute with 6.1.109: aḥ + a = o'; 6.1.114 haśi ca: aḥ before a voiced consonant is o; 8.3.17 with 8.3.19/22: after
+-- a or ā, before any voiced sound, it goes; 8.3.14 ro ri with 6.3.111: before r it goes and the vowel is made long;
+-- after other vowels, before a voiced sound, it is r; before a hard stop of the palate, roof or teeth it is the
+-- sibilant of that row (8.3.34 with 8.4.40/41: ś ṣ s are 42 + row), and before any other hard sound it stays.
+lg(v) = v + (v < 10) * (1 - (v mod 2))
+us(y) = [48, 42 + rw(y)] at (stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3))
+yas(y) = ((y < 14) + cls(y, 13, 38)) > 0
+s132(p) = ((p == text([sb(45), sb(0), sb(48)])) + (p == text([sb(45), sb(0), sb(45)])) + (p == text([sb(10), sb(44), sb(0), sb(48)])) + (p == text([sb(10), sb(44), sb(0), sb(45)]))) > 0
+hjn(a, b, y, ra, rb, p) = hj2(a, b, y, ra, sl(a, 0, length(a) - 2), rb, by(a, length(a) - 2) - 48, p)
+hj2(a, b, y, ra, ra2, rb, xv, p) = [[[[[[text([ra, sb(us(y)), SP, b]), text([ra, sb(40), SP, b])] at yas(y), text([ra2, sb(lg(xv)), SP, b])] at ((y == 40) * (xv >= 2)), text([ra, SP, b])] at ((xv < 2) * yas(y)), text([ra2, sb(12), SP, b])] at ((xv == 0) * cls(y, 13, 38)), text([ra2, sb(12), sb(49), rb])] at ((xv == 0) * (y == 0)), text([ra, SP, b])] at (s132(p) * (y >= 14) * (y < 47))
+--
+-- n AT A WORD'S END. 8.3.32 ṅamo hrasvād aci ṅamuṇ nityam: after a short vowel, before a vowel, it is doubled;
+-- 8.3.7 naś chavy apraśān: before a hard stop of the palate, roof or teeth it is ṃ and that row's sibilant; 8.4.40/41:
+-- before a voiced stop of the palate or roof, or ś, it is that row's nasal (column 4); 8.4.60 tor li: before l, ṃl.
+nhz(y) = stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3)
+nvz(y) = ((stop(y) * (cm(y) >= 2) * (cm(y) < 4) * ((rw(y) == 1) + (rw(y) == 2) > 0)) + (y == 43)) > 0
+njn(a, b, y, ra) = nj2(a, b, y, ra, by(a, length(a) - 2) - 48)
+nj2(a, b, y, ra, xv) = [[[[text([a, SP, b]), text([ra, sb(47), sb(41), SP, b])] at (y == 41), text([ra, sb(mk(rw(y), 4)), SP, b])] at nvz(y), text([ra, sb(47), sb(42 + rw(y)), SP, b])] at nhz(y), [text([a, SP, b]), text([a, sb(33), SP, b])] at ((xv < 10) * ((xv mod 2) == 0))] at (y < 14)
+--
+-- A TRUE r AT A WORD'S END (punar, antar). 8.3.15 kharavasānayor visarjanīyaḥ: before a hard sound it is visarga, made
+-- a sibilant as above; 8.3.14 with 6.3.111 before r; else it stays r.
+rjn(a, b, y, ra) = rj2(a, b, y, ra, sl(a, 0, length(a) - 2), by(a, length(a) - 2) - 48)
+rj2(a, b, y, ra, ra2, xv) = [[text([a, SP, b]), text([ra2, sb(lg(xv)), SP, b])] at (y == 40), text([ra, sb(us(y)), SP, b])] at cls(y, 39, 54)
+-- 8.3.15 at a pause (the end of a line): a final r or s is visarga
+pause(s) = [s, text([sl(s, 0, length(s) - 1), sb(48)])] at ((length(s) > 1) * (((by(s, length(s) - 1) == 88) + (by(s, length(s) - 1) == 93)) > 0))
+-- THE VERB, built as Pāṇini builds it, on the sounds (joined after sounds_lib.hny). First: the present (laṭ), active
+-- (parasmaipada), of the first class (bhvādi). No glyph is named; a word is a text of sounds.
+--
+-- The endings (3.4.78 tiptasjhi..., their markers taken off; jh is ant, 7.1.3): ti tas anti / si thas tha / mi vas mas,
+-- third, second, first person; one, two, many.
+TIN = [text([sb(29), sb(2)]), text([sb(29), sb(0), sb(45)]), text([sb(0), sb(33), sb(29), sb(2)]), text([sb(45), sb(2)]), text([sb(30), sb(0), sb(45)]), text([sb(30), sb(0)]), text([sb(38), sb(2)]), text([sb(42), sb(0), sb(45)]), text([sb(38), sb(0), sb(45)])]
+-- guṇa of the root (1.1.2 adeṅ guṇaḥ; 1.1.3 iko guṇavṛddhī): 7.3.84 of a final i u ṛ ḷ (long or short); 7.3.86
+-- pugantalaghūpadhasya ca: of a short one (light, 1.4.10) before the last consonant. The guṇa sound is the nearest in place
+-- (1.1.50), as for the joins: e, o, ar, al.
+gr(r) = gr2(r, by(r, length(r) - 1) - 48, by(r, length(r) - 2) - 48)
+gr2(r, z, p) = [[r, text([sl(r, 0, length(r) - 2), gp(rw(p)), sl(r, length(r) - 1, length(r))])] at ((z >= 14) * (z < 47) * (p >= 2) * (p < 10) * ((p mod 2) == 0)), text([sl(r, 0, length(r) - 1), gp(rw(z))])] at ((z >= 2) * (z < 10))
+-- A join inside a word: a consonant and a vowel stand together; two vowels join as between words, but 6.1.109 does not
+-- hold (pd 0), and 6.1.97 ato guṇe goes first: a before a, e or o is the second (bhava + anti: bhavanti).
+ij(a, b) = ij2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+ij2(a, b, x, y) = [text([a, b]), [vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0), text([sl(a, 0, length(a) - 1), b])] at ((x == 0) * ((y == 0) + (y == 10) + (y == 12) > 0))] at ((x < 14) * (y < 14))
+-- 3.1.68 kartari śap: the stem is the root, with guṇa, and a
+stem1(r) = ij(gr(chs(r)), sb(0))
+-- 7.3.77 iṣugamiyamāṃ chaḥ: the last sound of iṣ, gam, yam is ch before the stem's a (it comes first: icch has no light
+-- vowel before its last consonant, so no guṇa); 6.1.73 che ca: t comes in before ch after a short vowel, and 8.4.40 makes it
+-- the palate's (the grid's move, as in the joins): gacch, icch, yacch
+chs(r) = [r, text([sl(r, 0, length(r) - 1), sb(mk(nrow(3, 20), 0)), sb(20)])] at (((r == text([sb(16), sb(0), sb(38)])) + (r == text([sb(39), sb(0), sb(38)])) + (r == text([sb(2), sb(44)]))) > 0)
+-- 7.3.101 ato dīrgho yañi: the stem's a is long before an ending that begins with a sound of yañ (Pāṇini's class
+-- from y to the marker ñ: places 14 to 28); a final s is visarga (8.2.66, 8.3.15)
+lat(r, k) = la2(stem1(r), TIN at k)
+la2(s, e) = pause(ij([s, text([sl(s, 0, length(s) - 1), sb(1)])] at cls(by(e, 0) - 48, 14, 28), e))
+--
+-- THE MIDDLE VOICE (ātmanepada) of the present: the endings ta ātām jha / thās āthām dhvam / iṭ vahi mahiṅ (3.4.78), their
+-- last vowel and what follows made e (3.4.79 ṭita ātmanepadānāṃ ṭere), jh after the stem's a is ant (7.1.5 ātmanepadeṣv
+-- anataḥ), and the ā of āte āthe after a is iy, whose y goes (7.2.81 āto ṅitaḥ; 6.1.66 lopo vyor vali):
+-- te ite ante / se ithe dhve / i vahe mahe. Then as the active: a + ante is ante (6.1.97), a + i is e, a long before yañ.
+TINA = [text([sb(29), sb(10)]), text([sb(2), sb(29), sb(10)]), text([sb(0), sb(33), sb(29), sb(10)]), text([sb(45), sb(10)]), text([sb(2), sb(30), sb(10)]), text([sb(32), sb(42), sb(10)]), text([sb(2)]), text([sb(42), sb(0), sb(46), sb(10)]), text([sb(38), sb(0), sb(46), sb(10)])]
+latm(r, k) = la2(stem1(r), TINA at k)
+-- either voice: v 0 active, 1 middle
+vb(r, n, v) = [lat(r, n), latm(r, n)] at v
+-- THE NOUN, built as Pāṇini builds it, on the sounds (joined after sounds_lib.hny). First: the masculine stems in a
+-- (rāma, deva), all eight cases. No glyph is named.
+--
+-- The endings (4.1.2 svaujasamauṭ..., markers off), as the a-stem has them after its own substitutions, in the order
+-- nominative, accusative, instrumental, dative, ablative, genitive, locative, vocative; one, two, many:
+-- s au as | am au as (6.1.103 tasmāc chaso naḥ puṃsi: the s of the accusative many is n) | ina (7.1.12 for ṭā) bhyām
+-- ais (7.1.9 ato bhisa ais) | ya (7.1.13 ṅer yaḥ) bhyām bhyas | āt (7.1.12 for ṅasi) bhyām bhyas | sya (7.1.12 for ṅas)
+-- os nām (7.1.54 hrasvanadyāpo nuṭ) | i os su | (the vocative one: 6.1.69 eṅhrasvāt sambuddheḥ, the s goes) au as
+END = [sb(45), text([sb(13)]), text([sb(0), sb(45)]), text([sb(0), sb(38)]), text([sb(13)]), text([sb(0), sb(33)]), text([sb(2), sb(33), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(11), sb(45)]), text([sb(39), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(1), sb(29)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(45), sb(39), sb(0)]), text([sb(12), sb(45)]), text([sb(33), sb(1), sb(38)]), text([sb(2)]), text([sb(12), sb(45)]), text([sb(45), sb(4)]), "", text([sb(13)]), text([sb(0), sb(45)])]
+-- What the stem's a becomes: 1 long (7.3.102 supi ca, before an ending in yañ; 6.4.3 nāmi), 2 e (7.3.103 bahuvacane
+-- jhaly et; 7.3.104 osi ca), 0 itself
+SOP = [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 2, 0, 2, 1, 0, 2, 2, 0, 0, 0]
+sop(s, c) = [s, text([sl(s, 0, length(s) - 1), sb(1)]), text([sl(s, 0, length(s) - 1), sb(10)])] at c
+-- The stem and its ending joined: vowels as between words but inside the word (pd 0). 6.1.97 does not hold here: the
+-- nominative and accusative take 6.1.102 prathamayoḥ pūrvasavarṇaḥ (a + as is ās), 6.1.107 ami pūrvaḥ (a + am is am),
+-- and before au 6.1.104 nādici leaves vṛddhi (au).
+nounjoin(a, b) = nn2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+nn2(a, b, x, y) = [text([a, b]), vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0)] at ((x < 14) * (y < 14))
+-- 8.3.59 ādeśapratyayayoḥ: the s of su after a sound of iṇ (Pāṇini's class from i to the second marker ṇ, places 1-19) is ṣ
+sat(s, e) = [e, text([sb(44), sl(e, 1, length(e))])] at ((by(e, 0) == 93) * cls(by(s, length(s) - 1) - 48, 1, 19))
+-- 8.4.1-2 raṣābhyāṃ no ṇaḥ samānapade, aṭkupvāṅnumvyavāye 'pi: n is ṇ after r ṛ ṝ ṣ in the same word, though vowels, h y v r,
+-- the throat's and the lips' stops or ṃ stand between. The stem is read from its end for the last sound that either
+-- makes ṇ or stops it.
+trg(z) = ((z == 6) + (z == 7) + (z == 40) + (z == 44)) > 0
+oth(z) = ((z < 14) + (z == 46) + (z == 39) + (z == 42) + (z >= 14) * (z <= 18) + (z >= 34) * (z <= 38) + (z == 47)) > 0
+-- choice nt_s: the stem is read back from its end to the first sound that makes ṇ or stops it
+nt_s(i, s) = [i - 1, s]
+nt_d(i, s) = (i < 0) + (trg(by(s, i) - 48) + (1 - oth(by(s, i) - 48)) > 0)
+natva(s) = nt2(s, until(nt_s(length(s) - 1, s), nt_d) at 0)
+nt2(s, i) = (i >= 0) * trg(by(s, i) - 48)
+-- the masculine's form before the pause and ṇ
+mpre(s, k) = [[nounjoin(sop(s, SOP at k), sat(sop(s, SOP at k), END at k)), s] at (k == 21), text([s, sb(38)])] at (k == 3)
+-- THE NEUTER differs in the nominative, accusative and vocative: 7.1.24 ato 'm (s and am are am: vanam); 7.1.19 napuṃsakāc
+-- ca (au is ī: vana + ī, guṇa, vane); 7.1.20 jaśśasoḥ śiḥ (as is i), 7.1.72 napuṃsakasya jhalacaḥ (n comes in), 6.4.8
+-- sarvanāmasthāne cāsambuddhau (the a before it long): vanāni; the vocative one is the stem. NK: which of these, 0 none.
+NK = [1, 2, 3, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 3]
+npre(s, k) = [mpre(s, k), text([s, sb(38)]), nounjoin(s, sb(3)), text([sl(s, 0, length(s) - 1), sb(1), sb(33), sb(2)]), s] at (NK at k)
+-- ṇ (8.4.1-2): the n of ina, and of the neuter's āni, stands second from the end; the n of nām third
+na2(k, g) = (k == 6) + g * (((k == 2) + (k == 5) + (k == 23)) > 0)
+nat(w, s, k, g) = [w, [text([sl(w, 0, length(w) - 3), sb(28), sl(w, length(w) - 2, length(w))]), text([sl(w, 0, length(w) - 2), sb(28), sl(w, length(w) - 1, length(w))])] at na2(k, g)] at (natva(s) * ((na2(k, g) + (k == 17)) > 0))
+-- a form: k from 0 to 23 (case by case, one two many); noun the masculine, neut the neuter, nn either (g 0 or 1)
+noun(s, k) = pause(nat(mpre(s, k), s, k, 0))
+neut(s, k) = pause(nat(npre(s, k), s, k, 1))
+nn(s, k, g) = [noun(s, k), neut(s, k)] at g
+-- A SENTENCE from a subject's stem, an object's stem and a root (joined after sounds_lib, verbs_lib, nouns_lib). The subject
+-- is in the nominative, the object in the accusative; the verb takes the third person (1.4.108 śeṣe prathamaḥ) and the
+-- subject's number (1.4.21-22: one, two, many by what is meant, n = 0, 1, 2). The words are joined as between words
+-- (pd 1), each join asking of the word before it (6.1.132).
+sent2(sub, root, n) = jnp(noun(sub, n), lat(root, n), 1, noun(sub, n))
+sent3(sub, obj, root, n) = jnp(jnp(noun(sub, n), noun(obj, 3), 1, noun(sub, n)), lat(root, n), 1, noun(obj, 3))
+-- With each noun's gender (0 masculine, 1 neuter) and the verb's voice (0 active, 1 middle).
+sentv2(sub, gs, root, n, v) = jnp(nn(sub, n, gs), vb(root, n, v), 1, nn(sub, n, gs))
+sentv3(sub, gs, obj, go, root, n, v) = jnp(jnp(nn(sub, n, gs), nn(obj, 3, go), 1, nn(sub, n, gs)), vb(root, n, v), 1, nn(obj, 3, go))
+-- THE GRAMMAR RUN BACKWARDS: what a word is. Every form the lexicon's stems and roots make is made, and those that are
+-- the word are named, all of them: a word with more than one reading gets every reading (rāmau: three). The lexicon is
+-- the caller's (a choice: these stems and roots, no others). Joined after sounds_lib, verbs_lib, nouns_lib.
+-- NS: stems as sounds, NG: their genders (0 masculine, 1 neuter), NLAB: their names; RS: roots as sounds, RLAB: names.
+-- Pāṇini's names for what is found:
+VIB = ["prathamā", "dvitīyā", "tṛtīyā", "caturthī", "pañcamī", "ṣaṣṭhī", "saptamī", "sambodhanam"]
+VAC = ["ekavacanam", "dvivacanam", "bahuvacanam"]
+PUR = ["prathamapuruṣaḥ", "madhyamapuruṣaḥ", "uttamapuruṣaḥ"]
+PAD = ["parasmaipadam", "ātmanepadam"]
+-- choice an_s: the forms are made one after another (each stem's 24, each root's 18) and held against the word
+an_s(i, f, out, NS, NG, NLAB, RS, RLAB) = an2(i, f, out, NS, NG, NLAB, RS, RLAB, 24 * length(NS), i < 24 * length(NS))
+an2(i, f, out, NS, NG, NLAB, RS, RLAB, T, nv) = an3(i, f, out, NS, NG, NLAB, RS, RLAB, nv, (i div 24) * nv, i mod 24, ((i - T) * (1 - nv)) div 18, ((i - T) * (1 - nv)) mod 18)
+an3(i, f, out, NS, NG, NLAB, RS, RLAB, nv, ni, k, ri, kk) = [i + 1, f, text([out, ["", text([NLAB at ni, ": ", VIB at (k div 3), " ", VAC at (k mod 3), "; "])] at (nv * (nn(NS at ni, k, NG at ni) == f)), ["", text([RLAB at ri, ": ", PUR at ((kk mod 9) div 3), " ", VAC at ((kk mod 9) mod 3), " ", PAD at (kk div 9), "; "])] at ((1 - nv) * (vb(RS at ri, kk mod 9, kk div 9) == f))]), NS, NG, NLAB, RS, RLAB]
+an_d(i, f, out, NS, NG, NLAB, RS, RLAB) = i >= 24 * length(NS) + 18 * length(RS)
+analyze(f, NS, NG, NLAB, RS, RLAB) = until(an_s(0, f, "", NS, NG, NLAB, RS, RLAB), an_d) at 2
+-- THE DECOMPILER: from the saṃhitā (the text as joined) back to the padapāṭha (word by word). The Vedic schools kept both,
+-- and the Prātiśākhyas the rules between them: the words are the source, the joined text the compiled output, the rules
+-- the compiler (jn). At a boundary (a space, or an avagraha) every source the joins can have made is proposed, each is
+-- compiled forward, and it is kept only where it gives back exactly what is written. The forward rules judge; nothing is
+-- invented. Joined after sounds_lib.hny.
+-- What a word's end can have been (z its last sound): itself; with ḥ after it (rāma iti, devā gacchanti); o as aḥ (6.1.114);
+-- a as e, ā as ai (8.3.19); with r after it (a long vowel before r, 8.3.14); a long vowel as the short with ḥ or r (6.3.111); a sibilant or r as ḥ, a sibilant or ḥ as r;
+-- ṃ as m; ṃś ṃs ṃṣ ṃl as n (8.3.7, 8.4.60); a stop or l as t k ṭ p d g c, or n; a doubled n as one (8.3.32).
+dlv(A, A0, A00, z) = [A, text([A, sb(48)]), text([A, sb(40)]), text([A0, sb(0), sb(48)]), text([A0, sb(10)]), text([A0, sb(11)]), text([A0, sb((z - 1) * (z >= 1)), sb(48)]), text([A0, sb((z - 1) * (z >= 1)), sb(40)]), text([A0, sb(48)]), text([A0, sb(40)]), text([A0, sb(38)]), text([A00, sb(33)]), text([A0, sb(29)]), text([A0, sb(14)]), text([A0, sb(24)]), text([A0, sb(34)]), text([A0, sb(31)]), text([A0, sb(16)]), text([A0, sb(19)]), text([A0, sb(33)]), [A0, A] at (length(A0) == 0)]
+lv(A, i) = dlv(A, sl(A, 0, length(A) - 1), sl(A, 0, length(A) - 2), by(A, length(A) - 1) - 48) at i
+-- What a word's start can have been: itself; the avagraha as a (6.1.109); ch as ś (8.4.63); a voiced aspirate as h (8.4.62).
+rv(B, i) = [B, text([sb(0), sl(B, 1, length(B))]), text([sb(43), sl(B, 1, length(B))]), text([sb(46), sl(B, 1, length(B))])] at i
+-- what is written at the boundary: the two words with the space, or joined where the second begins with the avagraha
+seen(A, B) = [text([A, SP, B]), text([A, B])] at (by(B, 0) == 97)
+-- a pattern's count in a text (a count of places, which the language sums at once)
+oc_s(t, q, i, n) = [t, q, i + 1, n + zero((t at [i, i + length(q)]) - q)]
+oc_d(t, q, i, n) = zero(i - (length(t) - length(q) + 1))
+occ(t, q) = until(oc_s(t, q, 0, 0), oc_d) at 3
+-- choice dc_s: the 21 x 4 sources tried in turn; those that compile to what is written are kept, once each
+dc_s(i, A, B, ks) = dc2(i, A, B, ks, lv(A, i div 4), rv(B, i mod 4))
+-- 8.2.23 saṃyogāntasya lopaḥ: a word does not end in two consonants (8.2.24: r before the last may stand); ṃ and ḥ count
+pada(L) = 1 - (by(L, length(L) - 1) >= 62) * (by(L, length(L) - 2) >= 62) * (by(L, length(L) - 2) != 88)
+dc2(i, A, B, ks, L, R) = [i + 1, A, B, [ks, text([ks, L, SP, R, "|"])] at ((jnp(L, R, 1, L) == seen(A, B)) * pada(L) * (occ(ks, text(["|", L, SP, R, "|"])) == 0))]
+dc_d(i, A, B, ks) = i >= 84
+-- the sources, as one text of sounds: |L R|L R|...
+-- (the kept list starts with a filler longer than any pattern, so that the count never reads past its end; it is cut off)
+FILL = "|~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~|"
+decomp(A, B) = sl(until(dc_s(0, A, B, FILL), dc_d) at 3, length(FILL) - 1, 100000)
+-- THE PADAPĀṬHA OF A SENTENCE: a written sentence (its words as written, split at the spaces) back to its words and what
+-- each is. For each word, every start it can have had (from the boundary before it) and every end (from the boundary after
+-- it) is tried; a form is kept where both boundaries compile to what is written, it is a possible word (8.2.23), and the
+-- lexicon knows it. Joined after sounds_lib, verbs_lib, nouns_lib, analyze_lib, decompile_lib. The lexicon is the caller's:
+-- PNS, PNG, PNL (stems as sounds, genders, names), PRS, PRL (roots as sounds, names).
+-- choice so_s: the end-forms of the word before, tried against one start-form of this word
+so_s(l, P, A, ri, f) = [l + 1, P, A, ri, f + (jnp(lv(P, l), rv(A, ri), 1, lv(P, l)) == seen(P, A)) * pada(lv(P, l))]
+so_d(l, P, A, ri, f) = (l >= 21) + (f > 0)
+startok(P, A, ri) = (until(so_s(0, P, A, ri, 0), so_d) at 4) > 0
+endok(A, N, li) = (((jnp(lv(A, li), rv(N, 0), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), rv(N, 1), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), rv(N, 2), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), rv(N, 3), 1, lv(A, li)) == seen(A, N))) > 0) * pada(lv(A, li))
+-- a form: the start of one, the end of the other
+wform(A, li, ri) = text([sl(rv(A, ri), 0, 1), sl(lv(A, li), 1, length(lv(A, li)))])
+nT(T, i) = T at (i * (i >= 0) * (i < length(T)))
+okw(T, i, li, ri) = ([startok(nT(T, i - 1), nT(T, i), ri), ri == 0] at (i == 0)) * ([endok(nT(T, i), nT(T, i + 1), li), li == 0] at (i == length(T) - 1))
+-- choice pw_s: the 21 x 4 forms of one word tried; those the boundaries allow and the lexicon knows are written, once each
+pw_s(c, T, i, out, sn) = pw2(c, T, i, out, sn, wform(nT(T, i), c div 4, c mod 4), okw(T, i, c div 4, c mod 4))
+pw2(c, T, i, out, sn, W, ok) = pw3(c, T, i, out, sn, W, ok, analyze(W, PNS, PNG, PNL, PRS, PRL))
+pw3(c, T, i, out, sn, W, ok, R) = [c + 1, T, i, [out, text([out, wl(W), " (", R, ") "])] at (ok * (length(R) > 0) * (occ(sn, text(["|", W, "|"])) == 0)), text([sn, W, "|"])]
+pw_d(c, T, i, out, sn) = c >= 84
+pword(T, i) = until(pw_s(0, T, i, "", FILL), pw_d) at 3
+-- choice ps_s: the words one after another
+ps_s(i, T, out) = [i + 1, T, text([out, "[", pword(T, i), "] "])]
+ps_d(i, T, out) = i >= length(T)
+padapatha(T) = until(ps_s(0, T, ""), ps_d) at 2
+wl(s) = text([wi16(s, 0), wi16(s, 16), wi16(s, 32), wi16(s, 48)])
+-- THE SENTENCE'S GRAMMAR DECIDES what the sounds leave open. The engine's choice names the premise that would decide it;
+-- Pāṇini gives it: the verb carries the subject's person and number (1.4.108 śeṣe prathamaḥ: a noun subject is the third
+-- person; 1.4.21-22 the number by what is meant), the subject stands in the nominative and the object in the accusative.
+-- A written sentence of three words: each word's possible forms (from the boundaries, decompile and padapatha), then the
+-- readings where one word is a verb of the third person, another a nominative of its number, the third an accusative.
+-- Any order of the words. Joined after sounds, verbs, nouns, analyze, decompile, padapatha; the lexicon PNS PNG PNL PRS PRL.
+NUM = ["one", "two", "many"]
+VOI = ["active", "middle"]
+-- choice vr_s: the roots' third-person forms in turn (each root: one two many, active and middle)
+vr_s(j, c, f) = [j + 1, c, f + (f == 0) * (vb(PRS at (j div 6), j mod 3, (j div 3) mod 2) == c) * (j + 1)]
+vr_d(j, c, f) = (j >= 6 * length(PRS)) + (f > 0)
+vcode(c) = until(vr_s(0, c, 0), vr_d) at 2
+-- choice nm_s: the stems' nominative of number n in turn
+nm_s(s, c, n, f) = [s + 1, c, n, f + (f == 0) * (nn(PNS at s, n, PNG at s) == c) * (s + 1)]
+nm_d(s, c, n, f) = (s >= length(PNS)) + (f > 0)
+nom(c, n) = until(nm_s(0, c, n, 0), nm_d) at 3
+-- choice ac_s: the stems' accusative (one two many) in turn
+ac_s(j, c, f) = [j + 1, c, f + (f == 0) * (nn(PNS at (j div 3), 3 + (j mod 3), PNG at (j div 3)) == c) * (j + 1)]
+ac_d(j, c, f) = (j >= 3 * length(PNS)) + (f > 0)
+acc(c) = until(ac_s(0, c, 0), ac_d) at 2
+-- a word's possible forms, as a number in the base 85 (each form's index c among the 84, plus one): a sequence is a number
+-- choice cd_s: the 84 forms of one word tried against its boundaries (as padapatha)
+cd_s(c, T, i, e, m) = [c + 1, T, i, [e, e * 85 + c + 1] at okw(T, i, c div 4, c mod 4), m + okw(T, i, c div 4, c mod 4)]
+cd_d(c, T, i, e, m) = c >= 84
+cands(T, i) = until(cd_s(0, T, i, 0, 0), cd_d)
+pick(E, m, j) = ((E div (85 ^ (m - 1 - j))) mod 85) - 1
+-- the six ways to give the three words the roles verb, subject, object
+RV = [0, 0, 1, 1, 2, 2]
+RS = [1, 2, 0, 2, 0, 1]
+RO = [2, 1, 2, 0, 1, 0]
+-- (each word may have at most ten forms here; more are said, not hidden)
+ps3(T) = ps3b(T, cands(T, 0), cands(T, 1), cands(T, 2))
+ps3b(T, C0, C1, C2) = text([["", "(a word has more than ten forms: only ten were tried)\n"] at (((C0 at 4) > 10) + ((C1 at 4) > 10) + ((C2 at 4) > 10) > 0), until(p3_s(0, T, [C0 at 3, C1 at 3, C2 at 3], [C0 at 4, C1 at 4, C2 at 4], ""), p3_d) at 4])
+-- choice p3_s: each way of giving the roles, each form of the verb, of the subject and of the object; the readings that hold are written
+p3_s(k, T, E, M, out) = p3b(k, T, E, M, out, k div 1000, (k div 100) mod 10, (k div 10) mod 10, k mod 10)
+p3b(k, T, E, M, out, w, a, b, c) = p3c(k, T, E, M, out, w, a, b, c, (w < 6) * (a < (M at (RV at (w * (w < 6))))) * (b < (M at (RS at (w * (w < 6))))) * (c < (M at (RO at (w * (w < 6))))))
+p3c(k, T, E, M, out, w, a, b, c, ok) = p3d(k, T, E, M, out, ok, RV at (w * (w < 6)), RS at (w * (w < 6)), RO at (w * (w < 6)), a * ok, b * ok, c * ok)
+p3d(k, T, E, M, out, ok, iv, is, io, a, b, c) = p3e(k, T, E, M, out, ok, wform(nT(T, iv), pick(E at iv, M at iv, a) div 4, pick(E at iv, M at iv, a) mod 4), wform(nT(T, is), pick(E at is, M at is, b) div 4, pick(E at is, M at is, b) mod 4), wform(nT(T, io), pick(E at io, M at io, c) div 4, pick(E at io, M at io, c) mod 4))
+p3e(k, T, E, M, out, ok, fv, fs, fo) = p3f(k, T, E, M, out, ok, fv, fs, fo, vcode(fv))
+p3f(k, T, E, M, out, ok, fv, fs, fo, vc) = p3g(k, T, E, M, out, ok, fv, fs, fo, vc, nom(fs, (vc - 1) mod 3), acc(fo))
+p3_d(k, T, E, M, out) = k >= 6000
+p3g(k, T, E, M, out, ok, fv, fs, fo, vc, ns, no) = p3h(k, T, E, M, out, text(["verb ", wl(fv), " (", PRL at ((vc + (vc == 0) - 1) div 6), ", third person, ", NUM at ((vc + (vc == 0) - 1) mod 3), ", ", VOI at (((vc + (vc == 0) - 1) div 3) mod 2), "); subject ", wl(fs), " (", PNL at (ns + (ns == 0) - 1), ", nominative, ", NUM at ((vc + (vc == 0) - 1) mod 3), "); object ", wl(fo), " (", PNL at ((no + (no == 0) - 1) div 3), ", accusative, ", NUM at ((no + (no == 0) - 1) mod 3), ")\n"]), ok * (vc > 0) * (ns > 0) * (no > 0))
+-- (a reading reached by two routes is written once)
+p3h(k, T, E, M, out, r, g) = [k + 1, T, E, M, [out, text([out, r])] at (g * (occ(text([out, FILL, FILL, FILL, FILL]), r) == 0))]
+SP = " "
+--
+-- MESSAGES. One reader for a whole message in either script, or both mixed: Devanagari letters and IAST letters are read
+-- into sounds; the digits of both (० and 0) are one digit; the danda । and | are one, ॥ and || one; a space is a space;
+-- anything else (a name in backticks, an English word, a quotation mark) is carried as it stands, the same in both
+-- scripts. So two writings of one message read to one text of sounds, in order. A sound text: a sound is its number plus
+-- 48; a digit d is 150 + d; the danda 140, the double 141; a character carried as it stands follows the byte 7.
+-- Every table is read with its last pair the key asked (kv), so no letter can wall: what is not a key is carried.
+cl(v, n) = v * (v >= 0) * (v <= n) + n * (v > n)
+sl(t, i, j) = t at [cl(i, cl(j, length(t))), cl(j, length(t))]
+by(t, i) = (t at cl(i, length(t) - 1)) * (i >= 0) * (i < length(t))
+lwd(b) = [[2, 3] at (b >= 224), 1] at (b < 128)
+lead(t, i) = (i < length(t)) * ((by(t, i) < 128) + (by(t, i) >= 192) > 0)
+-- kind: 0 carried, 1 vowel letter, 2 consonant letter, 3 sign, 5 vowel sign, 6 virāma, 7 space, 8 IAST letter, 9 digit, 10 danda, 11 double danda
+kv(c) = [["अ", [1, 0]], ["आ", [1, 1]], ["इ", [1, 2]], ["ई", [1, 3]], ["उ", [1, 4]], ["ऊ", [1, 5]], ["ऋ", [1, 6]], ["ॠ", [1, 7]], ["ऌ", [1, 8]], ["ॡ", [1, 9]], ["ए", [1, 10]], ["ऐ", [1, 11]], ["ओ", [1, 12]], ["औ", [1, 13]], ["ा", [5, 1]], ["ि", [5, 2]], ["ी", [5, 3]], ["ु", [5, 4]], ["ू", [5, 5]], ["ृ", [5, 6]], ["ॄ", [5, 7]], ["ॢ", [5, 8]], ["ॣ", [5, 9]], ["े", [5, 10]], ["ै", [5, 11]], ["ो", [5, 12]], ["ौ", [5, 13]], ["क", [2, 14]], ["ख", [2, 15]], ["ग", [2, 16]], ["घ", [2, 17]], ["ङ", [2, 18]], ["च", [2, 19]], ["छ", [2, 20]], ["ज", [2, 21]], ["झ", [2, 22]], ["ञ", [2, 23]], ["ट", [2, 24]], ["ठ", [2, 25]], ["ड", [2, 26]], ["ढ", [2, 27]], ["ण", [2, 28]], ["त", [2, 29]], ["थ", [2, 30]], ["द", [2, 31]], ["ध", [2, 32]], ["न", [2, 33]], ["प", [2, 34]], ["फ", [2, 35]], ["ब", [2, 36]], ["भ", [2, 37]], ["म", [2, 38]], ["य", [2, 39]], ["र", [2, 40]], ["ल", [2, 41]], ["व", [2, 42]], ["श", [2, 43]], ["ष", [2, 44]], ["स", [2, 45]], ["ह", [2, 46]], ["ं", [3, 47]], ["ः", [3, 48]], ["ऽ", [3, 49]], ["्", [6, 0]], ["०", [9, 0]], ["१", [9, 1]], ["२", [9, 2]], ["३", [9, 3]], ["४", [9, 4]], ["५", [9, 5]], ["६", [9, 6]], ["७", [9, 7]], ["८", [9, 8]], ["९", [9, 9]], ["।", [10, 0]], ["॥", [11, 0]], [" ", [7, 0]], ["a", [8, 0]], ["ā", [8, 1]], ["i", [8, 2]], ["ī", [8, 3]], ["u", [8, 4]], ["ū", [8, 5]], ["ṛ", [8, 6]], ["ṝ", [8, 7]], ["ḷ", [8, 8]], ["ḹ", [8, 9]], ["e", [8, 10]], ["ai", [8, 11]], ["o", [8, 12]], ["au", [8, 13]], ["k", [8, 14]], ["kh", [8, 15]], ["g", [8, 16]], ["gh", [8, 17]], ["ṅ", [8, 18]], ["c", [8, 19]], ["ch", [8, 20]], ["j", [8, 21]], ["jh", [8, 22]], ["ñ", [8, 23]], ["ṭ", [8, 24]], ["ṭh", [8, 25]], ["ḍ", [8, 26]], ["ḍh", [8, 27]], ["ṇ", [8, 28]], ["t", [8, 29]], ["th", [8, 30]], ["d", [8, 31]], ["dh", [8, 32]], ["n", [8, 33]], ["p", [8, 34]], ["ph", [8, 35]], ["b", [8, 36]], ["bh", [8, 37]], ["m", [8, 38]], ["y", [8, 39]], ["r", [8, 40]], ["l", [8, 41]], ["v", [8, 42]], ["ś", [8, 43]], ["ṣ", [8, 44]], ["s", [8, 45]], ["h", [8, 46]], ["ṃ", [8, 47]], ["ṁ", [8, 47]], ["ḥ", [8, 48]], ["'", [8, 49]], ["0", [9, 0]], ["1", [9, 1]], ["2", [9, 2]], ["3", [9, 3]], ["4", [9, 4]], ["5", [9, 5]], ["6", [9, 6]], ["7", [9, 7]], ["8", [9, 8]], ["9", [9, 9]], ["|", [10, 0]], ["||", [11, 0]], [c, [0, 0]]] at c
+asp(ch) = ((ch == "k") + (ch == "g") + (ch == "c") + (ch == "j") + (ch == "ṭ") + (ch == "ḍ") + (ch == "t") + (ch == "d") + (ch == "p") + (ch == "b")) > 0
+-- the token at i: its letter, with the h of an IAST aspirate, the i / u of ai / au, or the second | of ||
+tok(t, i, w) = [sl(t, i, i + w), sl(t, i, i + w + 1)] at ((asp(sl(t, i, i + w)) * (by(t, i + w) == 104) + (sl(t, i, i + w) == "a") * ((by(t, i + w) == 105) + (by(t, i + w) == 117)) + (sl(t, i, i + w) == "|") * (by(t, i + w) == 124)) > 0)
+ipv(t, i) = [sl(t, i - ([[3, 2] at (by(t, i - 2) >= 192), 1] at (by(t, i - 1) < 128)), i), "|0"] at (i == 0)
+pr(t, i) = pr2(t, i, lead(t, i))
+pr2(t, i, ok) = ["", [pr3(["a", t] at ok, i * ok, lwd(by(["a", t] at ok, i * ok))), text([7, sl(t, i, i + lwd(by(t, i)))])] at (bq(t, i) * (by(t, i) != 96))] at ok
+-- inside backticks (an odd count of ` before the place) a character keeps its own spelling: it is carried (RULE.md 4)
+cn_s(t, i, n) = [t, i + 1, n + zero((t at i) - 96)]
+cn_d(t, i, n) = zero(i - length(t))
+bq(t, i) = ((until(cn_s(sl(t, 0, i), 0, 0), cn_d) at 2) mod 2) == 1   -- choice cn_s: a count of places, which the language sums at once
+pr3(t, i, w) = pr4(sl(t, i, i + w), tok(t, i, w), ipv(t, i), (kv(sl(t, i + w, i + w + lwd(by(t, i + w))))) at 0, by(t, i))
+pr4(c, tk, p, nk, b) = [pr5(c, (kv(tk)) at 0, (kv(tk)) at 1, nk), ""] at (((b == 104) * asp(p) + ((b == 105) + (b == 117)) * (p == "a") + (b == 124) * (p == "|")) > 0)
+pr5(c, k, v, nk) = [text([7, c]), sb(v), text([sb(v), ["0", ""] at (((nk == 5) + (nk == 6)) > 0)]), sb(v), "", sb(v), "", " ", sb(v), text([150 + v]), text([140]), text([141])] at k
+pr16(t, o) = text([pr(t, o), pr(t, o + 1), pr(t, o + 2), pr(t, o + 3), pr(t, o + 4), pr(t, o + 5), pr(t, o + 6), pr(t, o + 7), pr(t, o + 8), pr(t, o + 9), pr(t, o + 10), pr(t, o + 11), pr(t, o + 12), pr(t, o + 13), pr(t, o + 14), pr(t, o + 15)])
+pr256(t, o) = text([pr16(t, o), pr16(t, o + 16), pr16(t, o + 32), pr16(t, o + 48), pr16(t, o + 64), pr16(t, o + 80), pr16(t, o + 96), pr16(t, o + 112), pr16(t, o + 128), pr16(t, o + 144), pr16(t, o + 160), pr16(t, o + 176), pr16(t, o + 192), pr16(t, o + 208), pr16(t, o + 224), pr16(t, o + 240)])
+-- choice: a message of up to 2048 bytes is read, and a sound text of up to 2048 written
+sounds(t) = text([pr256(t, 0), pr256(t, 256), pr256(t, 512), pr256(t, 768), pr256(t, 1024), pr256(t, 1280), pr256(t, 1536), pr256(t, 1792)])
+--
+-- Written back. A place inside a carried character writes nothing; the byte 7 writes the character after it.
+inr(s, i) = ((by(s, i - 1) == 7) + (by(s, i - 2) == 7) * (lwd(by(s, i - 1)) >= 2) + (by(s, i - 3) == 7) * (lwd(by(s, i - 2)) == 3)) > 0
+sk(b) = ((b >= 48) * (b < 98)) + 2 * (b == 32) + 3 * ((b >= 150) * (b < 160)) + 4 * (b == 140) + 5 * (b == 141) + 6 * (b == 7) + 7 * (b == 124)
+sx(s, i) = (by(s, i) - 48) * (by(s, i) >= 48) * (by(s, i) < 98)
+dg(s, i) = (by(s, i) - 150) * (by(s, i) >= 150) * (by(s, i) < 160)
+car(s, i) = sl(s, i + 1, i + 1 + lwd(by(s, i + 1)))
+isv(s, i) = (by(s, i) >= 48) * (by(s, i) < 62)
+isc(s, i) = (by(s, i) >= 62) * (by(s, i) < 95)
+IG = ["a", "ā", "i", "ī", "u", "ū", "ṛ", "ṝ", "ḷ", "ḹ", "e", "ai", "o", "au", "k", "kh", "g", "gh", "ṅ", "c", "ch", "j", "jh", "ñ", "ṭ", "ṭh", "ḍ", "ḍh", "ṇ", "t", "th", "d", "dh", "n", "p", "ph", "b", "bh", "m", "y", "r", "l", "v", "ś", "ṣ", "s", "h", "ṃ", "ḥ", "'"]
+DG = ["अ", "आ", "इ", "ई", "उ", "ऊ", "ऋ", "ॠ", "ऌ", "ॡ", "ए", "ऐ", "ओ", "औ", "क", "ख", "ग", "घ", "ङ", "च", "छ", "ज", "झ", "ञ", "ट", "ठ", "ड", "ढ", "ण", "त", "थ", "द", "ध", "न", "प", "फ", "ब", "भ", "म", "य", "र", "ल", "व", "श", "ष", "स", "ह", "ं", "ः", "ऽ"]
+MS = ["", "ा", "ि", "ी", "ु", "ू", "ृ", "ॄ", "ॢ", "ॣ", "े", "ै", "ो", "ौ"]
+DD = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"]
+wi(s, i) = [["", IG at sx(s, i), " ", text([48 + dg(s, i)]), "|", "||", car(s, i), "; "] at sk(by(s, i)), ""] at ((inr(s, i) + (i >= length(s))) > 0)
+wv(s, i) = [["", [[DG at sx(s, i), ""] at (isc(s, i - 1) * (1 - (by(s, i - 2) == 7))), text([DG at sx(s, i), ["्", MS at (sx(s, i + 1) * isv(s, i + 1))] at isv(s, i + 1)]), DG at sx(s, i)] at ((sx(s, i) >= 14) + (sx(s, i) >= 47)), " ", DD at dg(s, i), "।", "॥", car(s, i), "; "] at sk(by(s, i)), ""] at ((inr(s, i) + (i >= length(s))) > 0)
+wi16(s, o) = text([wi(s, o), wi(s, o + 1), wi(s, o + 2), wi(s, o + 3), wi(s, o + 4), wi(s, o + 5), wi(s, o + 6), wi(s, o + 7), wi(s, o + 8), wi(s, o + 9), wi(s, o + 10), wi(s, o + 11), wi(s, o + 12), wi(s, o + 13), wi(s, o + 14), wi(s, o + 15)])
+wi256(s, o) = text([wi16(s, o), wi16(s, o + 16), wi16(s, o + 32), wi16(s, o + 48), wi16(s, o + 64), wi16(s, o + 80), wi16(s, o + 96), wi16(s, o + 112), wi16(s, o + 128), wi16(s, o + 144), wi16(s, o + 160), wi16(s, o + 176), wi16(s, o + 192), wi16(s, o + 208), wi16(s, o + 224), wi16(s, o + 240)])
+iast(s) = text([wi256(s, 0), wi256(s, 256), wi256(s, 512), wi256(s, 768), wi256(s, 1024), wi256(s, 1280), wi256(s, 1536), wi256(s, 1792)])
+wv16(s, o) = text([wv(s, o), wv(s, o + 1), wv(s, o + 2), wv(s, o + 3), wv(s, o + 4), wv(s, o + 5), wv(s, o + 6), wv(s, o + 7), wv(s, o + 8), wv(s, o + 9), wv(s, o + 10), wv(s, o + 11), wv(s, o + 12), wv(s, o + 13), wv(s, o + 14), wv(s, o + 15)])
+wv256(s, o) = text([wv16(s, o), wv16(s, o + 16), wv16(s, o + 32), wv16(s, o + 48), wv16(s, o + 64), wv16(s, o + 80), wv16(s, o + 96), wv16(s, o + 112), wv16(s, o + 128), wv16(s, o + 144), wv16(s, o + 160), wv16(s, o + 176), wv16(s, o + 192), wv16(s, o + 208), wv16(s, o + 224), wv16(s, o + 240)])
+devanagari(s) = text([wv256(s, 0), wv256(s, 256), wv256(s, 512), wv256(s, 768), wv256(s, 1024), wv256(s, 1280), wv256(s, 1536), wv256(s, 1792)])
+-- For an agent: one writing to the other, and whether two writings are one message (sound for sound, in order).
+toiast(t) = iast(sounds(t))
+todevanagari(t) = devanagari(sounds(t))
+onemessage(a, b) = sounds(a) == sounds(b)
+-- Two words joined by Pāṇini's rules, in either script (the grammar above); the result in the first word's script.
+joiniast(a, b) = iast(jn(sounds(a), sounds(b), 1))
+joindevanagari(a, b) = devanagari(jn(sounds(a), sounds(b), 1))
+-- The present of a root of the first class, its nine forms in one line (third, second, first person, each one, two,
+-- many; a danda between persons), in either script.
+presentiast(t) = text([iast(lat(sounds(t), 0)), " ", iast(lat(sounds(t), 1)), " ", iast(lat(sounds(t), 2)), " | ", iast(lat(sounds(t), 3)), " ", iast(lat(sounds(t), 4)), " ", iast(lat(sounds(t), 5)), " | ", iast(lat(sounds(t), 6)), " ", iast(lat(sounds(t), 7)), " ", iast(lat(sounds(t), 8)), " |"])
+presentdevanagari(t) = text([devanagari(lat(sounds(t), 0)), " ", devanagari(lat(sounds(t), 1)), " ", devanagari(lat(sounds(t), 2)), " । ", devanagari(lat(sounds(t), 3)), " ", devanagari(lat(sounds(t), 4)), " ", devanagari(lat(sounds(t), 5)), " । ", devanagari(lat(sounds(t), 6)), " ", devanagari(lat(sounds(t), 7)), " ", devanagari(lat(sounds(t), 8)), " ।"])
+-- A masculine stem in a, its 24 forms in one line: nominative, accusative, instrumental, dative, ablative, genitive,
+-- locative, vocative (a danda between cases), each one, two, many.
+dc(t, k) = iast(noun(sounds(t), k))
+declineiast(t) = text([dc(t, 0), " ", dc(t, 1), " ", dc(t, 2), " | ", dc(t, 3), " ", dc(t, 4), " ", dc(t, 5), " | ", dc(t, 6), " ", dc(t, 7), " ", dc(t, 8), " | ", dc(t, 9), " ", dc(t, 10), " ", dc(t, 11), " | ", dc(t, 12), " ", dc(t, 13), " ", dc(t, 14), " | ", dc(t, 15), " ", dc(t, 16), " ", dc(t, 17), " | ", dc(t, 18), " ", dc(t, 19), " ", dc(t, 20), " | ", dc(t, 21), " ", dc(t, 22), " ", dc(t, 23), " |"])
+dd(t, k) = devanagari(noun(sounds(t), k))
+declinedevanagari(t) = text([dd(t, 0), " ", dd(t, 1), " ", dd(t, 2), " । ", dd(t, 3), " ", dd(t, 4), " ", dd(t, 5), " । ", dd(t, 6), " ", dd(t, 7), " ", dd(t, 8), " । ", dd(t, 9), " ", dd(t, 10), " ", dd(t, 11), " । ", dd(t, 12), " ", dd(t, 13), " ", dd(t, 14), " । ", dd(t, 15), " ", dd(t, 16), " ", dd(t, 17), " । ", dd(t, 18), " ", dd(t, 19), " ", dd(t, 20), " । ", dd(t, 21), " ", dd(t, 22), " ", dd(t, 23), " ।"])
+-- A sentence: subject, object ("-" for none) and root, in either script; n is 0, 1 or 2 (one, two, many subjects).
+sx3(s, o, r, n) = [sent3(sounds(s), sounds([o, "a"] at (o == "-")), sounds(r), n), sent2(sounds(s), sounds(r), n)] at (o == "-")
+sentenceiast(s, o, r, n) = iast(sx3(s, o, r, n))
+sentencedevanagari(s, o, r, n) = devanagari(sx3(s, o, r, n))
+-- The neuter (vana, phala), the middle voice (labh), and a sentence with gender and voice.
+declineneuteriast(t) = text([dcn(t, 0), " ", dcn(t, 1), " ", dcn(t, 2), " | ", dcn(t, 3), " ", dcn(t, 4), " ", dcn(t, 5), " | ", dcn(t, 6), " ", dcn(t, 7), " ", dcn(t, 8), " | ", dcn(t, 9), " ", dcn(t, 10), " ", dcn(t, 11), " | ", dcn(t, 12), " ", dcn(t, 13), " ", dcn(t, 14), " | ", dcn(t, 15), " ", dcn(t, 16), " ", dcn(t, 17), " | ", dcn(t, 18), " ", dcn(t, 19), " ", dcn(t, 20), " | ", dcn(t, 21), " ", dcn(t, 22), " ", dcn(t, 23), " |"])
+declineneuterdevanagari(t) = text([ddn(t, 0), " ", ddn(t, 1), " ", ddn(t, 2), " । ", ddn(t, 3), " ", ddn(t, 4), " ", ddn(t, 5), " । ", ddn(t, 6), " ", ddn(t, 7), " ", ddn(t, 8), " । ", ddn(t, 9), " ", ddn(t, 10), " ", ddn(t, 11), " । ", ddn(t, 12), " ", ddn(t, 13), " ", ddn(t, 14), " । ", ddn(t, 15), " ", ddn(t, 16), " ", ddn(t, 17), " । ", ddn(t, 18), " ", ddn(t, 19), " ", ddn(t, 20), " । ", ddn(t, 21), " ", ddn(t, 22), " ", ddn(t, 23), " ।"])
+dcn(t, k) = iast(neut(sounds(t), k))
+ddn(t, k) = devanagari(neut(sounds(t), k))
+presentmiddleiast(t) = text([iast(latm(sounds(t), 0)), " ", iast(latm(sounds(t), 1)), " ", iast(latm(sounds(t), 2)), " | ", iast(latm(sounds(t), 3)), " ", iast(latm(sounds(t), 4)), " ", iast(latm(sounds(t), 5)), " | ", iast(latm(sounds(t), 6)), " ", iast(latm(sounds(t), 7)), " ", iast(latm(sounds(t), 8)), " |"])
+presentmiddledevanagari(t) = text([devanagari(latm(sounds(t), 0)), " ", devanagari(latm(sounds(t), 1)), " ", devanagari(latm(sounds(t), 2)), " । ", devanagari(latm(sounds(t), 3)), " ", devanagari(latm(sounds(t), 4)), " ", devanagari(latm(sounds(t), 5)), " । ", devanagari(latm(sounds(t), 6)), " ", devanagari(latm(sounds(t), 7)), " ", devanagari(latm(sounds(t), 8)), " ।"])
+-- subject and its gender (0 masculine, 1 neuter), object ("-" for none) and its gender, root, number (0 1 2), voice (0 active, 1 middle)
+sxv(s, gs, o, go, r, n, v) = [sentv3(sounds(s), gs, sounds([o, "a"] at (o == "-")), go, sounds(r), n, v), sentv2(sounds(s), gs, sounds(r), n, v)] at (o == "-")
+sentencefulliast(s, gs, o, go, r, n, v) = iast(sxv(s, gs, o, go, r, n, v))
+sentencefulldevanagari(s, gs, o, go, r, n, v) = devanagari(sxv(s, gs, o, go, r, n, v))
+-- What a word is (either script): every reading the lexicon gives, by Pāṇini's names. The lexicon (a choice: eight stems,
+-- seven roots); with another lexicon call analyze(sounds(word), NS, NG, NLAB, RS, RLAB) with lists of your own.
+LXS = [sounds("rāma"), sounds("deva"), sounds("nara"), sounds("putra"), sounds("grāma"), sounds("aśva"), sounds("vana"), sounds("phala")]
+LXG = [0, 0, 0, 0, 0, 0, 1, 1]
+LXN = ["rāma", "deva", "nara", "putra", "grāma", "aśva", "vana", "phala"]
+LXR = [sounds("bhū"), sounds("gam"), sounds("nī"), sounds("labh"), sounds("smṛ"), sounds("vṛt"), sounds("iṣ")]
+LXRN = ["bhū", "gam", "nī", "labh", "smṛ", "vṛt", "iṣ"]
+whatis(t) = analyze(sounds(t), LXS, LXG, LXN, LXR, LXRN)
+-- Undo the join at a written boundary (two words as written, either script): every source that compiles to it, in IAST.
+sw(t) = text([pr16(t, 0), pr16(t, 16), pr16(t, 32), pr16(t, 48)])
+undo(a, b) = wl(decomp(sw(a), sw(b)))
+-- A written sentence of two, three or four words (as written, split at the spaces) back to its words and what each is,
+-- with the lexicon above.
+PNS = LXS
+PNG = LXG
+PNL = LXN
+PRS = LXR
+PRL = LXRN
+words2(a, b) = padapatha([sw(a), sw(b)])
+words3(a, b, c) = padapatha([sw(a), sw(b), sw(c)])
+words4(a, b, c, d) = padapatha([sw(a), sw(b), sw(c), sw(d)])
+-- A written sentence of three words (as written, either script) read by its grammar: which word is the verb, which the
+-- subject (a nominative agreeing with the verb) and which the object (an accusative), any order; every reading that holds.
+parse3(a, b, c) = ps3([sw(a), sw(b), sw(c)])

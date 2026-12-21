@@ -1,0 +1,6 @@
+planted_choice.hny:10: ask true_size(read64)
+  decided  68040
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EMF-06 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 64 places, closing on itself
+planted_choice.hny:12: ask (beam2(cut(beam2(sky) after 5) after 1) after 6) at [8, 8]
+  decided  153090
+    rests on HE-EMF-06 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 64 places, closing on itself

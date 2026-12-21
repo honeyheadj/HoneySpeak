@@ -1,0 +1,13 @@
+planted_trinomial.hny:13: ask true_size(read_near)
+  decided  605899943552982265450322617958400
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 1024 by 1024 places, closing on itself
+planted_trinomial.hny:14: ask reach(read_near)
+  decided  36134787795296163821030157447828794735407577182650673
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 1024 by 1024 places, closing on itself
+planted_trinomial.hny:18: ask fact60 div (fact20 * fact20 * fact20)
+  decided  577831214478475823831865900   [whole-number arithmetic]
+planted_trinomial.hny:22: ask [odd(1000), odd(1023), odd(512)]
+  decided  [64 at the stage 2^21, 1024 at the stage 2^21, 2 at the stage 2^21]
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 1024 by 1024 places, closing on itself
+planted_trinomial.hny:24: ask [3 ^ 6, 3 ^ 10, 3 ^ 1]
+  decided  [729, 59049, 3]   [whole-number arithmetic]

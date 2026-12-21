@@ -1,0 +1,6 @@
+line 14: ask a8
+  decided  [0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 1 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1, 0 at the stage 2^1]
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 16 by 1 places, closing on itself
+line 17: ask total(lift((g(u) after 1) - a8, 7))
+  decided  0 at the stage 2^8
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-23 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 16 by 1 places, closing on itself

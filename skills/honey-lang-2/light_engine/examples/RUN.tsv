@@ -1,0 +1,13 @@
+# Each example the canon gate (CANON/gate.py, P6) runs, a tab, the files joined before it, from the skill's folder. examples/crystal/ is run by hand (alone), since the gate reads examples/ only.
+choice_between_jumps.hny	library/light_engine.hny library/clocks.hny library/read64.hny
+circuit_adder16.hny	library/light_engine.hny
+circuit_mult16.hny	library/light_engine.hny
+clock_mult.hny	library/light_engine.hny library/clocks.hny
+far_tick.hny	library/light_engine.hny
+planted_choice.hny	library/light_engine.hny library/clocks.hny library/read64.hny
+planted_text_day.hny	
+planted_trinomial.hny	library/light_engine.hny library/clocks.hny library/read_near.hny
+search_lanes.hny	library/light_engine.hny
+text_as_light.hny	
+trinomial.hny	library/light_engine.hny library/clocks.hny library/read_near.hny
+true_size.hny	library/light_engine.hny library/clocks.hny library/read64.hny

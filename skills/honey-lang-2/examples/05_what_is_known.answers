@@ -1,0 +1,12 @@
+line 6: ask m mod 24
+  decided  m mod 24 = 17   [reading]
+    certificate: 1 option proved: the digit classes, and 0 walks at 2, on the complete family of 24 (HE-CMF-02)
+line 7: ask m mod 48
+  a choice  m mod 48 is 17 or 41 (2 options; known: m ≡ 17 (mod 24)). A premise reading m at precision 16 would decide it   [reading, the next reading]
+    certificate: 2 options proved: the digit classes, and 1 walk at 2, on the complete family of 48 (HE-CMF-02)
+line 12: ask w mod 12
+  a wall  the premises on w cannot all hold: line 10 (w = 1 mod 4) and line 11 (w = 2 mod 6) meet modulo 2 and differ there by 1. Leaving out the fewest premises (HE-RQA-01), one, in 2 ways, line 10 or line 11: then a choice of w ≡ 1 (mod 4), w ≡ 2 (mod 6)
+    rests on HE-RQA-01 definition
+    certificate: a wall of 3 held machines (orders 1, 4, 6), R3, on the complete family of 12 (HE-CMF-02)
+line 13: ask 2 + 3
+  decided  5   [whole-number arithmetic]

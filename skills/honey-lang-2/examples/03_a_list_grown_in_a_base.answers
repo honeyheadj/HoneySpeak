@@ -1,0 +1,18 @@
+03_a_list_grown_in_a_base.hny:7: ask s mod b
+  decided  34
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+03_a_list_grown_in_a_base.hny:8: ask (s div b ^ 9) mod b
+  decided  0
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+03_a_list_grown_in_a_base.hny:9: ask (s div b ^ 2) mod b
+  decided  13
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+03_a_list_grown_in_a_base.hny:12: ask sum(l)
+  decided  18
+    rests on HE-HLD-01 proved
+03_a_list_grown_in_a_base.hny:13: ask greatest(l)
+  decided  9
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-MSL-05 proved; HE-ONE-04 proved; HE-RBT-06 proved
+03_a_list_grown_in_a_base.hny:14: ask place(l, 9)
+  decided  2
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved

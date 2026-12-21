@@ -1,0 +1,6 @@
+true_size.hny:6: ask true_size(read64)
+  decided  411584273461022556785911020
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EMF-06 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-TIM-01 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 64 places, closing on itself
+true_size.hny:7: ask reach(read64)
+  decided  313628612724906096257452249773985189313
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EMF-06 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-TIM-01 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 64 by 64 places, closing on itself

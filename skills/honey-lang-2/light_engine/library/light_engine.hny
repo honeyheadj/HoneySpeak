@@ -1,0 +1,21 @@
+-- The light engine, as a library (sound agent, 4 December 2026). Join it by naming it first:
+--   hny run light_engine.hny your_world.hny
+-- Your program defines the light, as one rule of sums and fixed products:   beam(u) = u + along(u, 0) + ...
+-- along(u, 0) is what the place at x + 1 holds, so that light flows toward -x; 1 is y + 1 (toward -y), 2 is x - 1
+-- (toward +x), 3 is y - 1 (toward +y). The plane is a ring: light that leaves one edge comes in at the other.
+-- Everything else is here. For true sizes, join clocks.hny too. Light that is linear is jumped to any tick (LFR-01, HE-SIL-29); sources superpose (+);
+-- a choice is stepped once, between jumps; clocks are joined into the true number (HE-OPN-02).
+
+-- A world: a plane of w x h places, every place 0, and each place's own coordinates.
+plane(w, h) = holding(square(2), [w, h], 0)
+xy(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+places(z) = xy(z, z) after 1
+-- A source: v at [x, y], nothing elsewhere. Sources are added: source(...) + source(...).
+spot(a, b, x, y, v) = [v * (a == x) * (b == y), b, x, y, v]
+source(pl, x, y, v) = (spot(pl at 0, pl at 1, x, y, v) after 1) at 0
+-- The light, jumped: a world laid at the prime p (a stage where the block's turns live: p = w k + 1), t ticks on.
+at_prime(s, p) = read(s, p, 1)
+jump(h, t) = beam(h) after t
+-- A number at a stage, read back as a whole number: the one machine of order p reading v makes a whole whose turn number
+-- is v (HE-RJW-01, HE-JON-02). Read at once, not found by trying k.
+towhole(v, p) = whole([[p, v]]) at "number"

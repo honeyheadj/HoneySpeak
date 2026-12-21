@@ -1,0 +1,7 @@
+-- A million places, two sources, light jumped 10^30 ticks, read at the prime 12289 (round that clock, not its size).
+pl = places(plane(1024, 1024))
+sky = source(pl, 500, 500, 9) + source(pl, 100, 900, 4)
+beam(u) = u + along(u, 0) + 3 * along(u, 1)
+far = jump(at_prime(sky, 12289), 1000000000000000000000000000000)
+ask far at [0, 0]
+ask far at [777, 3]

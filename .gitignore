@@ -9,3 +9,5 @@ fuzz/out/*.ppm
 fuzz/out/*.wav
 fuzz/out/*.svg
 ref_bundle/
+mcp/honeymcp/__pycache__/
+.mcp.generated.json

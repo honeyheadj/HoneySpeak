@@ -1,0 +1,108 @@
+-- A multiplier of choices on the light engine library: n x n bits, every case of a list at once.
+--   hny run library/light_engine.hny examples/circuit_mult16.hny
+-- Shift and add. Step k (one column of the plane) adds m AND q_k into the running sum with a ripple adder of n full
+-- adders (nine NOR gates each, as light_adder.hny); the sum's lowest bit is the product's bit k, the rest move one
+-- bit down into column k + 1. Every gate is a choice stepped at every place at once (NOR of two rows near it, or a
+-- copy from the column before). A bit is light 1 (for 0) or 2 (for 1); dark is no signal (our Choice of code).
+-- The adders' plane wasted its width: the light stood in one column and the rest were empty. Here every column is a
+-- step. The light carries the token of the working column, one column on after each step; the choices do the logic.
+
+-- the plane: NB bands (cases), each NN columns (steps) of S = 1 + 4 NN rows
+SS = 1 + 4 * NN
+PP = 3 * NN + 4
+LAYERS = 2 + NN * PP
+pl = places(plane(NN, SS * NB))
+rw(y) = y mod SS
+kb(y) = (rw(y) - 1) div 4
+dd(y) = (rw(y) - 1) mod 4
+cell(y, d) = (rw(y) >= 1) * (dd(y) == d)
+blkd(y, i, d) = cell(y, d) * (kb(y) == i)
+-- the carry in of block i: row 0, or the carry out (d = 3) of block i - 1
+cinof(y, i) = (rw(y) == 0) * (i == 0) + cell(y, 3) * (kb(y) == i - 1)
+
+-- What each place is, laid once at the stage: a (d = 0), b (d = 1), spare (d = 2) of a block, and the b of the top block.
+-- Two tokens say where the work is: tk, the column now working, and bt, the first row of the block now rippling.
+-- Light carries both: beam moves tk one column on after each step, and bt moves four rows up after each block.
+beam(u) = along(u, 2)
+mv4(u) = along(along(along(along(u, 3), 3), 3), 3)
+feat(x, y) = [cell(y, 0) + 2 * cell(y, 1) + 4 * cell(y, 2) + 8 * cell(y, 1) * (kb(y) == NN - 1) + 16 * (x == 0) + 32 * (rw(y) == 1), y]
+fz = (feat(pl at 0, pl at 1) after 1) at 0
+bitof(v, k) = [(v div (2 ^ k)) mod 2, k]
+fb(k) = at_prime((bitof(fz, k) after 1) at 0, 257)
+A0 = fb(0)
+A1 = fb(1)
+A2 = fb(2)
+TOP = fb(3)
+tok0 = fb(4)
+bt0 = fb(5)
+
+-- The gates of a layer. Each kind of layer is its own rule, and a layer runs only its own (a rule stepped 0 ticks is not
+-- stepped): the partial products (NOT both, then NOR); the adder's three early layers; the three parts of a block; the
+-- copy of the sum, one bit down, into the next column. A gate place takes NOR of two rows near it; the places are the
+-- laid patterns (a0, a1, a2, top) and the two tokens.
+nor(a, b) = (1 - zero(a)) * (1 - zero(b)) * (1 + zero(a - 1) * zero(b - 1))
+dn(u) = along(u, 3)
+up(u) = along(u, 1)
+set(u, m, v) = (1 - m) * u + m * v
+g_not(u, a0, a2) = [set(u, a0 + a2, nor(u, u)), a0, a2]
+g_and(u, a0) = [set(u, a0, nor(u, up(up(u)))), a0]
+g_e1(u, tk, a2) = [set(u, tk * a2, nor(dn(dn(u)), dn(u))), tk, a2]
+g_e2(u, tk, a0, a1) = [set(set(u, tk * a0, nor(u, up(up(u)))), tk * a1, nor(u, up(u))), tk, a0, a1]
+g_e3(u, tk, a1) = [set(u, tk * a1, nor(dn(u), u)), tk, a1]
+g_b0(u, tk, bt) = [set(u, tk * bt, nor(up(u), dn(u))), tk, bt]
+g_b1(u, tk, bt) = [set(set(set(u, tk * dn(bt), nor(u, dn(u))), tk * up(bt), nor(u, up(u))), tk * dn(dn(dn(bt))), nor(dn(u), dn(dn(dn(u))))), tk, bt]
+g_b2(u, tk, bt) = [set(u, tk * dn(bt), nor(u, dn(dn(u)))), tk, bt]
+g_cp(u, tk, a1, top) = [set(u, along(tk, 2) * a1, (1 - top) * up(up(up(up(along(u, 2))))) + top * up(up(along(u, 2)))), tk, a1, top]
+
+-- layer j as numbers: phase 0, 1 (the partial products), 2-4 (early), 5 (a block, part s), 6 (the copy); the last
+-- step has no column after it, so its copy is phase 7, no gate (the plane is a ring: column 0 would take it)
+st_t(j) = (j - 2) mod PP
+phase(j) = (j == 1) + (j >= 2) * (2 + (st_t(j) >= 1) + (st_t(j) >= 2) + (st_t(j) >= 3) + (st_t(j) == PP - 1) * (1 + ((j - 2) div PP == NN - 1)))
+rbs(j) = (j >= 2) * (st_t(j) >= 3) * ((st_t(j) - 3) mod 3)
+
+-- The inputs: in every column k, block i holds m_i (at d = 0) and q_k (at d = 2); column 0 starts the sum at 0.
+bit(v, k) = (v div (2 ^ (k * (k >= 0)))) mod 2
+band(y) = y div SS
+light_of(x, y) = (rw(y) == 0) + cell(y, 0) * (1 + bit(m_of(band(y)), kb(y))) + cell(y, 2) * (1 + bit(q_of(band(y)), x)) + (x == 0) * cell(y, 1)
+lit(x, y) = [light_of(x, y), y]
+start = at_prime((lit(pl at 0, pl at 1) after 1) at 0, 257)
+
+-- A layer: every kind's rule, stepped once where it is this layer's kind and not at all elsewhere.
+k(j, n) = phase(j) == n
+p5(j, n) = (phase(j) == 5) * (rbs(j) == n)
+layer(s, j, tk, bt) = l6(l5(l3(l2(l0(s, j), j, tk), j, tk), j, tk, bt), j, tk)
+l0(s, j) = (g_and((g_not(s, A0, A2) after k(j, 0)) at 0, A0) after k(j, 1)) at 0
+l2(s, j, tk) = (g_e2((g_e1(s, tk, A2) after k(j, 2)) at 0, tk, A0, A1) after k(j, 3)) at 0
+l3(s, j, tk) = (g_e3(s, tk, A1) after k(j, 4)) at 0
+l5(s, j, tk, bt) = (g_b2((g_b1((g_b0(s, tk, bt) after p5(j, 0)) at 0, tk, bt) after p5(j, 1)) at 0, tk, bt) after p5(j, 2)) at 0
+l6(s, j, tk) = (g_cp(s, tk, A1, TOP) after k(j, 6)) at 0
+-- after each copy the column token moves one column on (one tick of light); after each block the block token moves up
+-- four rows, and back to the first block when a step ends
+nbt(j, bt) = (1 - (phase(j) >= 6)) * (mv4(bt) after ((phase(j) == 5) * (rbs(j) == 2))) + (phase(j) >= 6) * bt0
+lstep(j, s, tk, bt) = [j + 1, layer(s, j, tk, bt), jump(tk, (phase(j) == 6) + (phase(j) == 7)), nbt(j, bt)]
+ldone(j, s, tk, bt) = j >= LAYERS
+done = until(lstep(0, start, tok0, bt0), ldone) at 1   -- choice lstep: a layer of gates waits on the layer before it
+
+-- The product: bit k is the sum's lowest bit in column k; the last column holds the rest and its carry.
+-- Every band at once: the light wanted at each place that holds a bit of the product is 1 + that bit of m q; every
+-- place is compared in one step and the wrong ones counted.
+pr(y) = m_of(band(y)) * q_of(band(y))
+at_bit(x, y) = (rw(y) == 2) * (x <= NN - 1) * x + (x == NN - 1) * (rw(y) >= 6) * ((rw(y) - 2) mod 4 == 0) * (NN - 1 + ((rw(y) - 2) div 4)) + (x == NN - 1) * (rw(y) == 4 * NN) * (2 * NN - 1)
+holds_bit(x, y) = ((rw(y) == 2) * (x <= NN - 1) + (x == NN - 1) * (rw(y) >= 6) * ((rw(y) - 2) mod 4 == 0) + (x == NN - 1) * (rw(y) == 4 * NN)) > 0
+want_of(x, y) = [holds_bit(x, y) * (1 + bit(pr(y), at_bit(x, y))), y]
+mask_of(x, y) = [holds_bit(x, y), y]
+want = at_prime((want_of(pl at 0, pl at 1) after 1) at 0, 257)
+mask = at_prime((mask_of(pl at 0, pl at 1) after 1) at 0, 257)
+wrong(u, w, mk) = [mk * (1 - zero(u - w)), w, mk]
+ask total(lift((wrong(done, want, mask) after 1) at 0, 7))
+sb(x, n, r) = towhole(done at [x, SS * n + r], 257) - 1
+got(n) = (2 ^ 0) * sb(0, n, 2) + (2 ^ 1) * sb(1, n, 2) + (2 ^ 2) * sb(2, n, 2) + (2 ^ 3) * sb(3, n, 2) + (2 ^ 4) * sb(4, n, 2) + (2 ^ 5) * sb(5, n, 2) + (2 ^ 6) * sb(6, n, 2) + (2 ^ 7) * sb(7, n, 2) + (2 ^ 8) * sb(8, n, 2) + (2 ^ 9) * sb(9, n, 2) + (2 ^ 10) * sb(10, n, 2) + (2 ^ 11) * sb(11, n, 2) + (2 ^ 12) * sb(12, n, 2) + (2 ^ 13) * sb(13, n, 2) + (2 ^ 14) * sb(14, n, 2) + (2 ^ 15) * sb(15, n, 2) + (2 ^ 16) * sb(15, n, 6) + (2 ^ 17) * sb(15, n, 10) + (2 ^ 18) * sb(15, n, 14) + (2 ^ 19) * sb(15, n, 18) + (2 ^ 20) * sb(15, n, 22) + (2 ^ 21) * sb(15, n, 26) + (2 ^ 22) * sb(15, n, 30) + (2 ^ 23) * sb(15, n, 34) + (2 ^ 24) * sb(15, n, 38) + (2 ^ 25) * sb(15, n, 42) + (2 ^ 26) * sb(15, n, 46) + (2 ^ 27) * sb(15, n, 50) + (2 ^ 28) * sb(15, n, 54) + (2 ^ 29) * sb(15, n, 58) + (2 ^ 30) * sb(15, n, 62) + (2 ^ (2 * NN - 1)) * sb(NN - 1, n, 4 * NN)
+ask LAYERS
+
+-- sixteen bits, 256 cases: 65535 x 65535, 0 x 40000, 32768 x 2, then spread
+NN = 16
+NB = 256
+m_of(n) = (n == 0) * 65535 + (n == 2) * 32768 + (n >= 3) * ((n * 40503 + 7) mod 65536)
+q_of(n) = (n == 0) * 65535 + (n == 1) * 40000 + (n == 2) * 2 + (n >= 3) * ((n * 30011 + n div 3) mod 65536)
+ask [m_of(0), q_of(0), got(0)]
+ask [m_of(200), q_of(200), got(200)]

@@ -1,0 +1,19 @@
+line 4: ask s at 4
+  decided  s at 4 = t^1   [machine reading, clock state]
+    certificate: 2 options proved: the digit classes, and 1 walk at 2, on the complete family of 12 (HE-CMF-02)
+line 5: ask s at 3
+  a choice  s at 3 is −t^2 or +t^2 (2 options). A premise at the machine of order 3 would decide it   [machine reading, clock state]
+    certificate: 2 options proved: the digit classes, and 1 walk at 2, on the complete family of 12 (HE-CMF-02)
+line 8: ask (h after 5) at 4
+  decided  the machine of order 4 reads t^1, a clock state
+    rests on HE-HLD-01 proved; HE-HLD-02 proved; HE-RJW-01 definition
+    certificate: the holding modulo Φ_4: t
+line 11: ask light(sq, 18, [1, 0])
+  decided  the place [1, 0] of the square block at the stage 18 carries light: its stack holds a machine of order 4; its clock is 12, so the light machine joined there beats at 1/12, 1/3 of a lone light machine's energy
+    rests on HE-LGM-01 definition; HE-LGM-03 proved; HE-LGM-04 proved; HE-LGM-10 proved; HE-LNT-05 numerical; HE-OBJ-09 proved · weakest ground: numerical (HE-LNT-05)
+line 12: ask light(sq, 18, [0, 0])
+  decided  the place [0, 0] of the square block at the stage 18 carries no light: its stack holds the orders [1] and no machine of order 4; its clock is 1
+    rests on HE-LGM-01 definition; HE-LGM-03 proved; HE-LGM-04 proved; HE-LGM-10 proved; HE-LNT-05 numerical; HE-OBJ-09 proved · weakest ground: numerical (HE-LNT-05)
+line 17: ask light(a)
+  decided  carries light: a square plane holds a machine of order 4. Its clock is 4, the lcm of its planes' clocks (square 4, 1, 1; hexagonal 1, 1, 1, 1), so the light machine joined here beats at 1/4 and holds 4/4 of a lone light machine's energy
+    rests on HE-LGM-01 definition; HE-LGM-10 proved; HE-TOS-05 proved; HE-SVN-03 proved; HE-HLD-01 proved

@@ -1,0 +1,17 @@
+-- A clock state is a turn number; premises at several machines are one number, joined by the judge.
+state s
+know s at 12 = 5
+ask s at 4            -- decided
+ask s at 3            -- a choice: an odd machine reads a sign the premises don't tell
+-- A holding of an engine is ticked, read at a machine, added and multiplied.
+h = holding(12, [1])
+ask (h after 5) at 4
+-- Light is the engine's own: does a place carry light, and with what clock?
+sq = square(2)
+ask light(sq, 18, [1, 0])
+ask light(sq, 18, [0, 0])
+-- A holding of space (3 square planes, 4 hexagonal), read through its square planes
+e4 = holding(4, [0, 0, 0, 0])
+e6 = holding(6, [0, 0, 0, 0, 0, 0])
+a = holding([holding(4, [0, 1, 0, 0]), e4, e4], [e6, e6, e6, e6])
+ask light(a)

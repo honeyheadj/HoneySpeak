@@ -1,0 +1,6 @@
+clock_mult.hny:20: ask [wrong(65537), wrong(65521), wrong(65519)]
+  decided  [0 at the stage 65537^9, 0 at the stage 65521^9, 0 at the stage 65519^9]
+    rests on HE-EPO-02 proved; HE-EPO-03 proved; HE-HLD-01 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-21 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 16 by 16 places, closing on itself
+clock_mult.hny:23: ask true_size([[65537, reading(65537)], [65521, reading(65521)], [65519, reading(65519)]])
+  decided  4294836225
+    rests on HE-JON-02 proved; HE-RJW-01 definition; HE-MEM-04 proved; HE-MEM-05 proved; HE-EPO-02 proved; HE-EPO-03 proved; HE-MOV-06 proved; HE-MSL-05 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-RBT-06 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-SIL-29 proved; HE-TIM-01 proved; HE-TIM-03 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 16 by 16 places, closing on itself

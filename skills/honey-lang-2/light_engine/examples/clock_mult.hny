@@ -1,0 +1,23 @@
+-- The same 256 sixteen-bit products as examples/circuit_mult16.hny, with the numbers kept as the model keeps them: on clocks.
+-- At each prime a product is one turn of a clock, with no carry; the true size is joined only at the end (HE-OPN-02).
+pl = places(plane(16, 16))
+beam(u) = u
+cs(x, y) = [16 * y + x, y]
+nz = (cs(pl at 0, pl at 1) after 1) at 0
+mq(n, y) = [(n == 0) * 65535 + (n == 2) * 32768 + (n >= 3) * ((n * 40503 + 7) mod 65536), (n == 0) * 65535 + (n == 1) * 40000 + (n == 2) * 2 + (n >= 3) * ((n * 30011 + n div 3) mod 65536)]
+mqz = mq(nz, nz) after 1
+M = mqz at 0
+Q = mqz at 1
+-- the expected products, in whole numbers, for the check
+pr(a, b) = [a * b, b]
+P = (pr(M, Q) after 1) at 0
+-- the product at a prime: every lane at once, one turn
+times(a, b) = [a * b, b]
+at_p(p) = (times(at_prime(M, p), at_prime(Q, p)) after 1) at 0
+-- wrong lanes at a prime: zero where the clock agrees with the true product read round that prime
+miss(a, b) = [1 - zero(a - b), b]
+wrong(p) = total(lift((miss(at_p(p), at_prime(P, p)) after 1) at 0, 8))
+ask [wrong(65537), wrong(65521), wrong(65519)]
+-- one lane joined back to its true size: 65535 x 65535
+reading(p) = at_p(p) at [0, 0]
+ask true_size([[65537, reading(65537)], [65521, reading(65521)], [65519, reading(65519)]])

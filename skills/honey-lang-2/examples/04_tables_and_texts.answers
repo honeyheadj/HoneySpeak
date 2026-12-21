@@ -1,0 +1,9 @@
+line 5: ask cost("apple", basket at "apple") + cost("plum", basket at "plum")
+  decided  32   [whole-number arithmetic]
+line 7: for r in basket: ask bytes(text([r at 0, text(": "), text(cost(r at 0, r at 1), 10)]))
+  decided  "apple: 12"   [text, whole-number arithmetic]
+line 7: for r in basket: ask bytes(text([r at 0, text(": "), text(cost(r at 0, r at 1), 10)]))
+  decided  "plum: 20"   [text, whole-number arithmetic]
+line 9: ask read(text("1234"), 10) + 1
+  decided  1235
+    rests on HE-NLM-02 proved

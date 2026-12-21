@@ -1,0 +1,98 @@
+-- An island, a sea with running swells and a striped tower, seen by the eye of the (1, 1, 2) line: 480 by 270.
+-- hny merge library/honey_gfx.hny examples/tower_island.hny > all.hny ; hny run all.hny --values
+-- answers: the width, the height, then the red, green and blue planes (a text of bytes as one number in hex, + 1).
+sq = square(2)
+N = 256
+TICK = 0
+zw = holding(sq, [N, N], 0)
+xyw(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+pw = xyw(zw, zw) after 1
+-- PATTERN 1, a world laid by a rule of the place's own numbers: heights in units, two a place
+SEA = 40
+land_h(x, y) = g_top(g_pos(190 - 3 * g_dist(x - 120, y - 130)), g_pos(120 - 4 * g_dist(x - 175, y - 85)))
+sea_h(x, y) = SEA + ((3 * g_arc((2 * x) - TICK, 48) + 2 * g_arc(x + (2 * y) - TICK, 30)) div 12)
+world_h(x, y) = [g_top(land_h(x, y), sea_h(x, y)), y]
+island(x, y) = [land_h(x, y), y]
+ZS = (world_h(pw at 0, pw at 1) after 1) at 0
+LH = (island(pw at 0, pw at 1) after 1) at 0
+-- PATTERN 2, an object as heights at an offset from its middle (a tower 9 by 9, 90 high, on the island)
+TX = 150
+TY = 150
+keep_at(x, y) = g_box(x - TX, y - TY, 4, 4)
+with_keep(z, x, y) = [g_pick(keep_at(x, y), (LH at [TX, TY]) + 90, z), x, y]
+Z = (with_keep(ZS, pw at 0, pw at 1) after 1) at 0
+-- PATTERN 3, the neighbours read by name in one rule: the face's light and the colour
+ue(u) = u + (u < N - 1)
+uw(u) = u - (u > 0)
+light_at(x, y) = g_face((Z at [ue(x), y]) - (Z at [uw(x), y]), (Z at [x, ue(y)]) - (Z at [x, uw(y)]), 4, 1, 0 - 1, 0 - 1, 443)
+land_c(h) = g_mixrgb(g_mixrgb(g_rgb(214, 198, 156), g_rgb(86, 146, 64), g_ramp(h, SEA + 4, SEA + 14)), g_rgb(124, 116, 108), g_ramp(h, 150, 190))
+sea_c(d) = g_mixrgb(g_rgb(70, 190, 196), g_rgb(10, 36, 84), g_ramp(d, 0, 30))
+colour(x, y) = [g_lit(g_pick((LH at [x, y]) > (Z at [x, y]) - 1, land_c(Z at [x, y]), sea_c(SEA - (LH at [x, y]))), 92 + ((164 * light_at(x, y)) div 256)), y]
+PK = (colour(pw at 0, pw at 1) after 1) at 0
+-- PATTERN 4, the eye's tables by doubling, each read by name: B is the height less what the line falls
+bk(k, x) = x - k + (k - x) * (x < k)
+b1(x, y) = [(Z at [x, y]) - 2 * (x + y), y]
+B1 = (b1(pw at 0, pw at 1) after 1) at 0
+d2(x, y) = [g_top(B1 at [x, y], B1 at [bk(1, x), bk(1, y)]), y]
+B2 = (d2(pw at 0, pw at 1) after 1) at 0
+d4(x, y) = [g_top(B2 at [x, y], B2 at [bk(2, x), bk(2, y)]), y]
+B4 = (d4(pw at 0, pw at 1) after 1) at 0
+d8(x, y) = [g_top(B4 at [x, y], B4 at [bk(4, x), bk(4, y)]), y]
+B8 = (d8(pw at 0, pw at 1) after 1) at 0
+d16(x, y) = [g_top(B8 at [x, y], B8 at [bk(8, x), bk(8, y)]), y]
+B16 = (d16(pw at 0, pw at 1) after 1) at 0
+d32(x, y) = [g_top(B16 at [x, y], B16 at [bk(16, x), bk(16, y)]), y]
+B32 = (d32(pw at 0, pw at 1) after 1) at 0
+d64(x, y) = [g_top(B32 at [x, y], B32 at [bk(32, x), bk(32, y)]), y]
+B64 = (d64(pw at 0, pw at 1) after 1) at 0
+d128(x, y) = [g_top(B64 at [x, y], B64 at [bk(64, x), bk(64, y)]), y]
+B128 = (d128(pw at 0, pw at 1) after 1) at 0
+d256(x, y) = [g_top(B128 at [x, y], B128 at [bk(128, x), bk(128, y)]), y]
+B256 = (d256(pw at 0, pw at 1) after 1) at 0
+-- PATTERN 5, the screen: a column is a line of the eye, a row how far the line has fallen; the line starts at the
+-- patch's near edge and goes back t places by halving, never past the patch
+SW = 480
+SH = 270
+zs = holding(sq, [SW, SH], 0)
+ps = xyw(zs, zs) after 1
+dg(c) = ((c + 190) div 2) - (N - 1)
+start(c, j) = [g_pick(dg(c) >= 0, N - 1, N - 1 + dg(c)), g_pick(dg(c) >= 0, N - 1 - dg(c), N - 1)]
+ls = start(ps at 0, ps at 1) after 1
+lx = ls at 0
+ly = ls at 1
+row(j) = (2 * j) + 240
+rq = row(ps at 1) after 1
+room(t, k, x, y) = (t + k) <= 1 + g_low(x, y)
+go256(t, x, y, r) = [t + 256 * (room(t, 256, x, y) * ((B256 at [x - t, y - t]) < 0 - r)), x, y, r]
+go128(t, x, y, r) = [t + 128 * (room(t, 128, x, y) * ((B128 at [x - t, y - t]) < 0 - r)), x, y, r]
+go64(t, x, y, r) = [t + 64 * (room(t, 64, x, y) * ((B64 at [x - t, y - t]) < 0 - r)), x, y, r]
+go32(t, x, y, r) = [t + 32 * (room(t, 32, x, y) * ((B32 at [x - t, y - t]) < 0 - r)), x, y, r]
+go16(t, x, y, r) = [t + 16 * (room(t, 16, x, y) * ((B16 at [x - t, y - t]) < 0 - r)), x, y, r]
+go8(t, x, y, r) = [t + 8 * (room(t, 8, x, y) * ((B8 at [x - t, y - t]) < 0 - r)), x, y, r]
+go4(t, x, y, r) = [t + 4 * (room(t, 4, x, y) * ((B4 at [x - t, y - t]) < 0 - r)), x, y, r]
+go2(t, x, y, r) = [t + 2 * (room(t, 2, x, y) * ((B2 at [x - t, y - t]) < 0 - r)), x, y, r]
+go1(t, x, y, r) = [t + 1 * (room(t, 1, x, y) * ((B1 at [x - t, y - t]) < 0 - r)), x, y, r]
+t256 = (go256(0 * lx, lx, ly, rq) after 1) at 0
+t128 = (go128(t256, lx, ly, rq) after 1) at 0
+t64 = (go64(t128, lx, ly, rq) after 1) at 0
+t32 = (go32(t64, lx, ly, rq) after 1) at 0
+t16 = (go16(t32, lx, ly, rq) after 1) at 0
+t8 = (go8(t16, lx, ly, rq) after 1) at 0
+t4 = (go4(t8, lx, ly, rq) after 1) at 0
+t2 = (go2(t4, lx, ly, rq) after 1) at 0
+t1 = (go1(t2, lx, ly, rq) after 1) at 0
+-- PATTERN 6, a colour decided where the line met: by the place and by how far down from the top it met (the
+-- tower's stripes), then the three planes
+met(t, x, y, r) = [g_pick(keep_at(x - t, y - t), g_pick(g_stripe((B1 at [x - t, y - t]) + r, 10), g_rgb(200, 40, 36), g_rgb(240, 236, 224)), PK at [x - t, y - t]), x, y, r]
+MK = (met(t1, lx, ly, rq) after 1) at 0
+pr(k) = [g_red(k)]
+pg(k) = [g_green(k)]
+pb(k) = [g_blue(k)]
+PR = (pr(MK) after 1) at 0
+PG = (pg(MK) after 1) at 0
+PB = (pb(MK) after 1) at 0
+ask SW
+ask SH
+ask bytes(text(text(read(PR, 2, 8)) + 1, 16))
+ask bytes(text(text(read(PG, 2, 8)) + 1, 16))
+ask bytes(text(text(read(PB, 2, 8)) + 1, 16))

@@ -1,0 +1,14 @@
+-- Build a sequence that grows: the first 10 Fibonacci numbers, held as one number in base 1000.
+-- `s * b + x` appends x; `s mod b` is the last part; `(s div b ^ k) mod b` is k parts from the end.
+b = 1000
+fib(i, x, y, s) = [i + 1, y, x + y, s * b + x]
+enough(i, x, y, s) = i == 10
+s = until(fib(0, 0, 1, 0), enough) at 3   -- choice fib: every term is kept in one growing number (one far term alone is linear: jump it)
+ask s mod b                    -- the last: 34
+ask (s div b ^ 9) mod b        -- the first: 0
+ask (s div b ^ 2) mod b        -- third from the end: 13
+-- A list written as a list is read with the library (join it: hny run lib/lists.hny THIS)
+l = [5, 3, 9, 1]
+ask sum(l)
+ask greatest(l)
+ask place(l, 9)   -- choice greatest_step, place_step: the library compares the parts in turn

@@ -1,0 +1,83 @@
+-- honey_gfx.hny: a graphics layer written in Honey Lang 2 (HoneyGEM, 4 December 2026). Join it first:
+--   hny merge honey_gfx.hny your.hny > all.hny ; hny run all.hny --values
+-- Every word is a rule of whole numbers with no table inside, so it may be used in any rule read once, at any size.
+-- What must be read by name (a table at an offset) cannot be a library word: see the skill's patterns.
+-- numbers
+g_abs(v) = v * (2 * (v > 0) - 1)
+g_pos(v) = v * (v > 0)
+g_top(a, b) = a + (b - a) * (b > a)
+g_low(a, b) = a + (b - a) * (b < a)
+g_clamp(v, lo, hi) = v + (lo - v) * (v < lo) + (hi - v) * (v > hi)
+g_between(v, lo, hi) = (v >= lo) * (v <= hi)
+-- 0 to 256 as v goes from lo to hi; a mix of a and b by w of 256
+g_ramp(v, lo, hi) = g_clamp((256 * (v - lo)) div (hi - lo), 0, 256)
+g_mix(a, b, w) = a + (((b - a) * w) div 256)
+-- a length: the square root of s by three halvings from a guess above it
+g_half(r, s) = (r + (s div r)) div 2
+g_root(s, above) = g_half(g_half(g_half(above, s), s), s)
+-- the round distance of the ground (15/16 of the larger and 6/16 of the smaller)
+g_dist(a, b) = (15 * g_top(g_abs(a), g_abs(b)) + 6 * g_low(g_abs(a), g_abs(b))) div 16
+-- colours: packed red 65536 + green 256 + blue
+g_rgb(r, g, b) = (r * 65536) + (g * 256) + b
+g_red(k) = k div 65536
+g_green(k) = (k div 256) mod 256
+g_blue(k) = k mod 256
+g_mixrgb(a, b, w) = g_rgb(g_mix(g_red(a), g_red(b), w), g_mix(g_green(a), g_green(b), w), g_mix(g_blue(a), g_blue(b), w))
+-- a colour under l of 256 of light, each part held to 255
+g_lit(k, l) = g_rgb(g_clamp((g_red(k) * l) div 256, 0, 255), g_clamp((g_green(k) * l) div 256, 0, 255), g_clamp((g_blue(k) * l) div 256, 0, 255))
+-- one of two by a yes or no
+g_pick(yes, a, b) = (yes * a) + ((1 - yes) * b)
+-- shapes, as yes or no at an offset (d along, v across) from a middle
+g_box(d, v, hd, hv) = (g_abs(d) <= hd) * (g_abs(v) <= hv)
+g_round(d, v, r) = ((d * d) + (v * v)) <= (r * r)
+g_wedge(d, v, hd, hv) = (g_abs(d) <= hd) * ((hd * g_abs(v)) <= (hv * (hd - g_abs(d))))
+g_stripe(q, width) = (((q mod (2 * width)) + (2 * width)) mod (2 * width)) < width
+-- plantings that run: a triangle and a round crest, n long, as high as n / 4 each way
+g_wrap(q, n) = (((q mod n) + n) mod n) - (n div 2)
+g_tri(q, n) = g_abs(g_wrap(q, n)) - (n div 4)
+g_arc(q, n) = (4 * g_wrap(q, n) * ((n div 2) - g_abs(g_wrap(q, n)))) div n
+-- A face's light, 0 to 256, read through each square plane by itself (M58; HE-SEE-04): a and b are the heights'
+-- differences across the place along x and along y, unit the same length up (so the face's normal is (-a, -b, unit));
+-- pi, pj, pk the sun's push on i, j, k; plen 256 times the push's length (443 for a push of three units).
+g_face(a, b, unit, pi, pj, pk, plen) = g_clamp((65536 * ((g_pos(0 - pk) * unit) + g_pos(pi * a) + g_pos(pj * b))) div (plen * g_root((a * a) + (b * b) + (unit * unit), g_abs(a) + g_abs(b) + unit)), 0, 256)
+-- the delay past matter: g the largest D ahead on the line toward the sun, d the place's own, per the height of one
+-- place: 2 (h + 1) ticks for matter h places over the line (HE-EYE-02)
+g_lag(g, d, per) = (g > d) * (2 * (((g - d) div per) + 1))
+-- a beat between three colours' parts as q goes 0 to 256 (night, dawn, day)
+g_beat(q, n, m, d) = (q < 128) * (n + (((m - n) * q) div 128)) + (q >= 128) * (m + (((d - m) * (q - 128)) div 128))
+
+-- Added 5 December 2026 (E5 to E19): forms from the model's own fronts, levels, and dimming.
+-- A front of a growth is the block's polygon (HE-LFR-02): step distance on a block is a gauge with corners, and a hill
+-- grown by it is a pyramid with ridges. The square block's own norm (a*a + b*b) gives a round front with no root.
+g_sqd(a, b) = g_abs(a) + g_abs(b)
+g_hexd(a, b) = g_top(g_top(g_abs(a), g_abs(b)), g_abs(a + b))
+g_norm(a, b) = a * a + b * b
+-- inside a round front of round r from the place's offset (a, b)
+g_within(a, b, r) = (g_norm(a, b) <= r * r)
+-- the places two fronts both reach, from seeds c to each side: at least 0 inside, near 0 at the rim (a lens: a hull)
+g_lens(d, v, r, c) = (r * r) - g_top(g_norm(d, v - c), g_norm(d, v + c))
+-- a wall t thick standing on the front of round r (a bellied sail, a curved wall)
+g_arcwall(d, v, r, t) = (g_norm(d, v) >= r * r) * (g_norm(d, v) < (r + t) * (r + t))
+-- a hill by any gauge: its height at a distance, nothing past its reach
+g_cone(dist, reach, height) = (dist < reach) * ((height * (reach - dist)) div reach)
+-- the four nearest seeds: a place's cell at scale c, and a seed in the middle half of cell i from a hash h. With a
+-- reach of three quarters of a cell no other seed can reach the place, so the highest of four is the highest of all.
+g_cell(x, c) = (x - (c div 2)) div c
+g_seed(i, c, h) = (i * c) + (c div 4) + (h mod (c div 2))
+-- a seed of the eight-fold block along one axis (method 14; HE-QPO-05, -07): place n of the chain at the unit w,
+-- gaps w and w root 2; and its second-place image in eighths, for a size that needs no hash
+g_chain8(n, w) = (w * ((985 * n) + (408 * ((408 * n) div 985)))) div 985
+g_image8(n) = (((408 * n) mod 985) * 8) div 985
+-- the eight-fold block's own pattern (method 14, corrected): the place of the pair-part n on one axis at the unit w,
+-- gaps about 0.7 w and 1.7 w, and how deep its second image lies from the window's middle, in 99ths (keep a seed
+-- when the two axes' depths together are at most 70; pair-parts both even or both odd)
+g_place8(n, w) = (w * ((70 * n) + (99 * (((70 * n) + 49) div 99)))) div 99
+g_depth8(n) = g_abs((99 * (((70 * n) + 49) div 99)) - (70 * n))
+-- the level of the point the eye's line met: the part's top less how far down. Decide bands by level, never by the
+-- drop alone: neighbouring places' tops differ, and a band by drop runs in chevrons.
+g_level(top_of, drop) = top_of - drop
+g_band(lv, lo, hi) = (lv >= lo) * (lv <= hi)
+-- a span in the air: the line at q is within it
+g_inspan(q, lo, hi) = (q >= lo) * (q <= hi)
+-- a packed colour dimmed to s of 256
+g_dim(k, s) = g_rgb((g_red(k) * s) div 256, (g_green(k) * s) div 256, (g_blue(k) * s) div 256)

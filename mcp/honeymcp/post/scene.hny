@@ -1,0 +1,50 @@
+-- A SENTENCE IS A SCENE (17 December 2026). The founder: "build what is missing and write the beautiful video",
+-- "it should be written in the natural language.. not raw honey or honey extract". Joined after rupa.hny and
+-- ../sounds/speak_lib.hny. A film is written in Sanskrit, a sentence a shot, word by word as the padapāṭha writes them.
+-- Each word is held against every form the grammar builds for a small vocabulary (my choice, named): thirteen nouns
+-- in a (24 forms each, by Pāṇini's rules) and five roots of class 1 (present and imperfect, third person). Its case
+-- gives its role by Pāṇini's kārakas: the nominative the one who acts (kartṛ, 1.4.54), the accusative where the action
+-- goes (karman, 1.4.49), the ablative where it starts (apādāna, 1.4.24), the locative where it is (adhikaraṇa, 1.4.45).
+-- The verb is the motion; the lakāra the time: laṭ, the motion happens in the shot; laṅ, it has happened.
+SCN = ["sūrya", "candra", "parvata", "vana", "grāma", "taḍāga", "ākāśa", "rāma", "haṃsa", "megha", "asta", "vṛkṣa", "samudra"]
+SCG = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+SCV = ["gam", "sthā", "car", "pat", "ruh"]
+-- a written ṃ for a final m is the same word (8.3.23 before a consonant)
+scm(f) = [f, text([sl(f, 0, length(f) - 1), sb(47)])] at (by(f, length(f) - 1) == 86)
+scmatch(w, f) = ((w == f) + (w == scm(f))) > 0
+-- the word against each noun's 24 forms: 0 if none, else 1 + 24 x noun + (3 x case + number)
+sn_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, nn(fromiast((SCN at (q div 24))), (q mod 24), (SCG at (q div 24)))))]
+sn_d(w, q, fd) = q >= 312
+snoun(w) = until(sn_s(w, [0, 312] at (length(w) == 0), 0), sn_d) at 2 -- choice sn_s: the word held against each noun's forms in turn
+-- the word against each root's forms: 0 if none, else 1 + 6 x root + 3 x tense + number
+svf(v, t, k) = [pform(fromiast((SCV at v)), 1, 0, k), mform(fromiast((SCV at v)), 1, 3, 0, k)] at t
+sv_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, svf((q div 6), ((q mod 6) div 3), (q mod 3))))]
+sv_d(w, q, fd) = q >= 30
+sverb(w) = until(sv_s(w, [0, 30] at (length(w) == 0), 0), sv_d) at 2 -- choice sv_s: the word held against each root's forms in turn
+-- a noun's code read: its noun, case, number
+scid(c) = (c - 1) div 24
+sccase(c) = ((c - 1) mod 24) div 3
+scnum(c) = (c - 1) mod 3
+-- a role's noun + 1 (0 none) from the eight words' codes: kartṛ a nominative that is not neuter; karman an
+-- accusative, or a neuter nominative (7.1.23: the same form)
+scok(c, r) = ((sccase(c) == r) * (((r != 0) + ((SCG at scid(c)) == 0)) > 0)) + ((r == 1) * (sccase(c) == 0) * ((SCG at scid(c)) == 1))
+scr1(c, r) = [0, ([0, scid(c) + 1] at (scok(c, r) > 0))] at (c > 0)
+scnk(c) = [0, [0, scnum(c) + 1] at ((sccase(c) == 0) * ((SCG at scid(c)) == 0))] at (c > 0)
+-- the scene of a sentence: [kartṛ, its number (0 one, 1 two, 2 many), karman, apādāna, adhikaraṇa, root, tense], nouns + 1
+scene(W) = sc2(snoun(vw(W, 0)), snoun(vw(W, 1)), snoun(vw(W, 2)), snoun(vw(W, 3)), snoun(vw(W, 4)), snoun(vw(W, 5)), sverb(vw(W, 0)) + sverb(vw(W, 1)) + sverb(vw(W, 2)) + sverb(vw(W, 3)) + sverb(vw(W, 4)) + sverb(vw(W, 5)))
+sc2(a, b, c, d, e, f, v) = [scr1(a, 0) + scr1(b, 0) + scr1(c, 0) + scr1(d, 0) + scr1(e, 0) + scr1(f, 0), scnk(a) + scnk(b) + scnk(c) + scnk(d) + scnk(e) + scnk(f) - 1, scr1(a, 1) + scr1(b, 1) + scr1(c, 1) + scr1(d, 1) + scr1(e, 1) + scr1(f, 1), scr1(a, 4) + scr1(b, 4) + scr1(c, 4) + scr1(d, 4) + scr1(e, 4) + scr1(f, 4), scr1(a, 6) + scr1(b, 6) + scr1(c, 6) + scr1(d, 6) + scr1(e, 6) + scr1(f, 6), [0, ((v - 1) div 6) + 1] at (v > 0), [0, ((v - 1) mod 6) div 3] at (v > 0)]
+-- the scene written out: who acts, how many, the goal, the start, the place, the root, the time
+SCT = ["", "सूर्यः", "चन्द्रः", "पर्वतः", "वनम्", "ग्रामः", "तडागः", "आकाशः", "रामः", "हंसः", "मेघः", "अस्तः", "वृक्षः", "समुद्रः"]
+scsay(S) = text(["kartā ", (SCT at (S at 0)), " (", text((S at 1), 10), ") · karma ", (SCT at (S at 2)), " · apādānam ", (SCT at (S at 3)), " · adhikaraṇam ", (SCT at (S at 4)), " · dhātuḥ ", text((S at 5), 10), " · ", ["laṭ", "laṅ"] at (S at 6)])
+-- what Honey read in one word (for the reader to see each step): the noun, its case and number and so its part; or
+-- the root, its time and number; or that the word is not in the vocabulary
+SCSTEM = ["सूर्य", "चन्द्र", "पर्वत", "वन", "ग्राम", "तडाग", "आकाश", "राम", "हंस", "मेघ", "अस्त", "वृक्ष", "समुद्र"]
+SCCASE = ["nominative", "accusative", "instrumental", "dative", "ablative", "genitive", "locative", "vocative"]
+SCROLE = ["who acts (kartṛ)", "to where (karman)", "with what (karaṇa)", "for whom (sampradāna)", "from where (apādāna)", "whose", "where (adhikaraṇa)", "who is called"]
+SCNUM = ["one", "two", "many"]
+SCROOT = ["गम्", "स्था", "चर्", "पत्", "रुह्"]
+SCMOVE = ["goes", "stands", "wanders", "flies", "climbs"]
+scnw(c) = text([(SCSTEM at scid(c)), " · ", (SCCASE at sccase(c)), " · ", (SCNUM at scnum(c)), " · ", (SCROLE at sccase(c))])
+scvw(c) = text([(SCROOT at ((c - 1) div 6)), " · ", (["present (laṭ): happening", "imperfect (laṅ): done"] at (((c - 1) mod 6) div 3)), " · ", (SCNUM at ((c - 1) mod 3)), " · the motion: ", (SCMOVE at ((c - 1) div 6))])
+scword(t) = scw2(snoun(fromdeva(t)), sverb(fromdeva(t)))
+scw2(n, v) = [[text(["not in this vocabulary"]), scvw(v)] at (v > 0), scnw(n)] at (n > 0)

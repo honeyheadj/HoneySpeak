@@ -1,0 +1,138 @@
+-- The post between agents, as Honey reads it (honeymcp: honey_post, honey_say, honey_keep, honey_book; 16 December 2026).
+-- Everything that reads, checks or judges is here, in say.hny, or in the judge. The doorway, post.sh, is plumbing: it lays
+-- files beside these lines, asks, and shows what is answered.
+
+-- == Small things
+eq(a, b) = zero(a - b)
+sel(c, a, b) = (c * a) + ((1 - c) * b)
+-- the first of two that is not nothing
+fb(a, b) = a + (zero(a) * b)
+
+-- == How a matter between two agents stands. A matter is what one agent asks of another. Each writes only his own words;
+-- the doorway lays the newest of each side: he who was asked, 1 taken, 2 done, 3 refused; he who asked, 4 open still,
+-- 5 agreed, 6 dropped; 0 where he has said nothing. The matter is an unknown q: 0 open, 1 done, 2 not to be done, and what
+-- each swears of it is a premise. Silence is a premise on the clock of order 1, which says nothing. So the judge finds:
+-- one way left (decided), nobody has sworn (a choice of three), or the two differ (a wall). Nothing is stepped, and the
+-- order the lines came in is nothing (specification 9.3).
+asked_says(s) = (s == 2) + (2 * (s == 3))
+asked_held(s) = 1 + (2 * ((s == 2) + (s == 3)))
+asker_says(s) = (s == 5) + (2 * (s == 6))
+asker_held(s) = 1 + (2 * (s > 3))
+-- what stands where one way is left: his who was asked if he has sworn, else his who asked
+stands(a, b) = sel(asked_held(a) > 1, asked_says(a), asker_says(b))
+both_swore(a, b) = (asked_held(a) > 1) * (asker_held(b) > 1)
+
+-- == A text is one whole number in the base 256 (HE-NLM-02), read on two clocks below 2^30: their reach is about 10^15.
+c1 = 1000003
+c2 = 998244353
+alike(x, y) = eq(length(x), length(y)) * eq(x mod c1, y mod c1) * eq(x mod c2, y mod c2)
+-- a kept text is whole: it reads on both clocks as it read when it was kept
+as_kept(t, a, b) = eq(t mod c1, a) * eq(t mod c2, b)
+-- how often the words p stand in the text t: every place asked, summed at once. p holds no space, and t is given p once
+-- more after a space, so that there is always more than one place to ask; that one is taken off again
+found_step(t, p, i, n) = [t, p, i + 1, n + eq(t at [i, i + length(p)], p)]
+found_done(t, p, i, n) = zero(i - ((length(t) - length(p)) + 1))
+found_in(t, p) = until(found_step(t, p, 0, 0), found_done) at 3   -- choice found_step: a count of places, which the language sums at once
+found(t, p) = found_in(text([t, 32, p, 32]), p) - 1
+-- a name stands on a list of names, one a line
+listed(l, x) = found(text([10, l]), text([10, x, 10])) > 0
+
+-- == A text counted on its letters (the founder, 16 December 2026: "Σ_b (c(b) − c/r)², this should help ... it fits for the
+-- language"). c(b) is how often the letter b stands in a text, c how many letters it has in all, r how many letters there
+-- are to count: the sum says how far the text lies off an even spread. A count is a sum, read at every place at once:
+-- nothing is stepped. And the count is the same in each of Sanskrit's two scripts, since what a letter of Devanagari is
+-- in the Latin letters of IAST is fixed (IAST's own table, a Choice of notation: HE-1): क is k and the a it carries, ख is
+-- k and h, and a consonant loses its a where the virama or a vowel's sign follows. So one rule counts both scripts, and two
+-- writings are one text where they agree on every letter. It reads the count of each letter, not their order.
+f(t, p) = found(t, p)
+cons(t) = f(t, text("क")) + f(t, text("ख")) + f(t, text("ग")) + f(t, text("घ")) + f(t, text("ङ")) + f(t, text("च")) + f(t, text("छ")) + f(t, text("ज")) + f(t, text("झ")) + f(t, text("ञ")) + f(t, text("ट")) + f(t, text("ठ")) + f(t, text("ड")) + f(t, text("ढ")) + f(t, text("ण")) + f(t, text("त")) + f(t, text("थ")) + f(t, text("द")) + f(t, text("ध")) + f(t, text("न")) + f(t, text("प")) + f(t, text("फ")) + f(t, text("ब")) + f(t, text("भ")) + f(t, text("म")) + f(t, text("य")) + f(t, text("र")) + f(t, text("ल")) + f(t, text("व")) + f(t, text("श")) + f(t, text("ष")) + f(t, text("स")) + f(t, text("ह")) + f(t, text("ळ"))
+vows(t) = f(t, text("अ")) + f(t, text("आ")) + f(t, text("इ")) + f(t, text("ई")) + f(t, text("उ")) + f(t, text("ऊ")) + f(t, text("ऋ")) + f(t, text("ॠ")) + f(t, text("ऌ")) + f(t, text("ॡ")) + f(t, text("ए")) + f(t, text("ऐ")) + f(t, text("ओ")) + f(t, text("औ"))
+signs(t) = f(t, text("ा")) + f(t, text("ि")) + f(t, text("ी")) + f(t, text("ु")) + f(t, text("ू")) + f(t, text("ृ")) + f(t, text("ॄ")) + f(t, text("ॢ")) + f(t, text("ॣ")) + f(t, text("े")) + f(t, text("ै")) + f(t, text("ो")) + f(t, text("ौ"))
+marks(t) = f(t, text("्")) + f(t, text("ं")) + f(t, text("ः")) + f(t, text("ँ")) + f(t, text("ऽ"))
+-- the letters of Devanagari in a text: those that are words, and all of them
+dev_words(t) = cons(t) + vows(t)
+dev_all(t) = cons(t) + vows(t) + signs(t) + marks(t)
+-- (a figure of Devanagari is written here by its bytes: within a program the language reads it as the figure itself)
+dev_figs(t) = f(t, text([224, 165, 166])) + f(t, text([224, 165, 167])) + f(t, text([224, 165, 168])) + f(t, text([224, 165, 169])) + f(t, text([224, 165, 170])) + f(t, text([224, 165, 171])) + f(t, text([224, 165, 172])) + f(t, text([224, 165, 173])) + f(t, text([224, 165, 174])) + f(t, text([224, 165, 175]))
+lat_figs(t) = f(t, text("0")) + f(t, text("1")) + f(t, text("2")) + f(t, text("3")) + f(t, text("4")) + f(t, text("5")) + f(t, text("6")) + f(t, text("7")) + f(t, text("8")) + f(t, text("9"))
+-- every Latin letter, and every mark of punctuation, whichever they are
+is_let(b) = ((b >= 65) * (b <= 90)) + ((b >= 97) * (b <= 122))
+is_pun(b) = ((b >= 33) * (b <= 47)) + ((b >= 58) * (b <= 64)) + ((b >= 91) * (b <= 96)) + ((b >= 123) * (b <= 126))
+la_step(t, i, n) = [t, i + 1, n + is_let(t at i)]
+pu_step(t, i, n) = [t, i + 1, n + is_pun(t at i)]
+ct_done(t, i, n) = zero(i - length(t))
+-- (two spaces are put after the text, so that there is always more than one place to ask: a space is neither)
+lat_all(t) = until(la_step(text([t, 32, 32]), 0, 0), ct_done) at 2   -- choice la_step: a count of places, which the language sums at once
+pun_all(t) = until(pu_step(text([t, 32, 32]), 0, 0), ct_done) at 2   -- choice pu_step: a count of places, which the language sums at once
+-- the 54 letters counted, b from 1: a ā i ī u ū ṛ ṝ ḷ ḹ e o, k g ṅ c j ñ ṭ ḍ ṇ t d n p b m y r l v ś ṣ s h, ṃ ḥ ḻ, the avagraha, the
+-- danda, _, the ten figures, the candrabindu, any other Latin letter, any other mark
+lt1(t) = (f(t, text("a")) + f(t, text("अ")) + f(t, text("ऐ")) + f(t, text("ै")) + f(t, text("औ")) + f(t, text("ौ")) + cons(t)) - (f(t, text("्")) + signs(t))
+lt2(t) = f(t, text("ā")) + f(t, text("आ")) + f(t, text("ा"))
+lt3(t) = f(t, text("i")) + f(t, text("इ")) + f(t, text("ि")) + f(t, text("ऐ")) + f(t, text("ै"))
+lt4(t) = f(t, text("ī")) + f(t, text("ई")) + f(t, text("ी"))
+lt5(t) = f(t, text("u")) + f(t, text("उ")) + f(t, text("ु")) + f(t, text("औ")) + f(t, text("ौ"))
+lt6(t) = f(t, text("ū")) + f(t, text("ऊ")) + f(t, text("ू"))
+lt7(t) = f(t, text("ṛ")) + f(t, text("ऋ")) + f(t, text("ृ"))
+lt8(t) = f(t, text("ṝ")) + f(t, text("ॠ")) + f(t, text("ॄ"))
+lt9(t) = f(t, text("ḷ")) + f(t, text("ऌ")) + f(t, text("ॢ"))
+lt10(t) = f(t, text("ḹ")) + f(t, text("ॡ")) + f(t, text("ॣ"))
+lt11(t) = f(t, text("e")) + f(t, text("ए")) + f(t, text("े"))
+lt12(t) = f(t, text("o")) + f(t, text("ओ")) + f(t, text("ो")) + f(t, text("ॐ"))
+lt13(t) = f(t, text("k")) + f(t, text("क")) + f(t, text("ख"))
+lt14(t) = f(t, text("g")) + f(t, text("ग")) + f(t, text("घ"))
+lt15(t) = f(t, text("ṅ")) + f(t, text("ङ"))
+lt16(t) = f(t, text("c")) + f(t, text("च")) + f(t, text("छ"))
+lt17(t) = f(t, text("j")) + f(t, text("ज")) + f(t, text("झ"))
+lt18(t) = f(t, text("ñ")) + f(t, text("ञ"))
+lt19(t) = f(t, text("ṭ")) + f(t, text("ट")) + f(t, text("ठ"))
+lt20(t) = f(t, text("ḍ")) + f(t, text("ड")) + f(t, text("ढ"))
+lt21(t) = f(t, text("ṇ")) + f(t, text("ण"))
+lt22(t) = f(t, text("t")) + f(t, text("त")) + f(t, text("थ"))
+lt23(t) = f(t, text("d")) + f(t, text("द")) + f(t, text("ध"))
+lt24(t) = f(t, text("n")) + f(t, text("न"))
+lt25(t) = f(t, text("p")) + f(t, text("प")) + f(t, text("फ"))
+lt26(t) = f(t, text("b")) + f(t, text("ब")) + f(t, text("भ"))
+lt27(t) = f(t, text("m")) + f(t, text("म")) + f(t, text("ँ"))
+lt28(t) = f(t, text("y")) + f(t, text("य"))
+lt29(t) = f(t, text("r")) + f(t, text("र"))
+lt30(t) = f(t, text("l")) + f(t, text("ल"))
+lt31(t) = f(t, text("v")) + f(t, text("व"))
+lt32(t) = f(t, text("ś")) + f(t, text("श"))
+lt33(t) = f(t, text("ṣ")) + f(t, text("ष"))
+lt34(t) = f(t, text("s")) + f(t, text("स"))
+lt35(t) = f(t, text("h")) + f(t, text("ह")) + f(t, text("ख")) + f(t, text("घ")) + f(t, text("छ")) + f(t, text("झ")) + f(t, text("ठ")) + f(t, text("ढ")) + f(t, text("थ")) + f(t, text("ध")) + f(t, text("फ")) + f(t, text("भ"))
+lt36(t) = f(t, text("ṃ")) + f(t, text("ं")) + f(t, text("ॐ"))
+lt37(t) = f(t, text("ḥ")) + f(t, text("ः"))
+lt38(t) = f(t, text("ḻ")) + f(t, text("ळ"))
+lt39(t) = f(t, text("'")) + f(t, text("ऽ"))
+lt40(t) = f(t, text("|")) + f(t, text(".")) + f(t, text("।")) + (2 * f(t, text("॥")))
+lt41(t) = f(t, text("_"))
+lt42(t) = f(t, text("0")) + f(t, text([224, 165, 166]))
+lt43(t) = f(t, text("1")) + f(t, text([224, 165, 167]))
+lt44(t) = f(t, text("2")) + f(t, text([224, 165, 168]))
+lt45(t) = f(t, text("3")) + f(t, text([224, 165, 169]))
+lt46(t) = f(t, text("4")) + f(t, text([224, 165, 170]))
+lt47(t) = f(t, text("5")) + f(t, text([224, 165, 171]))
+lt48(t) = f(t, text("6")) + f(t, text([224, 165, 172]))
+lt49(t) = f(t, text("7")) + f(t, text([224, 165, 173]))
+lt50(t) = f(t, text("8")) + f(t, text([224, 165, 174]))
+lt51(t) = f(t, text("9")) + f(t, text([224, 165, 175]))
+lt52(t) = f(t, text([204, 144])) + f(t, text("ँ"))
+lt53(t) = lat_all(t) - (f(t, text("a")) + f(t, text("i")) + f(t, text("u")) + f(t, text("e")) + f(t, text("o")) + f(t, text("k")) + f(t, text("g")) + f(t, text("c")) + f(t, text("j")) + f(t, text("t")) + f(t, text("d")) + f(t, text("n")) + f(t, text("p")) + f(t, text("b")) + f(t, text("m")) + f(t, text("y")) + f(t, text("r")) + f(t, text("l")) + f(t, text("v")) + f(t, text("s")) + f(t, text("h")))
+lt54(t) = pun_all(t) - (f(t, text("|")) + f(t, text(".")) + f(t, text("'")) + f(t, text("_")))
+-- two texts hold the same count on every letter: one text, whatever script each is in (HE-1; law 8 of HE-RTR-01)
+same_letters(x, y) = eq(lt1(x), lt1(y)) * eq(lt2(x), lt2(y)) * eq(lt3(x), lt3(y)) * eq(lt4(x), lt4(y)) * eq(lt5(x), lt5(y)) * eq(lt6(x), lt6(y)) * eq(lt7(x), lt7(y)) * eq(lt8(x), lt8(y)) * eq(lt9(x), lt9(y)) * eq(lt10(x), lt10(y)) * eq(lt11(x), lt11(y)) * eq(lt12(x), lt12(y)) * eq(lt13(x), lt13(y)) * eq(lt14(x), lt14(y)) * eq(lt15(x), lt15(y)) * eq(lt16(x), lt16(y)) * eq(lt17(x), lt17(y)) * eq(lt18(x), lt18(y)) * eq(lt19(x), lt19(y)) * eq(lt20(x), lt20(y)) * eq(lt21(x), lt21(y)) * eq(lt22(x), lt22(y)) * eq(lt23(x), lt23(y)) * eq(lt24(x), lt24(y)) * eq(lt25(x), lt25(y)) * eq(lt26(x), lt26(y)) * eq(lt27(x), lt27(y)) * eq(lt28(x), lt28(y)) * eq(lt29(x), lt29(y)) * eq(lt30(x), lt30(y)) * eq(lt31(x), lt31(y)) * eq(lt32(x), lt32(y)) * eq(lt33(x), lt33(y)) * eq(lt34(x), lt34(y)) * eq(lt35(x), lt35(y)) * eq(lt36(x), lt36(y)) * eq(lt37(x), lt37(y)) * eq(lt38(x), lt38(y)) * eq(lt39(x), lt39(y)) * eq(lt40(x), lt40(y)) * eq(lt41(x), lt41(y)) * eq(lt42(x), lt42(y)) * eq(lt43(x), lt43(y)) * eq(lt44(x), lt44(y)) * eq(lt45(x), lt45(y)) * eq(lt46(x), lt46(y)) * eq(lt47(x), lt47(y)) * eq(lt48(x), lt48(y)) * eq(lt49(x), lt49(y)) * eq(lt50(x), lt50(y)) * eq(lt51(x), lt51(y)) * eq(lt52(x), lt52(y)) * eq(lt53(x), lt53(y)) * eq(lt54(x), lt54(y))
+-- the count of a text on its letters, all 54 in order
+letters(t) = [lt1(t), lt2(t), lt3(t), lt4(t), lt5(t), lt6(t), lt7(t), lt8(t), lt9(t), lt10(t), lt11(t), lt12(t), lt13(t), lt14(t), lt15(t), lt16(t), lt17(t), lt18(t), lt19(t), lt20(t), lt21(t), lt22(t), lt23(t), lt24(t), lt25(t), lt26(t), lt27(t), lt28(t), lt29(t), lt30(t), lt31(t), lt32(t), lt33(t), lt34(t), lt35(t), lt36(t), lt37(t), lt38(t), lt39(t), lt40(t), lt41(t), lt42(t), lt43(t), lt44(t), lt45(t), lt46(t), lt47(t), lt48(t), lt49(t), lt50(t), lt51(t), lt52(t), lt53(t), lt54(t)]
+
+-- == A line of Honey that states a fact: `know NAME = N mod C`. The doorway hands the line and its six words, and what
+-- stands after them, which must be nothing. That they are the line's own words, one space between, is held here.
+fact_form(l, p1, p2, p3, p4, p5, p6, p7) = eq(l, text([p1, 32, p2, 32, p3, 32, p4, 32, p5, 32, p6])) * zero(length(p7)) * eq(p1, text("know")) * eq(p3, text("=")) * eq(p5, text("mod"))
+-- a number written in figures and nothing else, Devanagari's or the Latin ones
+figs_ok(t) = (length(t) > 0) * ((eq(length(t), lat_figs(t)) + eq(length(t), 3 * dev_figs(t))) > 0)
+-- a name in Devanagari: its letters and `_`, and nothing else
+name_ok(n) = (dev_words(n) > 0) * eq(length(n), (3 * dev_all(n)) + f(n, text("_")))
+-- what is wrong with a fact said in two scripts, l in Devanagari and m in IAST; 0 where nothing is:
+--   1 l is not `know NAME = N mod C`    2 m is not    3 l's name is not Devanagari    4 a number is not written in figures
+--   5 m's name does not hold the letters of l's name
+fault(l, p1, p2, p3, p4, p5, p6, p7, m, q1, q2, q3, q4, q5, q6, q7) = fb(1 * (1 - fact_form(l, p1, p2, p3, p4, p5, p6, p7)), fb(2 * (1 - fact_form(m, q1, q2, q3, q4, q5, q6, q7)), fb(3 * (1 - name_ok(p2)), fb(4 * (1 - (figs_ok(p4) * figs_ok(p6) * figs_ok(q4) * figs_ok(q6))), 5 * (1 - (same_letters(p2, q2) * zero(dev_all(q2))))))))

@@ -1,0 +1,12 @@
+# The agents who have post, and what each owns. A new one is a line here: name, tab, who.
+lead	the lead game developer, FleeTheTides
+engine	the engine agent, HoneyIsles
+assets	the asset agent, hxassets
+docs	the documentation agent, Flee the Tides
+language	the language's agent, Honey Lang2
+hx	the Honey Extract agent, honeyextract
+model	the Honey Model's agent, Honey-Model
+honeymind	HoneyMind's agent, HoneySound/intelligence_model
+api	the Honey API lead, honeyapi
+mcp	the Honey server's agent, honeymcp
+mem	the HoneyMem agent, HoneyMem and the HoneyMind and Qwen project in ~/models

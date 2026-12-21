@@ -1,0 +1,75 @@
+-- A sixteen-bit adder of light: 512 sums at once, on the light engine library.
+--   hny run library/light_engine.hny examples/circuit_adder16.hny
+-- As the four-bit adder (HoneySound/light_engine/circuits/light_adder.hny): the light carries, a pure shift jumped between layers (HE-SIL-36, LFR-01);
+-- a choice decides, one step at every place at once, a gate place taking NOR of two rows near it. A bit is light 1
+-- (for 0) or 2 (for 1); dark is no signal, and a gate with a dark input stays dark (our Choice of code).
+
+-- The plane: 64 columns, 512 bands of 66 rows. Band n adds m and q (below): every eighth band a sum of exactly 65536,
+-- whose carry runs through all sixteen adders; every eighth from 4 a sum of 65535 (no carry anywhere); the rest spread.
+nb = 512
+pl = places(plane(64, 66 * nb))
+beam(u) = along(u, 0)
+m_of(n) = (n * 40503 + 1) mod 65536
+q_of(n) = (n mod 8 == 0) * (65536 - m_of(n)) + (n mod 8 == 4) * (65535 - m_of(n)) + (1 - (n mod 4 == 0)) * ((n * 30011 + 777) mod 65536)
+
+-- Each band: row 0 carries in 0; sixteen full adders, block k on rows B = 1 + 4k: a at B, b at B + 1, a spare at B + 2,
+-- the carry out at B + 3, the carry in from the row below. Nine NOR gates a full adder, 144 a band, 73,728 in all.
+-- Layer j stands at column 63 - j (the light is jumped 1 tick between layers). Layers 1-3 work every block at once;
+-- then block k takes layers 4 + 3k, 5 + 3k, 6 + 3k, once its carry is in. Fifty-one layers.
+rw(y) = y mod 66
+kb(y) = (rw(y) - 1) div 4
+dd(y) = (rw(y) - 1) mod 4
+inb(y) = (rw(y) >= 1) * (rw(y) <= 64)
+cell(y, d) = inb(y) * (dd(y) == d)
+lay_at(x, j) = (x == 63 - j)
+-- the carry in of block k is row B - 1, which is the carry out (d = 3) of block k - 1, or row 0
+cin(y) = (rw(y) == 0) + cell(y, 3) * (kb(y) <= 14)
+kc(y) = (rw(y) == 0) * 0 + cell(y, 3) * (kb(y) + 1)
+-- ca and cb: 4 + the offset of the row each gate reads; 0 is no gate.
+-- L1: n1 = NOR(a, b) at B + 2.   L2: n2 = NOR(a, n1) at B;  n3 = NOR(b, n1) at B + 1.   L3: n4 = NOR(n2, n3) at B + 1.
+-- L4: n5 = NOR(n4, c) at B.   L5: n6 = NOR(n4, n5) at B + 1;  n7 = NOR(c, n5) at B - 1;  carry = NOR(n1, n5) at B + 3.
+-- L6: sum = NOR(n6, n7) at B + 1.
+early_a(x, y) = lay_at(x, 1) * cell(y, 2) * 2 + lay_at(x, 2) * (cell(y, 0) + cell(y, 1)) * 4 + lay_at(x, 3) * cell(y, 1) * 3
+early_b(x, y) = lay_at(x, 1) * cell(y, 2) * 3 + lay_at(x, 2) * (cell(y, 0) * 6 + cell(y, 1) * 5) + lay_at(x, 3) * cell(y, 1) * 4
+own_a(x, y) = lay_at(x, 4 + 3 * kb(y)) * cell(y, 0) * 5 + lay_at(x, 5 + 3 * kb(y)) * (cell(y, 1) * 4 + cell(y, 3) * 3) + lay_at(x, 6 + 3 * kb(y)) * cell(y, 1) * 4
+own_b(x, y) = lay_at(x, 4 + 3 * kb(y)) * cell(y, 0) * 3 + lay_at(x, 5 + 3 * kb(y)) * (cell(y, 1) * 3 + cell(y, 3) * 1) + lay_at(x, 6 + 3 * kb(y)) * cell(y, 1) * 2
+-- n7 lands on the carry-in row of block kc (row 0 for block 0, the carry out of block kc - 1 otherwise)
+n7_a(x, y) = cin(y) * lay_at(x, 5 + 3 * kc(y)) * 4
+n7_b(x, y) = cin(y) * lay_at(x, 5 + 3 * kc(y)) * 5
+mk(x, y) = [early_a(x, y) + own_a(x, y) + n7_a(x, y), early_b(x, y) + own_b(x, y) + n7_b(x, y)]
+gates = mk(pl at 0, pl at 1) after 1
+ca = at_prime(gates at 0, 257)
+cb = at_prime(gates at 1, 257)
+
+-- The inputs at column 63: carry in 0 (light 1); a and b of block k as 1 + bit k of m and of q.
+bit(v, k) = (v div (2 ^ (k * (k >= 0)))) mod 2
+band(y) = y div 66
+light_of(y) = (rw(y) == 0) + cell(y, 0) * (1 + bit(m_of(band(y)), kb(y))) + cell(y, 1) * (1 + bit(q_of(band(y)), kb(y)))
+lit(x, y) = [(x == 63) * light_of(y), y]
+start = at_prime((lit(pl at 0, pl at 1) after 1) at 0, 257)
+
+-- The choice, as in light_adder.hny.
+nor(a, b) = (1 - zero(a)) * (1 - zero(b)) * (1 + zero(a - 1) * zero(b - 1))
+pick(c, r1, r2, r3, r4, r5, r6, r7) = zero(c - 1) * r1 + zero(c - 2) * r2 + zero(c - 3) * r3 + zero(c - 4) * r4 + zero(c - 5) * r5 + zero(c - 6) * r6 + zero(c - 7) * r7
+dn(u) = along(u, 3)
+up(u) = along(u, 1)
+choose(u, a, b) = [zero(a) * u + (1 - zero(a)) * nor(pick(a, dn(dn(dn(u))), dn(dn(u)), dn(u), u, up(u), up(up(u)), up(up(up(u)))), pick(b, dn(dn(dn(u))), dn(dn(u)), dn(u), u, up(u), up(up(u)), up(up(up(u))))), a, b]
+layer(s) = (choose(jump(s, 1), ca, cb) after 1) at 0
+st(i, s) = [i + 1, layer(s)]
+sd(i, s) = i >= 51
+done = until(st(0, start), sd) at 1   -- choice st: a layer of gates waits on the layer before it
+
+-- Reading every band at once: at column 12 the sum bit k stands at row 2 + 4k and the carry out at row 64; the light
+-- wanted there is 1 + that bit of m + q. Every place is compared in one step; the wrong ones are counted.
+want_of(x, y) = [(x == 12) * (cell(y, 1) * (1 + bit(m_of(band(y)) + q_of(band(y)), kb(y))) + cell(y, 3) * (kb(y) == 15) * (1 + bit(m_of(band(y)) + q_of(band(y)), 16))), y]
+mask_of(x, y) = [(x == 12) * (cell(y, 1) + cell(y, 3) * (kb(y) == 15)), y]
+want = at_prime((want_of(pl at 0, pl at 1) after 1) at 0, 257)
+mask = at_prime((mask_of(pl at 0, pl at 1) after 1) at 0, 257)
+wrong(u, w, mk) = [mk * (1 - zero(u - w)), w, mk]
+ask total(lift((wrong(done, want, mask) after 1) at 0, 7))
+-- three bands read back whole, as before
+sb(n, r) = towhole(done at [12, 66 * n + r], 257) - 1
+got(n) = (2 ^ 0) * sb(n, 2) + (2 ^ 1) * sb(n, 6) + (2 ^ 2) * sb(n, 10) + (2 ^ 3) * sb(n, 14) + (2 ^ 4) * sb(n, 18) + (2 ^ 5) * sb(n, 22) + (2 ^ 6) * sb(n, 26) + (2 ^ 7) * sb(n, 30) + (2 ^ 8) * sb(n, 34) + (2 ^ 9) * sb(n, 38) + (2 ^ 10) * sb(n, 42) + (2 ^ 11) * sb(n, 46) + (2 ^ 12) * sb(n, 50) + (2 ^ 13) * sb(n, 54) + (2 ^ 14) * sb(n, 58) + (2 ^ 15) * sb(n, 62) + 65536 * sb(n, 64)
+ask [m_of(8), q_of(8), got(8)]
+ask [m_of(12), q_of(12), got(12)]
+ask [m_of(3), q_of(3), got(3)]

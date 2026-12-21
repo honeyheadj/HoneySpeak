@@ -1,0 +1,6 @@
+far_tick.hny:6: ask far at [0, 0]
+  decided  11530 at the stage 12289^1
+    rests on HE-EMF-06 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-TIM-01 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 1024 by 1024 places, closing on itself
+far_tick.hny:7: ask far at [777, 3]
+  decided  10446 at the stage 12289^1
+    rests on HE-EMF-06 proved; HE-FLR-01 definition; HE-FLR-03 proved; HE-MOV-06 proved; HE-NBR-02 proved; HE-ONE-04 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-TIM-01 proved · Choices: the rule that carries what a place holds to its neighbours: the program's own, since the engine's growth and tick move no unit between places (HE-MOV-06); the patch of 1024 by 1024 places, closing on itself

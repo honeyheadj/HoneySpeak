@@ -1,0 +1,31 @@
+line 8: ask [ctx(t, 13), ctx(t, 31), ctx(t, 65537), ctx(t, 1000003)]
+  decided  [3, 16, 63024, 823831]   [whole-number arithmetic]
+line 15: ask [halves(t, 13), halves(t, 31), halves(t, 65537), halves(t, 1000003)]
+  decided  [3, 16, 63024, 823831]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved; HE-NLM-02 proved
+line 22: ask [day(13), day(31), day(257), day(65537), day(1000003)]
+  decided  [3, 5, 2, 4, 500001]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+line 26: ask [ctx(u, 13), ctx(u, 31), ctx(u, 65537), ctx(u, 1000003)]
+  decided  [3, 16, 57, 915010]   [whole-number arithmetic]
+line 27: ask zero(ctx(t, 1000003) - ctx(u, 1000003))
+  decided  0
+    rests on HE-ONE-04 proved; HE-SIL-22 proved
+line 45: ask [first_confused(13, 13), first_confused(31, 31), first_confused(13, 31), first_confused(65537, 65537), first_confused(13, 65537), first_confused(31, 65537)]
+  decided  [200, 200, 200, 200, 200, 200]
+    rests on HE-SIL-22 proved; HE-SIL-23 proved; HE-MSL-05 proved; HE-ONE-04 proved; HE-RBT-06 proved
+line 47: ask [day(13), day(31), lcm(day(13), day(31)), day(65537), lcm(day(13), day(65537)), lcm(day(31), day(65537))]
+  decided  [3, 5, 15, 4, 12, 20]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved
+line 51: ask [ctx("a", 13) == ctx("n", 13), ctx("a", 257) == ctx("n", 257)]
+  decided  [1, 0]
+    rests on HE-ONE-04 proved; HE-SIL-22 proved
+line 54: ask aged(t, 1000000000000000000000000000000, 1000003)
+  decided  797255
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved
+line 56: ask [aged(t, 3, 1000003), ctx(t * 16777216, 1000003)]
+  decided  [169849, 169849]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved
+line 57: ask [aged(t, day(1000003), 1000003), ctx(t, 1000003)]
+  decided  [823831, 823831]
+    rests on HE-FLR-01 definition; HE-FLR-03 proved; HE-TIM-01 proved; HE-RJW-02 proved; HE-HLD-01 proved; HE-SAR-04 proved; HE-SIL-22 proved; HE-SIL-23 proved; HE-ONE-04 proved

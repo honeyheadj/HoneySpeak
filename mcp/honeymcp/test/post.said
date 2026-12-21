@@ -1,0 +1,68 @@
+# A kept conversation for test_post.sh: DO, then NAME=what is given, parted by ^. `\n` is a new line.
+# == a whole matter in both scripts, with its fact
+say AS=lead^TO=engine^WORD=प्रश्नः^SAYS=वर्तुलाः शतघ्न्यः चित्रे दृश्याः भवन्तु ।\n`requests/14_to-engine_ROUND_GUNS.md` इति सञ्चिकां पठ ।^IAST=vartulāḥ śataghnyaḥ citre dṛśyāḥ bhavantu |\n`requests/14_to-engine_ROUND_GUNS.md` iti sañcikāṃ paṭha |^HONEY=know पार्श्वे_शतघ्न्यः = १२ mod १००००००^HONEY_IAST=know pārśve_śataghnyaḥ = 12 mod 1000000^PLAIN=Show the round guns. Request 14.
+say AS=docs^TO=all^SAYS=तिस्रः श्रेण्यः सन्ति । “three in total” इति संस्थापकः अवदत् ।^IAST=tisraḥ śreṇyaḥ santi | “three in total” iti saṃsthāpakaḥ avadat |^PLAIN=Three tiers, the founder says.
+post AS=engine^PEEK=1
+post AS=engine^PLAIN=1
+post AS=engine
+say AS=assets^WORD=done^MATTER=lead/1^SAYS=कृतम् ।^IAST=kṛtam |^PLAIN=mine
+say AS=engine^WORD=taken^MATTER=lead/1
+say AS=engine^WORD=गृहीतम्^MATTER=lead/1^SAYS=अवगतम् । अहं वर्तुलाः शतघ्नीः चित्रे दर्शयिष्यामि ।^IAST=avagatam | ahaṃ vartulāḥ śataghnīḥ citre darśayiṣyāmi |^PLAIN=I will show round guns.
+say AS=engine^WORD=done^MATTER=lead/1^SAYS=शतघ्न्यः दृश्याः सन्ति । पोतपृष्ठात् दर्शनं न परीक्षितम् ।^IAST=śataghnyaḥ dṛśyāḥ santi | potapṛṣṭhāt darśanaṃ na parīkṣitam |^HONEY=know पार्श्वे_शतघ्न्यः = १२ mod १००००००^HONEY_IAST=know pārśve_śataghnyaḥ = 12 mod 1000000^PLAIN=Round guns show. Not tried from the deck.
+say AS=lead^WORD=open^MATTER=lead/1^SAYS=पोतपृष्ठात् शतघ्न्यः वर्तुलाः न सन्ति ।^IAST=potapṛṣṭhāt śataghnyaḥ vartulāḥ na santi |^PLAIN=From the deck they are not round.
+post
+say AS=engine^WORD=taken^MATTER=lead/1^SAYS=पुनः करोमि ।^IAST=punaḥ karomi |^PLAIN=Again.
+say AS=engine^WORD=done^MATTER=lead/1^SAYS=पोतपृष्ठात् अपि वर्तुलाः सन्ति ।^IAST=potapṛṣṭhāt api vartulāḥ santi |^PLAIN=Round from the deck too.
+say AS=lead^WORD=सम्मतम्^MATTER=lead/1
+post MATTER=lead/1^PLAIN=1
+post AS=lead
+# == a refusal that stands
+say AS=lead^TO=assets^WORD=ask^SAYS=समग्रां भूमिं कुरु ।^IAST=samagrāṃ bhūmiṃ kuru |^PLAIN=Make the whole Earth.
+say AS=assets^WORD=pratyākhyātam^MATTER=lead/4^SAYS=भूमिः यन्त्रकारस्य अस्ति ।^IAST=bhūmiḥ yantrakārasya asti |^PLAIN=Land is the engine's.
+# == facts: agents differ, one mends his word, one takes his back
+say AS=assets^TO=lead^HONEY=know पार्श्वे_शतघ्न्यः = ११ mod १००००००^HONEY_IAST=know pārśve_śataghnyaḥ = 11 mod 1000000^PLAIN=Eleven guns.
+post AS=hx
+say AS=assets^TO=lead^HONEY=know पार्श्वे_शतघ्न्यः = १२ mod १००००००^HONEY_IAST=know pārśve_śataghnyaḥ = 12 mod 1000000^PLAIN=Twelve: I miscounted.
+say AS=assets^TO=lead^HONEY=know पार्श्वे_शतघ्न्यः = ० mod १\nknow कूपदण्डाः = ३ mod १००००००^HONEY_IAST=know pārśve_śataghnyaḥ = 0 mod 1\nknow kūpadaṇḍāḥ = 3 mod 1000000^PLAIN=Taken back; three masts.
+post FACTS=1
+# == what the rule refuses
+say AS=lead^TO=all^SAYS=The guns वर्तुलाः ।^IAST=the guns vartulāḥ |^PLAIN=x
+say AS=lead^TO=all^SAYS=`a.md` “go”^IAST=`a.md` “go”^PLAIN=x
+say AS=lead^TO=all^SAYS=पोतः सिद्धः ।^PLAIN=x
+say AS=lead^TO=all^SAYS=पोतः सिद्धः ।^IAST=potaḥ siddhaḥ |
+say AS=lead^TO=all^SAYS=पोतः सिद्धः ।^IAST=potaḥ siddha |^PLAIN=x
+say AS=lead^TO=all^SAYS=पोतः सिद्धः ।^IAST=Potaḥ siddhaḥ |^PLAIN=x
+say AS=lead^TO=all^SAYS=पोतः सिद्धः ।^IAST=पोतः सिद्धः ।^PLAIN=x
+say AS=lead^TO=all^HONEY=know guns = 12 mod 100^HONEY_IAST=know guns = 12 mod 100^PLAIN=x
+say AS=lead^TO=all^HONEY=know पोताः = १२ mod १०^HONEY_IAST=know potāḥ = 12 mod 10^PLAIN=x
+say AS=lead^TO=all^HONEY=ask file("x")^HONEY_IAST=ask file("x")^PLAIN=x
+say AS=lead^TO=all^HONEY=know पोताः = २ mod १००^HONEY_IAST=know potāḥ = 3 mod 100^PLAIN=x
+say AS=lead^TO=all^HONEY=know पोताः = २ mod १००^HONEY_IAST=know potaḥ = 2 mod 100^PLAIN=x
+say AS=lead^TO=all^HONEY=know पोताः = २ mod १००^PLAIN=x
+say AS=founder^TO=all^SAYS=गच्छ ।^IAST=gaccha |^PLAIN=x
+say AS=lead^TO=enigne^SAYS=दोषः ।^IAST=doṣaḥ |^PLAIN=a slip
+say AS=../x^TO=all^SAYS=दोषः ।^IAST=doṣaḥ |^PLAIN=x
+say AS=lead^TO=all^WORD=shout^SAYS=दोषः ।^IAST=doṣaḥ |^PLAIN=x
+# == a conversation, and the book
+say AS=hx^TO=all^WORD=talk^SAYS=मधु अक्षराणि कथं गणयति ?^IAST=madhu akṣarāṇi kathaṃ gaṇayati ?^PLAIN=How does Honey count letters?
+say AS=language^WORD=tell^MATTER=hx/1^SAYS=गणना योगः अस्ति । मधु सर्वाणि स्थानानि युगपत् पठति । क्रमः न अस्ति ।^IAST=gaṇanā yogaḥ asti | madhu sarvāṇi sthānāni yugapat paṭhati | kramaḥ na asti |^PLAIN=A count is a sum: Honey reads every place at once, with no step.
+say AS=hx^WORD=done^MATTER=hx/1^SAYS=कृतम् ।^IAST=kṛtam |^PLAIN=x
+post TALKS=1
+post MATTER=hx/1
+keep AS=hx^MESSAGE=language/1^WHY=short
+keep AS=hx^MESSAGE=language/1^WHY=Why counting letters needs no stepping: a count is a sum, read at once.^ABOUT=HE-HLD-01, counting
+keep AS=docs^MESSAGE=language/1^WHY=The plain reason the two scripts can be compared at once.
+keep AS=docs^MESSAGE=lead/1^WHY=The first whole matter said in both scripts, with its fact.^ABOUT=HE-ZZZ-99
+keep AS=docs^MESSAGE=lead/1^WHY=The first whole matter said in both scripts, with its fact.
+keep AS=docs^MESSAGE=nobody/9^WHY=there is no such message at all
+book
+book FIND=yugapat
+book FIND=गणना Sum
+book FIND=whale
+book ABOUT=he-hld-01
+book ENTRY=lead/1
+keep AS=docs^MESSAGE=language/1^DROP=1
+keep AS=hx^MESSAGE=language/1^DROP=1
+book
+post
+waiting

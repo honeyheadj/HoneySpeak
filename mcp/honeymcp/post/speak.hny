@@ -1,0 +1,126 @@
+-- HONEY SPEAK PROGRAMS (17 December 2026). The founder: "so.. i should be able to speak the program i want...",
+-- "text is fine for now..", "show how powerful the language is at the end.. with a written program", "make the
+-- program much more powerful than that.. push it.. show beauty". Joined after rupa.hny (honeymcp/post/rupa.hny).
+-- Programs are written in Pāṇini's own Sanskrit. The page only carries each line's words, in order, as a list of
+-- eight texts ("" for none); every word is read here.
+--
+-- 1. SAY WHAT YOU WANT BUILT (vkvak). The root, or a noun's stem, first; then in any order the words that name its
+--    class (gaṇa), tense or mood (lakāra), voice (pada), person (puruṣa), number (vacana); for a noun its case
+--    (vibhakti) and gender (liṅga). What is not said is every value: "गम् भ्वादिः" writes all 36 forms. A class or
+--    voice not said is taken as भ्वादिः and परस्मैपदम्, and marked * .
+-- 2. WRITE THE RULE ITSELF (vkr, vkcy, vklw). A sūtra word by word. Its case endings are its syntax: the genitive
+--    names what is replaced (1.1.49 ṣaṣṭhī sthāneyogā), the nominative what comes in, the locative what must follow
+--    (1.1.66 tasminn iti nirdiṣṭe pūrvasya). A class is named as Pāṇini names it, a first sound with a marker of the
+--    Śiva Sūtras after it (1.1.71 ādir antyena sahetā). As many as are replaced go by order (1.3.10 yathāsaṅkhyam);
+--    otherwise the nearest in place (1.1.50). Several nominatives are a list, in order. A rule that does not say a
+--    part carries it from the rule above (anuvṛtti). Where two rules hold, the later is done (1.4.2).
+--    My choices, named: one nominative is always read as a class name; a list's words stand together; iṇ runs to
+--    the second ṇ and aṇ to the first, as the tradition reads them (1.1.69's aṇ, to the second, is not taken).
+--
+-- ---- 1. say what you want built
+vkeq(a, b) = [0, zero(a - b)] at (length(a) == length(b))
+VKG = ["भ्वादिः", "अदादिः", "जुहोत्यादिः", "दिवादिः", "स्वादिः", "तुदादिः", "रुधादिः", "तनादिः", "क्र्यादिः", "चुरादिः"]
+VKL = ["लट्", "लिङ्", "लोट्", "लङ्", "विधिलिङ्"]
+VKP = ["प्रथमपुरुषः", "मध्यमपुरुषः", "उत्तमपुरुषः"]
+VKN = ["एकवचनम्", "द्विवचनम्", "बहुवचनम्"]
+VKD = ["परस्मैपदम्", "आत्मनेपदम्", "कर्मणि", "णिच्", "णिजन्तम्"]
+VKB = ["प्रथमा", "द्वितीया", "तृतीया", "चतुर्थी", "पञ्चमी", "षष्ठी", "सप्तमी", "सम्बोधनम्"]
+VKX = ["पुंलिङ्गम्", "नपुंसकलिङ्गम्"]
+VKLN = ["लट्", "विधिलिङ्", "लोट्", "लङ्"]
+VKDN = ["परस्मैपदम्", "आत्मनेपदम्", "कर्मणि", "णिजन्तम्"]
+vp2(w, L) = vkeq(w, (L at 0)) + 2 * vkeq(w, (L at 1))
+vp3(w, L) = vp2(w, L) + 3 * vkeq(w, (L at 2))
+vp5(w, L) = vp3(w, L) + 4 * vkeq(w, (L at 3)) + 5 * vkeq(w, (L at 4))
+vp8(w, L) = vp5(w, L) + 6 * vkeq(w, (L at 5)) + 7 * vkeq(w, (L at 6)) + 8 * vkeq(w, (L at 7))
+vp10(w, L) = vp8(w, L) + 9 * vkeq(w, (L at 8)) + 10 * vkeq(w, (L at 9))
+-- each part of the sentence: the sum over its words 1 to 7 of the word's place in that list of names
+vsg(W) = vp10((W at 1), VKG) + vp10((W at 2), VKG) + vp10((W at 3), VKG) + vp10((W at 4), VKG) + vp10((W at 5), VKG) + vp10((W at 6), VKG) + vp10((W at 7), VKG)
+vsl(W) = vp5((W at 1), VKL) + vp5((W at 2), VKL) + vp5((W at 3), VKL) + vp5((W at 4), VKL) + vp5((W at 5), VKL) + vp5((W at 6), VKL) + vp5((W at 7), VKL)
+vsp(W) = vp3((W at 1), VKP) + vp3((W at 2), VKP) + vp3((W at 3), VKP) + vp3((W at 4), VKP) + vp3((W at 5), VKP) + vp3((W at 6), VKP) + vp3((W at 7), VKP)
+vsn(W) = vp3((W at 1), VKN) + vp3((W at 2), VKN) + vp3((W at 3), VKN) + vp3((W at 4), VKN) + vp3((W at 5), VKN) + vp3((W at 6), VKN) + vp3((W at 7), VKN)
+vsd(W) = vp5((W at 1), VKD) + vp5((W at 2), VKD) + vp5((W at 3), VKD) + vp5((W at 4), VKD) + vp5((W at 5), VKD) + vp5((W at 6), VKD) + vp5((W at 7), VKD)
+vsb(W) = vp8((W at 1), VKB) + vp8((W at 2), VKB) + vp8((W at 3), VKB) + vp8((W at 4), VKB) + vp8((W at 5), VKB) + vp8((W at 6), VKB) + vp8((W at 7), VKB)
+vsx(W) = vp2((W at 1), VKX) + vp2((W at 2), VKX) + vp2((W at 3), VKX) + vp2((W at 4), VKX) + vp2((W at 5), VKX) + vp2((W at 6), VKX) + vp2((W at 7), VKX)
+-- the class (1 to 10), the mood (0 present, 1 optative, 2 imperative, 3 imperfect; 4 all), the voice (0 active,
+-- 1 middle, 2 passive, 3 causative), the person (0 to 2; 3 all), the number (0 to 2; 3 all)
+vkg(W) = vsg(W) + (vsg(W) == 0)
+vkm(W) = [[vsl(W) - 1, 1] at (vsl(W) == 5), 4] at (vsl(W) == 0)
+vkv(W) = [[vsd(W) - 1, 0] at (vsd(W) == 0), 3] at (vsd(W) == 5)
+vkpp(W) = [vsp(W) - 1, 3] at (vsp(W) == 0)
+vknn(W) = [vsn(W) - 1, 3] at (vsn(W) == 0)
+-- one form: mood m, voice v, ending's place k (the moods' builders are never asked the present)
+vkone(R, g, m, v, k) = [[[pform(R, g, (v == 1), k), mform(R, g, m + (m == 0), (v == 1), k)] at (m > 0), [pasg(R, g, 0, k), mpasg(R, g, 0, m + (m == 0), k)] at (m > 0)] at (v == 2), [cform(R, g, 0, k), mcaus(R, g, m + (m == 0), 0, k)] at (m > 0)] at (v == 3)
+vkf(R, g, m, v, k) = todeva(vkone(R, g, m, v, k))
+vkrow(R, g, m, v, p, n) = text(["  ", (VKP at p), "  ", [text([vkf(R, g, m, v, 3 * p), "  ", vkf(R, g, m, v, 3 * p + 1), "  ", vkf(R, g, m, v, 3 * p + 2)]), vkf(R, g, m, v, 3 * p + (n mod 3))] at (n < 3), "\n"])
+vkblk(R, g, m, v, p, n) = text([" ", (VKLN at m), "\n", [text([vkrow(R, g, m, v, 0, n), vkrow(R, g, m, v, 1, n), vkrow(R, g, m, v, 2, n)]), vkrow(R, g, m, v, (p mod 3), n)] at (p < 3)])
+vkall(R, g, l, v, p, n) = [text([vkblk(R, g, 0, v, p, n), vkblk(R, g, 1, v, p, n), vkblk(R, g, 2, v, p, n), vkblk(R, g, 3, v, p, n)]), vkblk(R, g, (l mod 4), v, p, n)] at (l < 4)
+vkverb(W) = text(["धातुः ", (W at 0), " · ", (VKG at (vkg(W) - 1)), ["*", ""] at (vsg(W) > 0), " · ", (VKDN at vkv(W)), ["*", ""] at (vsd(W) > 0), "\n", vkall(fromdeva((W at 0)), vkg(W), vkm(W), vkv(W), vkpp(W), vknn(W))])
+-- a noun: case (0 to 7; 8 all), gender 0 masculine, 1 neuter
+vkc(W) = [vsb(W) - 1, 8] at (vsb(W) == 0)
+vkx(W) = [vsx(W) - 1, 0] at (vsx(W) == 0)
+vknf(S, k, x) = todeva(nn(S, k, x))
+vknrow(S, c, x, n) = text(["  ", (VKB at c), "  ", [text([vknf(S, 3 * c, x), "  ", vknf(S, 3 * c + 1, x), "  ", vknf(S, 3 * c + 2, x)]), vknf(S, 3 * c + (n mod 3), x)] at (n < 3), "\n"])
+vknall(S, c, x, n) = [text([vknrow(S, 0, x, n), vknrow(S, 1, x, n), vknrow(S, 2, x, n), vknrow(S, 3, x, n), vknrow(S, 4, x, n), vknrow(S, 5, x, n), vknrow(S, 6, x, n), vknrow(S, 7, x, n)]), vknrow(S, (c mod 8), x, n)] at (c < 8)
+vknoun(W) = text(["प्रातिपदिकम् ", (W at 0), " · ", (VKX at vkx(W)), ["*", ""] at (vsx(W) > 0), "\n", vknall(fromdeva((W at 0)), vkc(W), vkx(W), vknn(W))])
+vkvak(W) = [vkverb(W), vknoun(W)] at ((vsb(W) + vsx(W)) > 0)
+--
+-- ---- 2. write the rule itself
+-- the Śiva Sūtras' markers: their places in SUTRA and their sounds (ṇ k ṅ c ṭ ṇ m ñ ṣ ś v y r l)
+MKP = [3, 6, 9, 12, 17, 19, 25, 28, 32, 38, 47, 50, 54, 56]
+MKL = [28, 14, 18, 19, 24, 28, 38, 23, 44, 43, 42, 39, 40, 41]
+mk1(a, p, j) = ((MKP at j) > a) * ((MKP at j) < p)
+mkb(a, p) = mk1(a, p, 0) + mk1(a, p, 1) + mk1(a, p, 2) + mk1(a, p, 3) + mk1(a, p, 4) + mk1(a, p, 5) + mk1(a, p, 6) + mk1(a, p, 7) + mk1(a, p, 8) + mk1(a, p, 9) + mk1(a, p, 10) + mk1(a, p, 11) + mk1(a, p, 12) + mk1(a, p, 13)
+mb1(a, z, j) = (MKP at j) * ((MKL at j) == z) * ((MKP at j) > a)
+mb0(a, z) = mb1(a, z, 0) + mb1(a, z, 1) + mb1(a, z, 2) + mb1(a, z, 3) + mb1(a, z, 4) + mb1(a, z, 5) + mb1(a, z, 6) + mb1(a, z, 7) + mb1(a, z, 8) + mb1(a, z, 9) + mb1(a, z, 10) + mb1(a, z, 11) + mb1(a, z, 12) + mb1(a, z, 13)
+-- a class named by its first sound and its marker: from the first sound's place to the marker's (1.1.71)
+vpa(t) = PLI at (by(t, 0) - 48)
+vpb(t) = vpb2(vpa(t), by(t, length(t) - 1) - 48)
+vpb2(a, z) = [mb0(a, z), ([3, 19] at (a == 1))] at ((z == 28) * (a < 3))
+vcsz(a, b) = b - a - mkb(a, b)
+vix(x, a) = (PLI at x) - a - mkb(a, (PLI at x))
+-- the class's member at a place in its order, and the member nearest in place to x (1.1.50)
+vm_s(j, p, c) = [j, p + 1, c + ((SUTRA at p) != M)]
+vm_d(j, p, c) = ((SUTRA at p) != M) * (c == j)
+vmem(a, j) = SUTRA at (until(vm_s(j, a, 0), vm_d) at 1) -- choice vm_s: the class read in its order to its member at that place
+vn_s(x, b, p) = [x, b, p + 1]
+vn_d(x, b, p) = (((SUTRA at p) != M) * (rw(SUTRA at p) == rw(x)) + (p >= b)) > 0
+vnear(x, a, b) = vnr2(a, b, until(vn_s(x, b, a), vn_d) at 2) -- choice vn_s: the class read in its order to the first member of x's place
+vnr2(a, b, p) = [SUTRA at p, vmem(a, 0)] at (p >= b)
+-- a word of a rule: genitive in aḥ or ām, locative in i after a consonant, otherwise nominative
+vlst(w) = by(w, length(w) - 1) - 48
+vprv(w) = by(w, length(w) - 2) - 48
+visg(w) = [0, vg2(w)] at (length(w) > 2)
+vg2(w) = (((vlst(w) == 48) * (vprv(w) == 0)) + ((vlst(w) == 38) * (vprv(w) == 1))) > 0
+visl(w) = [0, vl2(w)] at (length(w) > 2)
+vl2(w) = (vlst(w) == 2) * (vprv(w) >= 14) * (vprv(w) < 47)
+visn(w) = (length(w) > 0) * (1 - visg(w)) * (1 - visl(w))
+vstm(w) = [[w, sl(w, 0, length(w) - 2)] at visg(w), sl(w, 0, length(w) - 1)] at visl(w)
+vw(W, j) = ["", fromdeva((W at j))] at (length((W at j)) > 0)
+vgi(W) = visg(vw(W, 0)) + 2 * visg(vw(W, 1)) + 3 * visg(vw(W, 2)) + 4 * visg(vw(W, 3)) + 5 * visg(vw(W, 4)) + 6 * visg(vw(W, 5)) + 7 * visg(vw(W, 6)) + 8 * visg(vw(W, 7))
+vli(W) = visl(vw(W, 0)) + 2 * visl(vw(W, 1)) + 3 * visl(vw(W, 2)) + 4 * visl(vw(W, 3)) + 5 * visl(vw(W, 4)) + 6 * visl(vw(W, 5)) + 7 * visl(vw(W, 6)) + 8 * visl(vw(W, 7))
+vnc(W) = visn(vw(W, 0)) + visn(vw(W, 1)) + visn(vw(W, 2)) + visn(vw(W, 3)) + visn(vw(W, 4)) + visn(vw(W, 5)) + visn(vw(W, 6)) + visn(vw(W, 7))
+vnf(W) = [[[[[[[[8, 7] at visn(vw(W, 7)), 6] at visn(vw(W, 6)), 5] at visn(vw(W, 5)), 4] at visn(vw(W, 4)), 3] at visn(vw(W, 3)), 2] at visn(vw(W, 2)), 1] at visn(vw(W, 1)), 0] at visn(vw(W, 0))
+vgs(W) = vstm(vw(W, vgi(W) - (vgi(W) > 0)))
+vls(W) = vstm(vw(W, vli(W) - (vli(W) > 0)))
+vns(W) = vw(W, (vnf(W) mod 8))
+-- a rule: [said, from, to] of what is replaced, of what must follow, of what comes in (a class, or a list), the list's first word, its length, the words
+vkr(W) = [vgi(W) > 0, vpa(vgs(W)), vpb(vgs(W)), vli(W) > 0, vpa(vls(W)), vpb(vls(W)), vnc(W) > 0, 1 + (vnc(W) > 1), vpa(vns(W)), vpb(vns(W)), vnf(W), vnc(W), W]
+-- anuvṛtti: what a rule does not say comes from the rule above
+vkf2(R, P, f, s) = [(P at f), (R at f)] at (R at s)
+vkcy(R, P) = [vkf2(R, P, 0, 0), vkf2(R, P, 1, 0), vkf2(R, P, 2, 0), vkf2(R, P, 3, 3), vkf2(R, P, 4, 3), vkf2(R, P, 5, 3), vkf2(R, P, 6, 6), vkf2(R, P, 7, 6), vkf2(R, P, 8, 6), vkf2(R, P, 9, 6), vkf2(R, P, 10, 6), vkf2(R, P, 11, 6), vkf2(R, P, 12, 6)]
+-- the rule at a meeting of A and B (sounds): x A's last sound, y B's first
+vfs(t) = by(t, 0) - 48
+vfires(R, A, B) = (R at 0) * (R at 6) * cls(vlst(A), (R at 1), (R at 2)) * ([1, cls(vfs(B), (R at 4), (R at 5))] at (R at 3))
+vlq(R, q) = fromdeva(((R at 12) at ((R at 10) + ([q, (R at 11) - 1] at (q >= (R at 11))))))
+vsub(R, x) = [[sb(vnear(x, (R at 8), (R at 9))), sb(vmem((R at 8), vix(x, (R at 1))))] at (vcsz((R at 8), (R at 9)) == vcsz((R at 1), (R at 2))), vlq(R, vix(x, (R at 1)))] at ((R at 7) == 2)
+vout(R, A, B) = text([sl(A, 0, length(A) - 1), vsub(R, vlst(A)), B])
+vklw(R, lab, A, B, prev) = [prev, text([lab, "|", todeva(vout(R, A, B)), "|", toiast(vout(R, A, B))])] at vfires(R, A, B)
+vknone(A, B) = text(["0|", todeva(A), " ", todeva(B), "|", toiast(A), " ", toiast(B)])
+-- what Honey read: each word's case, and each class's members
+vrc(w) = [[["", "n"] at (length(w) > 0), "g"] at visg(w), "l"] at visl(w)
+vkroles(W) = text([vrc(vw(W, 0)), vrc(vw(W, 1)), vrc(vw(W, 2)), vrc(vw(W, 3)), vrc(vw(W, 4)), vrc(vw(W, 5)), vrc(vw(W, 6)), vrc(vw(W, 7))])
+vc_s(b, p, t) = [b, p + 1, text([t, [text([sb(SUTRA at p), " "]), ""] at ((SUTRA at p) == M)])]
+vc_d(b, p, t) = p >= b
+vkmembers(a, b) = vkm2(until(vc_s(b, a, ""), vc_d) at 2) -- choice vc_s: a class's members written out, in its order, for the reader
+vkm2(t) = [toiast(t), text([toiast(sl(t, 0, 32)), toiast(sl(t, 32, length(t)))])] at (length(t) > 32)
+vkread(R) = text([["-", vkmembers((R at 1), (R at 2))] at (R at 0), "|", ["-", ["list", vkmembers((R at 8), (R at 9))] at ((R at 7) == 1)] at (R at 6), "|", ["-", vkmembers((R at 4), (R at 5))] at (R at 3)])

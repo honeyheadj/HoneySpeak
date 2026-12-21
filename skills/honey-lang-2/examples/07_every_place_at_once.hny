@@ -1,0 +1,15 @@
+-- A rule written for one place, stepped at every place together. `along(u, d)` is what the place
+-- one step along direction d holds (square block: d = 0, 1, 2, 3). The rule is the program's own.
+sq = square(2)
+-- a 4 by 4 map, 1 = wall, read down to bits: a yes/no is cheapest at the stage 2
+wall = read(holding(sq, [4, 4], [1, 0, 1, 1,  0, 0, 1, 0,  1, 1, 1, 0,  0, 1, 0, 1]), 2, 1)
+open(u) = (1 - u) * (1 - along(u, 1))         -- free here and free one step along direction 1
+clear = open(wall) after 1
+ask clear
+ask total(lift(clear, 7))                     -- a count at the stage 2^8 is the count MOD 256: lift to 2^k above the largest count
+ask total(lift(clear, 15))                    -- the stage 2^16: right up to 65,535
+ask lift(clear, 7) * 200                      -- a colour: 200 where clear, 0 elsewhere
+-- a sum of neighbours, stepped twice
+spread(u) = along(u, 0) + along(u, 1) + along(u, 2) + along(u, 3)
+p = holding(sq, [4, 4], [1, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0])
+ask spread(p) after 2

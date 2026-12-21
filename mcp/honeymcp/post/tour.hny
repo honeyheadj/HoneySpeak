@@ -1,0 +1,32 @@
+-- THE TOUR'S READER (17 December 2026). Joined after rupa.hny and ../sounds/speak_lib.hny. The scene reader of
+-- ../film/scene_lib.hny widened: the person of the verb is the point of view. A verb in the first person (we go, we
+-- see) moves the eye; in the third person (the sun goes) it moves the world. No pronoun is needed: the ending says
+-- who (Pāṇini's tiṅ endings, 3.4.78, carry the person). The world is written in sentences of being: अस्ति, सन्ति.
+-- Vocabulary (my choice, named): twelve nouns in a, five roots (go, see, climb, be, stand), present, every person.
+TVN = ["samudra", "dvīpa", "parvata", "vana", "grāma", "devālaya", "taḍāga", "vṛkṣa", "gṛha", "hima", "sūrya", "asta"]
+TVG = [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0]
+TVR = ["gam", "dṛś", "ruh", "as", "sthā"]
+TVC = [1, 1, 1, 2, 1]
+-- the word against each noun's 24 forms: 0 none, else 1 + 24 x noun + 3 x case + number
+tn_s(w, vn, be, q, fd) = [w, vn, be, q + 1, [fd, 1 + q] at ((fd == 0) * tagree(q, vn) * (1 - be * (((q mod 24) div 3) == 1)) * scmatch(w, nn(fromiast((TVN at (q div 24))), (q mod 24), (TVG at (q div 24)))))]
+tn_d(w, vn, be, q, fd) = q >= 288
+-- 1.4.21-22: a nominative must have the verb's number; so वने with सन्ति is the locative, not two forests (7.1.19)
+tagree(q, vn) = 1 - ((((q mod 24) div 3) == 0) * (((q mod 24) mod 3) != vn) * (vn >= 0))
+tnoun(w, vn, be) = until(tn_s(w, vn, be, [0, 288] at (length(w) == 0), 0), tn_d) at 4 -- choice tn_s: the word held against each noun's forms; a verb of being takes no object (it is intransitive) -- choice tn_s: the word held against each noun's forms in turn
+-- the word against each root's nine present forms (the active; as is built by its own rules, 2.4.72, 6.4.111)
+tvf(v, k) = pform(fromiast((TVR at v)), (TVC at v), 0, k)
+tv_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, tvf((q div 9), (q mod 9))))]
+tv_d(w, q, fd) = q >= 45
+tverb(w) = until(tv_s(w, [0, 45] at (length(w) == 0), 0), tv_d) at 2 -- choice tv_s: the word held against each root's forms in turn
+tid(c) = (c - 1) div 24
+tcase(c) = ((c - 1) mod 24) div 3
+tnum(c) = (c - 1) mod 3
+-- a role's noun + 1 (0 none): the nominative of a sentence of being may be neuter (वृक्षाः, गृहाणि, हिमम्)
+tr1(c, r, be) = [0, ([0, tid(c) + 1] at ((((tcase(c) == r) * (((r != 0) + ((TVG at tid(c)) == 0) + be) > 0)) + ((r == 1) * (1 - be) * (tcase(c) == 0) * ((TVG at tid(c)) == 1))) > 0))] at (c > 0)
+-- a sentence: [actor + 1, its number, goal + 1, start + 1, place + 1, root + 1, person (0 third, 1 second, 2 first), number of the verb]
+tour(W) = tour2(W, tverb(vw(W, 0)) + tverb(vw(W, 1)) + tverb(vw(W, 2)) + tverb(vw(W, 3)) + tverb(vw(W, 4)))
+tour2(W, v) = tu2(tnoun(vw(W, 0), tvn(v), tbe(v)), tnoun(vw(W, 1), tvn(v), tbe(v)), tnoun(vw(W, 2), tvn(v), tbe(v)), tnoun(vw(W, 3), tvn(v), tbe(v)), tnoun(vw(W, 4), tvn(v), tbe(v)), v)
+tvn(v) = [0 - 1, (v - 1) mod 3] at (v > 0)
+tbe(v) = (v > 0) * (((v - 1) div 9) == 3)
+tu2(a, b, c, d, e, v) = [tr1(a, 0, tbe(v)) + tr1(b, 0, tbe(v)) + tr1(c, 0, tbe(v)) + tr1(d, 0, tbe(v)) + tr1(e, 0, tbe(v)), tnn(a, tbe(v)) + tnn(b, tbe(v)) + tnn(c, tbe(v)) + tnn(d, tbe(v)) + tnn(e, tbe(v)), tr1(a, 1, tbe(v)) + tr1(b, 1, tbe(v)) + tr1(c, 1, tbe(v)) + tr1(d, 1, tbe(v)) + tr1(e, 1, tbe(v)), tr1(a, 4, 0) + tr1(b, 4, 0) + tr1(c, 4, 0) + tr1(d, 4, 0) + tr1(e, 4, 0), tr1(a, 6, 0) + tr1(b, 6, 0) + tr1(c, 6, 0) + tr1(d, 6, 0) + tr1(e, 6, 0), [0, ((v - 1) div 9) + 1] at (v > 0), [0, ((v - 1) mod 9) div 3] at (v > 0), [0, (v - 1) mod 3] at (v > 0)]
+tnn(c, be) = [0, ([0, tnum(c)] at ((tcase(c) == 0) * ((((TVG at tid(c)) == 0) + be) > 0)))] at (c > 0)

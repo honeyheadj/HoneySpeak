@@ -1,0 +1,7 @@
+-- A rule of sums and fixed products is multiplication by one holding, so it is READ at any tick, not stepped.
+-- An engine of order 8: each tick, every unit spreads to the steps one on each side (t and t^7).
+s = holding(8, [0, 1, 0, 0, 0, 0, 0, 1])
+start = read(holding(8, [1]), 7, 3)          -- one unit on step 0, read at the stage 7^3
+spread(u) = s * u
+ask (spread(start) after 1) at "steps"
+ask (spread(start) after 1000000000000000000000000000000) at "steps"   -- tick 10^30: about as cheap as tick 1

@@ -1,0 +1,17 @@
+-- What in a run was stepped (honeymcp, 15 December 2026). Beside it the doorway lays one line, `rows`: a number of rows n
+-- and six numbers a row, read off HONEY_TRACE:
+--   walk (1: an `until`; 0: a rule of places), ticks (the most in one reading), taken (ticks an `until` stepped one after
+--   another; 0 where it was summed at once), together (1: every place at once; 0: one place at a time),
+--   named (1: the program names the choice), 0.
+-- The rows are a patch and the verdict is one rule laid at every row at once: no row waits on another.
+-- A world's tick is read, never stepped, where its rule is linear (HE-FLR-03); what is stepped is a choice.
+sq = square(2)
+col(j) = holding(sq, [n, 1], rows at j)
+-- the road each row took: 0 laid once, 1 a sum read at once, 2 stepped over its places, 3 walked, 4 one place at a time
+road(w, t, s, g, m, o) = [(w > 0) * (1 + 2 * (s > 0)) + (w < 1) * (2 * (t > 1) * (g > 0) + 4 * (g < 1)), t, s, g, m, o]
+done = road(col(0), col(1), col(2), col(3), col(4), col(5)) after 1
+-- what needs a word from the program: a row stepped (road 2 or more) whose choice is not named
+asks(w, t, s, g, m, o) = [(w > 1) * (m < 1), t, s, g, m, o]
+open_ = asks(done at 0, done at 1, done at 2, done at 3, done at 4, done at 5) after 1
+ask done at 0
+ask open_ at 0

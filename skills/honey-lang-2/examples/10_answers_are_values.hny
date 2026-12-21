@@ -1,0 +1,15 @@
+-- An answer is a value: read its parts by name, and use them like any number.
+pour(a, b) = [a - (1 - zero(a)), b + 2 * (1 - zero(a))]
+empty(a, b) = zero(a)
+r = until(pour(7, 0), empty)   -- choice pour: it stops where the first is empty
+ask r                       -- the whole answer: at which tick, and the state
+ask (r at "tick") + 1       -- the tick, as a number
+ask r at 1                  -- a place of the state
+-- a statement of the model, at its own standing
+ask status("HE-HLD-01") at "standing"
+-- a quotient that is not whole is a ratio; `/` is refused
+ask ratio(7, 2)
+ask 7 div 2
+-- A rule that calls itself is read, but every answer that asks it is a wall: step it with `until` instead
+down(n) = down(n - 1) + 1
+ask down(3)
