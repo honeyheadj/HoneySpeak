@@ -1,19 +1,19 @@
 ---
 name: honeyspeak
-description: Natural-language Sanskrit programming in HoneySpeak v1.0 (Devanagari or IAST) across all 11 layers and 38 unified libraries on Honey V1 (`hny`), via `honeyspeak.sh` and Law L1 `honeyspeak_gate.sh`.
+description: Primary programming and agent-communication language across the Honey workspace. Natural-language Sanskrit in HoneySpeak v1.0 (Devanagari or IAST) across all 11 layers and 38 unified libraries on Honey V1 (`hny`), via `honeyspeak.sh` and Law L1 `honeyspeak_gate.sh`.
 ---
 
-# HoneySpeak v1.0 — Natural-Language Sanskrit Programming Skill
+# HoneySpeak v1.0 — Primary Workspace Programming Skill
 
 *Terminology follows `GLOSSARY.md`; live versions & MCP tool routing follow `honey_versions {}` and `mcp/honey/instructions.md`.*
 
-Use this skill whenever you write, run, verify, or debug HoneySpeak programs under `/home/kingchipo/AGDEV/honeyspeak/`.
+**HoneySpeak is the primary language across the Honey workspace** (hosted natively on stock Honey V1 `~/bin/hny` via `/home/kingchipo/AGDEV/honeyspeak/`). Use this skill by default for all new programs, math/proofs, media, NTT/curves/Top-K, epistemic learning, and agent communication. Drop to raw `honey-lang-2` only for `hny` engine/spec or low-level primitive maintenance, and `honey-extract` only for `hx` page/game repos.
 - **Unified HoneySpeak v1.0 (`/home/kingchipo/AGDEV/honeyspeak/`):** full sandhi + *padapāṭha* across all 38 unified libraries on stock Honey V1 (`~/bin/hny`; check `hny version`).
 - **Live MCP post bridge (`honeymcp/post/`):** distinct post dialect requiring *padapāṭha* (words-apart) per `honeymcp/post/RULE.md` and `post/sounds.hny` (54 counted post characters vs 50-element *varṇamālā*).
 
 **Core Law (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Write Sanskrit freely in **Devanagari** or **IAST** — both compile to identical canonical 50-element Pāṇinian *varṇamālā* bytes (`0..49`, encoded as bytes `48..97`). Use explicit middle dot `·` in IAST only when separating adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
 
-**Core Epistemic Rule (Law L1):** Never trust unverified code. Always run your `.hny` program through `./honeyspeak_gate.sh <file.hny>` and repair until `ADMITTED`. Never raise `learned` to `decided`. Never write into `/home/kingchipo/HoneyDev/`. Never write Python.
+**Core Epistemic Rule (Law L1):** Never trust unverified code. Always run your `.hny` program through `/home/kingchipo/AGDEV/honeyspeak/honeyspeak_gate.sh <file.hny>` and repair until `ADMITTED`. Never raise `learned` to `decided`. Write only inside your own assigned folder (`CLAUDE.md` §4; `Honey Lang2/` and `Honey-Model/` are read-only unless your role owns them). Never write Python.
 
 ---
 
