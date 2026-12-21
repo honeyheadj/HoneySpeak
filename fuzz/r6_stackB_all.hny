@@ -1,0 +1,50 @@
+-- Round 6 Regression (Stack B): verifies F1.1, F1.5, F2.1-F2.5, F4.1-F4.5, F5.2-F5.5, and planted faults on src/
+-- Joins: src/rupa.hny src/vcheck.hny src/speak.hny src/scene.hny src/tour.hny
+
+-- F1.1 + F1.5: IAST separator '·', fromany script equality, 33+ sound capacity
+ask bytes(toiast(fromdeva("क्ह")))
+ask fromiast(toiast(fromdeva("क्ह"))) == fromdeva("क्ह")
+ask fromany("गम्") == fromany("gam")
+fz_s8 = text([sb(0), sb(14), sb(0), sb(16), sb(0), sb(19), sb(0), sb(21)])
+fz_s33 = text([fz_s8, fz_s8, fz_s8, fz_s8, sb(29)])
+ask length(fromiast(toiast(fz_s33)))
+ask fromiast(toiast(fz_s33)) == fz_s33
+
+-- F2.1-F2.5: paricaya, vreal, built guard
+ask bytes(paricaya("सन्ति")) == bytes(paricaya("santi"))
+ask length(paricaya("एति")) > 20
+ask length(paricaya("यन्ति")) > 20
+ask vreal(mform(fromiast("kṛ"), 8, 2, 0, 6)) > 0
+ask vreal(mform(fromiast("ūna"), 10, 3, 0, 0)) > 0
+ask vreal(mform(fromiast("as"), 2, 3, 0, 0)) > 0
+ask vreal(mform(fromiast("as"), 2, 2, 0, 3)) > 0
+ask vreal(cform(fromiast("srai"), 1, 0, 0)) > 0
+ask length(pform(fromiast("nij"), 3, 0, 0))
+
+-- F4.1-F4.5: speak.hny bilingual, duplicate/mixed/unknown refusal, causative middle, 6.1.101 gln, sūtra guards
+ask vkvak(["गम्", "भ्वादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["gam", "bhvādiḥ", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])
+ask bytes(vkvak(["गम्", "भ्वादिः", "अदादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkvak(["गम्", "णिच्", "आत्मनेपदम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkvak(["गम्", "भ्वादिः", "प्रथमा", "एकवचनम्", "", "", "", ""]))
+ask bytes(vkvak(["गम्", "अज्ञातम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]))
+ask bytes(vkvak(["निज्", "जुहोत्यादिः", "लट्", "परस्मैपदम्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkroles(["अकः", "सवर्णे", "दीर्घः", "", "", "", "", ""]))
+ask bytes(vkread(vkr(["इकः", "अकः", "यण्", "अचि", "", "", "", ""])))
+ask bytes(vklw(vkr(["ikaḥ", "yaṇ", "aci", "", "", "", "", ""]), "1", fromany("dadhi"), fromany("atra"), vknone(fromany("dadhi"), fromany("atra"))))
+
+-- F5.2-F5.5: scene.hny & tour.hny bilingual, 8 slots, duplicate wall, neuter kartṛ, syncretic Choice, 1.4.21-22 wall
+ask scene(["रामः", "वनात्", "ग्रामं", "", "", "", "गच्छति", ""])
+ask scene(["rāmaḥ", "vanāt", "grāmaṃ", "gacchati", "", "", "", ""])
+ask scene(["वनम्", "तिष्ठति", "", "", "", "", "", ""])
+ask bytes(scene_check(["रामः", "वने", "चरति", "", "", "", "", ""]))
+ask bytes(scene_check(["सूर्यः", "चन्द्रः", "गच्छति", "", "", "", "", ""]))
+ask bytes(scene_check(["रामः", "गच्छन्ति", "", "", "", "", "", ""]))
+ask tour(["वनात्", "ग्रामं", "", "", "", "गच्छामि", "", ""])
+ask tour(["vane", "gacchāmi", "", "", "", "", "", ""])
+ask bytes(tour_check(["वने", "गच्छामि", "", "", "", "", "", ""]))
+ask bytes(tour_check(["वने", "वृक्षाः", "सन्ति", "", "", "", "", ""]))
+ask bytes(tour_check(["समुद्रः", "द्वीपः", "अस्ति", "", "", "", "", ""]))
+ask bytes(tour_check(["वृक्षाः", "अस्ति", "", "", "", "", "", ""]))
+
+-- Planted fault (must stay 0)
+ask vreal(fromiast("kṭp"))

@@ -1,0 +1,22 @@
+-- Round 8 (Layer 5a): Seeded honey_gfx primitive fuzz (P8.1 & P8.2)
+-- Joins: /home/kingchipo/AGDEV/honeyspeak/ref_bundle/honey_gfx.hny.txt
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+fz_chok(c) = (g_red(c) >= 0) * (g_red(c) <= 255) * (g_green(c) >= 0) * (g_green(c) <= 255) * (g_blue(c) >= 0) * (g_blue(c) <= 255)
+
+-- Tally over 64 seeded points: [i, n, ok_rgb, ok_mix, ok_lit, ok_abs, ok_ramp]
+fz_g_s(i, n, o1, o2, o3, o4, o5) = fz_g_b(i, n, o1, o2, o3, o4, o5, fz_nx(8001 + i * 73), fz_nx(fz_nx(8001 + i * 73)), fz_nx(fz_nx(fz_nx(8001 + i * 73))))
+fz_g_b(i, n, o1, o2, o3, o4, o5, z1, z2, z3) = fz_g_c(i, n, o1, o2, o3, o4, o5, z1 mod 256, (z1 div 256) mod 256, z2 mod 256, (z2 div 256) mod 256, z3 mod 256, (z3 div 256) mod 256, (z1 + z2) mod 257, (z2 mod 400) - 200)
+fz_g_c(i, n, o1, o2, o3, o4, o5, r1, g1, b1, r2, g2, b2, w, v) = fz_g_d(i, n, o1, o2, o3, o4, o5, g_rgb(r1, g1, b1), g_rgb(r2, g2, b2), r1, g1, b1, w, v)
+fz_g_d(i, n, o1, o2, o3, o4, o5, c1, c2, r1, g1, b1, w, v) = [i + 1, n, o1 + ((g_red(c1) == r1) * (g_green(c1) == g1) * (g_blue(c1) == b1)), o2 + fz_chok(g_mixrgb(c1, c2, w)), o3 + fz_chok(g_lit(c1, w + 100)), o4 + ((g_abs(v) >= 0) * (g_abs(0 - v) == g_abs(v))), o5 + ((g_ramp(v, 0 - 100, 100) >= 0) * (g_ramp(v, 0 - 100, 100) <= 256))]
+fz_g_dn(i, n, o1, o2, o3, o4, o5) = i >= n
+
+ask until(fz_g_s(0, 64, 0, 0, 0, 0, 0), fz_g_dn)
+
+-- P8.2: g_dim overflow when s > 256 (unlike g_lit which clamps to 255)
+fz_ov = g_dim(g_rgb(255, 200, 100), 300)
+ask [g_red(fz_ov), g_green(fz_ov), g_blue(fz_ov)]
+ask fz_chok(fz_ov)
+ask fz_chok(g_lit(g_rgb(255, 200, 100), 300))
+-- g_face with positive unit
+ask g_face(1, 2, 10, 1, 1, 0 - 1, 443)

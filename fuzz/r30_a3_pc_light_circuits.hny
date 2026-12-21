@@ -1,0 +1,95 @@
+-- ROUND 30 AGENT 3 TEST SUITE: Phase Calculator, Tropical Light Logic,
+-- Domain-Blocking Optical Gates, Self-Wired Crystal Circuits & Pass-Filters
+-- (Library #31: `src/unified/pc_light_circuits.hny`).
+--
+-- Verifies:
+--   Part A: Multi-clock (3, 4, 5, 7) phase calculator (mod 420): `ph_clk`, `ph_read_clk`,
+--           `ph_add_clk`, `ph_add420`, `ph_mul_clk`, `ph_mul420(17, 10^30) == (17 * 10^30) mod 420`, `ph_beat_ticks`.
+--   Part B: Tropical (min-plus) light logic & wavefront subtraction: `ph_trop_add`, `ph_trop_min`,
+--           `ph_trop_meet`, `ph_trop_sub`, cross-checked against 1D crystal wavefronts `ph_trop_wave_min`/`sub`.
+--   Part C: Functionally complete domain-blocking optical gates (exhaustive truth tables for NOR/NOT/OR/AND/XOR,
+--           `ph_nor_wave == ph_nor` on all 4 inputs, `ph_ha`, `ph_fa`, 4-bit optical adder `13+7->[4,1]` & `6+9->[15,0]`),
+--           self-wired 2D crystal circuit `ph_circuit_run`/`ph_circuit_and`/`ph_circuit_probe`,
+--           and `passes_S` crystal pass-filter `ph_list_lcm`/`ph_passes_s`.
+--   Part D: Bilingual Sanskrit dispatch (`Deva == IAST` for `कला`/`द्वारम्`/`परिपथः`/`पारगमनम्`).
+
+-- ---- PART A: MULTI-CLOCK (3, 4, 5, 7) PHASE CALCULATOR (MOD 420) ----
+T_PH_BIG = 1000000000000000000000000000000
+
+-- Individual clock reads & carry-free ring product addition
+t_ph_clk = (ph_read_clk(ph_clk(3, 100), 3) == (100 mod 3)) * (ph_read_clk(ph_clk(4, 100), 4) == (100 mod 4)) * (ph_read_clk(ph_clk(5, 100), 5) == (100 mod 5)) * (ph_read_clk(ph_clk(7, 100), 7) == (100 mod 7)) * (ph_read_clk(ph_add_clk(ph_clk(7, 5), ph_clk(7, 6)), 7) == 4)
+
+-- Full 4-clock addition mod 420 (including wrap-around & zero)
+t_ph_add = (ph_add420(100, 37) == 137) * (ph_add420(300, 250) == ((300 + 250) mod 420)) * (ph_add420(419, 1) == 0) * (ph_add420(0, 0) == 0) * (ph_add420(210, 210) == 0)
+
+-- Full 4-clock O(log y) multiplication mod 420 including 30-digit multiplier y = 10^30
+t_ph_mul = (ph_mul420(100, 37) == ((100 * 37) mod 420)) * (ph_mul420(100, T_PH_BIG) == ((100 * T_PH_BIG) mod 420)) * (ph_mul420(17, T_PH_BIG) == ((17 * T_PH_BIG) mod 420)) * (ph_mul420(0, 999) == 0) * (ph_mul420(17, 0) == 0) * (ph_mul420(419, 419) == 1)
+
+-- Two-clock common rest period by ticking == lcm
+t_ph_beat = (ph_beat_ticks(4, 6) == lcm(4, 6)) * (ph_beat_ticks(7, 12) == lcm(7, 12)) * (ph_beat_ticks(3, 5) == 15)
+
+T_PH_PART_A = t_ph_clk * t_ph_add * t_ph_mul * t_ph_beat
+ask T_PH_PART_A
+
+-- ---- PART B: TROPICAL (MIN-PLUS) LIGHT LOGIC & WAVEFRONT SUBTRACTION ----
+t_ph_trop_alg = (ph_trop_add(3, 30) == 33) * (ph_trop_add(11, 0) == 11) * (ph_trop_min(33, 21) == 21) * (ph_trop_min(7, 19) == 7) * (ph_trop_min(5, 5) == 5) * (ph_trop_meet(20, 3, 60, 11) == 88) * (ph_trop_sub(20, 3, 60, 11) == 8) * (ph_trop_meet(20, 3, 60, 10) == 87) * (ph_trop_sub(20, 3, 60, 10) == 7) * (ph_trop_sub(20, 15, 60, 4) == (4 - 15))
+
+-- Cross-check algebraic tropical min & meet/sub against 1D crystal wavefront propagation
+t_ph_trop_wmin = (ph_trop_wave_min(20, 3, 60, 11, 10, 80) == ph_trop_min(ph_trop_add(3, ph_abs(10 - 20)), ph_trop_add(11, ph_abs(10 - 60)))) * (ph_trop_wave_min(20, 3, 60, 11, 47, 80) == ph_trop_min(ph_trop_add(3, ph_abs(47 - 20)), ph_trop_add(11, ph_abs(47 - 60)))) * (ph_trop_wave_min(20, 3, 60, 11, 90, 80) == ph_trop_min(ph_trop_add(3, ph_abs(90 - 20)), ph_trop_add(11, ph_abs(90 - 60))))
+
+t_ph_trop_wsub = (ph_trop_wave_sub(20, 3, 60, 11, 80) == ph_trop_sub(20, 3, 60, 11)) * (ph_trop_wave_sub(20, 3, 60, 10, 80) == ph_trop_sub(20, 3, 60, 10)) * (ph_trop_wave_sub(20, 14, 60, 2, 80) == ph_trop_sub(20, 14, 60, 2))
+
+T_PH_PART_B = t_ph_trop_alg * t_ph_trop_wmin * t_ph_trop_wsub
+ask T_PH_PART_B
+
+-- ---- PART C: DOMAIN-BLOCKING OPTICAL GATES, SELF-WIRED CIRCUITS & PASS-FILTERS ----
+-- Exhaustive 2-input truth tables for NOR, NOT, OR, AND, XOR
+t_ph_tt_nor = ph_list_eq([ph_nor(0, 0), ph_nor(0, 1), ph_nor(1, 0), ph_nor(1, 1)], [1, 0, 0, 0])
+t_ph_tt_not = ph_list_eq([ph_not(0), ph_not(1)], [1, 0])
+t_ph_tt_or  = ph_list_eq([ph_or(0, 0), ph_or(0, 1), ph_or(1, 0), ph_or(1, 1)], [0, 1, 1, 1])
+t_ph_tt_and = ph_list_eq([ph_and(0, 0), ph_and(0, 1), ph_and(1, 0), ph_and(1, 1)], [0, 0, 0, 1])
+t_ph_tt_xor = ph_list_eq([ph_xor(0, 0), ph_xor(0, 1), ph_xor(1, 0), ph_xor(1, 1)], [0, 1, 1, 0])
+
+-- 1D wavefront-race NOR gate agrees with scalar `ph_nor` on all 4 inputs (HE-WAL-06)
+t_ph_norw = (ph_nor_wave(0, 0) == ph_nor(0, 0)) * (ph_nor_wave(0, 1) == ph_nor(0, 1)) * (ph_nor_wave(1, 0) == ph_nor(1, 0)) * (ph_nor_wave(1, 1) == ph_nor(1, 1))
+
+-- Half-adder & full-adder exhaustive checks
+t_ph_ha = ph_list_eq(ph_ha(0, 0), [0, 0]) * ph_list_eq(ph_ha(0, 1), [1, 0]) * ph_list_eq(ph_ha(1, 0), [1, 0]) * ph_list_eq(ph_ha(1, 1), [0, 1])
+t_ph_fa = ph_list_eq(ph_fa(0, 0, 0), [0, 0]) * ph_list_eq(ph_fa(0, 1, 0), [1, 0]) * ph_list_eq(ph_fa(1, 0, 1), [0, 1]) * ph_list_eq(ph_fa(1, 1, 0), [0, 1]) * ph_list_eq(ph_fa(1, 1, 1), [1, 1])
+
+-- 4-bit ripple optical adder: 13 + 7 -> [4, 1], 6 + 9 -> [15, 0], 11 + 6 -> [1, 1], 15 + 15 -> [14, 1], 0 + 0 -> [0, 0]
+t_ph_add4 = ph_list_eq(ph_add4(13, 7), [4, 1]) * (ph_add4_sum(13, 7) == 20) * ph_list_eq(ph_add4(6, 9), [15, 0]) * (ph_add4_sum(6, 9) == 15) * ph_list_eq(ph_add4(11, 6), [1, 1]) * (ph_add4_sum(11, 6) == 17) * ph_list_eq(ph_add4(15, 15), [14, 1]) * ph_list_eq(ph_add4(0, 0), [0, 0])
+
+-- Self-wired 2D crystal circuit (`wire` + `relay`, 64 x 16, single at-once rule):
+-- Exhaustive 4-input AND(p, q) truth table + intermediate gate colour probe for (1, 0) + dark before arrival
+t_ph_circ_and = ph_list_eq([ph_circuit_and(0, 0), ph_circuit_and(0, 1), ph_circuit_and(1, 0), ph_circuit_and(1, 1)], [0, 0, 0, 1])
+t_ph_circ_pr  = ph_list_eq(ph_circuit_probe(1, 0, 66), [12, 13, 33]) * ((ph_circuit_run(1, 1, 55) at [46, 7]) == 0) * ((ph_circuit_run(1, 1, 66) at [46, 7]) == 31)
+
+-- Pure `passes_S` crystal stage pass-filter (`HE-WAL-04`): passes multiples of lcm, blocks non-multiples
+T_PH_CLKS12 = [2, 3, 4, 6, 12]
+T_PH_CLKS60 = [3, 4, 5, 6]
+t_ph_pass = (ph_list_lcm([]) == 1) * (ph_list_lcm(T_PH_CLKS12) == 12) * (ph_list_lcm(T_PH_CLKS60) == 60) * (ph_passes_s(T_PH_CLKS12, 0) == 1) * (ph_passes_s(T_PH_CLKS12, 12) == 1) * (ph_passes_s(T_PH_CLKS12, 36) == 1) * (ph_passes_s(T_PH_CLKS12, 1) == 0) * (ph_passes_s(T_PH_CLKS12, 4) == 0) * (ph_passes_s(T_PH_CLKS12, 6) == 0) * (ph_passes_s(T_PH_CLKS12, 11) == 0) * (ph_passes_s(T_PH_CLKS60, 120) == 1) * (ph_passes_s(T_PH_CLKS60, 30) == 0)
+
+T_PH_PART_C = t_ph_tt_nor * t_ph_tt_not * t_ph_tt_or * t_ph_tt_and * t_ph_tt_xor * t_ph_norw * t_ph_ha * t_ph_fa * t_ph_add4 * t_ph_circ_and * t_ph_circ_pr * t_ph_pass
+ask T_PH_PART_C
+
+-- ---- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`) ----
+t_ph_tids = (ph_term_id("कला") == 1) * (ph_term_id("kalā") == 1) * (ph_term_id("द्वारम्") == 2) * (ph_term_id("dvāram") == 2) * (ph_term_id("परिपथः") == 3) * (ph_term_id("paripathaḥ") == 3) * (ph_term_id("पारगमनम्") == 4) * (ph_term_id("pāragamanam") == 4) * (ph_term_id("अन्यत्") == 0) * (nsa_sounds(ph_term_deva(1)) == nsa_sounds(ph_term_iast(1))) * (nsa_sounds(ph_term_deva(2)) == nsa_sounds(ph_term_iast(2))) * (nsa_sounds(ph_term_deva(3)) == nsa_sounds(ph_term_iast(3))) * (nsa_sounds(ph_term_deva(4)) == nsa_sounds(ph_term_iast(4)))
+
+-- Scalar bilingual dispatch `ph_query`: Deva == IAST for all 4 terms
+t_ph_q_1 = (ph_query("कला", 100, 37, T_PH_CLKS12, 24) == 137) * (ph_query("kalā", 100, 37, T_PH_CLKS12, 24) == 137)
+t_ph_q_2 = (ph_query("द्वारम्", 0, 0, T_PH_CLKS12, 24) == 1) * (ph_query("dvāram", 0, 0, T_PH_CLKS12, 24) == 1) * (ph_query("द्वारम्", 1, 0, T_PH_CLKS12, 24) == 0) * (ph_query("dvāram", 1, 0, T_PH_CLKS12, 24) == 0)
+t_ph_q_3 = (ph_query("परिपथः", 13, 7, T_PH_CLKS12, 24) == 20) * (ph_query("paripathaḥ", 13, 7, T_PH_CLKS12, 24) == 20)
+t_ph_q_4 = (ph_query("पारगमनम्", 13, 7, T_PH_CLKS12, 24) == 1) * (ph_query("pāragamanam", 13, 7, T_PH_CLKS12, 24) == 1) * (ph_query("पारगमनम्", 13, 7, T_PH_CLKS12, 18) == 0) * (ph_query("pāragamanam", 13, 7, T_PH_CLKS12, 18) == 0)
+
+-- Pair bilingual dispatch `ph_query_pair`: Deva == IAST for all 4 terms (incl. NOR/XOR pair & [sum_mod_16, carry])
+t_ph_qp_1 = ph_list_eq(ph_query_pair("कला", 100, 37, T_PH_CLKS12, 24), [137, 340]) * ph_list_eq(ph_query_pair("kalā", 100, 37, T_PH_CLKS12, 24), [137, 340])
+t_ph_qp_2 = ph_list_eq(ph_query_pair("द्वारम्", 1, 0, T_PH_CLKS12, 24), [0, 1]) * ph_list_eq(ph_query_pair("dvāram", 1, 0, T_PH_CLKS12, 24), [0, 1])
+t_ph_qp_3 = ph_list_eq(ph_query_pair("परिपथः", 13, 7, T_PH_CLKS12, 24), [4, 1]) * ph_list_eq(ph_query_pair("paripathaḥ", 13, 7, T_PH_CLKS12, 24), [4, 1])
+t_ph_qp_4 = ph_list_eq(ph_query_pair("पारगमनम्", 13, 7, T_PH_CLKS12, 24), [1, 12]) * ph_list_eq(ph_query_pair("pāragamanam", 13, 7, T_PH_CLKS12, 24), [1, 12])
+
+T_PH_PART_D = t_ph_tids * t_ph_q_1 * t_ph_q_2 * t_ph_q_3 * t_ph_q_4 * t_ph_qp_1 * t_ph_qp_2 * t_ph_qp_3 * t_ph_qp_4
+ask T_PH_PART_D
+
+A3_PH_PASS = T_PH_PART_A * T_PH_PART_B * T_PH_PART_C * T_PH_PART_D
+ask A3_PH_PASS

@@ -1,0 +1,172 @@
+-- HONEYSPEAK UNIFIED LIBRARY #30: LINEAR-LIGHT JUMP ENGINE, CLOCKS,
+-- O(log N) TEXT-CLOCK DIFF, ZERO-RAM SEEDED BASIS & AFFINE-DOUBLING CONTEXT SCAN
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/lt_engine_clocks.hny
+--
+-- Transferred from HoneyDev/HoneySound (`light_engine/library/light_engine.hny`,
+-- `light_engine/library/clocks.hny`, `stepped_to_jumps/day_jumps.hny`,
+-- `light_engine/token_light.hny`, `light_engine/ram_light.hny`,
+-- `light_engine/used/trinomial.hny`, `light_engine/reader/reader3_lay.hny`,
+-- `light_engine/reader/reader4_lay.hny`) to stock Honey Lang 2 (`~/bin/hny 1.0.0`).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `le_` or `LE_` (0 collisions with Libraries 1-28).
+-- Depends only on Library #1 (`core.hny`: `cl`, `by`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Sections:
+--   Part A: Core Linear-Light Jump Engine, Clock Primitives, `le_day`, & Lucas Trinomial Jump
+--   Part B: O(log N) Clock-Based Text Append, Binary-Search First-Byte Diff, `le_mem_day`, & Seeded Basis
+--   Part C: Parallel Affine-Doubling Context Scan Helper (`reader3/4` pattern)
+--   Part D: Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`)
+
+-- =============================================================================
+-- PART A: CORE LINEAR-LIGHT JUMP ENGINE & CLOCK PRIMITIVES
+-- =============================================================================
+-- Standard NTT prime sets (`clocks.hny`): primes w*k + 1 for w = 64, w = 1024, and near ticks.
+LE_CLOCKS_64   = [193, 257, 449, 577, 641, 769, 1153, 1217, 1409, 1601, 2113, 2689, 2753]
+LE_CLOCKS_1024 = [12289, 13313, 15361, 18433, 19457, 25601, 37889, 39937, 40961, 50177, 58369, 59393, 61441, 64513, 65537]
+LE_CLOCKS_NEAR = [101, 103, 107, 109, 113, 127, 131, 137, 139, 149, 151, 157, 163, 167, 173, 179, 181, 191, 193, 197, 199, 211, 223, 227]
+LE_BASIS_G     = 3
+
+-- 2D ring world, coordinate grid, point source, superposition, stage projection & O(1) readback (`light_engine.hny`).
+le_plane(w, h) = holding(square(2), [w, h], 0)
+le_xy(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+le_places(z) = le_xy(z, z) after 1
+le_spot(a, b, x, y, v) = [v * (a == x) * (b == y), b, x, y, v]
+le_source(pl, x, y, v) = (le_spot(pl at 0, pl at 1, x, y, v) after 1) at 0
+le_superpose(a, b) = a + b
+le_at_prime(s, p) = read(s, p, 1)
+le_towhole(v, p) = whole([[p, v]]) at "number"
+
+-- CRT clock readback (`clocks.hny`, HE-RJW-01, HE-JON-02, HE-OPN-02).
+le_true_size(rs) = whole(rs) at "number"
+le_reach(rs) = whole(rs) at "order"
+
+-- O(log k) linear-light clock age `256^k mod p` and generalized power jump `g^k mod p` (works for k = 0 and k = 10^30).
+le_by256(u) = 256 * u
+le_age(k, p) = ((le_by256(read(holding(2, [1, 0]), p, 1)) after k) at "steps") at 0
+le_byg(u, g) = [g * u, g]
+le_gpow(g, k, p) = (((le_byg(read(holding(2, [1, 0]), p, 1), g mod p) after k) at 0) at "steps") at 0
+
+-- Exact multiplicative order `ord_p(256)` (`le_day`) and `ord_p(g)` (`le_gday`) via `divisors(p - 1)` jumps (`day_jumps.hny`, HE-TIM-01).
+le_dv_s(i, ds, p) = [i + 1, ds, p]
+le_dv_d(i, ds, p) = (i >= length(ds) - 1) + (le_age(ds at i, p) == 1)
+le_day2(ds, p) = ds at (until(le_dv_s(0, ds, p), le_dv_d) at 0)
+le_day(p) = le_day2(divisors(p - 1), p)
+
+le_gdv_s(i, ds, g, p) = [i + 1, ds, g, p]
+le_gdv_d(i, ds, g, p) = (i >= length(ds) - 1) + (le_gpow(g, ds at i, p) == 1)
+le_gday2(ds, g, p) = ds at (until(le_gdv_s(0, ds, g, p), le_gdv_d) at 0)
+le_gday(g, p) = le_gday2(divisors(p - 1), g, p)
+
+-- Binary popcount and stage-2 2D light jump counting odd coefficients of `(1 + x + y)^t` (`trinomial.hny`: `3^{popcount(t)}`).
+le_pop_s(n, c) = [n div 2, c + (n mod 2)]
+le_pop_d(n, c) = n <= 0
+le_popcount(t) = until(le_pop_s(t, 0), le_pop_d) at 1
+
+le_tri_beam(u) = u + along(u, 0) + along(u, 1)
+le_p2_s(t, w, b) = [t, 2 * w, b + 1]
+le_p2_d(t, w, b) = w > t
+le_p2_pair(t) = until(le_p2_s(t, 2, 1), le_p2_d)
+
+le_tri_odd2(t, w, b) = whole(total(lift(le_tri_beam(read(le_source(le_places(le_plane(w, w)), w - 1, w - 1, 1), 2, 1)) after t, 2 * b + 1))) at "number"
+le_tri_odd1(t, pr) = le_tri_odd2(t, pr at 1, pr at 2)
+le_lucas_trinomial_odd(t) = le_tri_odd1(t, le_p2_pair(t))
+
+-- Exact coefficient of `x^dx * y^dy` in `(1 + x + y)^t` mod `p` on a `w x w` ring (`w > t`, `w | (p - 1)`).
+le_tri_coeff_w(t, dx, dy, w, p) = le_towhole((le_tri_beam(le_at_prime(le_source(le_places(le_plane(w, w)), w - 1, w - 1, 1), p)) after t) at [w - 1 - dx, w - 1 - dy], p)
+le_tri_coeff(t, dx, dy, p) = le_tri_coeff_w(t, dx, dy, le_p2_pair(t) at 1, p)
+
+-- =============================================================================
+-- PART B: O(log N) CLOCK TEXT APPEND, BINARY-SEARCH FIRST-BYTE DIFF & SEEDED BASIS
+-- =============================================================================
+-- Exact base-256 polynomial text hash mod p (HE-NLM-02) and O(log |b|) incremental rolling append (`token_light.hny`).
+le_text_hash(t, p) = t mod p
+le_joined_hash(ha, b, p) = ((ha * le_age(length(b), p)) + (b mod p)) mod p
+le_joined(a, b, p) = le_joined_hash(a mod p, b, p)
+
+-- O(log N) binary-search exact first differing byte index between two equal-length texts (`token_light.hny`).
+-- Returns `length(t1)` if identical; locates any planted single-byte edit in `ceil(log2 N)` clock comparisons.
+le_fd_mid(lo, hi) = lo + ((hi - lo) div 2)
+le_fd_dif(t1, t2, lo, mid, p) = ((t1 at [lo, mid]) mod p) != ((t2 at [lo, mid]) mod p)
+le_fd_step2(t1, t2, lo, hi, n, p, mid, d) = [t1, t2, [mid, lo] at d, [hi, mid] at d, n + 1, p]
+le_fd_s(t1, t2, lo, hi, n, p) = le_fd_step2(t1, t2, lo, hi, n, p, le_fd_mid(lo, hi), le_fd_dif(t1, t2, lo, le_fd_mid(lo, hi), p))
+le_fd_d(t1, t2, lo, hi, n, p) = (hi - lo <= 1) + (n >= 64)
+le_fd_run(t1, t2, p) = until(le_fd_s(t1, t2, 0, length(t1), 0, p), le_fd_d)
+le_fd_fin2(t1, t2, lo, steps) = [[length(t1), lo] at ((lo < length(t1)) * (by(t1, lo) != by(t2, lo))), steps]
+le_fd_fin(t1, t2, r) = le_fd_fin2(t1, t2, r at 2, r at 4)
+le_first_diff_steps(t1, t2, p) = le_fd_fin(t1, t2, le_fd_run(t1, t2, p))
+le_first_diff(t1, t2, p) = le_first_diff_steps(t1, t2, p) at 0
+
+-- Memory-day collision window: `lcm` of `le_day(p)` across a list of primes `ps`.
+le_md_s(ps, i, acc) = [ps, i + 1, lcm(acc, le_day(ps at i))]
+le_md_d(ps, i, acc) = i >= length(ps)
+le_mem_day(ps) = until(le_md_s(ps, 0, 1), le_md_d) at 2
+
+-- O(log i) zero-RAM seeded random basis (`ram_light.hny`): `(s * g^i) mod p` with default `g = 3`.
+le_sbg(s, g, i, p) = ((s mod p) * le_gpow(g, i, p)) mod p
+le_sb(s, i, p) = le_sbg(s, LE_BASIS_G, i, p)
+
+-- =============================================================================
+-- PART C: PARALLEL AFFINE-DOUBLING CONTEXT SCAN HELPER (`reader3/4` PATTERN)
+-- =============================================================================
+-- Associative affine composition `(a1, b1) o (a2, b2) = (a1*a2, a1*b2 + b1) mod p`.
+le_affine_compose(a1, b1, a2, b2, p) = [(a1 * a2) mod p, (a1 * b2 + b1) mod p]
+le_affine_comp2(f1, f2, p) = le_affine_compose(f1 at 0, f1 at 1, f2 at 0, f2 at 1, p)
+le_affine_apply(f, x, p) = ((f at 0) * x + (f at 1)) mod p
+
+-- Exact `k`-byte suffix context hash ending at `pos` (`txt at [max(0, pos-k), pos]`) in O(1) via `le_age`.
+le_ctx_hash_from_prefixes(h_end, h_start, k, p) = ((h_end - ((h_start * le_age(k, p)) mod p)) + p) mod p
+le_ctx_hash2(txt, start, end, p) = le_ctx_hash_from_prefixes((txt at [0, end]) mod p, (txt at [0, start]) mod p, end - start, p)
+le_ctx_hash1(txt, end, k, p) = le_ctx_hash2(txt, cl(end - k, end), end, p)
+le_ctx_hash(txt, pos, k, p) = le_ctx_hash1(txt, cl(pos, length(txt)), k, p)
+
+-- O(log n) parallel doubling shifts on a 1D `[n, 1]` holding at prime stage `p` (`reader3/4` pattern).
+le_shift_r(u) = along(u, 2)
+le_gx_rule(u, s) = [((here at 0) >= s) + 0 * u, s]
+le_gx_row(n, s, p) = read((le_gx_rule(holding(square(2), [n, 1], 0), s) after 1) at 0, p, 1)
+
+-- Rolling polynomial prefix hashes `H(x) = sum_{j=0}^{x} vs[j] * base^(x-j) mod p` in `ceil(log2 n)` shifts.
+le_scan_s(h, m, s, n, p) = [h + m * le_gx_row(n, s, p) * (le_shift_r(h) after s), (m * m) mod p, 2 * s, n, p]
+le_scan_d(h, m, s, n, p) = s >= n
+le_ctx_scan_row(vs, n, base, p) = until(le_scan_s(read(holding(square(2), [n, 1], vs), p, 1), base mod p, 1, n, p), le_scan_d) at 0
+le_ctx_scan_at(row, i, p) = le_towhole(row at [i, 0], p)
+
+-- General O(log n) parallel affine-doubling scan `[A_row, B_row]` over per-place affine rules `(as[x], bs[x])`.
+le_aff_step2(a, b, s, n, p, g) = [a * (g * (le_shift_r(a) after s) + (1 - g)), a * g * (le_shift_r(b) after s) + b, 2 * s, n, p]
+le_aff_s(a, b, s, n, p) = le_aff_step2(a, b, s, n, p, le_gx_row(n, s, p))
+le_aff_d(a, b, s, n, p) = s >= n
+le_aff_fin(r) = [r at 0, r at 1]
+le_ctx_scan_affine(as, bs, n, p) = le_aff_fin(until(le_aff_s(read(holding(square(2), [n, 1], as), p, 1), read(holding(square(2), [n, 1], bs), p, 1), 1, n, p), le_aff_d))
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = प्रकाशः     / prakāśaḥ   (age jump: le_age(a, b))
+--   2 = कालचक्रम्   / kālacakram (clock day: le_day(a))
+--   3 = अन्तरम्     / antaram    (first byte diff: le_first_diff(a, b, c))
+LE_S_PRAKASA   = nsa_sounds("prakāśaḥ")
+LE_S_KALACAKRA = nsa_sounds("kālacakram")
+LE_S_ANTARA    = nsa_sounds("antaram")
+
+LE_TERMS_DEVA = ["अज्ञातम्", "प्रकाशः", "कालचक्रम्", "अन्तरम्"]
+LE_TERMS_IAST = ["ajñātam", "prakāśaḥ", "kālacakram", "antaram"]
+
+le_term_id_s(s) = (s == LE_S_PRAKASA) + 2 * (s == LE_S_KALACAKRA) + 3 * (s == LE_S_ANTARA)
+le_term_id(w) = le_term_id_s(nsa_sounds(w))
+le_term_deva(k) = LE_TERMS_DEVA at cl(k, 3)
+le_term_iast(k) = LE_TERMS_IAST at cl(k, 3)
+le_bilingual_eq(t1, t2) = nsa_sounds(t1) == nsa_sounds(t2)
+
+-- `until`-isolated lazy scalar dispatcher: evaluates ONLY the selected Sanskrit operation.
+le_d1_s(id, a, b, c, r) = [0, a, b, c, le_age(a, b)]
+le_d1_d(id, a, b, c, r) = id != 1
+le_d2_s(id, a, b, c, r) = [0, a, b, c, le_day(a)]
+le_d2_d(id, a, b, c, r) = id != 2
+le_d3_s(id, a, b, c, r) = [0, a, b, c, le_first_diff(a, b, c)]
+le_d3_d(id, a, b, c, r) = id != 3
+
+le_dc1(id, a, b, c) = until(le_d1_s(id, a, b, c, 0), le_d1_d) at 4
+le_dc2(id, a, b, c) = until(le_d2_s(id, a, b, c, le_dc1(id, a, b, c)), le_d2_d) at 4
+le_dispatch_id(id, a, b, c) = until(le_d3_s(id, a, b, c, le_dc2(id, a, b, c)), le_d3_d) at 4
+le_dispatch(w, a, b, c) = le_dispatch_id(le_term_id(w), a, b, c)

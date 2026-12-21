@@ -1,0 +1,106 @@
+-- ROUND 31 INTEGRATED MASTER SUITE: ALL 38 UNIFIED LIBRARIES (Libraries 1-38)
+-- Verifies Layer 11 HoneyMind (`intelligence_model`) Pure-Honey Transfer (Libraries #33-#38)
+-- integrated across the COMPLETE 38-library HoneySpeak unified stack (`core` .. `im_memory_near`),
+-- including bilingual Sanskrit invariance (`Deva == IAST`, HE-1/HE-HGA-04) and cross-library integration.
+
+-- =============================================================================
+-- TRACK 1 (Lib #33 `im_plane_search.hny`): Plane Jump Search, Scatter, 64-Bit Tree
+-- =============================================================================
+r31_hay = "alpha beta alpha gamma alpha"
+r31_t1_find = (ip_plane_count(r31_hay, "alpha") == 3) * (ip_plane_find_first(r31_hay, "alpha") == 0) * (ip_plane_find_first(r31_hay, "gamma") == 17) * (ip_plane_find_first(r31_hay, "missing") == (0 - 1)) * ip_list_eq(ip_plane_find_all(r31_hay, "alpha"), [0, 11, 23])
+
+r31_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+r31_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+r31_t1_skt_find = (ip_sanskrit_find(r31_bg_d, "क्षेत्रे") == ip_sanskrit_find(r31_bg_i, "kṣetre")) * (ip_sanskrit_count(r31_bg_d, "क्षेत्रे") == 2) * (ip_sanskrit_count(r31_bg_i, "kṣetre") == 2)
+
+r31_t1_agg = ip_list_eq(ip_hist_scatter([2, 0, 2, 1, 2, 0], 6, 4), [2, 1, 3, 0]) * (ip_argmin([7, 3, 9, 3, 5]) == 1) * ip_list_eq(ip_tree_sum_cnt([10, 20, 30, 40, 50, 60], [1, 0, 1, 1, 0, 1]), [4, 140])
+
+r31_t1_disp = (ip_term_id("अन्वेषणम्") == 1) * (ip_term_id("anveṣaṇam") == 1) * (ip_term_id("सङ्कलनम्") == 2) * (ip_term_id("saṅkalanam") == 2) * (ip_term_id("न्यूनतमम्") == 3) * (ip_term_id("nyūnatamam") == 3) * (ip_dispatch("अन्वेषणम्", r31_hay, "gamma") == ip_dispatch("anveṣaṇam", r31_hay, "gamma"))
+
+R31_T1_PASS = r31_t1_find * r31_t1_skt_find * r31_t1_agg * r31_t1_disp
+
+-- =============================================================================
+-- TRACK 2 (Lib #34 `im_context_tower.hny`): 256-Adic Context Tower & Salience
+-- =============================================================================
+r31_corp = "abracadabra abracadabra"
+r31_t2_tw = (ic_follower_count(r31_corp, "ab", 2, 114) == 4) * (ic_follower_total(r31_corp, "ab", 2) == 4) * ((ic_best_follower(ic_tower_pack(ic_tower_build(r31_corp, 3), "ab", 2)) at [0]) == 114)
+
+r31_t2_skt = (ic_skt_tower_pack(r31_bg_d, "क्षेत्रे", 2) == ic_skt_tower_pack(r31_bg_i, "kṣetre", 2)) * (ic_skt_follower_total(r31_bg_d, "क्षेत्र्", 2) == ic_skt_follower_total(r31_bg_i, "kṣetr", 2)) * ((ic_skt_next_sound(r31_bg_d, "क्षेत्र्", 2) at [0]) == (ic_skt_next_sound(r31_bg_i, "kṣetr", 2) at [0])) * ((ic_skt_next_sound(r31_bg_d, "कखगघ्", 2) at [0]) == (0 - 1))
+
+r31_t2_sal = (ic_salience_past(5, 100, 10, 10) == 1) * (ic_salience_past(4, 100, 10, 10) == 0) * (ic_term_id("स्तम्भः") == 1) * (ic_term_id("stambhaḥ") == 1) * (ic_term_id("अनुगामी") == 2) * (ic_term_id("anugāmī") == 2) * (ic_term_id("प्राधान्यम्") == 3) * (ic_term_id("prādhānyam") == 3) * (ic_dispatch("अनुगामी", r31_bg_d, "क्षेत्र्", 2, 0) == ic_dispatch("anugāmī", r31_bg_i, "kṣetr", 2, 0))
+
+R31_T2_PASS = r31_t2_tw * r31_t2_skt * r31_t2_sal
+
+-- =============================================================================
+-- TRACK 3 (Lib #35 `im_flow_epistemic.hny`): Flow Gate, Holdings, Rest, Scoring, LOO
+-- =============================================================================
+r31_t3_gate = (ie_gate_verdict(5, 5, 0, 0, 0) == 1) * (ie_gate_verdict(5, 4, 1, 0, 0) == 0) * (ie_gate_verdict(5, 4, 0, 1, 0) == 0) * (ie_gate_verdict(0, 0, 0, 0, 0) == 0) * (ie_gate_kept_standing(1) == "learned") * ie_list_eq(ie_mutual_wall(1, 1, 1), [0, 0]) * ie_list_eq(ie_mutual_wall(0, 1, 1), [1, 1])
+
+r31_t3_hold = ie_list_eq(ie_sort_keys([ie_wit_key("v1"), ie_wit_key("v2"), ie_wit_key("v3")]), ie_sort_keys([ie_wit_key("v3"), ie_wit_key("v1"), ie_wit_key("v2")])) * (ie_holding_rest([2, 2, 1]) == 1) * (ie_holding_rest([3, 1, 1]) == 0) * ((ie_holding_lean([3, 1, 1]) at [0]) == 0) * ((ie_holding_lean([2, 2, 1]) at [0]) == (0 - 1)) * (ie_holding_standing([3, 1, 1]) == "learned") * (ie_holding_standing([2, 2, 1]) == "rest")
+
+r31_t3_score = (ie_score_lean(42, 1, 42, 0) == 1) * (ie_score_lean(41, 1, 42, 0) == 2) * (ie_score_lean(0, 0, 42, 0) == 3) * (ie_score_lean(42, 1, 42, 1) == 4) * (ie_witness_after_score(3, 2) == 2) * (ie_witness_after_score(3, 1) == 3) * ie_list_eq(ie_rot_shift([10, 20, 30, 40], 1), [20, 30, 40, 10]) * ie_list_eq(ie_loo_needed(1, [0, 1, 0, 1]), [1, 0, 1, 0])
+
+r31_t3_skt = (ie_term_id("द्वारपरीक्षा") == 1) * (ie_term_id("dvāraparīkṣā") == 1) * (ie_term_id("विश्रामः") == 2) * (ie_term_id("viśrāmaḥ") == 2) * (ie_term_id("निर्णयफलम्") == 3) * (ie_term_id("nirṇayaphalam") == 3) * (ie_dispatch("विश्रामः", [5, 5, 0, 0, 0], [2, 2, 1], [42, 1, 42, 0]) == ie_dispatch("viśrāmaḥ", [5, 5, 0, 0, 0], [2, 2, 1], [42, 1, 42, 0]))
+
+R31_T3_PASS = r31_t3_gate * r31_t3_hold * r31_t3_score * r31_t3_skt
+
+-- =============================================================================
+-- TRACK 4 (Lib #36 `im_rule_induce.hny`): 4-Form Modular Rule Induction
+-- =============================================================================
+r31_t4_forms = (ir_next_val([2, 5, 8, 11]) == 14) * (ir_standing([2, 5, 8, 11]) == "lean") * (ir_next_val([1, 4, 9, 16]) == 25) * (ir_standing([1, 4, 9, 16]) == "lean") * (ir_next_val([1, 3, 7, 15]) == 31) * (ir_standing([1, 3, 7, 15]) == "lean") * (ir_next_val([1, 1, 2, 3, 5]) == 8) * (ir_standing([1, 1, 2, 3, 5]) == "lean") * (ir_standing([1, 2, 4]) == "even") * ((ir_fit_f3([1, 4, 5]) at [0]) == 0) * (length(ir_emit_form_hny(4, [1, 1, 2, 3, 5])) > 40)
+
+r31_t4_skt = (ir_term_id("अनुक्रमः") == 1) * (ir_term_id("anukramaḥ") == 1) * (ir_term_id("नियमः") == 2) * (ir_term_id("niyamaḥ") == 2) * (ir_term_id("आगामि") == 3) * (ir_term_id("āgāmi") == 3) * (ir_query("अनुक्रमः", [1, 1, 2, 3, 5]) == ir_query("anukramaḥ", [1, 1, 2, 3, 5]))
+
+R31_T4_PASS = r31_t4_forms * r31_t4_skt
+
+-- =============================================================================
+-- TRACK 5 (Lib #37 `im_plant_measure.hny`): 6-Axis Fidelity & HE-OLN-01 Alignment
+-- =============================================================================
+r31_fh0 = im_fidelity_holding(5, 5, 0, 0, 0, 0, 0)
+r31_fh1 = im_fidelity_holding(5, 4, 0, 1, 0, 0, 0)
+r31_t5_fid = (im_fidelity_dist(r31_fh0) == 0) * (im_fidelity_exact(5, 5, 0, 0, 0, 0, 0) == 1) * (im_fidelity_dist(r31_fh1) == 2) * (im_fidelity_exact(5, 4, 0, 1, 0, 0, 0) == 0) * (im_kept_said_agree(5, 5) == 1) * (im_kept_said_agree(4, 5) == 0)
+
+r31_w1 = ["रामः", "वनम्", "गच्छति"]
+r31_w2 = ["वनम्", "गच्छति", "रामः"]
+r31_w2_i = ["vanam", "gacchati", "rāmaḥ"]
+r31_t5_align = (im_set_apart([1, 2, 3], [3, 1, 2]) == 0) * (im_set_apart([1, 2, 3], [1, 2, 4]) == 2) * (im_skt_set_apart(r31_w1, r31_w2_i) == 0) * (im_commute_shadow(r31_w1, 0) == im_commute_shadow(r31_w2_i, 0)) * (im_commute_shadow(r31_w1, 0) != im_commute_shadow(r31_w1, 1)) * im_list_eq(im_order_audit(["रामः"], ["वनम्"], ["rāmaḥ"], ["vanam"]), [1, 1]) * im_list_eq(im_order_audit(["रामः"], ["वनम्"], ["वनम्"], ["रामः"]), [1, 0]) * im_list_eq(im_order_audit(["रामः"], ["वनम्"], ["सीता"], ["ग्रामम्"]), [0, 0])
+
+r31_t5_skt = (im_term_id("मापनम्") == 1) * (im_term_id("māpanam") == 1) * (im_term_id("भेदः") == 2) * (im_term_id("bhedaḥ") == 2) * (im_term_id("क्रमसमता") == 3) * (im_term_id("kramasamatā") == 3) * (im_query("भेदः", r31_fh0, r31_w1, r31_w2_i, ["रामः"], ["वनम्"], ["rāmaḥ"], ["vanam"]) == im_query("bhedaḥ", r31_fh0, r31_w1, r31_w2_i, ["रामः"], ["वनम्"], ["rāmaḥ"], ["vanam"]))
+
+R31_T5_PASS = r31_t5_fid * r31_t5_align * r31_t5_skt
+
+-- =============================================================================
+-- TRACK 6 (Lib #38 `im_memory_near.hny`): Firewall, samīpe, Kinship, Stemmer
+-- =============================================================================
+r31_t6_fw = (in_firewall_width(3) == 17) * (in_firewall_isolated(2, 7) == 1) * (in_firewall_isolated(2, 3) == 0) * (in_tick_invariant(120, 45, 1000000000, 1000003) == 1) * (in_tick_read(in_tick_encode(777, 1000000000, 1000003), 1000000000, 1000003) == 777)
+
+r31_t6_near = (in_mod_dist(2, 99, 100) == 3) * (in_samipe_count([0, 2, 5, 98, 50], 99, 3, 100) == 3) * (in_nearest_idx([10, 98, 50], 99, 100) == 1)
+
+r31_t6_phon = (in_phon_near("धर्मक्षेत्रे", "dharmakṣetre") == 1) * (in_phon_near("कुरुक्षेत्रे", "पवनम्") == 0) * (in_skt_stem("Isaac") == "isāka") * (in_skt_stem("Noah") == "noha") * (in_skt_stem("Honey") == "honeya")
+
+r31_t6_skt = (in_term_id("समीपे") == 1) * (in_term_id("samīpe") == 1) * (in_term_id("बन्धुत्वम्") == 2) * (in_term_id("bandhutvam") == 2) * (in_term_id("प्रातिपदिकम्") == 3) * (in_term_id("prātipadikam") == 3) * (in_query_num("समीपे", 2, 99, 100, "धर्म", "dharma", "Isaac") == in_query_num("samīpe", 2, 99, 100, "धर्म", "dharma", "Isaac"))
+
+R31_T6_PASS = r31_t6_fw * r31_t6_near * r31_t6_phon * r31_t6_skt
+
+-- =============================================================================
+-- CROSS-LIBRARY PIPELINE (Lib #33 + #34 + #35 + #36 + #37 + #38 + #13)
+-- =============================================================================
+-- 1. Stem "Isaac" (Lib #38) -> check phonetic kinship against "isāka" (Lib #38)
+-- 2. Plane-find "क्षेत्रे" offsets (Lib #33) & pack context followers (Lib #34) -> feed into
+--    epistemic holding lean (Lib #35), score Fibonacci prediction (Lib #36), and audit fidelity (Lib #37)!
+r31_x_stem = in_phon_near(in_skt_stem("Isaac"), "इसाक")
+r31_x_find = ip_sanskrit_count(r31_bg_d, "क्षेत्रे") == ic_skt_follower_total(r31_bg_d, "क्षेत्र्", 2)
+r31_x_score = ie_score_lean(ir_next_val([1, 1, 2, 3, 5]), 1, 8, 0) == 1
+r31_x_fid = im_fidelity_exact(2, ip_sanskrit_count(r31_bg_d, "क्षेत्रे"), 0, 0, 0, 0, 0)
+R31_CROSS_PASS = r31_x_stem * r31_x_find * r31_x_score * r31_x_fid
+
+R31_ALL_PASS = R31_T1_PASS * R31_T2_PASS * R31_T3_PASS * R31_T4_PASS * R31_T5_PASS * R31_T6_PASS * R31_CROSS_PASS
+
+ask ["R31_T1_PASS", R31_T1_PASS]
+ask ["R31_T2_PASS", R31_T2_PASS]
+ask ["R31_T3_PASS", R31_T3_PASS]
+ask ["R31_T4_PASS", R31_T4_PASS]
+ask ["R31_T5_PASS", R31_T5_PASS]
+ask ["R31_T6_PASS", R31_T6_PASS]
+ask ["R31_CROSS_PASS", R31_CROSS_PASS]
+ask ["R31_ALL_PASS", R31_ALL_PASS]

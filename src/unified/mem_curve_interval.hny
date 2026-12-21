@@ -1,0 +1,212 @@
+-- HONEYSPEAK UNIFIED LIBRARY #27: DIGIT-PRODUCT INTERVAL-EXACT REAL CURVES &
+-- HIGH-DIGITS-FIRST EXACT WINNER/CHOICE PRUNING
+-- (AGDEV/honeyspeak/src/unified/mem_curve_interval.hny).
+--
+-- Transferred from HoneyDev/HoneyMem (`engine/geom_curve.hny`, `checks/c19_curve.hny`,
+-- `IDEAS_from_the_model_2026-12-15.md` §2, `HANDOFF` A.30 & A.33).
+-- Grounded in HE-HGA-03 (interval-exact reals), HE-SHR-02 (exponential share),
+-- HE-NLM-02 (digit-product factoring), and HE-SIL-35 (high-digits-first exact order pruning).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `mc_` or `MC_` (zero collisions with Libraries 1-25, `mg_`, `mr_`).
+-- Reuses `nsa_sounds` from `src/unified/native_sound_agent.hny` for bilingual Sanskrit dispatch (Deva == IAST).
+
+-- =============================================================================
+-- SHARED CONSTANTS & SCALAR/LIST HELPERS
+-- =============================================================================
+MC_S       = 2 ^ 128
+MC_UNIT30  = 2 ^ 30
+MC_UNIT31  = 2 ^ 31
+MC_UNIT40  = 2 ^ 40
+MC_UNIT60  = 2 ^ 60
+MC_HALF30  = 2 ^ 29
+
+mc_abs(g)      = g * (1 - 2 * (g < 0))
+mc_min2(a, b)  = (a <= b) * a + (a > b) * b
+mc_max2(a, b)  = (a >= b) * a + (a < b) * b
+mc_pair_ord(a, b) = [mc_min2(a, b), mc_max2(a, b)]
+mc_pair_eq(a, b)  = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1))
+
+mc_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at i) == (b at i))]
+mc_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+mc_list_eq(a, b) = (length(a) == length(b)) * (until(mc_leq_s(a, b, 0, mc_min2(length(a), length(b)), 1), mc_leq_d) at 4)
+
+-- =============================================================================
+-- PART A: HE-HGA-03 / HE-SHR-02 / HE-NLM-02 DIGIT-PRODUCT INTERVAL-EXACT CURVES
+-- =============================================================================
+-- e^-(2^-c) in units of 2^-128 via 12 alternating series terms; for c >= 7 the remainder is below 1 unit.
+mc_part(x) = MC_S div x
+mc_base(c) = MC_S - mc_part(2 ^ c) + mc_part(2 * (2 ^ (2 * c))) - mc_part(6 * (2 ^ (3 * c))) + mc_part(24 * (2 ^ (4 * c))) - mc_part(120 * (2 ^ (5 * c))) + mc_part(720 * (2 ^ (6 * c))) - mc_part(5040 * (2 ^ (7 * c))) + mc_part(40320 * (2 ^ (8 * c))) - mc_part(362880 * (2 ^ (9 * c))) + mc_part(3628800 * (2 ^ (10 * c))) - mc_part(39916800 * (2 ^ (11 * c))) + mc_part(479001600 * (2 ^ (12 * c)))
+
+mc_b0 = mc_base(31)
+mc_b1 = mc_base(23)
+mc_b2 = mc_base(15)
+mc_b3 = mc_base(7)
+mc_b4 = (mc_b3 ^ 256) div (MC_S ^ 255)
+
+-- Share of byte digit d at each of the 5 places, in units of 2^-60 from below (from above: +1).
+-- Margin 2^-80 strictly covers all series truncation.
+mc_cut(b, d) = ((b ^ d) * (2 ^ 80 - 1) * MC_UNIT60) div ((MC_S ^ d) * (2 ^ 80))
+mc_let(a)    = a div MC_UNIT30
+
+-- Five lazy 16x16 digit-product tables (256 entries each):
+--   mc_f0..mc_f4 at stage 2^-60; mc_t0..mc_t4 at stage 2^-30.
+mc_r0(a) = mc_cut(mc_b0, (here at 0) + 16 * (here at 1))
+mc_f0    = mc_r0(holding(square(2), [16, 16], 0)) after 1
+mc_t0    = mc_let(mc_f0) after 1
+
+mc_r1(a) = mc_cut(mc_b1, (here at 0) + 16 * (here at 1))
+mc_f1    = mc_r1(holding(square(2), [16, 16], 0)) after 1
+mc_t1    = mc_let(mc_f1) after 1
+
+mc_r2(a) = mc_cut(mc_b2, (here at 0) + 16 * (here at 1))
+mc_f2    = mc_r2(holding(square(2), [16, 16], 0)) after 1
+mc_t2    = mc_let(mc_f2) after 1
+
+mc_r3(a) = mc_cut(mc_b3, (here at 0) + 16 * (here at 1))
+mc_f3    = mc_r3(holding(square(2), [16, 16], 0)) after 1
+mc_t3    = mc_let(mc_f3) after 1
+
+mc_r4(a) = mc_cut(mc_b4, (here at 0) + 16 * (here at 1))
+mc_f4    = mc_r4(holding(square(2), [16, 16], 0)) after 1
+mc_t4    = mc_let(mc_f4) after 1
+
+-- Stage-1 (2^-30) exact [lo, hi] interval for E = e^(-a / 2^31) (a >= 0): 4 table multiplications, zero floats.
+mc_mul(x, y) = (x * y) div MC_UNIT30
+mc_up(x, y)  = mc_mul(x, y + 1) + 1
+mc_elo(a)    = (a < MC_UNIT40) * mc_mul(mc_mul(mc_mul(mc_mul(mc_t0 at [a mod 16, (a div 16) mod 16], mc_t1 at [(a div 256) mod 16, ((a div 256) div 16) mod 16]), mc_t2 at [(a div 65536) mod 16, ((a div 65536) div 16) mod 16]), mc_t3 at [(a div 16777216) mod 16, ((a div 16777216) div 16) mod 16]), mc_t4 at [(a div 4294967296) mod 16, ((a div 4294967296) div 16) mod 16])
+mc_ehi(a)    = (a < MC_UNIT40) * mc_up(mc_up(mc_up(mc_up((mc_t0 at [a mod 16, (a div 16) mod 16]) + 1, mc_t1 at [(a div 256) mod 16, ((a div 256) div 16) mod 16]), mc_t2 at [(a div 65536) mod 16, ((a div 65536) div 16) mod 16]), mc_t3 at [(a div 16777216) mod 16, ((a div 16777216) div 16) mod 16]), mc_t4 at [(a div 4294967296) mod 16, ((a div 4294967296) div 16) mod 16]) + (a >= MC_UNIT40)
+
+-- Exact [lo, hi] interval for SiLU(z) = z / (1 + e^-z) at z = g / 2^31, in units of 2^-31.
+mc_rest(a, e)   = (a * e) div (MC_UNIT30 + e)
+mc_silu_lo(g)   = (g > 0) * g - mc_rest(mc_abs(g), mc_ehi(mc_abs(g))) - 1
+mc_silu_hi(g)   = (g > 0) * g - mc_rest(mc_abs(g), mc_elo(mc_abs(g)))
+mc_silu_width(g) = mc_silu_hi(g) - mc_silu_lo(g)
+mc_silu_interval(g) = [mc_silu_lo(g), mc_silu_hi(g)]
+
+-- Exact [lo, hi] interval for sigmoid(z) = 1 / (1 + e^-z) at z = g / 2^31, in units of 2^-30.
+--   For g >= 0: [floor(2^60 / (2^30 + ehi)), ceil(2^60 / (2^30 + elo))]
+--   For g < 0:  [floor(2^30 * elo / (2^30 + elo)), ceil(2^30 * ehi / (2^30 + ehi))]
+--   Exact mirror identity: mc_sig_lo(-g) + mc_sig_hi(g) == 2^30, and at g = 0 brackets 2^29 = 536870912.
+mc_sig_pos_lo(e) = MC_UNIT60 div (MC_UNIT30 + e)
+mc_sig_pos_hi(e) = (MC_UNIT60 + MC_UNIT30 + e - 1) div (MC_UNIT30 + e)
+mc_sig_neg_lo(e) = (MC_UNIT30 * e) div (MC_UNIT30 + e)
+mc_sig_neg_hi(e) = (MC_UNIT30 * e + MC_UNIT30 + e - 1) div (MC_UNIT30 + e)
+mc_sig_lo_a(g, a) = (g >= 0) * mc_sig_pos_lo(mc_ehi(a)) + (g < 0) * mc_sig_neg_lo(mc_elo(a))
+mc_sig_hi_a(g, a) = (g >= 0) * mc_sig_pos_hi(mc_elo(a)) + (g < 0) * mc_sig_neg_hi(mc_ehi(a))
+mc_sig_lo(g)     = mc_sig_lo_a(g, mc_abs(g))
+mc_sig_hi(g)     = mc_sig_hi_a(g, mc_abs(g))
+mc_sig_interval(g) = [mc_sig_lo(g), mc_sig_hi(g)]
+
+-- Stage-1 (2^-30) product interval: SiLU(g / 2^31) * (u / 2^31) rounded to nearest 2^-14.
+mc_h(a, u)     = (a * (u div 65536) + ((a * (u mod 65536)) div 65536) + 2147483648) div 4294967296
+mc_first(g, u) = mc_pair_ord(mc_h(mc_silu_lo(g), u), mc_h(mc_silu_hi(g), u))
+mc_first_w(p)  = (p at 1) - (p at 0)
+mc_first_width(g, u) = mc_first_w(mc_first(g, u))
+
+-- Stage-2 (2^-60) product interval: full 60-bit table products with a single cut at the very end.
+mc_m(x, y)  = (x * y) div MC_UNIT60
+mc_mu(x, y) = mc_m(x, y + 1) + 1
+mc_g0(a)    = mc_f0 at [a mod 16, (a div 16) mod 16]
+mc_g1(a)    = mc_f1 at [(a div 256) mod 16, (a div 4096) mod 16]
+mc_g2(a)    = mc_f2 at [(a div 65536) mod 16, (a div 1048576) mod 16]
+mc_g3(a)    = mc_f3 at [(a div 16777216) mod 16, (a div 268435456) mod 16]
+mc_g4(a)    = mc_f4 at [(a div 4294967296) mod 16, (a div 68719476736) mod 16]
+mc_fl(a)    = (a < MC_UNIT40) * mc_m(mc_m(mc_m(mc_m(mc_g0(a), mc_g1(a)), mc_g2(a)), mc_g3(a)), mc_g4(a))
+mc_fh(a)    = (a < MC_UNIT40) * mc_mu(mc_mu(mc_mu(mc_mu(mc_g0(a) + 1, mc_g1(a)), mc_g2(a)), mc_g3(a)), mc_g4(a)) + 1
+mc_end(g, u, e) = (((g > 0) * g * (MC_UNIT60 + e) - mc_abs(g) * e) * u + (2 ^ 47) * (MC_UNIT60 + e)) div ((2 ^ 48) * (MC_UNIT60 + e))
+mc_next(g, u)   = mc_pair_ord(mc_end(g, u, mc_fh(mc_abs(g))), mc_end(g, u, mc_fl(mc_abs(g))))
+
+-- Automatic 2-stage precision escalation via lazy `until`:
+--   If stage 1 decides (lo == hi), returns immediately WITHOUT evaluating `mc_next(g, u)`.
+--   Only escalates to stage 2 (`mc_next(g, u)`) when stage 1's two ends differ.
+mc_pair_same(p)         = (p at 0) == (p at 1)
+mc_decided_at_first(g, u) = mc_pair_same(mc_first(g, u))
+
+mc_esc_st(g, u, p, st) = [g, u, p at 0, p at 1, st]
+mc_esc_s(g, u, lo, hi, st) = mc_esc_st(g, u, mc_next(g, u), st + 1)
+mc_esc_d(g, u, lo, hi, st) = ((lo == hi) + (st >= 2)) > 0
+mc_esc_run(g, u, p1)   = until(mc_esc_s(g, u, p1 at 0, p1 at 1, 1), mc_esc_d)
+mc_eval_exact(g, u)    = mc_esc_run(g, u, mc_first(g, u)) at 2
+mc_eval_trace_r(r)     = [r at 2, r at 3, r at 4]
+mc_eval_trace(g, u)    = mc_eval_trace_r(mc_esc_run(g, u, mc_first(g, u)))
+
+-- =============================================================================
+-- PART B: HE-SIL-35 HIGH-DIGITS-FIRST EXACT WINNER/CHOICE PRUNING (A.33)
+-- =============================================================================
+-- With w = H * c + l (0 <= l < c), every candidate score lies in [hi_i, hi_i + win]
+-- where win = (c - 1) * sum(|v_j|). Any candidate with hi_i + win < max(hi_scores)
+-- is provably eliminated without ever reading the low digits.
+mc_hi_window(c, abs_v_sum) = (c - 1) * abs_v_sum
+
+mc_bl_s(xs, i, mx) = [xs, i + 1, (i == 0) * (xs at i) + (i > 0) * mc_max2(mx, xs at i)]
+mc_bl_d(xs, i, mx) = i >= length(xs)
+mc_best_lo(hi_scores) = until(mc_bl_s(hi_scores, 0, 0), mc_bl_d) at 2
+
+mc_survives(score, best_lo, win) = (score + win) >= best_lo
+
+mc_oc_s(xs, i, th, cnt) = [xs, i + 1, th, cnt + ((xs at i) >= th)]
+mc_oc_d(xs, i, th, cnt) = i >= length(xs)
+mc_open_count_b(xs, best, win) = until(mc_oc_s(xs, 0, best - win, 0), mc_oc_d) at 3
+mc_open_count(hi_scores, win)  = mc_open_count_b(hi_scores, mc_best_lo(hi_scores), win)
+
+mc_wi_s(xs, i, th, cnt, idx) = [xs, i + 1, th, cnt + ((xs at i) >= th), ((xs at i) >= th) * i + ((xs at i) < th) * idx]
+mc_wi_d(xs, i, th, cnt, idx) = i >= length(xs)
+mc_wi_fin(r) = ((r at 3) == 1) * (r at 4) + ((r at 3) != 1) * (0 - 1)
+mc_winner_idx_b(xs, best, win) = mc_wi_fin(until(mc_wi_s(xs, 0, best - win, 0, 0 - 1), mc_wi_d))
+mc_winner_idx(hi_scores, win)  = mc_winner_idx_b(hi_scores, mc_best_lo(hi_scores), win)
+
+mc_standing_of(open) = ["a choice", "decided"] at (open == 1)
+mc_choice_standing(hi_scores, win) = mc_standing_of(mc_open_count(hi_scores, win))
+
+-- Exact arbitrary-length bitmask & 1D holding mask, plus genuine Honey list mask for lengths 0..16.
+mc_pb_s(xs, i, th, p2, acc) = [xs, i + 1, th, p2 * 2, acc + ((xs at i) >= th) * p2]
+mc_pb_d(xs, i, th, p2, acc) = i >= length(xs)
+mc_prune_bits_b(xs, th) = until(mc_pb_s(xs, 0, th, 1, 0), mc_pb_d) at 4
+mc_prune_bits(hi_scores, win) = mc_prune_bits_b(hi_scores, mc_best_lo(hi_scores) - win)
+
+mc_bit(m, i) = (m div (2 ^ i)) mod 2
+mc_bits_to_list16(n, m) = [[], [mc_bit(m, 0)], [mc_bit(m, 0), mc_bit(m, 1)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10), mc_bit(m, 11)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10), mc_bit(m, 11), mc_bit(m, 12)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10), mc_bit(m, 11), mc_bit(m, 12), mc_bit(m, 13)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10), mc_bit(m, 11), mc_bit(m, 12), mc_bit(m, 13), mc_bit(m, 14)], [mc_bit(m, 0), mc_bit(m, 1), mc_bit(m, 2), mc_bit(m, 3), mc_bit(m, 4), mc_bit(m, 5), mc_bit(m, 6), mc_bit(m, 7), mc_bit(m, 8), mc_bit(m, 9), mc_bit(m, 10), mc_bit(m, 11), mc_bit(m, 12), mc_bit(m, 13), mc_bit(m, 14), mc_bit(m, 15)]] at n
+
+mc_ph_rule(a, th) = [a >= th, th]
+mc_prune_holding_b(xs, th) = whole(read((mc_ph_rule(holding(square(2), [length(xs), 1], xs), th) after 1) at 0, 2, 1))
+mc_prune_holding(hi_scores, win) = mc_prune_holding_b(hi_scores, mc_best_lo(hi_scores) - win)
+
+mc_pm_hi_s(xs, win, res, dn) = [xs, win, mc_prune_holding(xs, win), 1]
+mc_pm_lo_s(xs, win, res, dn) = [xs, win, mc_bits_to_list16(length(xs), mc_prune_bits(xs, win)), 1]
+mc_pm_d(xs, win, res, dn)    = dn > 0
+mc_prune_mask(hi_scores, win) = [until(mc_pm_hi_s(hi_scores, win, [], length(hi_scores) <= 16), mc_pm_d) at 2, until(mc_pm_lo_s(hi_scores, win, [], length(hi_scores) > 16), mc_pm_d) at 2] at (length(hi_scores) <= 16)
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+--   1: वक्रम्    / vakram     (smooth curve SiLU: [g] -> [lo, hi], [g, u] -> mc_eval_exact(g, u))
+--   2: अन्तरालम् / antarālam  (interval width:    [g] -> silu width, [g, u] -> stage-1 product width)
+--   3: छन्दनम्   / chandanam  (high-digits pruning: [hi_scores, win] -> [open, winner_idx, standing, mask])
+MC_W_VAKRAM    = nsa_sounds("वक्रम्")
+MC_W_ANTARALAM = nsa_sounds("अन्तरालम्")
+MC_W_CHANDANAM = nsa_sounds("छन्दनम्")
+
+mc_curve_id_s(s) = 1 * (s == MC_W_VAKRAM) + 2 * (s == MC_W_ANTARALAM) + 3 * (s == MC_W_CHANDANAM)
+mc_curve_id(w)   = mc_curve_id_s(nsa_sounds(w))
+
+mc_vakram(g)     = mc_silu_interval(g)
+mc_antaralam(g)  = mc_silu_width(g)
+mc_chandanam(hi_scores, win) = [mc_open_count(hi_scores, win), mc_winner_idx(hi_scores, win), mc_choice_standing(hi_scores, win), mc_prune_mask(hi_scores, win)]
+
+mc_d_dn(a, r, dn)   = dn > 0
+mc_d1_1_s(a, r, dn) = [a, mc_vakram(a at 0), 1]
+mc_d1_2_s(a, r, dn) = [a, mc_eval_exact(a at 0, a at 1), 1]
+mc_disp1(a)         = [until(mc_d1_1_s(a, 0, length(a) != 1), mc_d_dn) at 1, until(mc_d1_2_s(a, 0, length(a) < 2), mc_d_dn) at 1] at (length(a) >= 2)
+
+mc_d2_1_s(a, r, dn) = [a, mc_antaralam(a at 0), 1]
+mc_d2_2_s(a, r, dn) = [a, mc_first_width(a at 0, a at 1), 1]
+mc_disp2(a)         = [until(mc_d2_1_s(a, 0, length(a) != 1), mc_d_dn) at 1, until(mc_d2_2_s(a, 0, length(a) < 2), mc_d_dn) at 1] at (length(a) >= 2)
+
+mc_d3_s(a, r, dn)   = [a, mc_chandanam(a at 0, a at 1), 1]
+mc_disp3(a)         = until(mc_d3_s(a, 0, length(a) < 2), mc_d_dn) at 1
+
+mc_dp1_s(a, r, dn)  = [a, mc_disp1(a), 1]
+mc_dp2_s(a, r, dn)  = [a, mc_disp2(a), 1]
+mc_dp3_s(a, r, dn)  = [a, mc_disp3(a), 1]
+mc_dispatch_id(id, a) = [0, until(mc_dp1_s(a, 0, id != 1), mc_d_dn) at 1, until(mc_dp2_s(a, 0, id != 2), mc_d_dn) at 1, until(mc_dp3_s(a, 0, id != 3), mc_d_dn) at 1] at id
+mc_dispatch(w, args)  = mc_dispatch_id(mc_curve_id(w), args)

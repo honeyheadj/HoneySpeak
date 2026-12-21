@@ -1,0 +1,11 @@
+pk1(st, fr) = g_clamp(st at 2, 0, 15) + 16 * (g_clamp(st at 3, 0, 3) + 4 * (((st at 15) + 2 * (st at 16) + 4 * (st at 17) + 8 * (st at 18) + 16 * (st at 19) + 32 * (st at 20) + 64 * (st at 21) + 128 * (st at 22) + 256 * (st at 23)) + 512 * (g_clamp(st at 13, 0, 256) + 512 * (g_clamp(st at 14, 0, 256) + 512 * g_clamp(g_arc(6 * fr, 48) + 64, 0, 127)))))
+pk2(st) = g_clamp((st at 5) + 256, 0, 1023) + 1024 * (g_clamp((st at 6) + 256, 0, 1023) + 1024 * (g_clamp((st at 7) + 256, 0, 1023) + 1024 * g_clamp((st at 8) + 256, 0, 1023)))
+pk3(st) = g_clamp((st at 9) + 256, 0, 1023) + 1024 * (g_clamp((st at 10) + 256, 0, 1023) + 1024 * (g_clamp((st at 11) + 256, 0, 2047) + 2048 * g_clamp((st at 12) + 256, 0, 1023)))
+col6(x, y, p1, p2, p3, fr) = [film_pixel_s(p1 mod 16, (p1 div 16) mod 4, (p2 mod 1024) - 256, ((p2 div 1024) mod 1024) - 256, ((p1 div 8589934592) mod 128) - 64, ((p2 div 1048576) mod 1024) - 256, ((p2 div 1073741824) mod 1024) - 256, (p3 mod 1024) - 256, ((p3 div 1024) mod 1024) - 256, ((p3 div 1048576) mod 2048) - 256, ((p3 div 2147483648) mod 1024) - 256, (p1 div 32768) mod 512, (p1 div 16777216) mod 512, (p1 div 64) mod 2, (p1 div 128) mod 2, (p1 div 256) mod 2, (p1 div 512) mod 2, (p1 div 1024) mod 2, (p1 div 2048) mod 2, (p1 div 4096) mod 2, (p1 div 8192) mod 2, (p1 div 16384) mod 2, fr, x, y), y, p1, p2, p3, fr]
+mkpl(st, fr) = (col6(fl_ps at 0, fl_ps at 1, pk1(st, fr), pk2(st), pk3(st), fr) after 1) at 0
+
+SHOTS_D = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "उत्तिष्ठति", "", "", "", ""]), scene(["रामः", "वनात्", "ग्रामम्", "अगच्छत्", "", "", "", ""])]
+ST = film_state(SHOTS_D, 2, 90)
+PK = mkpl(ST, 90)
+PG = fl_hex((fl_pg(PK) after 1) at 0)
+ask ["PG_LEN", length(PG)]

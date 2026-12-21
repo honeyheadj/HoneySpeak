@@ -1,0 +1,59 @@
+-- Round 4: HoneySpeak programs fuzz (speak.hny: vkvak + vkr/vkcy/vklw/vkread)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/speak.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+FZ_RT = ["गम्", "भू", "नी", "कृ", "अस्", "लभ्", "लिख्", "दिश्"]
+FZ_NM = ["राम", "देव", "वन", "फल", "ग्राम"]
+
+-- Build a valid seeded verb vkvak line (8 slots) and a cyclic permutation of slots 1..7
+fz_vl(z) = fz_vl2(fz_nx(z), fz_nx(fz_nx(z)), fz_nx(fz_nx(fz_nx(z))), fz_nx(fz_nx(fz_nx(fz_nx(z)))), fz_nx(fz_nx(fz_nx(fz_nx(fz_nx(z))))))
+fz_vl2(z1, z2, z3, z4, z5) = [FZ_RT at (z1 mod 8), VKG at ([0, 3, 5, 7, 1, 0, 5, 5] at (z1 mod 8)), VKL at (z2 mod 5), VKD at (z3 mod 5), VKP at (z4 mod 3), VKN at (z5 mod 3), "", ""]
+fz_rot(W, s) = [W at 0, W at (1 + ((0 + s) mod 7)), W at (1 + ((1 + s) mod 7)), W at (1 + ((2 + s) mod 7)), W at (1 + ((3 + s) mod 7)), W at (1 + ((4 + s) mod 7)), W at (1 + ((5 + s) mod 7)), W at (1 + ((6 + s) mod 7))]
+
+-- Build a valid seeded noun vkvak line (8 slots)
+fz_nl(z) = fz_nl2(fz_nx(z), fz_nx(fz_nx(z)), fz_nx(fz_nx(fz_nx(z))))
+fz_nl2(z1, z2, z3) = [FZ_NM at (z1 mod 5), VKB at (z2 mod 8), VKX at (z1 mod 2), VKN at (z3 mod 3), "", "", "", ""]
+
+-- Tally P4.1: 15 verb lines + 15 noun lines permutation invariance (30 total)
+fz_p4_s(i, ok) = fz_p4_b(i, ok, [fz_vl(9001 + i * 43), fz_nl(9001 + i * 43)] at (i >= 15), 1 + (i mod 6))
+fz_p4_b(i, ok, W, sh) = [i + 1, ok + (vkvak(W) == vkvak(fz_rot(W, sh)))]
+fz_p4_d(i, ok) = i >= 30
+ask until(fz_p4_s(0, 0), fz_p4_d)
+
+-- P4.2: vkvak duplicate specifiers & mixed verb/noun & unknown word
+ask bytes(vkvak(["गम्", "भ्वादिः", "अदादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkvak(["राम", "प्रथमा", "द्वितीया", "एकवचनम्", "", "", "", ""]))
+ask bytes(vkvak(["गम्", "भ्वादिः", "प्रथमा", "एकवचनम्", "", "", "", ""]))
+ask bytes(vkvak(["गम्", "अज्ञातम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]))
+
+-- P4.4: vkvak unbuilt class-3 root fabrication
+ask bytes(vkvak(["निज्", "जुहोत्यादिः", "लट्", "परस्मैपदम्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+
+-- P4.5: Clean sūtra compiler (6.1.77, 6.1.78 via anuvṛtti, 8.4.55 via 1.1.50, 1.4.2 layering, aṇ vs iṇ)
+fz_R1 = vkr(["इकः", "यण्", "अचि", "", "", "", "", ""])
+fz_R2 = vkcy(vkr(["एचः", "अय्", "अव्", "आय्", "आव्", "", "", ""]), fz_R1)
+fz_R3 = vkr(["झलाम्", "चर्", "खरि", "", "", "", "", ""])
+ask bytes(vkread(fz_R1))
+ask bytes(vkread(fz_R2))
+ask bytes(vkread(fz_R3))
+ask bytes(vklw(fz_R1, "1", fromdeva("दधि"), fromdeva("अत्र"), vknone(fromdeva("दधि"), fromdeva("अत्र"))))
+ask bytes(vklw(fz_R2, "2", fromdeva("ने"), fromdeva("अन"), vknone(fromdeva("ने"), fromdeva("अन"))))
+ask bytes(vklw(fz_R3, "3", fromdeva("सद्"), fromdeva("कार"), vknone(fromdeva("सद्"), fromdeva("कार"))))
+-- 1.4.2 later rule wins: R1 overridden by R_ov on same input दधि + अत्र
+fz_Rov = vkr(["इकः", "अच्", "अचि", "", "", "", "", ""])
+ask bytes(vklw(fz_Rov, "ov", fromdeva("दधि"), fromdeva("अत्र"), vklw(fz_R1, "1", fromdeva("दधि"), fromdeva("अत्र"), vknone(fromdeva("दधि"), fromdeva("अत्र")))))
+-- aṇ vs iṇ pratyāhāra boundary
+ask bytes(vkread(vkr(["अणः", "इण्", "अचि", "", "", "", "", ""])))
+
+-- P4.6: Real Pāṇini sūtra 6.1.101 "अकः सवर्णे दीर्घः" case-parser misclassification
+fz_W101 = ["अकः", "सवर्णे", "दीर्घः", "", "", "", "", ""]
+ask bytes(vkroles(fz_W101))
+ask bytes(vkread(vkr(fz_W101)))
+
+-- P4.7: Duplicate genitive & non-contiguous nominative list
+fz_Wdup = ["इकः", "अकः", "यण्", "अचि", "", "", "", ""]
+ask bytes(vkroles(fz_Wdup))
+ask bytes(vkread(vkr(fz_Wdup)))
+fz_Wspl = ["एचः", "अय्", "अचि", "अव्", "आय्", "आव्", "", ""]
+ask bytes(vkroles(fz_Wspl))
+ask bytes(vklw(vkr(fz_Wspl), "spl", fromdeva("भो"), fromdeva("अति"), vknone(fromdeva("भो"), fromdeva("अति"))))

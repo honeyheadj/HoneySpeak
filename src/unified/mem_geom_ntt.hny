@@ -1,0 +1,165 @@
+-- HONEYSPEAK UNIFIED LIBRARY #26: GEOMETRIC RAM BLOCKS, TURN-KEY VIEWS,
+-- CRT PRIME-SPLIT ISOLATION, O(N log N) HALVING NTT & FERMAT KEY-INVERTIBILITY JUDGE
+-- (AGDEV/honeyspeak/src/unified/mem_geom_ntt.hny).
+--
+-- Transferred from HoneyDev/HoneyMem (`engine/geom_engine.hny`, `engine/geom_halve.hny`,
+-- `engine/geom_keyman.hny`) to stock Honey Lang 2 (`~/bin/hny 1.0.0`).
+-- Joins as Library #26 after Libraries 1-25 (`core` .. `hx_solids_waves`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `mg_` or `MG_` (100% collision-free).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Sections:
+--   Part A: Geometric RAM Blocks & Turn-Key Views (`geom_engine.hny` §1-2,5; `geom_keyman.hny` §1)
+--   Part B: CRT Prime-Split Multi-Dataset Isolation (`geom_engine.hny` §6)
+--   Part C: Row Primitives, Point Reading, & O(N log N) Halving NTT (`geom_engine.hny` §3-4; `geom_halve.hny`)
+--   Part D: Fermat `HE-SIL-22` Key-Invertibility Judge (`geom_keyman.hny` §2) & Bilingual Sanskrit Dispatch
+
+-- =============================================================================
+-- PART A: GEOMETRIC RAM BLOCKS & TURN-KEY VIEWS (HE-FLR-01, HE-HLD-01, HE-TIM-01)
+-- =============================================================================
+-- Turn key t^k: shifts a block by k steps (no number moved by the program).
+mg_turn(h, k) = h after k
+mg_unturn(h, n, k) = h after ((n - (k mod n)) mod n)
+mg_neg(h) = -1 * h
+mg_key(h, k) = k * h
+
+-- Block constructors, step dump, unit basis, point read/write at prime stage p.
+mg_hold(n, p) = read(holding(n, [0]), p, 1)
+mg_lay(n, p, vs) = read(holding(n, vs), p, 1)
+mg_dump(h) = h at "steps"
+mg_one(n, p) = read(holding(n, [1]), p, 1)
+mg_unit(n, p, i) = mg_turn(mg_one(n, p), i)
+mg_get(h, i) = (h at "steps") at i
+mg_put(h, n, p, i, v) = h + (v - mg_get(h, i)) * mg_unit(n, p, i)
+
+-- Turn-key records `[sign, shift mod n]` (`geom_keyman.hny` §1): t^a * t^b = t^(a + b).
+mg_km_turn(k, n) = [1, k mod n]
+mg_km_negturn(k, n) = [-1, k mod n]
+mg_km_compose(a, b, n) = [(a at 0) * (b at 0), ((a at 1) + (b at 1)) mod n]
+mg_km_undo(a, n) = [a at 0, (n - (a at 1)) mod n]
+mg_km_tick(a, d, n) = mg_km_compose(a, [1, d mod n], n)
+mg_km_view(h, a) = (a at 0) * mg_turn(h, a at 1)
+mg_km_get(h, a, n, p, i) = ((a at 0) * mg_get(h, (i - (a at 1)) mod n)) mod p
+
+-- Whole-number row of steps on patch [n, 1] (unstaged, used by `mg_differ`).
+mg_line(h, n) = holding(square(2), [n, 1], h at "steps")
+
+-- 1-pass differing-place counter between two staged blocks a, b at prime p (`geom_engine.hny` §5).
+mg_differ(a, b, n, p) = n - ((total(holding(p, [1]) after mg_line(a - b, n)) at "steps") at 0)
+
+-- =============================================================================
+-- PART B: CRT PRIME-SPLIT MULTI-DATASET ISOLATION (`geom_engine.hny` §6, HE-JON-02)
+-- =============================================================================
+-- Joins two coprime stages pa, pb into one whole number; idempotent is 1 mod pa, 0 mod pb.
+-- Writing to prime pa via `mg_put_on` moves zero places on prime pb.
+mg_join(pa, a, pb, b) = whole([[pa, a], [pb, b]]) at "number"
+mg_idem(pa, pb) = mg_join(pa, 1, pb, 0)
+mg_on(h, p) = read(h, p, 1)
+mg_put_on(h, n, i, pa, pb, v) = h + mg_turn(holding(n, [((v - mg_get(h, i)) mod pa) * mg_idem(pa, pb)]), i)
+
+-- =============================================================================
+-- PART C: ROW PRIMITIVES, POINT READING, & O(N log N) HALVING NTT (HE-FLR-02, -03)
+-- =============================================================================
+-- Staged rows on square(2) patch [n, 1], cyclic shifts along axis 0 / 2, and doubling power row z^x.
+mg_row(n, p, vs) = read(holding(square(2), [n, 1], vs), p, 1)
+mg_place(h, n, p) = mg_row(n, p, h at "steps")
+mg_hv_delta(n, p) = mg_row(n, p, holding(n, [1]) at "steps")
+mg_hv_on(a) = along(a, 0)
+mg_hv_back(a) = along(a, 2)
+mg_ahead(u, k) = mg_hv_on(u) after k
+mg_behind(u, k) = mg_hv_back(u) after k
+
+mg_hv_dbl(f, z, k, p, m) = [f + z * mg_behind(f, k), (z * z) mod p, 2 * k, p, m]
+mg_hv_dbl_done(f, z, k, p, m) = k == m
+mg_powrow(n, p, w, m) = until(mg_hv_dbl(mg_hv_delta(n, p), w mod p, 1, p, m), mg_hv_dbl_done) at 0
+
+-- Evaluation ray `sum_{i=0}^{n-1} w^i t^{n - i}` and single-point reading h(w) mod p.
+mg_raydbl(f, z, k, n, p) = [f + z * mg_turn(f, n - k), (z * z) mod p, 2 * k, n, p]
+mg_raydone(f, z, k, n, p) = k == n
+mg_ray(n, p, w) = until(mg_raydbl(mg_one(n, p), w mod p, 1, n, p), mg_raydone) at 0
+mg_reading(h, n, p, w) = whole(total(mg_place(h, n, p) * mg_powrow(n, p, w, n))) at "number"
+
+-- Whole-number modular exponentiation `b^e mod p` and bit-reversal `rev(q)` over n = 2^S.
+mg_hv_mstep(r, b, e, p) = [(r * (1 + (e mod 2) * (b - 1))) mod p, (b * b) mod p, e div 2, p]
+mg_hv_mdone(r, b, e, p) = e == 0
+mg_mpow(b, e, p) = until(mg_hv_mstep(1, b mod p, e, p), mg_hv_mdone) at 0
+
+mg_hv_rstep(q, r, m) = [q div 2, 2 * r + (q mod 2), m div 2]
+mg_hv_rdone(q, r, m) = m == 1
+mg_rev(q, n) = until(mg_hv_rstep(q, 0, n), mg_hv_rdone) at 1
+
+-- Forward decimation-in-frequency O(N log N) halving NTT (bit-reversed output row).
+mg_hv_sq(a) = a * a
+mg_hv_dif(u, gg, e, h) = [e * (u + mg_ahead(u, h)) + (1 - e) * (u - mg_behind(u, h)) * gg, gg * gg, mg_hv_sq(e + mg_ahead(e, h div 2) - 1), h div 2]
+mg_hv_dif_done(u, gg, e, h) = h == 0
+mg_readings(h, n, p, w) = until(mg_hv_dif(mg_place(h, n, p), mg_powrow(n, p, w, n), mg_powrow(n, p, 1, n div 2), n div 2), mg_hv_dif_done) at 0
+mg_readings_row(u, n, p, w) = until(mg_hv_dif(u, mg_powrow(n, p, w, n), mg_powrow(n, p, 1, n div 2), n div 2), mg_hv_dif_done) at 0
+mg_reading_at(r, n, j) = r at [mg_rev(j mod n, n), 0]
+
+-- Inverse decimation-in-time O(N log N) halving NTT (`mg_unreadings`) and NTT-domain key product (`mg_rkey`).
+mg_hv_push(st, gg, e, h) = [[gg, e, h, st], gg * gg, mg_hv_sq(e + mg_ahead(e, h div 2) - 1), h div 2]
+mg_hv_push_done(st, gg, e, h) = h == 0
+mg_hv_stack(n, p, v) = until(mg_hv_push([0, 0, 0, 0], mg_powrow(n, p, v, n), mg_powrow(n, p, 1, n div 2), n div 2), mg_hv_push_done) at 0
+
+mg_hv_ditu(u, q, e, h) = e * (u - mg_ahead(q, h)) + (1 - e) * (mg_behind(u, h) + q)
+mg_hv_dit(u, st, hl, m) = [mg_hv_ditu(u, u * (1 - (st at 1)) * (st at 0), st at 1, st at 2), st at 3, st at 2, m]
+mg_hv_dit_done(u, st, hl, m) = hl == m
+mg_hv_given(r, n, p, w) = until(mg_hv_dit(r, mg_hv_stack(n, p, mg_mpow(w, n - 1, p)), 0, n div 2), mg_hv_dit_done) at 0
+mg_unreadings(r, n, p, w) = (p - ((p - 1) div n)) * mg_hv_given(r, n, p, w)
+mg_rkey(h, k, n, p, w) = mg_unreadings(mg_readings(h, n, p, w) * mg_readings(k, n, p, w), n, p, w)
+
+-- Exact place-by-place row comparison (returns plain whole 1 if all n places match, 0 otherwise;
+-- avoids mod-p sum-of-squares cancellation false positives).
+mg_eq_int(s, k) = [0, 1] at (s == k)
+mg_re_s(a, b, n, i, ok) = [a, b, n, i + 1, ok * mg_eq_int(a at [i, 0], b at [i, 0])]
+mg_re_d(a, b, n, i, ok) = (i >= n) + (ok == 0)
+mg_row_eq(a, b, n) = until(mg_re_s(a, b, n, 0, 1), mg_re_d) at 4
+
+-- =============================================================================
+-- PART D: FERMAT `HE-SIL-22` KEY-INVERTIBILITY JUDGE & BILINGUAL SANSKRIT DISPATCH
+-- =============================================================================
+-- Counts nonzero readings via Fermat's Little Theorem r^(p-1) in 1 pass at prime stage p.
+mg_km_fstep(acc, b, e) = [acc * (1 + (e mod 2) * (b - 1)), b * b, e div 2]
+mg_km_fdone(acc, b, e) = e == 0
+mg_km_nonzero(r, p) = total(until(mg_km_fstep(1 + 0 * r, r, p - 1), mg_km_fdone) at 0)
+mg_km_zeros(k, n, p, w) = n - mg_km_nonzero(mg_readings(k, n, p, w), p)
+mg_km_zeros_int(k, n, p, w) = whole(mg_km_zeros(k, n, p, w)) at "number"
+mg_km_invertible(k, n, p, w) = mg_eq_int(mg_km_zeros(k, n, p, w), 0)
+mg_km_issue(k, n, p, w) = [k] at mg_km_zeros(k, n, p, w)
+mg_km_composek(a, b) = a * b
+
+-- Bilingual Sanskrit dispatch (`Deva == IAST` via `nsa_sounds`):
+--   1 = कोशः / kośaḥ           (block point read: mg_get(h, a mod n))
+--   2 = कुञ्चिका / kuñcikā       (turn-key view read: mg_km_get(h, mg_km_turn(a, n), n, p, b mod n))
+--   3 = भेदनम् / bhedanam       (prime-split CRT join: mg_join(p, a, b, 0))
+--   4 = परिवर्तनम् / parivartanam (NTT reading form at w = a, index j = b)
+MG_S_KOSA        = nsa_sounds("kośaḥ")
+MG_S_KUNCIKA     = nsa_sounds("kuñcikā")
+MG_S_BHEDANA     = nsa_sounds("bhedanam")
+MG_S_PARIVARTANA = nsa_sounds("parivartanam")
+
+MG_CMD_DEVA = ["अज्ञातम्", "कोशः", "कुञ्चिका", "भेदनम्", "परिवर्तनम्"]
+MG_CMD_IAST = ["ajñātam", "kośaḥ", "kuñcikā", "bhedanam", "parivartanam"]
+
+mg_cmd_id_s(s) = (s == MG_S_KOSA) + 2 * (s == MG_S_KUNCIKA) + 3 * (s == MG_S_BHEDANA) + 4 * (s == MG_S_PARIVARTANA)
+mg_cmd_id(w) = mg_cmd_id_s(nsa_sounds(w))
+mg_cmd_deva(k) = MG_CMD_DEVA at cl(k, 4)
+mg_cmd_iast(k) = MG_CMD_IAST at cl(k, 4)
+mg_bilingual_eq(t1, t2) = nsa_sounds(t1) == nsa_sounds(t2)
+
+-- `until`-isolated lazy scalar dispatcher: evaluates ONLY the selected Sanskrit operation.
+mg_d1_s(id, h, n, p, a, b, r) = [0, h, n, p, a, b, mg_get(h, a mod n)]
+mg_d1_d(id, h, n, p, a, b, r) = id != 1
+mg_d2_s(id, h, n, p, a, b, r) = [0, h, n, p, a, b, mg_km_get(h, mg_km_turn(a, n), n, p, b mod n)]
+mg_d2_d(id, h, n, p, a, b, r) = id != 2
+mg_d3_s(id, h, n, p, a, b, r) = [0, h, n, p, a, b, mg_join(p, a, b, 0)]
+mg_d3_d(id, h, n, p, a, b, r) = id != 3
+mg_d4_s(id, h, n, p, a, b, r) = [0, h, n, p, a, b, whole(mg_reading_at(mg_readings(h, n, p, a), n, b)) at "number"]
+mg_d4_d(id, h, n, p, a, b, r) = id != 4
+
+mg_dc1(id, h, n, p, a, b) = until(mg_d1_s(id, h, n, p, a, b, 0), mg_d1_d) at 6
+mg_dc2(id, h, n, p, a, b) = until(mg_d2_s(id, h, n, p, a, b, mg_dc1(id, h, n, p, a, b)), mg_d2_d) at 6
+mg_dc3(id, h, n, p, a, b) = until(mg_d3_s(id, h, n, p, a, b, mg_dc2(id, h, n, p, a, b)), mg_d3_d) at 6
+mg_dispatch_id(id, h, n, p, a, b) = until(mg_d4_s(id, h, n, p, a, b, mg_dc3(id, h, n, p, a, b)), mg_d4_d) at 6
+mg_dispatch(w, h, n, p, a, b) = mg_dispatch_id(mg_cmd_id(w), h, n, p, a, b)

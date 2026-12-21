@@ -1,0 +1,163 @@
+-- HONEYSPEAK NATIVE SOUND & AGENT LIBRARY (AGDEV/honeyspeak/src/unified/native_sound_agent.hny, Library #13).
+-- Track 3: Sanskrit Varṇamālā (Pāṇini 1.1.9 sthāna matrix) & Chandas prosody (Piṅgala) -> Honey V1 acoustics
+--          (pitch, sound, beat, figures, strike, holding, engine clock-state wholes for `hny sound` .wav synthesis).
+-- Track 4: Native agent messaging & verification (in-language SHA-256 `digest(sounds(t))`, keyed marks,
+--          `hny carry` 266-byte peer `heard` row decoding for `file(...)`).
+--
+-- Pure library: NO top-level `ask`, `state`, `know`, or `file` statements.
+-- All top-level identifiers use the `nsa_` / `NSA_` prefix (zero collisions with Libraries 1-12).
+-- Depends only on Library #1 (`src/unified/core.hny`: `sounds`, `by`, `sl`, `cl`, `inr`).
+
+-- ---- 1. PĀṆINIAN VARṆAMĀLĀ STHĀNA MATRIX (1.1.9) & CHANDAS MĀTRĀ WEIGHTS
+-- Sthāna codes 0..4: 0=kaṇṭha (throat), 1=tālu (palate), 2=mūrdhan (roof), 3=danta (teeth), 4=oṣṭha (lips).
+NSA_STHANA_TBL = [0, 0, 1, 1, 4, 4, 2, 2, 3, 3, 1, 1, 4, 4, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 1, 2, 3, 4, 1, 2, 3, 0, 0, 0, 0]
+NSA_STHANA_DEVA = ["कण्ठः", "तालु", "मूर्धा", "दन्ताः", "ओष्ठौ"]
+NSA_STHANA_IAST = ["kaṇṭhaḥ", "tālu", "mūrdhā", "dantāḥ", "oṣṭhau"]
+
+nsa_sthana(s) = NSA_STHANA_TBL at cl(s, 49)
+nsa_sthana_name(k) = NSA_STHANA_DEVA at cl(k, 4)
+nsa_sthana_iast(k) = NSA_STHANA_IAST at cl(k, 4)
+
+-- Inherent vowel mātrā: 1 = laghu (a, i, u, ṛ, ḷ), 2 = guru (ā, ī, ū, ṝ, ḹ, e, ai, o, au), 0 = non-vowel.
+nsa_matra(s) = (s >= 0) * (s < 10) * (1 + (s mod 2)) + (s >= 10) * (s < 14) * 2
+
+-- ---- 2. CHANDAS PROSODY (SCRIPT-INVARIANT VIA `sounds(t)`)
+-- Syllable weight follows Piṅgala: inherent guru (long/diphthong) = 2, or short vowel followed by
+-- anusvāra (ṃ=47, byte 95), visarga (ḥ=48, byte 96), or a conjunct consonant pair (saṃyoge guru) = 2.
+nsa_is_vow_b(b) = (b >= 48) * (b < 62)
+nsa_is_con_b(b) = (b >= 62) * (b <= 94)
+nsa_is_yv_b(b) = ((b == 95) + (b == 96)) > 0
+nsa_is_snd_b(b) = (b >= 48) * (b < 98)
+nsa_skip_sp(s, j) = [j, j + 1] at ((j < length(s)) * (by(s, j) == 32))
+nsa_syl_w(s, i) = nsa_syl_w2(s, i, nsa_matra(by(s, i) - 48), nsa_skip_sp(s, i + 1))
+nsa_syl_w2(s, i, m0, j1) = nsa_syl_w3(s, m0, j1, by(s, j1), nsa_skip_sp(s, j1 + 1))
+nsa_syl_w3(s, m0, j1, b1, j2) = [m0, 2] at ((j1 < length(s)) * (nsa_is_yv_b(b1) + (j2 < length(s)) * nsa_is_con_b(b1) * nsa_is_con_b(by(s, j2))) > 0)
+
+nsa_cw_step(s, i, tot, nl, ng, pat, w) = [s, i + 1, tot + w, nl + (w == 1), ng + (w == 2), [pat, text([pat, ["L", "G"] at (w == 2)])] at (w > 0)]
+nsa_cw_s(s, i, tot, nl, ng, pat) = nsa_cw_step(s, i, tot, nl, ng, pat, [0, nsa_syl_w(s, i)] at (nsa_is_vow_b(by(s, i)) * (1 - inr(s, i))))
+nsa_cw_d(s, i, tot, nl, ng, pat) = i >= length(s)
+nsa_cw_fin(r) = [r at 2, (r at 3) + (r at 4), r at 3, r at 4, r at 5]
+nsa_cw_of(s) = nsa_cw_fin(until(nsa_cw_s(s, 0, 0, 0, 0, ""), nsa_cw_d))
+
+-- Fast exact message-sound encoder: calls core.hny's exact `pr(t, i)` only over `0..length(t)-1`
+-- (byte-for-byte identical to `sounds(t)` for all inputs <=2048 bytes, ~30x faster on short/medium texts).
+nsa_snd_s(t, i, o) = [t, i + 1, text([o, pr(t, i)])]
+nsa_snd_d(t, i, o) = i >= length(t)
+nsa_sounds(t) = [until(nsa_snd_s(t, 0, ""), nsa_snd_d) at 2] at chk2048(t)
+
+-- Returns [total_matras, syllable_count, laghu_count, guru_count, pattern_LG_text]
+nsa_chandas_weight(t) = nsa_cw_of(nsa_sounds(t))
+nsa_chandas_matras(t) = nsa_cw_of(nsa_sounds(t)) at 0
+nsa_chandas_syllables(t) = nsa_cw_of(nsa_sounds(t)) at 1
+nsa_chandas_pattern(t) = nsa_cw_of(nsa_sounds(t)) at 4
+
+-- ---- 3. DOMINANT STHĀNA PROFILE & PURE ARITHMETIC PHASE (SCRIPT-INVARIANT)
+nsa_sc_st(s, i, c0, c1, c2, c3, c4, ok, k) = [s, i + 1, c0 + ok * (k == 0), c1 + ok * (k == 1), c2 + ok * (k == 2), c3 + ok * (k == 3), c4 + ok * (k == 4)]
+nsa_sc_s(s, i, c0, c1, c2, c3, c4) = nsa_sc_st(s, i, c0, c1, c2, c3, c4, nsa_is_snd_b(by(s, i)) * (1 - inr(s, i)), nsa_sthana(cl(by(s, i) - 48, 49)))
+nsa_sc_d(s, i, c0, c1, c2, c3, c4) = i >= length(s)
+nsa_sc_fin(r) = [r at 2, r at 3, r at 4, r at 5, r at 6]
+nsa_sc_of(s) = nsa_sc_fin(until(nsa_sc_s(s, 0, 0, 0, 0, 0, 0), nsa_sc_d))
+nsa_sthana_counts(t) = nsa_sc_of(nsa_sounds(t))
+
+nsa_m2(a, b) = [a, b] at (b > a)
+nsa_max5(c) = nsa_m2(nsa_m2(nsa_m2(nsa_m2(c at 0, c at 1), c at 2), c at 3), c at 4)
+nsa_am5(c, mx) = [[[[4, 3] at ((c at 3) == mx), 2] at ((c at 2) == mx), 1] at ((c at 1) == mx), 0] at ((c at 0) == mx)
+nsa_argm5(c) = nsa_am5(c, nsa_max5(c))
+nsa_dom_of(s) = nsa_argm5(nsa_sc_of(s))
+nsa_dominant_sthana(t) = nsa_dom_of(nsa_sounds(t))
+
+-- Pure arithmetic script-invariant phase integer over `nsa_sounds(t)` (zero extra Choices in ledger)
+nsa_ph_s(s, i, acc) = [s, i + 1, (acc * 31 + by(s, i) + 1) mod 65521]
+nsa_ph_d(s, i, acc) = i >= length(s)
+nsa_ph_of(s) = until(nsa_ph_s(s, 0, 7), nsa_ph_d) at 2
+nsa_phase(t) = nsa_ph_of(nsa_sounds(t))
+nsa_phase_at(t, r) = nsa_phase(t) mod r
+
+-- ---- 4. HONEY V1 ACOUSTIC OPERATORS (pitch, sound, beat, figures, strike, holding)
+-- 5 canonical engine order families mapped from the 5 Pāṇinian sthānas (0..4):
+--   0 kaṇṭha -> [4, 6]  (3:2 fifth)     1 tālu    -> [6, 8]  (4:3 fourth)
+--   2 mūrdhan -> [4, 8] (2:1 octave)    3 danta   -> [6, 10] (5:3 major sixth)
+--   4 oṣṭha  -> [4, 12] (3:1 twelfth)
+-- Stored as flat parallel arrays (avoiding Honey's 2-element-list association-map `at` lookup).
+NSA_ORD0 = [4, 6, 4, 6, 4]
+NSA_ORD1 = [6, 8, 8, 10, 12]
+NSA_TICK = ratio(1, 2640)
+NSA_PLATE_LEVELS = [5, 10, 13, 18, 25, 50, 65]
+NSA_STRIKE_Q = [2, 3, 4, 5, 7]
+
+nsa_ord_k(k) = [NSA_ORD0 at cl(k, 4), NSA_ORD1 at cl(k, 4)]
+nsa_orders(t) = nsa_ord_k(nsa_dominant_sthana(t))
+nsa_audible_scale(t) = 8 + 2 * (nsa_chandas_matras(t) mod 6)
+nsa_ao3(f, sc) = [(f at 0) * sc, (f at 1) * sc]
+nsa_ao2(s) = nsa_ao3(nsa_ord_k(nsa_dom_of(s)), 8 + 2 * ((nsa_cw_of(s) at 0) mod 6))
+nsa_audible_orders(t) = nsa_ao2(nsa_sounds(t))
+
+nsa_pitch(t, tick) = pitch(nsa_orders(t), tick)
+nsa_pitch_hertz(t, tick) = pitch(nsa_orders(t), tick) at "hertz"
+nsa_pitch_period(t, tick) = pitch(nsa_orders(t), tick) at "period"
+nsa_pitch_common(t, tick) = pitch(nsa_orders(t), tick) at "common"
+
+nsa_sound_gas(t) = sound(nsa_orders(t) at 1)
+nsa_sound_c2(t) = sound(nsa_orders(t) at 1) at "speed squared"
+nsa_sound_damping(t) = sound(nsa_orders(t) at 1) at "damping"
+
+nsa_beat_f(f) = beat(f at 0, f at 1)
+nsa_beat(t) = nsa_beat_f(nsa_orders(t))
+nsa_beat_period(t) = nsa_beat_f(nsa_orders(t)) at "beat"
+nsa_beat_count(t) = nsa_beat_f(nsa_orders(t)) at "beats"
+
+nsa_pl_of(s) = NSA_PLATE_LEVELS at (((nsa_cw_of(s) at 0) + nsa_dom_of(s)) mod 7)
+nsa_plate_level(t) = nsa_pl_of(nsa_sounds(t))
+nsa_figures(t, hertz) = figures(square(2), nsa_plate_level(t), hertz)
+nsa_figures_count(t, hertz) = figures(square(2), nsa_plate_level(t), hertz) at "count"
+nsa_figures_hertz(t, hertz) = figures(square(2), nsa_plate_level(t), hertz) at "hertz"
+
+nsa_strike_k(k) = [1, NSA_STRIKE_Q at cl(k, 4)]
+nsa_strike_line(t) = nsa_strike_k(nsa_dominant_sthana(t))
+nsa_str_of(s) = strike(nsa_pl_of(s), nsa_strike_k(nsa_dom_of(s)))
+nsa_strike(t) = nsa_str_of(nsa_sounds(t))
+nsa_strike_sounding(t) = nsa_str_of(nsa_sounds(t)) at "sounding"
+nsa_strike_silent(t) = nsa_str_of(nsa_sounds(t)) at "silent"
+
+nsa_hld_of(s) = holding(NSA_ORD1 at nsa_dom_of(s), [1]) after nsa_ph_of(s)
+nsa_holding(t) = nsa_hld_of(nsa_sounds(t))
+
+nsa_ws4(k, m, ph, f, lv, tick) = [k, m, f, pitch(f, tick) at "hertz", beat(f at 0, f at 1) at "beat", sound(f at 1) at "speed squared", sound(f at 1) at "damping", lv, figures(square(2), lv, 11) at "count", ph]
+nsa_ws3(k, m, ph, tick) = nsa_ws4(k, m, ph, nsa_ord_k(k), NSA_PLATE_LEVELS at ((m + k) mod 7), tick)
+nsa_ws2(s, tick) = nsa_ws3(nsa_dom_of(s), nsa_cw_of(s) at 0, nsa_ph_of(s), tick)
+nsa_wave_sample(t, tick) = nsa_ws2(nsa_sounds(t), tick)
+
+-- Element-wise comparators (Honey `==` subtracts scalars, not nested lists)
+nsa_pair_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1))
+nsa_ws_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * nsa_pair_eq(a at 2, b at 2) * nsa_pair_eq(a at 3, b at 3) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6)) * ((a at 7) == (b at 7)) * ((a at 8) == (b at 8)) * ((a at 9) == (b at 9))
+
+-- ---- 5. NATIVE AGENT MESSAGING: CANONICAL SHA-256 DIGEST, KEYED MARK & `hny carry` DECODER
+-- Note: `onemessage(a, b)` in core.hny is the 2-ary equality predicate `sounds(a) == sounds(b)`.
+-- `nsa_canonical(t)` is the 1-ary canonical script-invariant byte stream (`nsa_sounds(t) == sounds(t)`).
+nsa_canonical(t) = nsa_sounds(t)
+nsa_msg_digest(t) = digest(nsa_sounds(t))
+nsa_msg_digest_hex(t) = text(digest(nsa_sounds(t)), 16)
+nsa_msg_agree(t1, t2) = (digest(nsa_sounds(t1)) == digest(nsa_sounds(t2)))
+
+-- Keyed script-invariant message mark (Honey V1 spec 9.7b pattern over canonical sounds)
+nsa_msg_mark2(sh, s) = digest(text([sh, digest(text([sh, s]))]))
+nsa_msg_mark(shared, t) = nsa_msg_mark2(nsa_sounds(shared), nsa_sounds(t))
+nsa_msg_mark_agree(sh1, t1, sh2, t2) = (nsa_msg_mark(sh1, t1) == nsa_msg_mark(sh2, t2))
+
+-- Trim trailing LF (10) / CRLF (13, 10) and normalize raw UTF-8 Devanagari digits ०–९ (0xE0 0xA5 0xA6..0xAF)
+-- to ASCII 0–9 for external `file(...)` inputs (Honey V1's lexer normalizes ०–९ to 0–9 inside .hny literals).
+nsa_trim_lf(t) = [t, sl(t, 0, length(t) - 1)] at ((length(t) > 0) * (by(t, length(t) - 1) == 10))
+nsa_trim_cr(t) = [t, sl(t, 0, length(t) - 1)] at ((length(t) > 0) * (by(t, length(t) - 1) == 13))
+nsa_trim_nl(t) = nsa_trim_cr(nsa_trim_lf(t))
+nsa_is_dd(t, i) = ((i + 2) < length(t)) * (by(t, i) == 224) * (by(t, i + 1) == 165) * (by(t, i + 2) >= 166) * (by(t, i + 2) <= 175)
+nsa_nd_st(t, i, o, isd) = [t, i + ([1, 3] at isd), text([o, [sl(t, i, i + 1), text([48 + (by(t, i + 2) - 166) * isd])] at isd])]
+nsa_nd_s(t, i, o) = nsa_nd_st(t, i, o, nsa_is_dd(t, i))
+nsa_nd_d(t, i, o) = i >= length(t)
+nsa_norm_file(t) = nsa_trim_nl(until(nsa_nd_s(t, 0, ""), nsa_nd_d) at 2)
+
+-- `hny carry` peer `heard` row decoder (266 bytes/peer: 8-byte BE count, 2-byte BE len, 256-byte line).
+-- Indexes from the END of the `heard` BigInt so any leading 0x00 bytes stripped by BigInt::from_bytes_be
+-- in the 8-byte microsecond timestamp never shift field offsets.
+nsa_carry_row_end(h, p, n) = length(h) - 266 * (n - 1 - p)
+nsa_carry_len(h, p, n) = [0, 256 * by(h, nsa_carry_row_end(h, p, n) - 258) + by(h, nsa_carry_row_end(h, p, n) - 257)] at (nsa_carry_row_end(h, p, n) >= 258)
+nsa_carry_read(h, p, n) = ["", sl(h, nsa_carry_row_end(h, p, n) - 256, nsa_carry_row_end(h, p, n) - 256 + nsa_carry_len(h, p, n))] at ((nsa_carry_row_end(h, p, n) >= 258) * (nsa_carry_len(h, p, n) > 0))

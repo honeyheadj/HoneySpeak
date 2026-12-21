@@ -1,0 +1,28 @@
+-- Round 2 (Stack B Seeded 60-Root Dhātupāṭha Fuzz): rupa.hny builders vs vcheck.hny (vreal)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/vcheck.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+-- Pick a seeded Dhātupāṭha record j in 0..ND-1
+fz_pick(i) = fz_nx(3001 + i * 131) mod ND
+
+-- Tally across 60 seeded built roots:
+-- [i, tried, built_cnt, ok_pres, ok_pas, ok_caus, ok_opt, ok_imp1s, ok_impf, f_pres, f_pas, f_caus, f_opt, f_imp1s, f_impf]
+fz_v_s(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6) = fz_v_b(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, fz_pick(i))
+fz_v_b(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j) = fz_v_c(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, rr(j), gcl(rr(j), rg(j)), rv(j), rdi(j))
+fz_v_c(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, r, g, v, id) = fz_v_d(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, r, g, [0, 1] at (v == 1), id, built(r, g))
+fz_v_d(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, r, g, vv, id, bt) = fz_v_e(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, bt, bt * (vreal(pform(r, g, vv, 0)) > 0), bt * (vreal(pasg(r, g, id, 0)) > 0), bt * (vreal(cform(r, g, 0, 0)) > 0), bt * (vreal(mform(r, g, 1, vv, 0)) > 0), bt * (vreal(mform(r, g, 2, 0, 6)) > 0), bt * (vreal(mform(r, g, 3, vv, 0)) > 0))
+fz_v_e(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6, j, bt, o1, o2, o3, o4, o5, o6) = [i + 1, n, b + bt, p1 + o1, p2 + o2, p3 + o3, p4 + o4, p5 + o5, p6 + o6, [f1, j] at ((f1 < 0) * bt * (o1 == 0)), [f2, j] at ((f2 < 0) * bt * (o2 == 0)), [f3, j] at ((f3 < 0) * bt * (o3 == 0)), [f4, j] at ((f4 < 0) * bt * (o4 == 0)), [f5, j] at ((f5 < 0) * bt * (o5 == 0)), [f6, j] at ((f6 < 0) * bt * (o6 == 0))]
+fz_v_dn(i, n, b, p1, p2, p3, p4, p5, p6, f1, f2, f3, f4, f5, f6) = i >= n
+
+fz_v = until(fz_v_s(0, 60, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1), fz_v_dn)
+ask fz_v
+
+-- Inspect first failing root+form for each category where f_k >= 0
+fz_show(j, tag) = [tag, j, bytes(toiast(rr(j))), gcl(rr(j), rg(j)), rv(j), bytes(toiast(pform(rr(j), gcl(rr(j), rg(j)), [0, 1] at (rv(j) == 1), 0))), bytes(toiast(pasg(rr(j), gcl(rr(j), rg(j)), rdi(j), 0))), bytes(toiast(cform(rr(j), gcl(rr(j), rg(j)), 0, 0))), bytes(toiast(mform(rr(j), gcl(rr(j), rg(j)), 1, [0, 1] at (rv(j) == 1), 0))), bytes(toiast(mform(rr(j), gcl(rr(j), rg(j)), 2, 0, 6))), bytes(toiast(mform(rr(j), gcl(rr(j), rg(j)), 3, [0, 1] at (rv(j) == 1), 0)))]
+
+ask fz_show([0, fz_v at 9] at ((fz_v at 9) >= 0), "pres")
+ask fz_show([0, fz_v at 10] at ((fz_v at 10) >= 0), "pas")
+ask fz_show([0, fz_v at 11] at ((fz_v at 11) >= 0), "caus")
+ask fz_show([0, fz_v at 12] at ((fz_v at 12) >= 0), "opt")
+ask fz_show([0, fz_v at 13] at ((fz_v at 13) >= 0), "imp1s")
+ask fz_show([0, fz_v at 14] at ((fz_v at 14) >= 0), "impf")

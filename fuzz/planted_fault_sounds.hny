@@ -1,0 +1,27 @@
+-- Phase 0: Planted-fault verification and tool measurement for Stack A (sounds.hny)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+-- Oracles checked:
+--   P1: script round-trip: sounds(toiast(x)) == sounds(x) and sounds(todevanagari(x)) == sounds(x)
+--   P2: onemessage(deva, iast) == 1 for matching, 0 for permuted sounds
+--   P4: undo(a, b) contains original pair (L, R) after join
+
+fz_p1_iast(x) = sounds(toiast(x)) == sounds(x)
+fz_p1_deva(x) = sounds(todevanagari(x)) == sounds(x)
+fz_p2_same(d, i) = onemessage(d, i)
+fz_p4_has(u, pair_iast) = occ(text([u, FILL]), pair_iast) > 0
+
+-- Clean baselines (all copied from RULE.md or built by sounds.hny; expected: 1)
+ask fz_p1_iast("रामः")
+ask fz_p1_deva("rāmaḥ")
+ask fz_p2_same("रामः", "rāmaḥ")
+ask fz_p4_has(undo("रामो", "गच्छति"), "rāmaḥ gacchati")
+
+-- Planted faults (expected: 0 — proves each oracle actually detects a violation)
+-- Fault 1: swapped sounds in onemessage (māraḥ vs rāmaḥ — same letters, different order)
+ask fz_p2_same("रामः", "māraḥ")
+-- Fault 2: mismatched vowel length (ramaḥ vs rāmaḥ)
+ask fz_p2_same("रामः", "ramaḥ")
+-- Fault 3: impossible decompile source not in undo("रामो", "गच्छति")
+ask fz_p4_has(undo("रामो", "गच्छति"), "devaḥ gacchati")
+-- Fault 4: synthetic P1 failure test (direct unequal sound strings)
+ask sounds("रामः") == sounds("रामम्")

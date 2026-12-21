@@ -1,0 +1,125 @@
+-- ROUND 28 AGENT 3 STANDALONE TEST SUITE: MULTI-REGION CRYSTAL MEMORY, SPARE MEMORY, SYMMETRIC WALLS & DYADIC TOWER
+-- File: /home/kingchipo/AGDEV/honeyspeak/fuzz/r28_a3_crystal_memory.hny
+-- Tests Library #24 (`src/unified/hx_crystal_memory.hny`, prefix `hc_`/`HC_`) merged after Libraries 1-21.
+
+-- =====================================================================
+-- 1. PART A: MULTI-REGION CRYSTAL MEMORY (HE-MEM-05 / HE-MEM-06)
+-- =====================================================================
+-- 3-region row: stages 64, 12, 64 -> clocks 16, 4, 16; borders 0-1 (gcd 4), 1-2 (gcd 4)
+-- Exact HE-MEM-06 product: 2 * 16 * (4/4) * (16/4) = 128 == valley at "count"
+crystal a3_valley on HC_SQ size 9 columns [64, 64, 64, 12, 12, 64, 64, 64, 64]
+a3_val_reg = a3_valley at "regions"
+a3_val_brd = a3_valley at "borders"
+a3_val_cnt = a3_valley at "count"
+
+-- Single-region crystal at stage 64 (clock 16): 1 region, 0 borders, product 2 * 16 = 32
+crystal a3_one on HC_SQ size 9 stage 64
+a3_one_reg = a3_one at "regions"
+a3_one_brd = a3_one at "borders"
+a3_one_cnt = a3_one at "count"
+
+-- Negative case: thin 1-column stage-12 strip fails HE-MEM-05 conditions
+crystal a3_thin on HC_SQ size 9 columns [64, 64, 64, 64, 12, 64, 64, 64, 64]
+a3_thin_reg = a3_thin at "regions"
+a3_thin_brd = a3_thin at "borders"
+
+a3_val_sum = hc_mem_summary(a3_val_reg, a3_val_brd, a3_val_cnt)
+a3_ok_valley = (a3_val_cnt == 128) * hc_mem_row_ok(a3_val_reg, a3_val_brd) * hc_mem_conditions_ok(a3_val_reg, a3_val_brd) * (hc_mem_row_product(a3_val_reg, a3_val_brd) == 128) * hc_mem_matches_judge(a3_val_reg, a3_val_brd, a3_val_cnt) * hc_mem_verified(a3_val_reg, a3_val_brd, a3_val_cnt) * hc_list_eq(a3_val_sum, [3, 2, 1, 128, 128, 1])
+a3_ok_one = (a3_one_cnt == 32) * hc_mem_row_ok(a3_one_reg, a3_one_brd) * hc_mem_conditions_ok(a3_one_reg, a3_one_brd) * (hc_mem_row_product(a3_one_reg, a3_one_brd) == 32) * hc_mem_matches_judge(a3_one_reg, a3_one_brd, a3_one_cnt)
+a3_ok_thin = (hc_mem_conditions_ok(a3_thin_reg, a3_thin_brd) == 0)
+a3_ok_part_a = a3_ok_valley * a3_ok_one * a3_ok_thin
+
+ask a3_val_sum
+ask a3_ok_part_a
+
+-- =====================================================================
+-- 2. PART B: SPARE MEMORY FACTOR (HE-GAP-06)
+-- =====================================================================
+-- Stage 138: 192 wholes / 48 clock states = factor 4 (> 1)
+-- Stage 32:   16 wholes / 16 clock states = factor 1 (== 1)
+a3_sf138 = hc_spare_factor(138)
+a3_sf32  = hc_spare_factor(32)
+a3_ok_part_b = (a3_sf138 > 1) * (a3_sf138 == 4) * (hc_has_spare(138) == 1) * (a3_sf32 == 1) * (hc_has_spare(32) == 0) * hc_list_eq(hc_spare_report(138), [138, 192, 48, 4, 1]) * hc_list_eq(hc_spare_report(32), [32, 16, 16, 1, 0])
+
+ask hc_spare_report(138)
+ask hc_spare_report(32)
+ask a3_ok_part_b
+
+-- =====================================================================
+-- 3. PART C: SYMMETRIC WALL GROUP ELEMENTS (HE-TSD-04)
+-- =====================================================================
+-- Stage 4096 square(2) crystals with columns planted 5 and 300:
+--   a3_w1:     [-4, y] = 5   then [4, y] = 300 -> wall turn = 39  (mod 256), 26 wall places, total 1014
+--   a3_w1_ord: [4, y] = 300  then [-4, y] = 5  -> opposite line order (also 39 on Honey V1 post-L24)
+--   a3_w2:     [-4, y] = 300 then [4, y] = 5   -> side-flipped wall turn = 217 = -39 (mod 256), total 5642
+crystal a3_w1 on HC_SQ size 9 stage 4096
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w1 at [-4, y] = 5
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w1 at [4, y] = 300
+
+crystal a3_w1_ord on HC_SQ size 9 stage 4096
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w1_ord at [4, y] = 300
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w1_ord at [-4, y] = 5
+
+crystal a3_w2 on HC_SQ size 9 stage 4096
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w2 at [-4, y] = 300
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant a3_w2 at [4, y] = 5
+
+a3_t1   = hc_wall_crystal_turn(domains(a3_w1))
+a3_t1o  = hc_wall_crystal_turn(domains(a3_w1_ord))
+a3_t2   = hc_wall_crystal_turn(domains(a3_w2))
+a3_sym1 = hc_wall_crystal_sym(domains(a3_w1), 256)
+a3_sym2 = hc_wall_crystal_sym(domains(a3_w2), 256)
+
+a3_ok_wall_alg = (hc_wall_inv(39, 256) == 217) * (hc_wall_inv(217, 256) == 39) * (hc_wall_inv(0, 256) == 0) * (hc_wall_inv(128, 256) == 128) * hc_wall_self_inv(128, 256) * (hc_wall_self_inv(39, 256) == 0) * hc_pair_eq(hc_wall_sym(39, 256), [39, 217]) * hc_pair_eq(hc_wall_sym(217, 256), [39, 217]) * hc_wall_sym_eq(39, 217, 256) * (hc_wall_sym_eq(39, 40, 256) == 0) * hc_pair_eq(hc_wall_mul(39, 1, 217, 1, 256), [0, 1])
+a3_ok_wall_cry = (a3_t1 == 39) * (a3_t2 == 217) * hc_wall_sym_eq(a3_t1, a3_t1o, 256) * hc_wall_sym_eq(a3_t1, a3_t2, 256) * hc_wall_crystals_sym_eq(domains(a3_w1), domains(a3_w2), 256) * hc_pair_eq(a3_sym1, [39, 217]) * hc_pair_eq(a3_sym2, [39, 217])
+a3_ok_part_c = a3_ok_wall_alg * a3_ok_wall_cry
+
+ask [a3_t1, a3_t1o, a3_t2]
+ask a3_sym1
+ask a3_sym2
+ask a3_ok_part_c
+
+-- =====================================================================
+-- 4. PART D: DYADIC TOWER READ-DOWN (HE-SAR-04: 64 -> 32 -> 16)
+-- =====================================================================
+crystal a3_hi64 on HC_SQ size 9 stage 64
+plant a3_hi64 at [1, 0] = 3
+crystal a3_r32 on HC_SQ size 9 stages read(a3_hi64, 32)
+crystal a3_r16 on HC_SQ size 9 stages read(a3_r32, 16)
+crystal a3_r16_direct on HC_SQ size 9 stages read(a3_hi64, 16)
+
+crystal a3_g32 on HC_SQ size 9 stage 32
+plant a3_g32 at [1, 0] = 3
+crystal a3_g16 on HC_SQ size 9 stage 16
+plant a3_g16 at [1, 0] = 3
+
+-- Negative control: different planting at stage 16 must NOT agree
+crystal a3_g16_diff on HC_SQ size 9 stage 16
+plant a3_g16_diff at [1, 0] = 5
+
+a3_ok_dyadic_pred = hc_is_dyadic_down(64, 32) * hc_is_dyadic_down(32, 16) * hc_is_dyadic_down(64, 16) * (hc_dyadic_steps(64, 32) == 1) * (hc_dyadic_steps(32, 16) == 1) * (hc_dyadic_steps(64, 16) == 2) * (hc_is_dyadic_down(32, 24) == 0) * (hc_is_dyadic_down(48, 16) == 0) * (hc_is_dyadic_down(64, 64) == 0) * (hc_is_dyadic_down(16, 64) == 0) * (hc_is_dyadic_down(64, 1) == 0)
+a3_ok_tower_32 = hc_tower_agree(hc_tower_view(a3_r32 at "count", domains(a3_r32)), hc_tower_view(a3_g32 at "count", domains(a3_g32)))
+a3_ok_tower_16 = hc_tower_agree(hc_tower_view(a3_r16 at "count", domains(a3_r16)), hc_tower_view(a3_g16 at "count", domains(a3_g16)))
+a3_ok_tower_16d = hc_tower_agree(hc_tower_view(a3_r16_direct at "count", domains(a3_r16_direct)), hc_tower_view(a3_g16 at "count", domains(a3_g16)))
+a3_ok_tower_neg = (hc_tower_agree(hc_tower_view(a3_r16 at "count", domains(a3_r16)), hc_tower_view(a3_g16_diff at "count", domains(a3_g16_diff))) == 0)
+a3_ok_part_d = a3_ok_dyadic_pred * a3_ok_tower_32 * a3_ok_tower_16 * a3_ok_tower_16d * a3_ok_tower_neg
+
+ask [a3_ok_dyadic_pred, a3_ok_tower_32, a3_ok_tower_16, a3_ok_tower_16d, a3_ok_tower_neg]
+ask a3_ok_part_d
+
+-- =====================================================================
+-- 5. PART E: BILINGUAL SANSKRIT CRYSTAL DISPATCH (Deva == IAST)
+-- =====================================================================
+a3_ok_ids = (hc_term_id("क्षेत्रम्") == 1) * (hc_term_id("kṣetram") == 1) * (hc_term_id("सीमा") == 2) * (hc_term_id("sīmā") == 2) * (hc_term_id("स्मृतिः") == 3) * (hc_term_id("smṛtiḥ") == 3) * (hc_term_id("भित्तिः") == 4) * (hc_term_id("bhittiḥ") == 4) * (hc_term_id("अज्ञातम्") == 0)
+a3_ok_qmem = (hc_query_mem("क्षेत्रम्", a3_val_reg, a3_val_brd, a3_val_cnt) == 3) * (hc_query_mem("kṣetram", a3_val_reg, a3_val_brd, a3_val_cnt) == 3) * (hc_query_mem("सीमा", a3_val_reg, a3_val_brd, a3_val_cnt) == 2) * (hc_query_mem("sīmā", a3_val_reg, a3_val_brd, a3_val_cnt) == 2) * (hc_query_mem("स्मृतिः", a3_val_reg, a3_val_brd, a3_val_cnt) == 128) * (hc_query_mem("smṛtiḥ", a3_val_reg, a3_val_brd, a3_val_cnt) == 128) * (hc_query_mem("भित्तिः", a3_val_reg, a3_val_brd, a3_val_cnt) == 1) * (hc_query_mem("bhittiḥ", a3_val_reg, a3_val_brd, a3_val_cnt) == 1)
+a3_ok_qstg = (hc_query_stage("क्षेत्रम्", 138, 217, 256) == 48) * (hc_query_stage("kṣetram", 138, 217, 256) == 48) * (hc_query_stage("सीमा", 32, 217, 64) == 1) * (hc_query_stage("sīmā", 32, 217, 64) == 1) * (hc_query_stage("स्मृतिः", 138, 217, 256) == 4) * (hc_query_stage("smṛtiḥ", 138, 217, 256) == 4) * (hc_query_stage("भित्तिः", 138, 217, 256) == 39) * (hc_query_stage("bhittiḥ", 138, 217, 256) == 39)
+a3_ok_qwall = hc_pair_eq(hc_query_wall_sym("भित्तिः", 217, 256), [39, 217]) * hc_pair_eq(hc_query_wall_sym("bhittiḥ", 39, 256), [39, 217])
+a3_ok_part_e = a3_ok_ids * a3_ok_qmem * a3_ok_qstg * a3_ok_qwall
+
+ask a3_ok_part_e
+
+-- =====================================================================
+-- 6. MASTER GATE
+-- =====================================================================
+A3_HC_PASS = a3_ok_part_a * a3_ok_part_b * a3_ok_part_c * a3_ok_part_d * a3_ok_part_e
+ask A3_HC_PASS

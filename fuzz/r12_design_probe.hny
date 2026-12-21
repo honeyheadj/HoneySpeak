@@ -1,0 +1,13 @@
+-- Check whether DS anudātta-on-root-vowel (code 61 not preceded by 60) gives exact Pāṇini 7.2.10 aniṭ!
+an_p_s(i, c, f) = [i + 1, c, f + (cd(c, i) == 61) * (1 - ((i > 0) * (cd(c, i - 1) == 60)))]
+an_p_d(i, c, f) = i >= length(c)
+is_anit_rec(j) = (until(an_p_s(0, codes(DS at j), 0), an_p_d) at 2) > 0
+chk_an(w) = chk_an2(alias(fromiast(w)))
+chk_an2(m) = [9, is_anit_rec(mj(m, 0))] at (length(m) >= 2)
+ask ["SET_0_bhu_path_likh_vad_car_pat_edh", chk_an("bhū"), chk_an("paṭh"), chk_an("likh"), chk_an("vad"), chk_an("car"), chk_an("pat"), chk_an("edh")]
+ask ["ANIT_1_ni_ji_sru_pa_stha_da_dha_jna", chk_an("nī"), chk_an("ji"), chk_an("śru"), chk_an("pā"), chk_an("sthā"), chk_an("dā"), chk_an("dhā"), chk_an("jñā")]
+ask ["ANIT_1_vac_pac_tyaj_muc_yuj_bhid_chid_rudh", chk_an("vac"), chk_an("pac"), chk_an("tyaj"), chk_an("muc"), chk_an("yuj"), chk_an("bhid"), chk_an("chid"), chk_an("rudh")]
+ask ["ANIT_1_dah_vah_budh_labh_ad_yam_nam_vas_drs", chk_an("dah"), chk_an("vah"), chk_an("budh"), chk_an("labh"), chk_an("ad"), chk_an("yam"), chk_an("nam"), chk_an("vas"), chk_an("dṛś")]
+-- Also check cjoin on class-3 nij/vij/viṣ!
+ask ["CJ_NIJ", toiast(pause(cjoin(fromiast("nij"), fromiast("nenej"), TIN at 0))), toiast(pause(cjoin(fromiast("nij"), fromiast("nenij"), TIN at 1))), toiast(pause(cjoin(fromiast("nij"), fromiast("nenij"), DHI)))]
+ask ["CJ_VIS", toiast(pause(cjoin(fromiast("viṣ"), fromiast("veveṣ"), TIN at 0))), toiast(pause(cjoin(fromiast("viṣ"), fromiast("veveṣ"), TIN at 3))), toiast(pause(cjoin(fromiast("viṣ"), fromiast("veviṣ"), DHI)))]

@@ -1,0 +1,113 @@
+-- Round 24 Integrated Master Verification Suite: All 4 Native Honey V1 Host Operator Tracks on ALL 13 Unified Libraries
+-- Libraries (13 total, 0 collisions):
+--   core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d,
+--   native_crystal, native_media, native_sound_agent.
+
+r24_eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+
+-- ============================================================================
+-- SHARED BILINGUAL SANSKRIT SENTENCES (Devanagari & IAST)
+-- ============================================================================
+R24_S2D_D = ["चत्वारः", "मुनयः", "हिमपर्वतात्", "देवग्रामम्", "गच्छन्ति", "", "", ""]
+R24_S2D_I = ["catvāraḥ", "munayaḥ", "himaparvatāt", "devagrāmam", "gacchanti", "", "", ""]
+R24_S2D_F = ["त्रयः", "मुनयः", "हिमपर्वतात्", "देवग्रामम्", "गच्छन्ति", "", "", ""]
+
+R24_T3D_D = ["अहम्", "ग्रामदेवालयम्", "पश्यामि", "", "", "", "", ""]
+R24_T3D_I = ["aham", "grāmadevālayam", "paśyāmi", "", "", "", "", ""]
+R24_T3D_F = ["अहम्", "हिमपर्वतम्", "पश्यामि", "", "", "", "", ""]
+
+R24_SYN_D = ["वननदी", "पर्वतवने", "चरति", "", "", "", "", ""]
+R24_SYN_I = ["vananadī", "parvatavane", "carati", "", "", "", "", ""]
+
+R24_WAL_D = ["तिस्रः", "मुनयः", "गच्छन्ति", "", "", "", "", ""]
+R24_WAL_I = ["tisraḥ", "munayaḥ", "gacchanti", "", "", "", "", ""]
+
+-- ============================================================================
+-- TRACK 1: NATIVE HONEY V1 CRYSTALS, STANDINGS, WALLS, CHOICES (Library #11)
+-- ============================================================================
+R24_P_CLN_D = nc_sc_pair(R24_S2D_D)
+R24_P_CLN_I = nc_sc_pair(R24_S2D_I)
+R24_P_SYN_D = nc_sc_pair(R24_SYN_D)
+R24_P_SYN_I = nc_sc_pair(R24_SYN_I)
+R24_P_WAL_D = nc_sc_pair(R24_WAL_D)
+R24_P_WAL_I = nc_sc_pair(R24_WAL_I)
+
+crystal r24_c_cln_d on NC_SQ size 9 stage NC_STAGE
+plant r24_c_cln_d at nc_p_pos_l(R24_P_CLN_D) = nc_p_left(R24_P_CLN_D)
+plant r24_c_cln_d at nc_p_pos_r(R24_P_CLN_D) = nc_p_right(R24_P_CLN_D)
+
+crystal r24_c_cln_i on NC_SQ size 9 stage NC_STAGE
+plant r24_c_cln_i at nc_p_pos_l(R24_P_CLN_I) = nc_p_left(R24_P_CLN_I)
+plant r24_c_cln_i at nc_p_pos_r(R24_P_CLN_I) = nc_p_right(R24_P_CLN_I)
+
+crystal r24_c_syn on NC_SQ size 9 stage NC_STAGE
+plant r24_c_syn at nc_p_pos_l(R24_P_SYN_D) = nc_p_left(R24_P_SYN_D)
+plant r24_c_syn at nc_p_pos_r(R24_P_SYN_D) = nc_p_right(R24_P_SYN_D)
+
+crystal r24_c_wal on NC_SQ size 9 stage NC_STAGE
+plant r24_c_wal at nc_p_pos_l(R24_P_WAL_D) = nc_p_left(R24_P_WAL_D)
+plant r24_c_wal at nc_p_pos_r(R24_P_WAL_D) = nc_p_right(R24_P_WAL_D)
+
+R24_T1_CLN = decided(nc_p_judge(R24_P_CLN_D)) * ((nc_p_judge(R24_P_CLN_D) at "options") == 1) * ((nc_p_cert(R24_P_CLN_D) at "refused") == 0) * ((r24_c_cln_d at "count") == 1) * ((r24_c_cln_i at "count") == 1) * (total(domains(r24_c_cln_d) at "wall") == 0) * (nc_p_left(R24_P_CLN_D) == nc_p_left(R24_P_CLN_I))
+R24_T1_SYN = (1 - decided(nc_p_judge(R24_P_SYN_D))) * ((nc_p_judge(R24_P_SYN_D) at "options") == 2) * ((r24_c_syn at "count") == 2) * (total(domains(r24_c_syn) at "wall") == 0) * (nc_p_left(R24_P_SYN_D) == nc_p_left(R24_P_SYN_I))
+R24_T1_WAL = (1 - decided(nc_p_judge(R24_P_WAL_D))) * ((nc_p_judge(R24_P_WAL_D) at "options") == 0) * ((nc_p_cert(R24_P_WAL_D) at "refused") == 1) * (nc_p_off(R24_P_WAL_D) > 0) * ((r24_c_wal at "count") == 0) * (total(domains(r24_c_wal) at "wall") > 0) * (nc_p_right(R24_P_WAL_D) == nc_p_right(R24_P_WAL_I))
+R24_T1_OK = R24_T1_CLN * R24_T1_SYN * R24_T1_WAL
+
+-- ============================================================================
+-- TRACK 2: NATIVE BINARY PPM (bytes/24-bit read), HD 640x360, & IN-LANGUAGE digest (Library #12)
+-- ============================================================================
+R24_2D_STD = film_state([scene(R24_S2D_D)], 1, 36)
+R24_2D_STI = film_state([scene(R24_S2D_I)], 1, 36)
+R24_2D_STF = film_state([scene(R24_S2D_F)], 1, 36)
+R24_PPM_2D_D = nm_film_ppm(R24_2D_STD, 36)
+R24_PPM_2D_I = nm_film_ppm(R24_2D_STI, 36)
+R24_PPM_2D_F = nm_film_ppm(R24_2D_STF, 36)
+
+R24_W3_D = [tour(["द्वीपः", "अस्ति", "", "", "", "", "", ""]), tour(["समुद्रद्वीपे", "हिमपर्वतः", "अस्ति", "", "", "", "", ""]), tour(["ग्रामदेवालयः", "अस्ति", "", "", "", "", "", ""])]
+R24_W3_I = [tour(["dvīpaḥ", "asti", "", "", "", "", "", ""]), tour(["samudradvīpe", "himaparvataḥ", "asti", "", "", "", "", ""]), tour(["grāmadevālayaḥ", "asti", "", "", "", "", "", ""])]
+R24_3D_STD = tour3d_state(R24_W3_D, 3, [tour(R24_T3D_D)], 1, 48)
+R24_3D_STI = tour3d_state(R24_W3_I, 3, [tour(R24_T3D_I)], 1, 48)
+R24_3D_STF = tour3d_state(R24_W3_D, 3, [tour(R24_T3D_F)], 1, 48)
+R24_PPM_3D_D = nm_tour3d_ppm(R24_3D_STD)
+R24_PPM_3D_I = nm_tour3d_ppm(R24_3D_STI)
+R24_PPM_3D_F = nm_tour3d_ppm(R24_3D_STF)
+R24_PPM_HD_D = nm_tour3d_ppm_hd(R24_3D_STD)
+R24_PPM_HD_I = nm_tour3d_ppm_hd(R24_3D_STI)
+
+R24_T2_2D = (length(R24_PPM_2D_D) == 388815) * (digest(R24_PPM_2D_D) == digest(R24_PPM_2D_I)) * (digest(R24_PPM_2D_D) != digest(R24_PPM_2D_F)) * (length(nm_digest_hex(digest(R24_PPM_2D_D))) == 64)
+R24_T2_3D = (length(R24_PPM_3D_D) == 172815) * (digest(R24_PPM_3D_D) == digest(R24_PPM_3D_I)) * (digest(R24_PPM_3D_D) != digest(R24_PPM_3D_F))
+R24_T2_HD = (length(R24_PPM_HD_D) == 691215) * (digest(R24_PPM_HD_D) == digest(R24_PPM_HD_I))
+R24_T2_OK = R24_T2_2D * R24_T2_3D * R24_T2_HD
+
+-- ============================================================================
+-- TRACK 3: NATIVE SANSKRIT ACOUSTICS (sthāna, chandas, pitch, sound, beat, figures, strike) (Library #13)
+-- ============================================================================
+R24_V_DEVA = "धर्मक्षेत्रे कुरुक्षेत्रे"
+R24_V_IAST = "dharmakṣetre kurukṣetre"
+R24_V_ALT = "पुष्पम्"
+R24_CW_D = nsa_chandas_weight(R24_V_DEVA)
+R24_CW_I = nsa_chandas_weight(R24_V_IAST)
+R24_WS_D = nsa_wave_sample(R24_V_DEVA, NSA_TICK)
+R24_WS_I = nsa_wave_sample(R24_V_IAST, NSA_TICK)
+R24_WS_A = nsa_wave_sample(R24_V_ALT, NSA_TICK)
+
+R24_T3_OK = ((R24_CW_D at 0) == 15) * ((R24_CW_D at 1) == 8) * r24_eq_t(R24_CW_D at 4, "GGGGLGGG") * r24_eq_t(R24_CW_D at 4, R24_CW_I at 4) * nsa_ws_eq(R24_WS_D, R24_WS_I) * (1 - nsa_ws_eq(R24_WS_D, R24_WS_A)) * (nsa_beat_period(R24_V_DEVA) == nsa_beat_period(R24_V_IAST)) * (nsa_figures_count(R24_V_DEVA, 11) == nsa_figures_count(R24_V_IAST, 11))
+
+-- ============================================================================
+-- TRACK 4: NATIVE AGENT FILE / CARRY / DIGEST CROSS-LIBRARY BRIDGE (Libraries #12 + #13)
+-- ============================================================================
+R24_FA = nsa_norm_file(file("out/r24_t4_peerA/msg_deva.txt"))
+R24_FB = nsa_norm_file(file("out/r24_t4_peerB/msg_iast.txt"))
+R24_FT = nsa_norm_file(file("out/r24_t4_peerB/msg_tampered.txt"))
+R24_CA = nsa_norm_file(nsa_carry_read(file("out/r24_t4_carry/peerA/heard"), 0, 1))
+R24_CB = nsa_norm_file(nsa_carry_read(file("out/r24_t4_carry/peerB/heard"), 0, 1))
+
+R24_T4_OK = nsa_msg_agree(R24_FA, R24_FB) * (1 - nsa_msg_agree(R24_FA, R24_FT)) * nsa_msg_agree(R24_CA, R24_CB) * onemessage(R24_CA, R24_CB) * r24_eq_t(nm_digest_hex(nsa_msg_digest(R24_CA)), nm_digest_hex(nsa_msg_digest(R24_CB))) * (length(nm_digest_hex(nsa_msg_digest(R24_CA))) == 64)
+
+R24_ALL_OK = R24_T1_OK * R24_T2_OK * R24_T3_OK * R24_T4_OK
+
+ask ["P241_TRACK1_CRYSTAL", R24_T1_CLN, R24_T1_SYN, R24_T1_WAL, R24_T1_OK]
+ask ["P242_TRACK2_MEDIA_DIGEST", R24_T2_2D, R24_T2_3D, R24_T2_HD, R24_T2_OK]
+ask ["P243_TRACK3_SOUND_PROSODY", R24_T3_OK]
+ask ["P244_TRACK4_FILE_CARRY_DIGEST", R24_T4_OK]
+ask ["R24_ALL_PASS", R24_ALL_OK]

@@ -1,0 +1,88 @@
+-- HONEYSPEAK UNIFIED LAYER 6e: NATIVE HONEY V1 PHYSICS & DYNAMICS FRONTIER (AGDEV/honeyspeak/src/unified/native_physics.hny).
+-- Joins as Library #15 after Libraries 1-14 (core .. native_sound_agent + native_frontier).
+-- Pure library: ZERO top-level `ask` or `flow on`; all top-level identifiers prefixed `np_` / `NP_`.
+-- Zero edits to Libraries 1-14; zero symbol collisions.
+--
+-- Three Native Honey V1 Physics & Dynamics Capabilities:
+--   1. Icosahedral Space-A 120-Step Wave Dynamics (`4.8c`, HE-ICO-01/07, HE-ICP-03, HE-ICJ-10, HE-MOV-06, HE-WAL-01):
+--      Holds a 31-plane holding of the 120 steps over the 43-point icosahedral cut `NP_ICO_PTS`, isolates an origin
+--      impulse (`np_ico_origin`), spreads it 1 tick along all 12 icosahedron vertices (`along(u, 0..11)`), and
+--      demonstrates genuine native `a wall` formation when planes 1 and 2 disagree at +1 (`NP_ICO_WALL`).
+--   2. Leech Lattice `rounding(35, ...)`, Coarse-Graining Conservation (`total`), & Sanskrit-Driven Engine Physics
+--      (`front`, `rest`, `fluid`, `channel`, `flux`, `status`; HE-LEE-02/04, HE-UTC-09, HE-LFR-03/04, HE-RST-04..06,
+--      HE-VSC-02..06, HE-WLS-03/04, HE-TDV-10 open->silent, HE-GFX-03, HE-FLM-02):
+--      Bilingual Devanagari == IAST symmetry dispatchers (Choice-isolating `twelve(2)`'s `HE-LDG-07` via `until`),
+--      exact fluid shear/bulk viscosity and channel flow plus genuine native `silent` standing on 24-step open walls,
+--      Sanskrit sthāna-driven glued quantum flux, and live Honey Model registry inspection (`status`).
+--   3. Multi-Frame Full 1080p (`1920x1080`) Sanskrit 3D Animation Clip Helpers (`bytes`/`--bytes` + `digest`):
+--      `np_clip3d_frame_ppm` and `np_clip3d_frame_digest` wrapping `tour3d_state` + `nf_tour3d_ppm_1080p`.
+
+-- ---- 1. ICOSAHEDRAL SPACE-A 120-STEP WAVE DYNAMICS (4.8c)
+NP_ICO_E4  = holding(4, [0, 0, 0, 0])
+NP_ICO_E6  = holding(6, [0, 0, 0, 0, 0, 0])
+NP_ICO_E10 = holding(10, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+NP_ICO_F10 = holding(10, [0, 1, 0, 0, 0, 0, 0, 0, 0, 0])
+NP_ICO_G4  = holding(4, [1, 0, 0, 0])
+
+-- Consistent 31-plane holding of the 120 steps (15 square + 10 hexagonal + 6 ten-fold)
+NP_ICO_UNIT = holding([NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4], [NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6], [NP_ICO_F10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10])
+-- Disagreeing 31-plane holding (plane 1 holds 1 at +1, plane 2 holds 0 -> genuine native `a wall`)
+NP_ICO_WALL = holding([NP_ICO_G4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4, NP_ICO_E4], [NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6, NP_ICO_E6], [NP_ICO_E10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10, NP_ICO_E10])
+
+NP_ICO_PTS = icosahedral_count(2, 3) at "places"
+
+np_ico_at_zero(u) = u * zero((here at 0) * (here at 0) + (here at 1) * (here at 1) + (here at 2) * (here at 2) + (here at 3) * (here at 3) + (here at 4) * (here at 4) + (here at 5) * (here at 5))
+np_ico_spread_step(u) = u + along(u, 0) + along(u, 1) + along(u, 2) + along(u, 3) + along(u, 4) + along(u, 5) + along(u, 6) + along(u, 7) + along(u, 8) + along(u, 9) + along(u, 10) + along(u, 11)
+
+np_ico_origin(pts, a) = np_ico_at_zero(holding(pts, a)) after 1
+np_ico_spread(o) = np_ico_spread_step(o) after 1
+np_ico_wave(pts, a) = np_ico_spread(np_ico_origin(pts, a))
+np_ico_wall_at(pts, pt) = holding(pts, NP_ICO_WALL) at pt
+
+-- ---- 2. LEECH LATTICE ROUNDING (35) & COARSE-GRAINING CONSERVATION (6.14, 6.23)
+np_leech_round(v, d) = rounding(35, v, d)
+np_leech_point(v, d) = rounding(35, v, d) at "point"
+np_leech_dist2(v, d) = rounding(35, v, d) at "distance squared"
+
+np_cg_rule(u) = u + (here at 0) + 3 * (here at 1)
+np_cg_sample = np_cg_rule(holding(nm_sq, [12, 6], 0)) after 1
+np_coarsen_sq(fine, m) = rounding(nm_sq, fine, m)
+np_coarsen_conserved(fine, m) = (total(rounding(nm_sq, fine, m)) == total(fine))
+
+-- ---- 3. SANSKRIT-DRIVEN ENGINE PHYSICS (`front`, `rest`, `fluid`, `channel`, `flux`, `status`)
+-- Light front (`front`, HE-LFR-03/04): Choice-isolating `twelve(2)` via `until`
+np_twelve_front(k) = front(twelve(2), k) at "places"
+np_fr3(id, k) = [0, front(square(2), k) at "places", 0, front(hexagonal(2), k) at "places", front(eight(2), k) at "places", 0] at (id * (id <= 5))
+np_fr12_s(id, k, r) = [0, k, front(twelve(2), k) at "places"]
+np_fr12_d(id, k, r) = id != 6
+np_front_places_id(id, k) = until(np_fr12_s(id, k, np_fr3(id, k)), np_fr12_d) at 2
+np_front_places(w, k) = np_front_places_id(nf_blk_id(w), k)
+
+-- Rest-frame norm (`rest`, HE-RST-04..06): rank-4 blocks `पञ्चकोण` (2), `अष्टकोण` (4), `द्वादशकोण` (6)
+np_twelve_rest_norm(v) = rest(twelve(2), v) at "norm"
+np_rs2_s(id, v, r) = [0, v, rest(five(2), v) at "norm"]
+np_rs2_d(id, v, r) = id != 2
+np_rs4_s(id, v, r) = [0, v, rest(eight(2), v) at "norm"]
+np_rs4_d(id, v, r) = id != 4
+np_rs12_s(id, v, r) = [0, v, rest(twelve(2), v) at "norm"]
+np_rs12_d(id, v, r) = id != 6
+np_rest_norm_id(id, v) = until(np_rs12_s(id, v, until(np_rs4_s(id, v, until(np_rs2_s(id, v, 0), np_rs2_d) at 2), np_rs4_d) at 2), np_rs12_d) at 2
+np_rest_norm(w, v) = np_rest_norm_id(nf_blk_id(w), v)
+
+-- Engine fluid viscosity & channel flow (`fluid`/`channel`, HE-VSC-02..06, HE-WLS-03/04, HE-TDV-10 open -> silent)
+np_fluid_shear(n) = fluid(n) at "shear"
+np_fluid_bulk(n) = fluid(n) at "bulk"
+np_fluid_keeps(n) = fluid(n) at "keeps"
+np_channel_plane(h, f, u, y) = channel(fluid(hexagonal(2)), h, f, u, y)
+np_channel_open_24(h, f, u, y) = channel(fluid(eight(2)), h, f, u, y)
+
+-- Glued quantum flux driven by Sanskrit varṇamālā sthāna orders (`flux`, HE-GFX-03, HE-FLM-02)
+np_sthana_flux(t) = flux(nsa_orders(t))
+np_flux_split(orders) = flux(orders) at "split index"
+
+-- Live Honey Model registry query (`status`, 11.4)
+np_model_status(id) = status(id)
+
+-- ---- 4. MULTI-FRAME FULL 1080p (1920x1080) SANSKRIT 3D ANIMATION CLIP HELPERS
+np_clip3d_frame_ppm(wl, nw, sh, ns, fr) = nf_tour3d_ppm_1080p(tour3d_state(wl, nw, sh, ns, fr))
+np_clip3d_frame_digest(wl, nw, sh, ns, fr) = digest(np_clip3d_frame_ppm(wl, nw, sh, ns, fr))

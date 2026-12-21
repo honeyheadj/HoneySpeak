@@ -1,0 +1,57 @@
+-- Round 20 Verification Suite: Pāṇinian Pronouns (sarvanāman) & Cardinal Numerals (saṃkhyā 1-10)
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_nn(s, k, x, ex) = eq_t(nn(fromiast(s), k, x), fromiast(ex))
+ck_nm(n, c, g, ex) = eq_t(numeral(n, c, g), fromiast(ex))
+
+ck21_s(i, s, x, L, c) = [i + 1, s, x, L, c + eq_t(nn(s, i, x), fromiast(L at i))]
+ck21_d(i, s, x, L, c) = i >= 21
+ck21(s, x, L) = until(ck21_s(0, fromiast(s), x, L, 0), ck21_d) at 4
+
+-- ============================================================================
+-- P20.1: asmad & yuṣmad FULL 21-FORM PARADIGMS (42/42)
+-- ============================================================================
+L_ASM = ["aham", "āvām", "vayam", "mām", "āvām", "asmān", "mayā", "āvābhyām", "asmābhiḥ", "mahyam", "āvābhyām", "asmabhyam", "mat", "āvābhyām", "asmat", "mama", "āvayoḥ", "asmākam", "mayi", "āvayoḥ", "asmāsu"]
+L_YUS = ["tvam", "yuvām", "yūyam", "tvām", "yuvām", "yuṣmān", "tvayā", "yuvābhyām", "yuṣmābhiḥ", "tubhyam", "yuvābhyām", "yuṣmabhyam", "tvat", "yuvābhyām", "yuṣmat", "tava", "yuvayoḥ", "yuṣmākam", "tvayi", "yuvayoḥ", "yuṣmāsu"]
+P_ASM21 = ck21("asmad", 0, L_ASM)
+P_YUS21 = ck21("yuṣmad", 0, L_YUS)
+
+-- ============================================================================
+-- P20.2: tad, yad, kim, sarva, eka, idam ACROSS ALL 3 GENDERS (84 + 36 = 120/120)
+-- ============================================================================
+L_TADM = ["saḥ", "tau", "te", "tam", "tau", "tān", "tena", "tābhyām", "taiḥ", "tasmai", "tābhyām", "tebhyaḥ", "tasmāt", "tābhyām", "tebhyaḥ", "tasya", "tayoḥ", "teṣām", "tasmin", "tayoḥ", "teṣu"]
+L_TADF = ["sā", "te", "tāḥ", "tām", "te", "tāḥ", "tayā", "tābhyām", "tābhiḥ", "tasyai", "tābhyām", "tābhyaḥ", "tasyāḥ", "tābhyām", "tābhyaḥ", "tasyāḥ", "tayoḥ", "tāsām", "tasyām", "tayoḥ", "tāsu"]
+L_IDMM = ["ayam", "imau", "ime", "imam", "imau", "imān", "anena", "ābhyām", "ebhiḥ", "asmai", "ābhyām", "ebhyaḥ", "asmāt", "ābhyām", "ebhyaḥ", "asya", "anayoḥ", "eṣām", "asmin", "anayoḥ", "eṣu"]
+L_IDMF = ["iyam", "ime", "imāḥ", "imām", "ime", "imāḥ", "anayā", "ābhyām", "ābhiḥ", "asyai", "ābhyām", "ābhyaḥ", "asyāḥ", "ābhyām", "ābhyaḥ", "asyāḥ", "anayoḥ", "āsām", "asyām", "anayoḥ", "āsu"]
+
+P_TADM21 = ck21("tad", 0, L_TADM)
+P_TADF21 = ck21("tad", 2, L_TADF)
+P_IDMM21 = ck21("idam", 0, L_IDMM)
+P_IDMF21 = ck21("idam", 2, L_IDMF)
+
+P_SPOT36 = ck_nn("tad", 0, 1, "tat") + ck_nn("tad", 1, 1, "te") + ck_nn("tad", 2, 1, "tāni") + ck_nn("yad", 0, 0, "yaḥ") + ck_nn("yad", 2, 0, "ye") + ck_nn("yad", 9, 0, "yasmai") + ck_nn("yad", 17, 0, "yeṣām") + ck_nn("yad", 0, 1, "yat") + ck_nn("yad", 2, 1, "yāni") + ck_nn("yad", 9, 2, "yasyai") + ck_nn("yad", 17, 2, "yāsām") + ck_nn("kim", 0, 0, "kaḥ") + ck_nn("kim", 2, 0, "ke") + ck_nn("kim", 9, 0, "kasmai") + ck_nn("kim", 17, 0, "keṣām") + ck_nn("kim", 0, 1, "kim") + ck_nn("kim", 2, 1, "kāni") + ck_nn("kim", 9, 2, "kasyai") + ck_nn("kim", 17, 2, "kāsām") + ck_nn("sarva", 0, 0, "sarvaḥ") + ck_nn("sarva", 2, 0, "sarve") + ck_nn("sarva", 6, 0, "sarveṇa") + ck_nn("sarva", 9, 0, "sarvasmai") + ck_nn("sarva", 17, 0, "sarveṣām") + ck_nn("sarva", 0, 1, "sarvam") + ck_nn("sarva", 2, 1, "sarvāṇi") + ck_nn("sarva", 9, 2, "sarvasyai") + ck_nn("sarva", 17, 2, "sarvāsām") + ck_nn("idam", 0, 1, "idam") + ck_nn("idam", 1, 1, "ime") + ck_nn("idam", 2, 1, "imāni") + ck_nn("eka", 0, 0, "ekaḥ") + ck_nn("eka", 9, 0, "ekasmai") + ck_nn("eka", 0, 1, "ekam") + ck_nn("eka", 0, 2, "ekā") + ck_nn("eka", 9, 2, "ekasyai")
+
+-- ============================================================================
+-- P20.3: CARDINAL NUMERALS 1..10 ACROSS GENDERS & CASES (44/44)
+-- ============================================================================
+NM_1_4 = ck_nm(1, 0, 0, "ekaḥ") + ck_nm(1, 0, 1, "ekam") + ck_nm(1, 0, 2, "ekā") + ck_nm(1, 3, 0, "ekasmai") + ck_nm(1, 3, 2, "ekasyai") + ck_nm(1, 6, 0, "ekasmin") + ck_nm(2, 0, 0, "dvau") + ck_nm(2, 0, 2, "dve") + ck_nm(2, 2, 0, "dvābhyām") + ck_nm(2, 5, 0, "dvayoḥ") + ck_nm(3, 0, 0, "trayaḥ") + ck_nm(3, 1, 0, "trīn") + ck_nm(3, 2, 0, "tribhiḥ") + ck_nm(3, 5, 0, "trayāṇām") + ck_nm(3, 6, 0, "triṣu") + ck_nm(3, 0, 1, "trīṇi") + ck_nm(3, 0, 2, "tisraḥ") + ck_nm(3, 2, 2, "tisṛbhiḥ") + ck_nm(3, 5, 2, "tisṛṇām") + ck_nm(3, 6, 2, "tisṛṣu") + ck_nm(4, 0, 0, "catvāraḥ") + ck_nm(4, 1, 0, "caturaḥ") + ck_nm(4, 2, 0, "caturbhiḥ") + ck_nm(4, 5, 0, "caturṇām") + ck_nm(4, 6, 0, "caturṣu") + ck_nm(4, 0, 1, "catvāri") + ck_nm(4, 0, 2, "catasraḥ") + ck_nm(4, 2, 2, "catasṛbhiḥ") + ck_nm(4, 5, 2, "catasṛṇām") + ck_nm(4, 6, 2, "catasṛṣu")
+
+NM_5_10 = ck_nm(5, 0, 0, "pañca") + ck_nm(5, 2, 0, "pañcabhiḥ") + ck_nm(5, 5, 0, "pañcānām") + ck_nm(6, 0, 0, "ṣaṭ") + ck_nm(6, 2, 0, "ṣaḍbhiḥ") + ck_nm(6, 5, 0, "ṣaṇṇām") + ck_nm(6, 6, 0, "ṣaṭsu") + ck_nm(7, 0, 0, "sapta") + ck_nm(7, 5, 0, "saptānām") + ck_nm(8, 0, 0, "aṣṭau") + ck_nm(8, 2, 0, "aṣṭābhiḥ") + ck_nm(9, 0, 0, "nava") + ck_nm(10, 0, 0, "daśa") + ck_nm(10, 2, 0, "daśabhiḥ")
+
+-- ============================================================================
+-- P20.4: BILINGUAL vkvak PRONOUN DECLENSIONS (7/7 Deva == IAST)
+-- ============================================================================
+VK_PR7 = (eq_t(vkvak(["अस्मद्", "प्रथमा", "बहुवचनम्", "", "", "", "", ""]), vkvak(["asmad", "prathamā", "bahuvacanam", "", "", "", "", ""])) * contains(vkvak(["अस्मद्", "प्रथमा", "बहुवचनम्", "", "", "", "", ""]), "वयम्")) + (eq_t(vkvak(["युष्मद्", "चतुर्थी", "एकवचनम्", "", "", "", "", ""]), vkvak(["yuṣmad", "caturthī", "ekavacanam", "", "", "", "", ""])) * contains(vkvak(["युष्मद्", "चतुर्थी", "एकवचनम्", "", "", "", "", ""]), "तुभ्यम्")) + (eq_t(vkvak(["तद्", "स्त्रीलिङ्गम्", "चतुर्थी", "एकवचनम्", "", "", "", ""]), vkvak(["tad", "strīliṅgam", "caturthī", "ekavacanam", "", "", "", ""])) * contains(vkvak(["तद्", "स्त्रीलिङ्गम्", "चतुर्थी", "एकवचनम्", "", "", "", ""]), "तस्यै")) + (eq_t(vkvak(["यद्", "पुंलिङ्गम्", "षष्ठी", "बहुवचनम्", "", "", "", ""]), vkvak(["yad", "puṃliṅgam", "ṣaṣṭhī", "bahuvacanam", "", "", "", ""])) * contains(vkvak(["यद्", "पुंलिङ्गम्", "षष्ठी", "बहुवचनम्", "", "", "", ""]), "येषाम्")) + (eq_t(vkvak(["इदम्", "स्त्रीलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", "", ""]), vkvak(["idam", "strīliṅgam", "prathamā", "ekavacanam", "", "", "", ""])) * contains(vkvak(["इदम्", "स्त्रीलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", "", ""]), "इयम्")) + (eq_t(vkvak(["किम्", "नपुंसकलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", "", ""]), vkvak(["kim", "napuṃsakaliṅgam", "prathamā", "ekavacanam", "", "", "", ""])) * contains(vkvak(["किम्", "नपुंसकलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", "", ""]), "किम्")) + (eq_t(vkvak(["सर्व", "पुंलिङ्गम्", "प्रथमा", "बहुवचनम्", "", "", "", ""]), vkvak(["sarva", "puṃliṅgam", "prathamā", "bahuvacanam", "", "", "", ""])) * contains(vkvak(["सर्व", "पुंलिङ्गम्", "प्रथमा", "बहुवचनम्", "", "", "", ""]), "सर्वे"))
+
+R20_ALL_OK = (P_ASM21 == 21) * (P_YUS21 == 21) * (P_TADM21 == 21) * (P_TADF21 == 21) * (P_IDMM21 == 21) * (P_IDMF21 == 21) * (P_SPOT36 == 36) * (NM_1_4 == 30) * (NM_5_10 == 14) * (VK_PR7 == 7)
+
+ask ["P201_ASM21_YUS21", P_ASM21, P_YUS21]
+ask ["P202_TAD_IDM_SPOT36", P_TADM21, P_TADF21, P_IDMM21, P_IDMF21, P_SPOT36]
+ask ["P203_NUMERALS_30_14", NM_1_4, NM_5_10]
+ask ["P204_VKV_PRON_BI7", VK_PR7]
+ask ["R20_ALL_PASS", R20_ALL_OK]

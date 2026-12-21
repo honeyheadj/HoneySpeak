@@ -1,0 +1,33 @@
+-- ROUND 27 AGENT 6 STANDALONE TEST SUITE: PĀṆINIAN COMPILE-REACH, 294-PRATYĀHĀRA ALGEBRA,
+-- ROW-ESCAPING CLASSIFIER, & 196-PAIR VOWEL-FUSION MAXIMALITY
+-- (AGDEV/honeyspeak/fuzz/r27_a6_panini_compile.hny).
+-- Merged after Libraries 1-15 + Library #21 (src/unified/api_panini_compile.hny).
+
+-- ---- PART A: 294 PRATYĀHĀRA CLASS ALGEBRA (Pāṇini 1.1.71)
+a6_chk_a(ps) = ac_eq3(ps, [294, 305, 11]) * (ac_praty_mask(0, 3) == ac_praty_mask_cls(0, 3)) * (ac_praty_mask(0, 6) == ac_praty_mask_cls(0, 6)) * (ac_praty_mask(1, 6) == ac_praty_mask_cls(1, 6)) * (ac_praty_mask(0, 12) == ac_praty_mask_cls(0, 12)) * (ac_praty_mask(7, 12) == ac_praty_mask_cls(7, 12)) * (ac_praty_mask(13, 56) == ac_praty_mask_cls(13, 56)) * (ac_praty_mask(0, 56) == ac_praty_mask_cls(0, 56)) * (ac_praty_mask(44, 47) == ac_praty_mask_cls(44, 47)) * (ac_praty_mask(35, 38) == ac_praty_mask_cls(35, 38)) * (ac_praty_mask(26, 28) == ac_praty_mask_cls(26, 28)) * (ac_praty_mask(48, 50) == ac_praty_mask_cls(48, 50)) * (ac_praty_mask(39, 50) == ac_praty_mask_cls(39, 50)) * (ac_praty_size(0, 3) == 6) * (ac_praty_size(0, 6) == 10) * (ac_praty_size(1, 6) == 8) * (ac_praty_size(0, 12) == 14) * (ac_praty_size(7, 12) == 4) * (ac_praty_size(0, 56) == 47) * (ac_praty_size(13, 56) == 33) * (ac_praty_size(44, 47) == 3) * (ac_praty_size(35, 38) == 3) * (ac_praty_size(26, 28) == 2) * (ac_praty_size(48, 50) == 2) * (ac_praty_size(39, 50) == 10) * ac_in_praty(0, 0, 12) * (1 - ac_in_praty(14, 0, 12)) * ac_in_praty(46, 13, 56) * ac_in_praty(46, 55, 56) * (ac_praty_mask(13, 56) == ac_praty_mask(14, 56)) * (ac_praty_mask(0, 54) == ac_praty_mask(0, 56))
+A6_PART_A_OK = a6_chk_a(ac_praty_summary)
+
+-- ---- PART B: PĀṆINIAN RULE-REACH & AGREEMENT VERIFIER (Devanagari & IAST)
+a6_chk_b(r1d, r1i, r2d, r2i, r3d, r3i, r4d, r4i, r5d, r5i) = ac_eq2(r1d, [32, 32]) * ac_eq2(r1d, r1i) * ac_eq2(r2d, [56, 56]) * ac_eq2(r2d, r2i) * ac_eq2(r3d, [112, 96]) * ac_eq2(r3d, r3i) * ac_eq2(r4d, [42, 42]) * ac_eq2(r4d, r4i) * ac_eq2(r5d, [20, 20]) * ac_eq2(r5d, r5i)
+A6_PART_B_OK = a6_chk_b(ac_verify_rule_reach(AC_R_6177_EC), ac_verify_rule_reach(AC_R_6177_EC_IAST), ac_verify_rule_reach(AC_R_8239_BHAS), ac_verify_rule_reach(AC_R_8239_BHAS_IAST), ac_verify_rule_reach(AC_R_6177_AC), ac_verify_rule_reach(AC_R_6177_AC_IAST), ac_verify_rule_reach(AC_R_8230_8239), ac_verify_rule_reach(AC_R_8230_8239_IAST), ac_verify_rule_reach(AC_R_8230_8455), ac_verify_rule_reach(AC_R_8230_8455_IAST))
+
+-- ---- PART C: ROW-ESCAPING CLASSIFIER & 1,645-MEETING AUDIT (noclass.hny)
+a6_chk_c(au) = ac_eq8(au, [1645, 900, 228, 180, 4, 20, 24, 0]) * (ac_escapes_row(19, 0) == 1) * (ac_escapes_row(22, 15) == 1) * (ac_escapes_row(29, 41) == 2) * (ac_escapes_row(29, 19) == 3) * (ac_escapes_row(29, 24) == 4) * (ac_escapes_row(14, 0) == 0) * (ac_escapes_row(29, 0) == 0) * (ac_escapes_row(34, 14) == 0) * ac_eq2(ac_noclass_cause(26, 28, 0, 12), [1, 0]) * ac_eq2(ac_noclass_cause(27, 32, 18, 19), [0, 1]) * ac_eq2(ac_noclass_cause(26, 38, 0, 56), [1, 1]) * ac_eq2(ac_noclass_cause(27, 32, 0, 12), [0, 0])
+A6_PART_C_OK = a6_chk_c(ac_row_escape_audit)
+
+-- ---- PART D: 196-PAIR VOWEL-FUSION AUDIT & MAXIMALITY (fusion.hny, fusion_search.hny)
+a6_chk_d(au, ft) = ac_eq8(au, [196, 38, 38, 20, 8, 8, 2, 0]) * (toiast(ac_vf_mid(0, 2)) == "e") * (toiast(ac_vf_mid(0, 0)) == "ā") * (toiast(ac_vf_mid(2, 0)) == "ya") * (ac_vf_code(2, 0) == 99) * (toiast(ac_vf_mid(10, 0)) == "e'") * (ac_vf_code(10, 0) == 10) * (toiast(ac_vf_mid(0, 10)) == "ai") * ac_vf_holds_ft(ft, 24, 4, 1) * ac_vf_holds_ft(ft, 24, 19, 2) * ac_vf_holds_ft(ft, 18, 33, 3) * ac_vf_holds_ft(ft, 24, 24, 0) * ac_vf_holds_ft(ft, 25, 25, 0) * ac_vf_holds_ft(ft, 26, 26, 0) * ac_vf_holds_ft(ft, 27, 27, 0) * ac_vf_holds_ft(ft, 28, 28, 0) * (1 - ac_vf_holds_ft(ft, 24, 5, 1)) * (1 - ac_vf_holds_ft(ft, 24, 3, 2)) * (1 - ac_vf_holds_ft(ft, 19, 33, 3)) * (1 - ac_vf_holds_ft(ft, 1, 1, 0))
+A6_PART_D_OK = a6_chk_d(ac_vowel_fusion_audit, ac_vf_table)
+
+-- Inspect key outputs directly, plus full master gate A6_ALL_PASS
+ask ac_count_294_classes
+ask ac_verify_rule_reach(AC_R_6177_EC)
+ask ac_verify_rule_reach(AC_R_8239_BHAS)
+ask ac_verify_rule_reach(AC_R_6177_AC)
+ask ac_verify_rule_reach(AC_R_8230_8239)
+ask ac_verify_rule_reach(AC_R_8230_8455)
+ask ac_row_escape_audit
+ask ac_vowel_fusion_audit
+
+A6_ALL_PASS = A6_PART_A_OK * A6_PART_B_OK * A6_PART_C_OK * A6_PART_D_OK
+ask A6_ALL_PASS

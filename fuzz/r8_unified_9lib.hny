@@ -1,0 +1,106 @@
+-- ROUND 8 FORMAL VERIFICATION: 9-LIBRARY UNIFIED HONEYSPEAK STACK (LAYERS 1..5)
+-- Exercises: core + sandhi_tools + rupa_engine + vcheck + speak + scene + tour + gfx + film.
+-- Verifies:
+--   1) F8.1 (g_dim clamping == g_lit, zero overflow) & F8.2 (div-by-zero guards)
+--   2) 64-pixel seeded RGB channel bounds (0..255) across 4 multi-shot Sanskrit films
+--   3) End-to-end Layer 1 -> 4 -> 5 script invariance (HE-1 / HE-HGA-04):
+--      identical 480x270 R/G/B hex planes (259,201 bytes each) from Devanagari vs IAST
+--   4) 3 planted semantic faults (goal, tense laṭ/laṅ, number sg/du) yield distinct frames
+--   5) All 9 libraries exercised together in one single program
+
+-- Helpers
+r8_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+r8_eq24_s(a, b, i, ok) = [a, b, i + 1, ok * ((a at i) == (b at i))]
+r8_eq24_d(a, b, i, ok) = i >= 24
+r8_eq24(a, b) = until(r8_eq24_s(a, b, 0, 1), r8_eq24_d) at 3
+r8_rgb_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+r8_rgb_len(a) = (length(a at 0) == 259201) * (length(a at 1) == 259201) * (length(a at 2) == 259201)
+r8_pix_ok(k) = (g_red(k) >= 0) * (g_red(k) <= 255) * (g_green(k) >= 0) * (g_green(k) <= 255) * (g_blue(k) >= 0) * (g_blue(k) <= 255)
+
+-- 1) F8.1: g_dim clamping over 4 colors x 6 scales = 24 checks
+R8_COLS = [g_rgb(255, 200, 100), g_rgb(0, 0, 0), g_rgb(255, 255, 255), g_rgb(10, 128, 250)]
+R8_SCLS = [0, 128, 256, 300, 512, 1024]
+r8_f81_s(i, ok) = [i + 1, ok * (g_dim(R8_COLS at (i div 6), R8_SCLS at (i mod 6)) == g_lit(R8_COLS at (i div 6), R8_SCLS at (i mod 6))) * r8_pix_ok(g_dim(R8_COLS at (i div 6), R8_SCLS at (i mod 6)))]
+r8_f81_d(i, ok) = i >= 24
+R8_F81_PASS = until(r8_f81_s(0, 1), r8_f81_d) at 1
+
+-- 2) F8.2: 12 degenerate div-by-zero edge cases
+R8_F82_PASS = (g_ramp(5, 10, 10) == 0) * (g_ramp(10, 10, 10) == 256) * (g_ramp(15, 10, 10) == 256) * (g_ramp(5, 10, 2) == 0) * (g_root(0, 0) == 0) * (g_root(100, 0) == 0) * (g_root(0, 100) == 0) * (g_face(0, 0, 0, 0, 0, 1, 0) == 0) * (g_face(1, 1, 1, 0, 0, 1, 0) == 0) * (g_cone(0, 0, 10) == 0) * (g_cell(10, 0) == 10) * (g_seed(1, 0, 7) == 0) * (g_lag(10, 5, 0) == 12)
+
+-- 3) 4 Multi-shot Sanskrit Films (Devanagari vs IAST)
+FA_D = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "रोहति", "", "", "", ""]), scene(["रामः", "वनात्", "ग्रामम्", "अगच्छत्", "", "", "", ""])]
+FA_I = [scene(["sūryaḥ", "parvatāt", "samudram", "rohati", "", "", "", ""]), scene(["rāmaḥ", "vanāt", "grāmam", "agacchat", "", "", "", ""])]
+FA_OM = onemessage("सूर्यः पर्वतात् समुद्रम् रोहति", "sūryaḥ parvatāt samudram rohati") * onemessage("रामः वनात् ग्रामम् अगच्छत्", "rāmaḥ vanāt grāmam agacchat")
+FA_SC = r8_eq7(FA_D at 0, FA_I at 0) * r8_eq7(FA_D at 1, FA_I at 1)
+FA_STD = film_state(FA_D, 2, 90)
+FA_STI = film_state(FA_I, 2, 90)
+FA_RGBD = film_rgb_hex(FA_STD, 90)
+FA_RGBI = film_rgb_hex(FA_STI, 90)
+FA_OK = FA_OM * FA_SC * r8_eq24(FA_STD, FA_STI) * r8_rgb_len(FA_RGBD) * r8_rgb_eq(FA_RGBD, FA_RGBI) * ((FA_STD at 1) == 256) * ((FA_STD at 5) == 370)
+
+FB_D = [scene(["हंसः", "तडागात्", "मेघम्", "पतति", "", "", "", ""]), scene(["सूर्यः", "पर्वते", "तिष्ठति", "", "", "", "", ""])]
+FB_I = [scene(["haṃsaḥ", "taḍāgāt", "megham", "patati", "", "", "", ""]), scene(["sūryaḥ", "parvate", "tiṣṭhati", "", "", "", "", ""])]
+FB_OM = onemessage("हंसः तडागात् मेघम् पतति", "haṃsaḥ taḍāgāt megham patati") * onemessage("सूर्यः पर्वते तिष्ठति", "sūryaḥ parvate tiṣṭhati")
+FB_SC = r8_eq7(FB_D at 0, FB_I at 0) * r8_eq7(FB_D at 1, FB_I at 1)
+FB_STD = film_state(FB_D, 2, 36)
+FB_STI = film_state(FB_I, 2, 36)
+FB_RGBD = film_rgb_hex(FB_STD, 36)
+FB_RGBI = film_rgb_hex(FB_STI, 36)
+FB_OK = FB_OM * FB_SC * r8_eq24(FB_STD, FB_STI) * r8_rgb_len(FB_RGBD) * r8_rgb_eq(FB_RGBD, FB_RGBI) * ((FB_STD at 2) == 8) * ((FB_STD at 4) == 4) * ((FB_STD at 20) == 1)
+
+FC_D = [scene(["वनम्", "तडागे", "तिष्ठति", "", "", "", "", ""]), scene(["चन्द्रः", "वृक्षम्", "गच्छति", "", "", "", "", ""])]
+FC_I = [scene(["vanam", "taḍāge", "tiṣṭhati", "", "", "", "", ""]), scene(["candraḥ", "vṛkṣam", "gacchati", "", "", "", "", ""])]
+FC_OM = onemessage("वनम् तडागे तिष्ठति", "vanam taḍāge tiṣṭhati") * onemessage("चन्द्रः वृक्षम् गच्छति", "candraḥ vṛkṣam gacchati")
+FC_SC = r8_eq7(FC_D at 0, FC_I at 0) * r8_eq7(FC_D at 1, FC_I at 1)
+FC_STD = film_state(FC_D, 2, 10)
+FC_STI = film_state(FC_I, 2, 10)
+FC_RGBD = film_rgb_hex(FC_STD, 10)
+FC_RGBI = film_rgb_hex(FC_STI, 10)
+FC_OK = FC_OM * FC_SC * r8_eq24(FC_STD, FC_STI) * r8_rgb_len(FC_RGBD) * r8_rgb_eq(FC_RGBD, FC_RGBI) * ((FC_STD at 2) == 3) * ((FC_STD at 18) == 1) * ((FC_STD at 20) == 1) * ((FC_STD at 16) == 1) * ((FC_STD at 21) == 1)
+
+FD_D = [scene(["रामौ", "वनात्", "ग्रामम्", "गच्छतः", "", "", "", ""]), scene(["सूर्यः", "पर्वतम्", "गच्छति", "", "", "", "", ""])]
+FD_I = [scene(["rāmau", "vanāt", "grāmam", "gacchataḥ", "", "", "", ""]), scene(["sūryaḥ", "parvatam", "gacchati", "", "", "", "", ""])]
+FD_OM = onemessage("रामौ वनात् ग्रामम् गच्छतः", "rāmau vanāt grāmam gacchataḥ") * onemessage("सूर्यः पर्वतम् गच्छति", "sūryaḥ parvatam gacchati")
+FD_SC = r8_eq7(FD_D at 0, FD_I at 0) * r8_eq7(FD_D at 1, FD_I at 1)
+FD_STD = film_state(FD_D, 2, 110)
+FD_STI = film_state(FD_I, 2, 110)
+FD_RGBD = film_rgb_hex(FD_STD, 110)
+FD_RGBI = film_rgb_hex(FD_STI, 110)
+FD_ST0 = film_state(FD_D, 2, 30)
+FD_OK = FD_OM * FD_SC * r8_eq24(FD_STD, FD_STI) * r8_rgb_len(FD_RGBD) * r8_rgb_eq(FD_RGBD, FD_RGBI) * ((FD_ST0 at 3) == 1) * ((FD_STD at 14) > 0)
+
+-- 4) Seeded 64-pixel RGB bounds check across all 4 film states (256 pixel checks)
+r8_px_seed(st, fr, i, ok) = [st, fr, i + 1, ok * r8_pix_ok(film_pixel(st, fr, ((i * 73 + 17) mod 480), ((i * 41 + 11) mod 270)))]
+r8_px_done(st, fr, i, ok) = i >= 64
+R8_PIX_BOUNDS = (until(r8_px_seed(FA_STD, 90, 0, 1), r8_px_done) at 3) * (until(r8_px_seed(FB_STD, 36, 0, 1), r8_px_done) at 3) * (until(r8_px_seed(FC_STD, 10, 0, 1), r8_px_done) at 3) * (until(r8_px_seed(FD_STD, 110, 0, 1), r8_px_done) at 3)
+
+-- 5) 3 Planted Semantic Faults -> must produce distinct 480x270 frames
+PF1_SH = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "रोहति", "", "", "", ""]), scene(["रामः", "वनात्", "पर्वतम्", "अगच्छत्", "", "", "", ""])]
+PF1_RGB = film_rgb_hex(film_state(PF1_SH, 2, 90), 90)
+PF1_CAUGHT = 1 - r8_rgb_eq(FA_RGBD, PF1_RGB)
+
+PF2_SH = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "रोहति", "", "", "", ""]), scene(["रामः", "वनात्", "ग्रामम्", "गच्छति", "", "", "", ""])]
+PF2_RGB = film_rgb_hex(film_state(PF2_SH, 2, 90), 90)
+PF2_CAUGHT = 1 - r8_rgb_eq(FA_RGBD, PF2_RGB)
+
+PF3_SH = [scene(["रामः", "वनात्", "ग्रामम्", "गच्छति", "", "", "", ""]), scene(["सूर्यः", "पर्वतम्", "गच्छति", "", "", "", "", ""])]
+PF3_RGB_DU = film_rgb_hex(FD_ST0, 30)
+PF3_RGB_SG = film_rgb_hex(film_state(PF3_SH, 2, 30), 30)
+PF3_CAUGHT = 1 - r8_rgb_eq(PF3_RGB_DU, PF3_RGB_SG)
+
+-- 6) Cross-layer check exercising ALL remaining libraries (sandhi_tools, vcheck, speak, tour)
+R8_L1_JOIN = (joiniast("rāmaḥ", "gacchati") == "rāmo gacchati") * (toiast(fromiast("a·i")) == "a·i")
+R8_L2_VCHK = (vreal(fromiast("śṛṇavāni")) >= 1) * (vreal(fromiast("bhavāni")) >= 1) * (vreal(fromiast("gacchati")) >= 1)
+R8_L3_SPK  = (vkvak(["भू", "भ्वादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["bhū", "bhvādiḥ", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("भू"), 1, 0, 0, 0, 0) == "भवति")
+R8_L4_TOUR = ((tour(["अहम्", "वने", "तिष्ठामि", "", "", "", "", ""]) at 4) == 4) * ((tour(["अहम्", "वने", "गच्छामि", "", "", "", "", ""]) at 1) == 0)
+R8_XLIB_OK = R8_L1_JOIN * R8_L2_VCHK * R8_L3_SPK * R8_L4_TOUR
+
+R8_ALL_OK = R8_F81_PASS * R8_F82_PASS * FA_OK * FB_OK * FC_OK * FD_OK * R8_PIX_BOUNDS * PF1_CAUGHT * PF2_CAUGHT * PF3_CAUGHT * R8_XLIB_OK
+
+ask ["R8_F81_24_OF_24", R8_F81_PASS]
+ask ["R8_F82_13_OF_13", R8_F82_PASS]
+ask ["R8_FILMS_A_B_C_D", FA_OK, FB_OK, FC_OK, FD_OK]
+ask ["R8_PIX_BOUNDS_256", R8_PIX_BOUNDS]
+ask ["R8_PLANTED_3_OF_3", PF1_CAUGHT, PF2_CAUGHT, PF3_CAUGHT]
+ask ["R8_XLIB_9_OF_9", R8_L1_JOIN, R8_L2_VCHK, R8_L3_SPK, R8_L4_TOUR]
+ask ["R8_ALL_PASS", R8_ALL_OK]

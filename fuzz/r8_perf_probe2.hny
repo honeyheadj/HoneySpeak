@@ -1,0 +1,33 @@
+SHOTS_D = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "उत्तिष्ठति", "", "", "", ""]), scene(["रामः", "वनात्", "ग्रामम्", "अगच्छत्", "", "", "", ""])]
+ST = film_state(SHOTS_D, 2, 90)
+S_KID = ST at 2
+S_KN = ST at 3
+S_PX = ST at 5
+S_PY = ST at 6
+S_SUNX = ST at 7
+S_SUNY = ST at 8
+S_MOONX = ST at 9
+S_MOONY = ST at 10
+S_CLX = ST at 11
+S_CLY = ST at 12
+S_DL = ST at 13
+S_WM = ST at 14
+S_WSUN = ST at 15
+S_WMOON = ST at 16
+S_WMTN = ST at 17
+S_WFOR = ST at 18
+S_WVIL = ST at 19
+S_WLAKE = ST at 20
+S_WTREE = ST at 21
+S_WSEA = ST at 22
+S_WCL = ST at 23
+S_STP = g_arc(6 * 90, 48)
+fl_back_s(x, y) = g_pick(S_WSUN * g_within(x - S_SUNX, y - S_SUNY, 14) * (1 - fl_onmt(S_WMTN, x, y)) * (y < FL_HZ), g_mixrgb(g_rgb(255, 236, 170), g_rgb(255, 120, 50), S_WM), g_pick(S_WMOON * (S_DL < 150) * g_within(x - S_MOONX, y - S_MOONY, 11) * (1 - g_within(x - S_MOONX - 5, y - S_MOONY - 2, 9)), g_rgb(238, 236, 214), g_pick(S_WCL * ((g_within(x - S_CLX, y - S_CLY, 12) + g_within(x - S_CLX - 14, y - S_CLY + 3, 10) + g_within(x - S_CLX + 13, y - S_CLY + 4, 9)) > 0), g_mixrgb(g_mixrgb(g_rgb(90, 90, 120), g_rgb(250, 250, 252), S_DL), g_rgb(255, 170, 140), S_WM div 2), g_pick(fl_onmt(S_WMTN, x, y), fl_mtc(S_DL, S_SUNX, x, y), fl_sky(S_DL, S_WM, S_SUNX, S_SUNY, x, y)))))
+fl_low_s(x, y) = g_pick(fl_onlake(S_WLAKE, x, y), g_pick(fl_road(S_WSUN, S_SUNX, S_SUNY, 90, x, y), g_rgb(255, 200, 120), fl_watc(S_DL, S_WM, 90, x, y)), g_pick(S_WSEA, fl_watc(S_DL, S_WM, 90, x, y), fl_gndc(S_DL, x, y)))
+fl_lnd_s(x, y) = g_pick(y >= FL_HZ, fl_low_s(x, y), fl_back_s(x, y))
+fl_things_s(x, y) = g_pick(fl_intrees(S_WFOR, x, y), fl_treec(S_DL, x, y), g_pick(fl_intrunks(S_WFOR, x, y), g_rgb(70, 46, 28), g_pick(fl_bigtree(S_WTREE, x, y), fl_treec(S_DL, x, y), g_pick(fl_trunk(S_WTREE, x, y), g_rgb(92, 60, 34), g_pick(fl_onwin(S_WVIL, x, y), g_pick(S_DL < 120, g_rgb(255, 210, 110), g_rgb(70, 50, 40)), g_pick(fl_onroof(S_WVIL, x, y), g_dim(g_rgb(168, 64, 44), 90 + ((S_DL * 166) div 256)), g_pick(fl_onwall(S_WVIL, x, y), g_dim(g_rgb(226, 196, 150), 80 + ((S_DL * 176) div 256)), fl_lnd_s(x, y))))))))
+fl_col_s(x, y) = [g_pick(fl_onhead(S_KID, S_KN, S_PX, S_PY, x, y), g_rgb(214, 160, 116), g_pick(fl_onrama(S_KID, S_KN, S_PX, S_PY, S_STP, x, y), g_dim(g_rgb(236, 136, 36), 90 + ((S_DL * 166) div 256)), g_pick(fl_onbeak(S_KID, S_KN, S_PX, S_PY, x, y), g_rgb(240, 140, 40), g_pick(fl_onswan(S_KID, S_KN, S_PX, S_PY, x, y), g_dim(g_rgb(250, 250, 250), 120 + ((S_DL * 136) div 256)), fl_things_s(x, y))))), y]
+PK = (fl_col_s(fl_ps at 0, fl_ps at 1) after 1) at 0
+PG = fl_hex((fl_pg(PK) after 1) at 0)
+ask ["ST", ST]
+ask ["PG_LEN", length(PG)]

@@ -1,0 +1,70 @@
+-- ROUND 28 INTEGRATED 25-LIBRARY MASTER SUITE: HONEY EXTRACT (`hx`) RESEARCH TRANSFER.
+-- Merged after ALL 25 unified libraries:
+--   Libraries 1-21 (core .. api_panini_compile)
+--   + Library #22: src/unified/hx_trust_laws.hny     (Agent 1: N-1 Witness Trust, Drift, Closure Laws & `expect`)
+--   + Library #23: src/unified/hx_movers_exact.hny   (Agent 2: Jump Movers, Clock Bounce, Trig, `meet` & Convergents)
+--   + Library #24: src/unified/hx_crystal_memory.hny (Agent 3: Multi-Region Memory, Spare, Symmetric Walls & Tower)
+--   + Library #25: src/unified/hx_solids_waves.hny   (Agent 4: Exact 3D CSG Solids, O(1) Waves, PPM & 25-Lib Ref)
+
+-- ============================================================================
+-- TRACK 1 (Lib #22): N-1 WITNESS TRUST, DRIFT, CLOSURE LAWS & SANSKRIT EXPECT
+-- ============================================================================
+r28_facts = [ht_fact("जलम्", [], 1000, 1000), ht_fact("कोशः", ["दूत२"], 1000, 1000), ht_fact("मापकः", ["दूत२", "दूत३"], 1000, 1000), ht_fact("अज्ञातम्", [], 1, 1000)]
+R28_T1_TRUST = ht_expect(ht_texture([], 1000, 1000), 1) * ht_expect(ht_texture(["दूत२"], 1000, 1000), 2) * ht_expect(ht_texture([], 1, 1000), 0) * ht_expect(ht_lose_count(r28_facts, "दूत१"), 0) * ht_expect(ht_lose_count(r28_facts, "दूत२"), 2) * ht_expect(ht_lose_count_snd(r28_facts, "dūta2"), 2) * ht_bilingual_eq(ht_texture_deva(1), ht_texture_iast(1))
+R28_T1_DRIFT = ht_expect(ht_drift_first([800, 800, 800, 790, 790, 800], 800), 3) * ht_expect(ht_drift_last([800, 800, 800, 790, 790, 800], 800), 4) * ht_expect(ht_drift_count([800, 800, 800, 790, 790, 800], 800), 2) * ht_expect(ht_outlier_idx(800, 800, 790), 3)
+R28_T1_LAWS  = ht_laws_same(5, 12, 5, 12) * ht_laws_more(5, 12, 17, 24) * ht_laws_wall(0) * ht_laws_lost(24, 12, 24) * ht_laws_two(ht_laws_kept(1, 1)) * (1 - ht_laws_more(5, 12, 6, 24)) * ht_laws_cmore(128, 32) * ht_laws_croom(16, 4) * ht_expect(ht_pratyasa_deva(1), "सिद्धम्") * ht_expect(ht_pratyasa_iast(0), "bhagnam")
+R28_T1_PASS  = R28_T1_TRUST * R28_T1_DRIFT * R28_T1_LAWS
+ask ["P281_TRUST_LAWS_EXPECT", R28_T1_TRUST, R28_T1_DRIFT, R28_T1_LAWS, R28_T1_PASS]
+
+-- ============================================================================
+-- TRACK 2 (Lib #23): EXACT JUMP MOVERS, BOUNCE, TRIG, `meet` & CONVERGENTS
+-- ============================================================================
+R28_T2_MATH = (hm_den(ratio(355, 113)) == 113) * (hm_fl(ratio(7, 3)) == 2) * (hm_ce(ratio(7, 3)) == 3) * (hm_root(1000000) == 1000) * (hm_rem(ratio(25, 4), 2) == ratio(1, 4))
+R28_T2_MOVE = hm_eq2(hm_bounce(2, 1, 1000000000000, 0, 10), [2, 1]) * hm_eq2(hm_bounce(2, 1, 12, 0, 10), [6, -1]) * hm_eq2(hm_turn_about([10, 0], [0, 0], 90), [0, 10]) * hm_eq2(hm_turn_about([10, 0], [0, 0], 36000090), [0, 10])
+R28_T2_MEET = (hm_meet_time_2d(0, 0, 2, 0, 10, 0, -3, 0, 0) == 2) * (hm_meet_time_2d(0, 0, 1, 0, 5, 0, -2, 0, 0) == ratio(5, 3)) * (hm_meet_time_2d(0, 0, 1, 0, 5, 1, 1, 0, 0) == -1) * (hm_meet_bounce_1d(2, 1, 8, 1, 0, 10) == 5)
+R28_T2_CONV = (hm_convergent_at(HM_PHI_APPROX, 4) == ratio(8, 5)) * (hm_deepest_conv(HM_PHI_APPROX, 15) == ratio(21, 13)) * (hm_deepest_conv(HM_SQRT2_APPROX, 15) == ratio(17, 12)) * (hm_motion_id("गमनम्") == hm_motion_id("gamanam")) * (hm_motion_id("मेलनम्") == hm_motion_id("melanam"))
+R28_T2_PASS = R28_T2_MATH * R28_T2_MOVE * R28_T2_MEET * R28_T2_CONV
+ask ["P282_MOVERS_EXACT_CONV", R28_T2_MATH, R28_T2_MOVE, R28_T2_MEET, R28_T2_CONV, R28_T2_PASS]
+
+-- ============================================================================
+-- TRACK 3 (Lib #24): MULTI-REGION MEMORY, SPARE, SYMMETRIC WALLS & TOWER
+-- ============================================================================
+crystal r28_valley on HC_SQ size 9 columns [64, 64, 64, 12, 12, 64, 64, 64, 64]
+crystal r28_w1 on HC_SQ size 9 stage 4096
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant r28_w1 at [-4, y] = 5
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant r28_w1 at [4, y] = 300
+crystal r28_w2 on HC_SQ size 9 stage 4096
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant r28_w2 at [-4, y] = 300
+for y in [-4, -3, -2, -1, 0, 1, 2, 3, 4]: plant r28_w2 at [4, y] = 5
+crystal r28_hi64 on HC_SQ size 9 stage 64
+plant r28_hi64 at [1, 0] = 5
+crystal r28_r32 on HC_SQ size 9 stages read(r28_hi64, 32)
+crystal r28_g32 on HC_SQ size 9 stage 32
+plant r28_g32 at [1, 0] = 5
+
+R28_T3_MEM   = hc_list_eq(hc_mem_summary(r28_valley at "regions", r28_valley at "borders", r28_valley at "count"), [3, 2, 1, 128, 128, 1]) * (hc_spare_factor(138) == 4) * (hc_spare_factor(32) == 1)
+R28_T3_WALL  = hc_wall_sym_eq(39, 217, 256) * hc_pair_eq(hc_wall_crystal_sym(domains(r28_w1), 256), [39, 217]) * hc_pair_eq(hc_wall_crystal_sym(domains(r28_w2), 256), [39, 217]) * hc_wall_crystals_sym_eq(domains(r28_w1), domains(r28_w2), 256)
+R28_T3_TOWER = hc_is_dyadic_down(64, 32) * hc_tower_agree(hc_tower_view(r28_r32 at "count", domains(r28_r32)), hc_tower_view(r28_g32 at "count", domains(r28_g32))) * (hc_term_id("स्मृतिः") == hc_term_id("smṛtiḥ")) * (hc_term_id("भित्तिः") == hc_term_id("bhittiḥ"))
+R28_T3_PASS  = R28_T3_MEM * R28_T3_WALL * R28_T3_TOWER
+ask ["P283_CRYSTAL_MEMORY_WALLS", R28_T3_MEM, R28_T3_WALL, R28_T3_TOWER, R28_T3_PASS]
+
+-- ============================================================================
+-- TRACK 4 (Lib #25): EXACT 3D CSG SOLIDS, O(1) WAVES, BINARY PPM & 25-LIB REF
+-- ============================================================================
+r28_csg_d = hs_render_word_ppm("घनाकृतिः", 0)
+r28_csg_i = hs_render_word_ppm("ghanākṛtiḥ", 0)
+r28_sph_d = hs_render_word_ppm("गोलः", 0)
+r28_wav0  = hs_render_word_digest("तरङ्गः", 0)
+r28_wav1b = hs_render_word_digest("taraṅgaḥ", 1000000000)
+
+R28_T4_CSG  = (length(r28_csg_d) == 129615) * (digest(r28_csg_d) == digest(r28_csg_i)) * (digest(r28_csg_d) != digest(r28_sph_d)) * (nm_digest_hex(digest(hs_solid_ppm(2, 4, 3, 5))) == "fa687761534b71f7386dc22431ff9f917abac878927edf628f6d4cef5660452c")
+R28_T4_WAVE = (r28_wav0 == hs_render_word_digest("taraṅgaḥ", 420)) * (r28_wav0 != r28_wav1b) * (r28_wav1b == hs_render_word_digest("तरङ्गः", 1000000000))
+R28_T4_REF  = (hs_ref_count == 25) * (length(hs_reference_table) > 2000)
+R28_T4_PASS = R28_T4_CSG * R28_T4_WAVE * R28_T4_REF
+ask ["P284_CSG_WAVES_REF", R28_T4_CSG, R28_T4_WAVE, R28_T4_REF, R28_T4_PASS]
+
+-- ============================================================================
+-- FINAL 25-LIBRARY INTEGRATED VERDICT
+-- ============================================================================
+R28_ALL_PASS = R28_T1_PASS * R28_T2_PASS * R28_T3_PASS * R28_T4_PASS
+ask ["R28_ALL_PASS", R28_ALL_PASS]

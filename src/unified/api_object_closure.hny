@@ -1,0 +1,136 @@
+-- HONEYSPEAK UNIFIED LAYER 7a: HONEY OBJECT & 10 LAWS OF A CLOSURE (Library #16).
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/api_object_closure.hny
+-- Joins as Library #16 after Libraries 1-15 (core .. native_sound_agent, native_frontier, native_physics).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers use prefix `ao_` or `AO_` (zero collisions with Libraries 1-15 or sibling prefixes).
+--
+-- Transfers the mathematical capabilities of HoneyDev/honeyapi/object/honey.hny, honey.closure.hny (Parts 1-4),
+-- and proofs/GLD/CLOSURE.md (10 Laws of a Closure, HE-RTR-01) with bilingual Sanskrit dispatch (Deva == IAST via
+-- `nsa_sounds` from Library #13 and `nf_blk_id` / `NF_S_SQ` / `NF_S_6` from Library #14).
+
+-- ---- 1. CORE HONEY OBJECT CONSTANTS & BILINGUAL SANSKRIT KEYS
+AO_SQ    = square(2)
+AO_HX    = hexagonal(2)
+AO_PAIR  = pair()
+AO_PSEED = product_seed()
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`; reuses `NF_S_SQ`, `NF_S_6` from native_frontier.hny)
+AO_S_PAIR = nsa_sounds("yugma")
+AO_S_SQ   = NF_S_SQ
+AO_S_HX   = NF_S_6
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/rationals/texts, not nested lists)
+ao_min2(x, y) = [x, y] at (y < x)
+ao_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at i) == (b at i))]
+ao_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+ao_list_eq(a, b) = (length(a) == length(b)) * (until(ao_leq_s(a, b, 0, ao_min2(length(a), length(b)), 1), ao_leq_d) at 4)
+
+-- ---- 2. BILINGUAL SANSKRIT OBJECT & BLOCK DISPATCH (`युग्म`/`yugma`, `चतुरस्र`/`caturasra`, `षट्कोण`/`ṣaṭkoṇa`)
+-- Object IDs: 1 = युग्म/yugma (pair), 2 = चतुरस्र/caturasra (square), 3 = षट्कोण/ṣaṭkoṇa (hexagonal), 0 = unknown
+ao_obj_id_s(s) = (s == AO_S_PAIR) + 2 * (s == AO_S_SQ) + 3 * (s == AO_S_HX)
+ao_obj_id(w) = ao_obj_id_s(nsa_sounds(w))
+ao_obj(w) = [AO_PAIR, AO_PAIR, AO_SQ, AO_HX] at ao_obj_id(w)
+ao_blk(w) = [AO_SQ, AO_HX] at (nf_blk_id(w) == 3)
+
+ao_family(w, m) = family(ao_obj(w), m)
+ao_order(w, m) = order(ao_obj(w), m)
+ao_complete(w, m) = complete(ao_obj(w), m)
+ao_obj_wholes(w, m) = wholes(family(ao_obj(w), m))
+ao_obj_decides(w, m, r) = decides(family(ao_obj(w), m), r)
+
+-- ---- 3. HONEY OBJECT FAMILIES, CLOSURES, ANGLES, LINKS & WHOLES (Parts 1-4)
+ao_pair_family(m) = family(AO_PAIR, m)
+ao_pair_order(m) = order(AO_PAIR, m)
+ao_pair_complete(m) = complete(AO_PAIR, m)
+ao_sq_family(m) = family(AO_SQ, m)
+ao_hx_family(m) = family(AO_HX, m)
+
+ao_closures_sq = closures(AO_SQ)
+ao_closures_hx = closures(AO_HX)
+ao_angle_sq(n) = angle(AO_SQ, n)
+ao_angle_pseed(n) = angle(AO_PSEED, n)
+
+ao_link(r, s) = link(r, s)
+ao_link_wholes(r, s) = link(r, s) at "wholes"
+ao_link_pairs(r, s) = link(r, s) at "pairs"
+ao_wholes(f) = wholes(f)
+
+-- ---- 4. GROWTH, LIGHT, LINES, DECIDES, ORIGIN, STACK, UNION, RATE, TOWERS, SIGN, LAND & PRODUCT
+ao_growth(w, m) = growth(ao_blk(w), m)
+ao_growth_ok(w, m) = growth(ao_blk(w), m) at "certain"
+ao_growth_types(w, m) = growth(ao_blk(w), m) at "types"
+ao_growth_glued(w, m) = growth(ao_blk(w), m) at "glued"
+ao_grows(w, m) = grows(ao_blk(w), m)
+
+ao_light(w, m) = light(ao_blk(w), m)
+ao_light_share(w, m) = light(ao_blk(w), m) at "share"
+ao_light_places(w, m) = light(ao_blk(w), m) at "places"
+ao_light_at(w, m, pt) = light(ao_blk(w), m, pt)
+ao_light_energy(w, m, pt) = light(ao_blk(w), m, pt) at "energy"
+
+ao_lines(n, divs) = lines(n, divs)
+ao_lines_chars(n, divs) = lines(n, divs) at "characters"
+ao_lines_regular(n, divs) = lines(n, divs) at "regular"
+ao_decides(f, r) = decides(f, r)
+
+ao_origin(w, m) = origin(ao_blk(w), m)
+ao_stack(w, m, pt) = stack(ao_blk(w), m, pt)
+ao_union(w, m, p1, p2) = union(ao_blk(w), m, p1, p2)
+ao_union_fam(w, m, p1, p2) = union(ao_blk(w), m, p1, p2) at "family"
+ao_rate(w, m, pt) = rate(ao_blk(w), m, pt)
+ao_rate_fam(w, m, pt) = rate(ao_blk(w), m, pt) at "family"
+ao_rate_val(w, m, pt) = rate(ao_blk(w), m, pt) at "rate"
+ao_towers(w, m) = towers(ao_blk(w), m)
+ao_tells_sign(w, m) = tells_sign(ao_blk(w), m)
+ao_holds_sign(w, m, pt) = holds_sign(ao_blk(w), m, pt)
+
+ao_land(stages, mods) = land(stages, mods)
+ao_land_wholes(stages, mods) = land(stages, mods) at "wholes"
+
+ao_product(m) = product(AO_SQ, AO_HX, m)
+ao_product_ok(m) = (product(AO_SQ, AO_HX, m) at "first") * (product(AO_SQ, AO_HX, m) at "second")
+ao_product_pieces(m) = product_pieces(AO_SQ, AO_HX, m)
+ao_product_pieces_ok(m) = (product_pieces(AO_SQ, AO_HX, m) at "first") * (product_pieces(AO_SQ, AO_HX, m) at "second")
+ao_pseed_order(m) = order(AO_PSEED, m)
+
+-- ---- 5. THE 10 LAWS OF A CLOSURE (HE-RTR-01, proofs/GLD/CLOSURE.md)
+-- Law 1: Order means nothing (commutativity & premise-permutation invariance; global check via `--orders 12`)
+ao_law1_link_comm(r, s) = (ao_link_wholes(r, s) == ao_link_wholes(s, r)) * (ao_link_pairs(r, s) == ao_link_pairs(s, r))
+ao_law1_perm_decided(r, p1, p2) = (decided(newcomer(r, p1)) == decided(newcomer(r, p2))) * ((newcomer(r, p1) at "options") == (newcomer(r, p2) at "options"))
+
+-- Law 2: The planting is kept (consistent premises hold as one whole with zero off-clock defect)
+ao_law2_kept(prem) = decided(whole(prem)) * ((off(prem) at "off") == 0)
+
+-- Law 3: More planted never un-decides (monotonicity of decision, family coverage, and depth readings)
+ao_law3_mono(r, p_base, p_ext) = decided(newcomer(r, p_base)) * decided(newcomer(r, p_ext)) * ((newcomer(r, p_base) at "options") == 1) * ((newcomer(r, p_ext) at "options") == 1)
+ao_law3_family_mono(f_sub, f_sup, r) = ((decides(f_sub, r) == 0) + (decides(f_sup, r) == 1)) > 0
+ao_law3_depth_mono(h_shallow, h_deep, mask) = (total(zero(h_shallow - h_deep) * mask) == total(mask))
+
+-- Law 4: Planting the reply back changes nothing (idempotence of closure and holding re-planting)
+ao_law4_idemp(r, p_base, p_with_reply) = decided(newcomer(r, p_base)) * decided(newcomer(r, p_with_reply)) * ((newcomer(r, p_with_reply) at "options") == 1)
+ao_law4_holding_idemp(n, h) = ao_list_eq(h at "steps", holding(n, h at "steps") at "steps")
+
+-- Law 5: An altered filling walls (contradictory premises wall with 0 options; altered planes part on witness mask)
+ao_law5_altered_walls(r, p_bad) = (decided(newcomer(r, p_bad)) == 0) * ((newcomer(r, p_bad) at "options") == 0)
+ao_law5_altered_parts(h_good, h_bad, mask) = total((1 - zero(h_good - h_bad)) * mask)
+
+-- Law 6: Decided survives the loss of any one witness (redundant witness stability & single-witness counter)
+ao_law6_survives(r, p_all, p_drop1, p_drop2) = decided(newcomer(r, p_all)) * decided(newcomer(r, p_drop1)) * decided(newcomer(r, p_drop2))
+ao_law6_single_witness(h, mask, thresh) = total((h < thresh) * mask)
+
+-- Law 7: A choice is counted and its decider decides (open option count -> decided single option once supplied)
+ao_law7_choice_decides(r, p_open, expected_opts, p_decided) = (decided(newcomer(r, p_open)) == 0) * ((newcomer(r, p_open) at "options") == expected_opts) * decided(newcomer(r, p_decided)) * ((newcomer(r, p_decided) at "options") == 1)
+
+-- Law 8: Another script gives the same decided parts (Devanagari == IAST invariance & dual-script plane agreement)
+ao_law8_same_script(w_deva, w_iast, m) = ao_list_eq(ao_family(w_deva, m), ao_family(w_iast, m)) * (ao_order(w_deva, m) == ao_order(w_iast, m)) * (ao_complete(w_deva, m) == ao_complete(w_iast, m)) * (ao_obj_wholes(w_deva, m) == ao_obj_wholes(w_iast, m))
+ao_law8_same_blk_script(w_deva, w_iast, m) = (ao_growth_ok(w_deva, m) == ao_growth_ok(w_iast, m)) * (ao_light_share(w_deva, m) == ao_light_share(w_iast, m)) * (ao_tells_sign(w_deva, m) == ao_tells_sign(w_iast, m))
+ao_law8_same_plane(h1, h2, mask) = (total(zero(h1 - h2) * mask) == total(mask))
+
+-- Law 9: Any depth stands alone (self-standing growth & non-empty witness coverage at each stage)
+ao_law9_depth_alone(w, m) = ao_growth_ok(w, m) * (ao_obj_wholes(w, m) > 0)
+ao_law9_no_empty(h, mask) = (total(zero(h) * mask) == 0)
+
+-- Law 10: Nothing read is lost (coarse-graining mass conservation, tick conservation, and period invariance)
+ao_law10_conserved(fine, m) = (total(rounding(AO_SQ, fine, m)) == total(fine))
+ao_law10_tick_conserved(h, k) = (total((h after k) at "steps") == total(h at "steps"))
+ao_law10_period_invariant(h, period) = ao_list_eq((h after period) at "steps", h at "steps")

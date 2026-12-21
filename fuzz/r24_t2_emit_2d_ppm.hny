@@ -1,0 +1,5 @@
+-- ROUND 24 TRACK 2: EMIT RAW BINARY 2D 480x270 PPM (P6) VIA `hny run ... --bytes`
+-- Scene: "वनम् गत्वा मुनिः ग्रामम् आगच्छति" (Frame 36, 480x270, 388,815 bytes)
+R24_EM2_S = scene_seq(["वनम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""])
+R24_EM2_ST = film_state(R24_EM2_S, 2, 36)
+ask bytes(nm_film_ppm(R24_EM2_ST, 36))

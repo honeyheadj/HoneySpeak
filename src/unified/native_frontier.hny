@@ -1,0 +1,107 @@
+-- HONEYSPEAK UNIFIED LAYER 6d: NEXT NATIVE HONEY V1 FRONTIER (AGDEV/honeyspeak/src/unified/native_frontier.hny).
+-- Joins as Library #14 after core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d,
+-- native_crystal, native_media, and native_sound_agent.
+-- Pure library: ZERO top-level `ask` or `flow on`; all top-level identifiers prefixed `nf_` / `NF_`.
+-- Zero edits to Libraries 1-13; zero symbol collisions.
+--
+-- Three Native Honey V1 Frontier Capabilities:
+--   1. Sanskrit Sound-Space Corpus Learning (`flow`/`next`, HE-NLM-01, HE-NLM-02):
+--      Operates over canonical varṇamālā bytes `nsa_sounds(...)` so Devanagari and IAST prompts/corpora
+--      (and cross-script pairs) predict identical sounds while preserving native `learned` and `new` standings
+--      (NEVER `decided`). Note: callers using `nf_next_*` enable `flow on` at the top level of their program.
+--   2. Multi-Block Sanskrit Geometry & Quasicrystals (`square`, `five`, `hexagonal`, `eight`, `ten`, `twelve`,
+--      `rank`, `rotations`, `index`, `lay`, `icosahedral`, `icosahedral_count`, `zoom`, `tile`, `tiles`,
+--      `five_fold_world`; HE-CRP-02..05, HE-ICO-01..07, HE-ICT-07, HE-LDG-07):
+--      Bilingual Sanskrit symmetry dispatcher (Devanagari == IAST via `nsa_sounds`), isolating `twelve(2)`'s
+--      Choice (`HE-LDG-07`) via `until` so `square(2)`..`ten(2)` remain Choice-free while exposing `nf_twelve_*`
+--      for explicit ledger inspection.
+--   3. Full 1080p HD (`1920x1080`) Binary P6 PPM Rendering (`bytes`/`--bytes` + `digest`):
+--      Pure scalar `after 1` place-rule renderers for 2D films (`4x` exact logical mapping) and 3D ray-marched
+--      tours (`6x` true per-pixel ray marching, focal length 960, center (960, 540)), producing exact
+--      `17 + 6,220,800 = 6,220,817`-byte binary P6 PPM buffers and 64-char SHA-256 hex digests.
+
+-- ---- 1. SANSKRIT SOUND-SPACE LEARNING (`flow` / `next`, EXPLICIT `learned` / `new` STANDINGS)
+nf_next_snd(prompt, corpus, k) = next(nsa_sounds(prompt), nsa_sounds(corpus), k)
+nf_next_byte(prompt, corpus, k) = nf_next_snd(prompt, corpus, k) at "byte"
+nf_next_count(prompt, corpus, k) = nf_next_snd(prompt, corpus, k) at "count"
+nf_next_total(prompt, corpus, k) = nf_next_snd(prompt, corpus, k) at "total"
+nf_next_iast(prompt, corpus, k) = wx(nf_next_byte(prompt, corpus, k))
+
+-- ---- 2. MULTI-BLOCK SANSKRIT GEOMETRY & QUASICRYSTALS
+-- Canonical sound keys (Devanagari and IAST map identically through `nsa_sounds`)
+NF_S_SQ = nsa_sounds("caturasra")
+NF_S_5  = nsa_sounds("pañcakoṇa")
+NF_S_6  = nsa_sounds("ṣaṭkoṇa")
+NF_S_8  = nsa_sounds("aṣṭakoṇa")
+NF_S_10 = nsa_sounds("daśakoṇa")
+NF_S_12 = nsa_sounds("dvādaśakoṇa")
+
+nf_blk_id_s(s) = (s == NF_S_SQ) + 2 * (s == NF_S_5) + 3 * (s == NF_S_6) + 4 * (s == NF_S_8) + 5 * (s == NF_S_10) + 6 * (s == NF_S_12)
+nf_blk_id(w) = nf_blk_id_s(nsa_sounds(w))
+
+-- Direct twelve(2) handles (preserves explicit `the twelve-fold own seed (HE-LDG-07)` Choice ledger)
+nf_twelve = twelve(2)
+nf_twelve_rank = rank(twelve(2))
+nf_twelve_rotations = rotations(twelve(2))
+nf_twelve_index = index(twelve(2))
+
+-- Choice-isolated 6-block queries: `until` never evaluates `twelve(2)` when id in 1..5
+nf_rk5(id) = [0, rank(square(2)), rank(five(2)), rank(hexagonal(2)), rank(eight(2)), rank(ten(2))] at (id * (id <= 5))
+nf_rk12_s(id, r) = [0, rank(twelve(2))]
+nf_rk12_d(id, r) = id != 6
+nf_blk_rank_id(id) = until(nf_rk12_s(id, nf_rk5(id)), nf_rk12_d) at 1
+nf_blk_rank(w) = nf_blk_rank_id(nf_blk_id(w))
+
+nf_rot5(id) = [[], rotations(square(2)), rotations(five(2)), rotations(hexagonal(2)), rotations(eight(2)), rotations(ten(2))] at (id * (id <= 5))
+nf_rot12_s(id, r) = [0, rotations(twelve(2))]
+nf_rot12_d(id, r) = id != 6
+nf_blk_rotations_id(id) = until(nf_rot12_s(id, nf_rot5(id)), nf_rot12_d) at 1
+nf_blk_rotations(w) = nf_blk_rotations_id(nf_blk_id(w))
+
+nf_idx5(id) = [0, index(square(2)), index(five(2)), index(hexagonal(2)), index(eight(2)), index(ten(2))] at (id * (id <= 5))
+nf_idx12_s(id, r) = [0, index(twelve(2))]
+nf_idx12_d(id, r) = id != 6
+nf_blk_index_id(id) = until(nf_idx12_s(id, nf_idx5(id)), nf_idx12_d) at 1
+nf_blk_index(w) = nf_blk_index_id(nf_blk_id(w))
+
+-- Composite carpets (`lay`, HE-CRP-02..05): direct + bilingual Sanskrit block-word dispatcher
+nf_lay_cc = lay(hexagonal(2), hexagonal(2), 1, [1, 0])
+nf_lay_wc(k, sc) = lay(square(2), hexagonal(2), k, sc)
+nf_lay_ww = lay(square(2), square(2), 1, [1, 0])
+nf_lay_words(w1, w2, k, sc) = lay([square(2), hexagonal(2)] at (nf_blk_id(w1) == 3), [square(2), hexagonal(2)] at (nf_blk_id(w2) == 3), k, sc)
+
+-- Icosahedral cut, zoom, golden tilings, and five-fold world (HE-ICO-01..07, HE-ICT-07)
+NF_GOLDEN_G = [ratio(4899551, 100000000), ratio(10622242, 100000000), ratio(27089678, 100000000), 0, 0, 0]
+nf_ico_cut(win, rad) = icosahedral_count(win, rad)
+nf_ico_zoom(x) = zoom(x)
+nf_ico_point(x, win) = icosahedral(x, win)
+nf_golden_tile(x, e) = tile(x, e, NF_GOLDEN_G)
+nf_golden_tiles(rad) = tiles(NF_GOLDEN_G, rad)
+nf_five_world(n) = five_fold_world(n)
+
+-- ---- 3. FULL 1080p HD (1920x1080) BINARY P6 PPM RENDERING (2D FILM & 3D RAY-MARCHED TOUR)
+NF_FHD_W = 1920
+NF_FHD_H = 1080
+NF_FHD_BYTES = 6220800
+NF_HDR_FHD = text(["P6", NM2_NL, "1920 1080", NM2_NL, "255", NM2_NL])
+
+-- Shared 1920x1080 coordinate plane (lazy top-level binding; pure scalar fast path)
+nf_zs_fhd = holding(nm_sq, [NF_FHD_W, NF_FHD_H], 0)
+nf_ps_fhd = nm_xyw(nf_zs_fhd, nf_zs_fhd) after 1
+
+-- 3a. Full 1080p 2D Film Renderer (exact 4x logical mapping: x div 4 -> 0..479, y div 4 -> 0..269)
+nf_film_pixel_1080p(st, fr, x, y) = film_pixel_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr, x div 4, y div 4)
+nf_fl_col_fhd(x, y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = [film_pixel_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, x div 4, y div 4), y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr]
+nf_fl_plane_fhd_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = (nf_fl_col_fhd(nf_ps_fhd at 0, nf_ps_fhd at 1, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) after 1) at 0
+nf_film_plane_1080p(st, fr) = nf_fl_plane_fhd_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr)
+nf_film_ppm_1080p(st, fr) = nm_join_raw(NF_HDR_FHD, text(read(nf_film_plane_1080p(st, fr), 2, 24)), NF_FHD_BYTES)
+nf_film_digest_1080p(st, fr) = digest(nf_film_ppm_1080p(st, fr))
+
+-- 3b. Full 1080p 3D Ray-Marched Tour Renderer (true 1920x1080 per-pixel ray marching; focal 960, center (960, 540))
+nf_tour3d_pixel_1080p_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y) = t3_ray(ex, ey, ez, fx + ((rx * (x - 960)) div 960) + ((ux * (540 - y)) div 960), fy + ((ry * (x - 960)) div 960) + ((uy * (540 - y)) div 960), fz + ((rz * (x - 960)) div 960) + ((uz * (540 - y)) div 960), pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata)
+nf_tour3d_pixel_1080p(st, x, y) = nf_tour3d_pixel_1080p_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26, x, y)
+nf_t3_col_fhd(x, y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = [nf_tour3d_pixel_1080p_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y), y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+nf_t3_plane_fhd_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = (nf_t3_col_fhd(nf_ps_fhd at 0, nf_ps_fhd at 1, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) after 1) at 0
+nf_tour3d_plane_1080p(st) = nf_t3_plane_fhd_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26)
+nf_tour3d_ppm_1080p(st) = nm_join_raw(NF_HDR_FHD, text(read(nf_tour3d_plane_1080p(st), 2, 24)), NF_FHD_BYTES)
+nf_tour3d_digest_1080p(st) = digest(nf_tour3d_ppm_1080p(st))

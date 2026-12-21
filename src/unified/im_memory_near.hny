@@ -1,0 +1,227 @@
+-- HONEYSPEAK UNIFIED LIBRARY #38: FIREWALL CRYSTAL MEMORY, TICK-AS-TIME COORDINATES,
+-- CIRCULAR MODULAR PROXIMITY (`samīpe`), PĀṆINIAN 7-BIT PHONETIC KINSHIP & SANSKRIT STEMMER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_memory_near.hny
+--
+-- Transferred from HoneyDev/HoneySound (`intelligence_model/memory/MEM3/main.hny`,
+-- `intelligence_model/memory/MEM2/{c_main,t1}.hny`, `intelligence_model/loop/LOOP1/parts/near/near.hny`,
+-- `intelligence_model/witness/near_core.hny`, `intelligence_model/loop/LOOP1/parts/speak/stem.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `in_` or `IN_` (0 collisions across Libraries 1-32).
+-- Depends only on Library #1 (`core.hny`: `by`, `cl`, `inr`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Clock-2 Firewall Crystal Layout (`MEM3`) & Tick-as-Time Coordinates (`MEM2`, `HE-TIM-02`):
+--      `in_firewall_width`, `in_firewall_is_wall_col`, `in_firewall_col_at`, `in_firewall_block_of`,
+--      `in_firewall_center_to_idx`, `in_firewall_cols`, `in_firewall_isolated`,
+--      `in_mod_norm`, `in_tick_encode`, `in_tick_read`, `in_tick_diff`, `in_tick_invariant`.
+--   B. Modular Circular Proximity `samīpe` / `समीपे` (`parts/near/near.hny`):
+--      `in_mod_dist`, `in_samipe_mask`, `in_samipe_count`, `in_samipe_ring_mask`,
+--      `in_samipe_ring`, `in_nearest_idx`.
+--   C. 7-Bit Phonetic Kinship (Lifted to Pāṇini's 5 Sthānas + Semivowel/Ūṣman) & Zero-Walk Foreign-to-Sanskrit Stemmer:
+--      `in_phon_class`, `in_phon_sig`, `in_phon_counts`, `in_phon_kin`, `in_phon_kin_shared`,
+--      `in_phon_kin_near`, `in_phon_shared`, `in_phon_near`, `in_skt_stem`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `समीपे`/`samīpe`, `बन्धुत्वम्`/`bandhutvam`, `प्रातिपदिकम्`/`prātipadikam`
+--      (`in_term_id`, `in_term_deva`, `in_term_iast`, `in_dispatch`, `in_dispatch_count`, `in_query_num`).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+IN_NEAR_PRIME    = 1000003
+IN_MEM3_CLK      = 8192
+IN_MEM3_FIREWALL = 2
+IN_MEM3_STRIDE   = 5
+IN_MEM3_PAD      = 2
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+IN_S_SAMIPE      = nsa_sounds("samīpe")
+IN_S_BANDHUTVAM  = nsa_sounds("bandhutvam")
+IN_S_PRATIPADIKA = nsa_sounds("prātipadikam")
+
+IN_TERMS_DEVA = ["", "समीपे", "बन्धुत्वम्", "प्रातिपदिकम्"]
+IN_TERMS_IAST = ["", "samīpe", "bandhutvam", "prātipadikam"]
+
+IN_PHON_CLASS_DEVA = ["कण्ठ्यः", "तालव्यः", "मूर्धन्यः", "दन्त्यः", "ओष्ठ्यः", "अन्तःस्थः", "ऊष्मा"]
+IN_PHON_CLASS_IAST = ["kaṇṭhyaḥ", "tālavyaḥ", "mūrdhanyaḥ", "dantyaḥ", "oṣṭhyaḥ", "antaḥsthaḥ", "ūṣmā"]
+
+in_min2(a, b) = [a, b] at [(b < a)]
+in_max2(a, b) = [a, b] at [(b > a)]
+
+-- Safe non-empty list element reader (never walls on empty lists)
+in_safe_list(xs) = [[0], xs] at [(length(xs) > 0)]
+in_elem(xs, i) = (in_safe_list(xs) at [cl(i, in_max2(length(xs) - 1, 0))]) * (length(xs) > 0)
+
+-- Element-wise flat scalar list equality (Honey V1 `==` compares scalars/texts, not nested lists)
+in_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((in_elem(a, i)) == (in_elem(b, i)))]
+in_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+in_list_eq(a, b) = (length(a) == length(b)) * (until(in_leq_s(a, b, 0, in_min2(length(a), length(b)), 1), in_leq_d) at 4)
+
+-- Exact non-negative residue mod `mod_p` (handles negative inputs cleanly)
+in_mod_norm(x, mod_p) = (((x mod mod_p) + mod_p) mod mod_p)
+
+-- =============================================================================
+-- PART A: CLOCK-2 FIREWALL CRYSTAL LAYOUT (`MEM3`) & TICK-AS-TIME (`MEM2`, `HE-TIM-02`)
+-- =============================================================================
+-- `MEM3` column pattern for `n_blocks` blocks:
+--   [2, 2, clk, clk, clk, 2, 2, clk, clk, clk, 2, 2, ..., 2, 2]
+--   Total width = 5 * n_blocks + 2 (for 31 blocks: 5 * 31 + 2 = 157, matching `MEM3/main.hny`).
+--   0-based column `idx`: `idx mod 5 < 2` -> firewall clock `2`; `idx mod 5 >= 2` -> `clk_block`.
+in_firewall_width(n_blocks) = IN_MEM3_STRIDE * in_max2(n_blocks, 0) + IN_MEM3_PAD
+in_firewall_is_wall_col(idx) = (in_mod_norm(idx, IN_MEM3_STRIDE) < IN_MEM3_PAD)
+in_firewall_col_at(idx, clk_block) = [clk_block, IN_MEM3_FIREWALL] at [in_firewall_is_wall_col(idx)]
+in_firewall_block_of(idx) = [-1, idx div IN_MEM3_STRIDE] at [(idx >= 0) * (in_mod_norm(idx, IN_MEM3_STRIDE) >= IN_MEM3_PAD)]
+in_firewall_center_to_idx(x, n_blocks) = x + (in_firewall_width(n_blocks) div 2)
+
+-- Builds the exact `MEM3` separator-column clock layout list of length `5 * n_blocks + 2`.
+in_fc_s(w, clk, i, acc) = [w, clk, i + 1, acc + in_firewall_col_at(i, clk) * (holding(w, [1]) after i)]
+in_fc_d(w, clk, i, acc) = i >= w
+in_firewall_cols2(w, clk) = (until(in_fc_s(w, clk, 0, holding(w, [0])), in_fc_d) at 3) at "steps"
+in_firewall_cols(n_blocks, clk_block) = in_firewall_cols2(in_firewall_width(n_blocks), clk_block)
+
+-- Returns 1 iff `col_a` and `col_b` lie in different firewall-separated blocks
+-- (a wall in block A cannot cross the double clock-2 firewall columns into block B).
+in_fi2(ba, bb) = (ba >= 0) * (bb >= 0) * (ba != bb)
+in_firewall_isolated(col_a, col_b) = in_fi2(in_firewall_block_of(col_a), in_firewall_block_of(col_b))
+
+-- `MEM2` tick-as-time coordinates (`F = v - T`, read `v = F after T = F + T`) and `HE-TIM-02` invariance.
+in_tick_encode(v, t, mod_p) = in_mod_norm(v - t, mod_p)
+in_tick_read(f, t, mod_p)   = in_mod_norm(f + t, mod_p)
+in_tick_diff(v1, v2, t, mod_p) = in_mod_norm(in_tick_encode(v1, t, mod_p) - in_tick_encode(v2, t, mod_p), mod_p)
+in_tick_invariant(v1, v2, t, mod_p) = (in_tick_diff(v1, v2, t, mod_p) == in_mod_norm(v1 - v2, mod_p))
+
+-- =============================================================================
+-- PART B: MODULAR CIRCULAR PROXIMITY `samīpe` / `समीपे` (`parts/near/near.hny`)
+-- =============================================================================
+-- Exact circular modular distance: min((b - a) mod p, (a - b) mod p).
+in_mod_dist2(d, p) = in_min2(d, p - d)
+in_mod_dist(a, b, p) = in_mod_dist2(in_mod_norm(b - a, p), p)
+
+-- 0/1 mask of elements in `vals` within circular distance <= `radius` of `target` mod `p`.
+in_sm_hit(vals, i, tgt, rad, p) = (in_mod_dist(in_elem(vals, i), tgt, p) <= rad)
+in_sm_s(vals, n, ord, tgt, rad, p, i, acc) = [vals, n, ord, tgt, rad, p, i + 1, acc + in_sm_hit(vals, i, tgt, rad, p) * (holding(ord, [1]) after i)]
+in_sm_d(vals, n, ord, tgt, rad, p, i, acc) = i >= n
+in_sm_vec(vals, n, tgt, rad, p) = (until(in_sm_s(vals, n, in_max2(n, 2), tgt, rad, p, 0, holding(in_max2(n, 2), [0])), in_sm_d) at 7) at "steps"
+in_samipe_mask(vals, target, radius, p) = [[[], [in_sm_hit(vals, 0, target, radius, p)]] at [(length(vals) == 1)], in_sm_vec(vals, length(vals) * (length(vals) >= 2), target, radius, p)] at [(length(vals) >= 2)]
+
+-- Count of elements in `vals` within circular distance <= `radius` of `target` mod `p`.
+in_sc_s(vals, n, tgt, rad, p, i, cnt) = [vals, n, tgt, rad, p, i + 1, cnt + (in_mod_dist(in_elem(vals, i), tgt, p) <= rad)]
+in_sc_d(vals, n, tgt, rad, p, i, cnt) = i >= n
+in_samipe_count(vals, target, radius, p) = until(in_sc_s(vals, length(vals), target, radius, p, 0, 0), in_sc_d) at 6
+
+-- Exact-distance ring mask (distance == `exact_d` mod `p`) and concentric ring histogram `[cnt(0)..cnt(radius)]`.
+in_sr_hit(vals, i, tgt, d, p) = (in_mod_dist(in_elem(vals, i), tgt, p) == d)
+in_sr_s(vals, n, ord, tgt, d, p, i, acc) = [vals, n, ord, tgt, d, p, i + 1, acc + in_sr_hit(vals, i, tgt, d, p) * (holding(ord, [1]) after i)]
+in_sr_d(vals, n, ord, tgt, d, p, i, acc) = i >= n
+in_sr_vec(vals, n, tgt, d, p) = (until(in_sr_s(vals, n, in_max2(n, 2), tgt, d, p, 0, holding(in_max2(n, 2), [0])), in_sr_d) at 7) at "steps"
+in_samipe_ring_mask(vals, target, exact_d, p) = [[[], [in_sr_hit(vals, 0, target, exact_d, p)]] at [(length(vals) == 1)], in_sr_vec(vals, length(vals) * (length(vals) >= 2), target, exact_d, p)] at [(length(vals) >= 2)]
+
+in_ring_ec_s(vals, n, tgt, d, p, i, cnt) = [vals, n, tgt, d, p, i + 1, cnt + (in_mod_dist(in_elem(vals, i), tgt, p) == d)]
+in_ring_ec_d(vals, n, tgt, d, p, i, cnt) = i >= n
+in_ring_cnt(vals, tgt, d, p) = until(in_ring_ec_s(vals, length(vals), tgt, d, p, 0, 0), in_ring_ec_d) at 6
+
+in_rg_s(vals, tgt, p, m, ord, k, acc) = [vals, tgt, p, m, ord, k + 1, acc + in_ring_cnt(vals, tgt, k, p) * (holding(ord, [1]) after k)]
+in_rg_d(vals, tgt, p, m, ord, k, acc) = k >= m
+in_rg_vec(vals, tgt, p, m) = (until(in_rg_s(vals, tgt, p, m, in_max2(m, 2), 0, holding(in_max2(m, 2), [0])), in_rg_d) at 6) at "steps"
+in_samipe_ring(vals, target, radius, p) = [[[], [in_ring_cnt(vals, target, 0, p)]] at [(radius == 0)], in_rg_vec(vals, target, p, (radius + 1) * (radius >= 1))] at [(radius >= 1)]
+
+-- Index of nearest element in `vals` to `target` mod `p` (breaking ties by lowest index; -1 if empty).
+in_ni_upd(vals, n, tgt, p, i, bi, bd, d) = [vals, n, tgt, p, i + 1, [bi, i] at [(d < bd)], [bd, d] at [(d < bd)]]
+in_ni_s(vals, n, tgt, p, i, bi, bd) = in_ni_upd(vals, n, tgt, p, i, bi, bd, in_mod_dist(in_elem(vals, i), tgt, p))
+in_ni_d(vals, n, tgt, p, i, bi, bd) = i >= n
+in_nearest_idx(vals, target, p) = [-1, until(in_ni_s(vals, length(vals), target, p, 0, 0, p + 1), in_ni_d) at 5] at [(length(vals) > 0)]
+
+-- =============================================================================
+-- PART C: 7-BIT PĀṆINIAN PHONETIC KINSHIP (`near_core.hny`) & SANSKRIT STEMMER (`stem.hny`)
+-- =============================================================================
+-- Maps consonant sound code `s` (`14..46` in `core.hny` varṇamālā) to 7 articulation classes `0..6`:
+--   0 = kaṇṭhya (k..ṅ: 14..18)   1 = tālavya (c..ñ: 19..23)   2 = mūrdhanya (ṭ..ṇ: 24..28)
+--   3 = dantya  (t..n: 29..33)   4 = oṣṭhya  (p..m: 34..38)
+--   5 = antaḥstha / semivowel (y, r, l, v: 39..42)
+--   6 = ūṣman / sibilant+h   (ś, ṣ, s, h: 43..46)
+--   -1 = vowel / anusvāra / visarga / avagraha / non-consonant (omitted from signature).
+in_is_con_b(b) = (b >= 62) * (b <= 94)
+in_phon_class(s) = [-1, [[6, 5] at [(s < 43)], ((s - 14) div 5)] at [(s < 39)]] at [(s >= 14) * (s <= 46)]
+
+-- Extracts ordered articulation-class signature text ("0".."6") via `nsa_sounds(t)` (`Deva == IAST`).
+in_ps_st(s, i, o, ok, cls) = [s, i + 1, [o, text([o, 48 + cls * ok])] at [ok]]
+in_ps_s(s, i, o) = in_ps_st(s, i, o, in_is_con_b(by(s, i)) * (1 - inr(s, i)), in_phon_class(by(s, i) - 48))
+in_ps_d(s, i, o) = i >= length(s)
+in_phon_sig_of(s) = until(in_ps_s(s, 0, ""), in_ps_d) at 2
+in_phon_sig(t) = in_phon_sig_of(nsa_sounds(t))
+
+-- 7-class multiset counts `[c0, c1, c2, c3, c4, c5, c6]` and 7-bit kinship bitmask (`0..127`).
+in_pc_st(sig, i, c0, c1, c2, c3, c4, c5, c6, d) = [sig, i + 1, c0 + (d == 0), c1 + (d == 1), c2 + (d == 2), c3 + (d == 3), c4 + (d == 4), c5 + (d == 5), c6 + (d == 6)]
+in_pc_s(sig, i, c0, c1, c2, c3, c4, c5, c6) = in_pc_st(sig, i, c0, c1, c2, c3, c4, c5, c6, by(sig, i) - 48)
+in_pc_d(sig, i, c0, c1, c2, c3, c4, c5, c6) = i >= length(sig)
+in_pc_fin(r) = [r at 2, r at 3, r at 4, r at 5, r at 6, r at 7, r at 8]
+in_phon_counts_sig(sig) = in_pc_fin(until(in_pc_s(sig, 0, 0, 0, 0, 0, 0, 0, 0), in_pc_d))
+in_phon_counts(t) = in_phon_counts_sig(in_phon_sig(t))
+
+in_phon_kin_c(c) = ((c at [0]) > 0) + 2 * ((c at [1]) > 0) + 4 * ((c at [2]) > 0) + 8 * ((c at [3]) > 0) + 16 * ((c at [4]) > 0) + 32 * ((c at [5]) > 0) + 64 * ((c at [6]) > 0)
+in_phon_kin(t) = in_phon_kin_c(in_phon_counts(t))
+
+in_bit(m, k) = (m div (2 ^ k)) mod 2
+in_pop7(m) = in_bit(m, 0) + in_bit(m, 1) + in_bit(m, 2) + in_bit(m, 3) + in_bit(m, 4) + in_bit(m, 5) + in_bit(m, 6)
+in_phon_kin_shared(m1, m2) = in_bit(m1, 0) * in_bit(m2, 0) + in_bit(m1, 1) * in_bit(m2, 1) + in_bit(m1, 2) * in_bit(m2, 2) + in_bit(m1, 3) * in_bit(m2, 3) + in_bit(m1, 4) * in_bit(m2, 4) + in_bit(m1, 5) * in_bit(m2, 5) + in_bit(m1, 6) * in_bit(m2, 6)
+in_phon_kin_near(m1, m2) = (in_phon_kin_shared(m1, m2) > 0) * (3 * in_phon_kin_shared(m1, m2) >= 2 * in_min2(in_pop7(m1), in_pop7(m2)))
+
+-- Multiset shared phonetic articulation classes and `near_core.hny` threshold `3 * shared >= 2 * min(len1, len2)`.
+in_phon_shared_c(a, b) = in_min2(a at [0], b at [0]) + in_min2(a at [1], b at [1]) + in_min2(a at [2], b at [2]) + in_min2(a at [3], b at [3]) + in_min2(a at [4], b at [4]) + in_min2(a at [5], b at [5]) + in_min2(a at [6], b at [6])
+in_phon_shared_sig(s1, s2) = in_phon_shared_c(in_phon_counts_sig(s1), in_phon_counts_sig(s2))
+in_phon_shared(t1, t2) = in_phon_shared_sig(in_phon_sig(t1), in_phon_sig(t2))
+
+in_phon_near_s(s1, s2, sh) = (sh > 0) * (3 * sh >= 2 * in_min2(length(s1), length(s2)))
+in_phon_near_sig(s1, s2) = in_phon_near_s(s1, s2, in_phon_shared_sig(s1, s2))
+in_phon_near(t1, t2) = in_phon_near_sig(in_phon_sig(t1), in_phon_sig(t2))
+
+-- Zero-walk foreign-name-to-Sanskrit stemmer (`parts/speak/stem.hny`, 0-byte safe, 16-position zero-walk).
+-- Maps ASCII names (e.g. "Isaac" -> "isāka", "Noah" -> "noha", "Honey" -> "honeya", "David" -> "davida")
+-- into clean Sanskrit `-a`/`-ya`/`-va` prātipadika stems ready for vibhakti inflection.
+in_st_lo(b) = b + 32 * (b >= 65) * (b <= 90)
+in_st_g(w, i) = [0, in_st_lo(by(w, i))] at [(i >= 0) * (i < length(w))]
+in_st_vw(b) = ((b == 97) + (b == 101) + (b == 105) + (b == 111) + (b == 117)) > 0
+in_st_one(b) = [[text([b]), "y"] at [(b == 106)], ["k", "j", "ks", "v", "ph"] at [((b == 122) + 2 * (b == 120) + 3 * (b == 119) + 4 * (b == 102))]] at [(((b == 99) + (b == 113) + (b == 122) + (b == 120) + (b == 119) + (b == 102)) > 0)]
+in_st_hh(p, q, n) = ["h", ""] at [(((p == 115) + (p == 99) + (n == 0) * (p == 97) * (1 - (q == 111) - (q == 101))) > 0)]
+in_st_ii(p, n) = ["i", ["iy", "y"] at [in_st_vw(p)]] at [in_st_vw(n)]
+in_st_lg(b) = ["ā", "ī", "ū"] at [((b == 101) + (b == 105) + 2 * ((b == 111) + (b == 117)))]
+in_st_mu(w, i) = (i == length(w) - 2) * (in_st_g(w, i) == 97) * (in_st_g(w, i + 1) == 104) * ((in_st_g(w, i - 1) == 111) + (in_st_g(w, i - 1) == 101))
+in_st_c3(q, p, b, n) = [[[in_st_one(b), "ś"] at [((b == 115) * (n == 104))], in_st_hh(p, q, n)] at [(b == 104)], in_st_ii(p, n)] at [(b == 105)]
+in_st_c2(q, p, b, n) = [in_st_c3(q, p, b, n), [["", in_st_lg(b)] at [in_st_vw(b)], ""] at [((b == p) * in_st_vw(b))]] at [(((b == n) + (b == p) * in_st_vw(b)) > 0)]
+in_st_ch(w, i) = [in_st_c2(in_st_g(w, i - 2), in_st_g(w, i - 1), in_st_g(w, i), in_st_g(w, i + 1)), ""] at [(((i >= length(w)) + in_st_mu(w, i)) > 0)]
+in_st_e1(w) = in_st_g(w, length(w) - 1)
+in_st_tl(w) = [["a", ""] at [((in_st_e1(w) == 97) + (in_st_e1(w) == 104) * (in_st_g(w, length(w) - 2) == 97) * (1 - (in_st_g(w, length(w) - 3) == 111) - (in_st_g(w, length(w) - 3) == 101)) > 0)], ["ya", "va"] at [((in_st_e1(w) == 111) + (in_st_e1(w) == 117) > 0)]] at [((in_st_e1(w) == 101) + (in_st_e1(w) == 105) + (in_st_e1(w) == 111) + (in_st_e1(w) == 117) > 0)]
+in_skt_stem_ne(w) = text([in_st_ch(w, 0), in_st_ch(w, 1), in_st_ch(w, 2), in_st_ch(w, 3), in_st_ch(w, 4), in_st_ch(w, 5), in_st_ch(w, 6), in_st_ch(w, 7), in_st_ch(w, 8), in_st_ch(w, 9), in_st_ch(w, 10), in_st_ch(w, 11), in_st_ch(w, 12), in_st_ch(w, 13), in_st_ch(w, 14), in_st_ch(w, 15), in_st_tl(w)])
+in_skt_stem(w) = ["", in_skt_stem_ne(w)] at [(length(w) > 0)]
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = समीपे        / samīpe        (circular modular proximity `in_mod_dist` / `in_samipe_count`)
+--   2 = बन्धुत्वम्    / bandhutvam    (phonetic kinship `in_phon_near`)
+--   3 = प्रातिपदिकम्  / prātipadikam  (foreign-to-Sanskrit stem `in_skt_stem`)
+in_term_id_s(s) = (s == IN_S_SAMIPE) + 2 * (s == IN_S_BANDHUTVAM) + 3 * (s == IN_S_PRATIPADIKA)
+in_term_id(w)   = in_term_id_s(nsa_sounds(w))
+in_term_deva(k) = IN_TERMS_DEVA at [cl(k, 3)]
+in_term_iast(k) = IN_TERMS_IAST at [cl(k, 3)]
+
+-- Unified bilingual dispatch:
+--   समीपे/samīpe             -> in_mod_dist(a, b, p)
+--   बन्धुत्वम्/bandhutvam     -> in_phon_near(t1, t2)
+--   प्रातिपदिकम्/prātipadikam -> in_skt_stem(name)
+in_disp2(id, a, b, p, t1, t2, name) = [0, in_mod_dist(a, b, p), in_phon_near(t1, t2), in_skt_stem(name)] at [id]
+in_dispatch(w, a, b, p, t1, t2, name) = in_disp2(in_term_id(w), a, b, p, t1, t2, name)
+
+-- Neighborhood-count bilingual dispatch:
+--   समीपे/samīpe             -> in_samipe_count(vals, target, radius, p)
+--   बन्धुत्वम्/bandhutvam     -> in_phon_near(t1, t2)
+--   प्रातिपदिकम्/prātipadikam -> in_skt_stem(name)
+in_dispc2(id, vals, target, radius, p, t1, t2, name) = [0, in_samipe_count(vals, target, radius, p), in_phon_near(t1, t2), in_skt_stem(name)] at [id]
+in_dispatch_count(w, vals, target, radius, p, t1, t2, name) = in_dispc2(in_term_id(w), vals, target, radius, p, t1, t2, name)
+
+-- Pure scalar bilingual dispatch (always returns a whole number):
+--   समीपे/samīpe             -> in_mod_dist(a, b, p)
+--   बन्धुत्वम्/bandhutvam     -> in_phon_near(t1, t2)
+--   प्रातिपदिकम्/prātipadikam -> length(in_skt_stem(name))
+in_qnum2(id, a, b, p, t1, t2, name) = [0, in_mod_dist(a, b, p), in_phon_near(t1, t2), length(in_skt_stem(name))] at [id]
+in_query_num(w, a, b, p, t1, t2, name) = in_qnum2(in_term_id(w), a, b, p, t1, t2, name)

@@ -1,0 +1,86 @@
+-- ROUND 27 AGENT 1 TEST SUITE: HONEY OBJECT & 10 LAWS OF A CLOSURE (Library #16: api_object_closure.hny).
+-- Merged after Libraries 1-16 (`src/unified/core.hny` .. `src/unified/api_object_closure.hny`).
+-- Verifies the 5-line Honey Object declarations, all Honey Object closure primitives (Parts 1-4),
+-- bilingual Sanskrit dispatch (Devanagari == IAST), and all 10 Laws of a Closure (HE-RTR-01).
+
+-- ---- 1. THE 5-LINE HONEY OBJECT DECLARATIONS (AO_SQ & AO_HX from Library #16 + state & 2 crystals)
+state ao_one on family(pair(), 32)
+crystal ao_plane on AO_SQ size 9 stage 32
+crystal ao_comb on AO_HX size 9 stage 32
+
+-- Direct inspection of the unplanted state, 24-tick invariance, closures, angles, and origin statements
+ask ao_one
+ask ao_one after 24
+ask ao_closures_sq
+ask ao_closures_hx
+ask ao_angle_sq(12)
+ask ao_angle_pseed(6)
+ask ao_origin("चतुरस्र", 6)
+ask ao_origin("caturasra", 6)
+
+-- ---- 2. FAMILY, ORDER, COMPLETE, LINK, WHOLES, CRYSTAL COUNTS & PERIODS
+a1_t_pair_fam = ao_list_eq(ao_pair_family(32), [1, 2, 3, 4, 6, 8, 12, 24]) * (ao_pair_order(32) == 24) * (ao_pair_complete(32) == 1)
+a1_t_blk_fam  = ao_list_eq(ao_sq_family(32), [1, 2, 4, 8]) * ao_list_eq(ao_hx_family(32), [3, 6, 12, 24]) * ao_list_eq(ao_sq_family(64), [1, 2, 4, 8, 16])
+a1_t_links    = (ao_link_wholes(4, 6) == 24) * (ao_link_wholes(4, 8) == 16) * (ao_link_wholes(8, 24) == 24) * (ao_link_wholes(4, 12) == 12)
+a1_t_wholes   = (ao_wholes([1, 2, 4, 8]) == 16) * (ao_wholes([1, 3, 9]) == 18) * (ao_wholes([3, 6, 12, 24]) == 48) * (ao_wholes([4, 6]) == 24)
+a1_t_crystals = ((ao_plane at "count") == 16) * ((ao_comb at "count") == 48) * (length((ao_plane at [0, 0]) at "options") == 2) * (length((ao_plane at [1, 0]) at "options") == 16) * (length((ao_plane at [2, 0]) at "options") == 8) * (length((ao_plane at [4, 0]) at "options") == 4)
+
+-- ---- 3. LIGHT, DECIDES, GROWTH, LINES, STACK, UNION, RATE, TOWERS, SIGN, LAND & PRODUCT
+a1_t_light    = (ao_light_share("चतुरस्र", 32) == ratio(15, 16)) * (ao_light_places("caturasra", 32) == 960) * (ao_light_energy("चतुरस्र", 18, [1, 0]) == ratio(1, 12))
+a1_t_decides  = (ao_decides(ao_pair_family(32), 24) == 1) * (ao_obj_decides("युग्म", 32, 24) == 1) * (ao_obj_decides("yugma", 32, 24) == 1)
+a1_t_growth   = (ao_growth_ok("चतुरस्र", 32) == 1) * (ao_growth_ok("caturasra", 32) == 1) * (ao_growth_types("चतुरस्र", 32) == 19) * (ao_growth_glued("चतुरस्र", 32) == 19) * (ao_growth_ok("षट्कोण", 12) == 1) * (ao_growth_ok("ṣaṭkoṇa", 32) == 1) * (decided(ao_growth("चतुरस्र", 32)) == 1) * (ao_grows("षट्कोण", 12) == 1)
+a1_t_lines    = (ao_lines_chars(24, [1, 2, 3, 4, 6, 8, 12, 24]) == 24) * (ao_lines_regular(24, [1, 2, 3, 4, 6, 8, 12, 24]) == 0)
+a1_t_stack    = ao_list_eq(ao_stack("चतुरस्र", 12, [1, 1]), [1, 4, 2, 4, 4]) * ao_list_eq(ao_stack("caturasra", 12, [1, 1]), [1, 4, 2, 4, 4])
+a1_t_union    = ao_list_eq(ao_union_fam("चतुरस्र", 12, [2, 0], [1, 1]), [1, 2, 4]) * ao_list_eq(ao_union_fam("caturasra", 12, [2, 0], [1, 1]), [1, 2, 4])
+a1_t_rate     = ao_list_eq(ao_rate_fam("चतुरस्र", 12, [1, 1]), [1, 2, 4]) * ao_list_eq(ao_rate_fam("caturasra", 12, [1, 1]), [1, 2, 4]) * (ao_rate_val("चतुरस्र", 12, [1, 1]) == 4)
+a1_t_towers   = ao_list_eq(ao_towers("चतुरस्र", 72) at 2, [1, 1, 2, 2]) * ao_list_eq(ao_towers("चतुरस्र", 72) at 3, [1, 4, 12]) * ao_list_eq(ao_towers("caturasra", 72) at 2, [1, 1, 2, 2]) * ao_list_eq(ao_towers("caturasra", 72) at 3, [1, 4, 12])
+a1_t_signs    = (ao_tells_sign("षट्कोण", 12) == 1) * (ao_tells_sign("ṣaṭkoṇa", 12) == 1) * (ao_holds_sign("चतुरस्र", 12, [1, 1]) == 1) * (ao_holds_sign("caturasra", 12, [1, 1]) == 1)
+a1_t_land     = (ao_land_wholes([64, 12, 64], [4, 4, 4]) == 128)
+a1_t_product  = (ao_product_ok(12) == 1) * (ao_product_pieces_ok(12) == 1) * (ao_pseed_order(4) == 3) * (ao_pseed_order(32) == 24)
+
+-- ---- 4. BILINGUAL SANSKRIT DISPATCH (Devanagari == IAST ON ALL OBJECTS)
+a1_t_biling   = (ao_obj_id("युग्म") == 1) * (ao_obj_id("yugma") == 1) * (ao_obj_id("चतुरस्र") == 2) * (ao_obj_id("caturasra") == 2) * (ao_obj_id("षट्कोण") == 3) * (ao_obj_id("ṣaṭkoṇa") == 3) * ao_law8_same_script("युग्म", "yugma", 32) * ao_law8_same_script("चतुरस्र", "caturasra", 32) * ao_law8_same_script("षट्कोण", "ṣaṭkoṇa", 32) * ao_law8_same_blk_script("चतुरस्र", "caturasra", 32) * ao_law8_same_blk_script("षट्कोण", "ṣaṭkoṇa", 32)
+
+-- ---- 5. THE 10 LAWS OF A CLOSURE (HE-RTR-01)
+a1_h24        = holding(24, [1])
+a1_t_law1     = ao_law1_link_comm(4, 6) * ao_law1_link_comm(8, 24) * ao_law1_perm_decided(12, [[4, 1], [6, 2]], [[6, 2], [4, 1]])
+a1_t_law2     = ao_law2_kept([[4, 1], [6, 3], [12, 9]])
+a1_t_law3     = ao_law3_mono(12, [[4, 1], [6, 2]], [[4, 1], [6, 2], [2, 1]]) * ao_law3_family_mono(ao_sq_family(32), ao_pair_family(32), 8)
+a1_t_law4     = ao_law4_idemp(12, [[4, 1], [6, 2]], [[4, 1], [6, 2], [12, 5]]) * ao_law4_holding_idemp(24, a1_h24)
+a1_t_law5     = ao_law5_altered_walls(6, [[3, 1], [3, 2]]) * ao_law5_altered_walls(12, [[4, 1], [4, 2]])
+a1_t_law6     = ao_law6_survives(12, [[4, 1], [6, 2], [12, 5]], [[4, 1], [6, 2]], [[4, 1], [12, 5]])
+a1_t_law7     = ao_law7_choice_decides(4, [[6, 1]], 4, [[6, 1], [4, 1]]) * ao_law7_choice_decides(12, [[4, 1]], 3, [[4, 1], [6, 2]])
+a1_t_law8     = ao_law8_same_script("युग्म", "yugma", 32) * ao_law8_same_blk_script("चतुरस्र", "caturasra", 32)
+a1_t_law9     = ao_law9_depth_alone("चतुरस्र", 32) * ao_law9_depth_alone("षट्कोण", 12) * ao_law9_depth_alone("षट्कोण", 32)
+a1_t_law10    = ao_law10_conserved(np_cg_sample, 2) * ao_law10_tick_conserved(a1_h24, 7) * ao_law10_period_invariant(a1_h24, 24)
+
+ask a1_t_pair_fam
+ask a1_t_blk_fam
+ask a1_t_links
+ask a1_t_wholes
+ask a1_t_crystals
+ask a1_t_light
+ask a1_t_decides
+ask a1_t_growth
+ask a1_t_lines
+ask a1_t_stack
+ask a1_t_union
+ask a1_t_rate
+ask a1_t_towers
+ask a1_t_signs
+ask a1_t_land
+ask a1_t_product
+ask a1_t_biling
+ask a1_t_law1
+ask a1_t_law2
+ask a1_t_law3
+ask a1_t_law4
+ask a1_t_law5
+ask a1_t_law6
+ask a1_t_law7
+ask a1_t_law8
+ask a1_t_law9
+ask a1_t_law10
+
+A1_ALL_PASS = a1_t_pair_fam * a1_t_blk_fam * a1_t_links * a1_t_wholes * a1_t_crystals * a1_t_light * a1_t_decides * a1_t_growth * a1_t_lines * a1_t_stack * a1_t_union * a1_t_rate * a1_t_towers * a1_t_signs * a1_t_land * a1_t_product * a1_t_biling * a1_t_law1 * a1_t_law2 * a1_t_law3 * a1_t_law4 * a1_t_law5 * a1_t_law6 * a1_t_law7 * a1_t_law8 * a1_t_law9 * a1_t_law10
+ask A1_ALL_PASS

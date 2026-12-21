@@ -1,0 +1,102 @@
+-- ROUND 27 AGENT 2 STANDALONE VERIFICATION SUITE:
+-- Library #17 (`src/unified/api_ganita_proofs.hny`)
+-- Merged after ALL 15 existing unified libraries + api_ganita_proofs.hny.
+-- Verifies:
+--   Part A: All 10 all-places-at-once modular equation counts + 2 root-place probes
+--   Part B: All 8 universal whole-number proof counts in one judgement
+--   Part C: All 8 bilingual Sanskrit Gaṇita queries (Devanagari == IAST via `nsa_sounds`)
+--   Part D: All p-adic & classical number-theoretic operators
+
+-- ---- PART A: ALL-PLACES-AT-ONCE MODULAR EQUATION SOLVERS (10 COUNTS + 2 PROBES)
+ask ag_sol_sq2_343
+ask ag_sq2_343_at(108)
+ask ag_sq2_343_at(3)
+ask ag_sol_sq2_125
+ask ag_sol_neg1_125
+ask ag_sol_neg1_13
+ask ag_sol_neg1_9
+ask ag_sol_cube1_343
+ask ag_sol_cube1_125
+ask ag_sol_idem_343
+ask ag_sol_circle_7
+ask ag_sol_unit_7
+
+A2_PART_A = ag_eq_int(ag_sol_sq2_343, 2) * ag_eq_int(ag_sq2_343_at(108), 1) * ag_eq_int(ag_sq2_343_at(3), 0) * ag_eq_int(ag_sol_sq2_125, 0) * ag_eq_int(ag_sol_neg1_125, 2) * ag_eq_int(ag_sol_neg1_13, 2) * ag_eq_int(ag_sol_neg1_9, 0) * ag_eq_int(ag_sol_cube1_343, 3) * ag_eq_int(ag_sol_cube1_125, 1) * ag_eq_int(ag_sol_idem_343, 2) * ag_eq_int(ag_sol_circle_7, 8) * ag_eq_int(ag_sol_unit_7, 6)
+ask A2_PART_A
+
+-- ---- PART B: UNIVERSAL WHOLE-NUMBER PROOFS IN ONE JUDGEMENT (8 THEOREMS)
+ask ag_univ_even
+ask ag_univ_six2
+ask ag_univ_six3
+ask ag_univ_fermat7
+ask ag_univ_never5
+ask ag_univ_some5
+ask ag_univ_odd_sq8
+ask ag_univ_no_sum2sq_3mod4
+
+A2_PART_B = ag_eq_int(ag_univ_even, 2) * ag_eq_int(ag_univ_six2, 2) * ag_eq_int(ag_univ_six3, 3) * ag_eq_int(ag_univ_fermat7, 7) * ag_eq_int(ag_univ_never5, 0) * ag_eq_int(ag_univ_some5, 2) * ag_eq_int(ag_univ_odd_sq8, 8) * ag_eq_int(ag_univ_no_sum2sq_3mod4, 0)
+ask A2_PART_B
+
+-- ---- PART C: BILINGUAL SANSKRIT GAṆITA DISPATCHER (8 PAIRS, Deva == IAST)
+A2_C1 = (ag_ganita_count("सम") == 2) * (ag_ganita_count("sama") == 2) * (ag_ganita_holds_all("सम") == 1) * (ag_ganita_holds_all("sama") == 1)
+A2_C2 = (ag_ganita_count("षट्") == 6) * (ag_ganita_count("ṣaṭ") == 6) * (ag_ganita_holds_all("षट्") == 1) * (ag_ganita_holds_all("ṣaṭ") == 1)
+A2_C3 = (ag_ganita_count("सप्त") == 7) * (ag_ganita_count("sapta") == 7) * (ag_ganita_holds_all("सप्त") == 1) * (ag_ganita_holds_all("sapta") == 1)
+A2_C4 = (ag_ganita_count("विषमवर्ग") == 8) * (ag_ganita_count("viṣamavarga") == 8) * (ag_ganita_holds_all("विषमवर्ग") == 1) * (ag_ganita_holds_all("viṣamavarga") == 1)
+A2_C5 = (ag_ganita_count("वर्गयोग") == 0) * (ag_ganita_count("vargayoga") == 0) * (ag_ganita_holds_all("वर्गयोग") == 0) * (ag_ganita_holds_all("vargayoga") == 0) * (ag_ganita_holds_none("वर्गयोग") == 1) * (ag_ganita_holds_none("vargayoga") == 1)
+A2_C6 = (ag_ganita_count("वृत्त") == 8) * (ag_ganita_count("vṛtta") == 8) * (ag_ganita_holds_all("वृत्त") == 0) * (ag_ganita_holds_all("vṛtta") == 0)
+A2_C7 = (ag_ganita_count("वर्ग") == 2) * (ag_ganita_count("varga") == 2) * (ag_ganita_holds_all("वर्ग") == 0) * (ag_ganita_holds_all("varga") == 0)
+A2_C8 = (ag_ganita_count("घन") == 3) * (ag_ganita_count("ghana") == 3) * (ag_ganita_holds_all("घन") == 0) * (ag_ganita_holds_all("ghana") == 0)
+
+A2_PART_C = A2_C1 * A2_C2 * A2_C3 * A2_C4 * A2_C5 * A2_C6 * A2_C7 * A2_C8
+ask A2_PART_C
+
+-- ---- PART D: p-ADIC & CLASSICAL NUMBER-THEORETIC OPERATORS
+A2_PI   = ratio(314159265358979, 100000000000000)
+A2_CONV = ag_convergents(A2_PI)
+A2_QUOT = ag_quotients(A2_PI)
+A2_PREC = ag_precision_counts(5, 3)
+A2_N12T = ag_nearest_12_tower(2)
+A2_DIVS = ag_divisors(12)
+A2_BORN = ag_born([2, 3, 5])
+
+ask ag_carry(100, 2, 7)
+ask ag_delta(3, 2)
+ask ag_lift(5, 3, 1)
+ask ag_lift_steps(5, 3, 1, 3)
+ask ag_nearest_12(2)
+ask ag_precision(5, 3)
+ask ag_digital_root(13 * 29, 10)
+ask ag_zero_cost(10, [1234, 10])
+ask ag_doubling(5, [2, 1])
+ask ag_divisors(12)
+ask ag_gcd(4, 6)
+ask ag_lcm(4, 6)
+ask ag_born([2, 3, 5])
+ask ag_fits([6, 35], 210)
+ask ag_radix(46)
+ask ag_register(12)
+
+A2_D_CARRY   = ag_eq_int(ag_carry(100, 2, 7), 42)
+A2_D_DELTA   = (ag_delta(3, 2) == (0 - 3))
+A2_D_LIFT    = ag_eq_int(ag_lift(5, 3, 1), 8) * ag_eq_int(ag_lift_steps(5, 3, 1, 3), 80)
+A2_D_NEAREST = (ag_nearest_12_order(2) == 3) * (ag_nearest_12_depth(2) == 3) * ((A2_N12T at 0) == 3) * ((A2_N12T at 3) == 6) * ((A2_N12T at 11) == 96)
+A2_D_PREC    = (length(A2_PREC) == 3) * ((A2_PREC at 0) == 5) * ((A2_PREC at 1) == 20) * ((A2_PREC at 2) == 80)
+A2_D_CONV    = ((A2_CONV at 0) == 3) * ((A2_CONV at 1) == ratio(22, 7)) * ((A2_CONV at 2) == ratio(333, 106)) * ((A2_CONV at 3) == ratio(355, 113))
+A2_D_QUOT    = ((A2_QUOT at 0) == 3) * ((A2_QUOT at 1) == 7) * ((A2_QUOT at 2) == 15) * ((A2_QUOT at 3) == 1) * ((A2_QUOT at 4) == 292)
+A2_D_DROOT   = (ag_digital_root(13 * 29, 10) == 8) * (ag_digital_root(ag_digital_root(13, 10) * ag_digital_root(29, 10), 10) == 8)
+A2_D_ZCOST   = (ag_zero_cost_joined(10, [1234, 10]) == 1) * (ag_zero_cost_joined(10, [1234, 11]) == 0)
+A2_D_DOUBLE  = (ag_doubling_val(5, [2, 1]) == 4) * (ag_doubling_turn(5, [2, 1]) == 4)
+A2_D_DIVS    = (length(A2_DIVS) == 6) * ((A2_DIVS at 0) == 1) * ((A2_DIVS at 1) == 2) * ((A2_DIVS at 2) == 3) * ((A2_DIVS at 3) == 4) * ((A2_DIVS at 4) == 6) * ((A2_DIVS at 5) == 12)
+A2_D_GCDLCM  = (ag_gcd(4, 6) == 2) * (ag_lcm(4, 6) == 12)
+A2_D_BORN    = (length(A2_BORN) == 8) * ((A2_BORN at 0) == 1) * ((A2_BORN at 1) == 2) * ((A2_BORN at 2) == 3) * ((A2_BORN at 3) == 5) * ((A2_BORN at 4) == 6) * ((A2_BORN at 5) == 10) * ((A2_BORN at 6) == 15) * ((A2_BORN at 7) == 30)
+A2_D_FITS    = (ag_fits([6, 35], 210) == 210)
+A2_D_RADIX   = (ag_radix_index(46) == 1) * (ag_radix_gluing(46) == 1)
+A2_D_REG     = (ag_register_states(12) == 4096) * (ag_register_dim(12) == 2047)
+A2_D_SCALAR  = (ag_quotient(17, 5) == 3) * (ag_power(2, 10) == 1024) * (ag_more(9, 2) == 1) * (ag_sign(0) == 0) * (ag_sign(0 - 5) == (0 - 1)) * (ag_sign(5) == 1)
+
+A2_PART_D = A2_D_CARRY * A2_D_DELTA * A2_D_LIFT * A2_D_NEAREST * A2_D_PREC * A2_D_CONV * A2_D_QUOT * A2_D_DROOT * A2_D_ZCOST * A2_D_DOUBLE * A2_D_DIVS * A2_D_GCDLCM * A2_D_BORN * A2_D_FITS * A2_D_RADIX * A2_D_REG * A2_D_SCALAR
+ask A2_PART_D
+
+-- ---- FINAL SUMMARY
+A2_ALL_PASS = A2_PART_A * A2_PART_B * A2_PART_C * A2_PART_D
+ask A2_ALL_PASS

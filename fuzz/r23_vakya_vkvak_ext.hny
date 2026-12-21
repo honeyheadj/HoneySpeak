@@ -1,0 +1,56 @@
+-- Round 23 Verification Suite: Sentence-Level Reverse Analysis (paricaya_vakya) & Layer 3 vkvak Expansion (upasarga, samāsa, saṃkhyā)
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_vk(WD, WI, ex) = ck_vk2(vkvak(WD), vkvak(WI), ex)
+ck_vk2(rd, ri, ex) = eq_t(rd, ri) * contains(rd, ex)
+
+-- ============================================================================
+-- P23.1: vkvak WITH upasarga PREFIXES ON FINITE VERBS & 7.1.37 lyap GERUNDS (8/8 + ORDER INVARIANCE)
+-- ============================================================================
+VK_UPA_FIN5 = ck_vk(["गम्", "आ", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""], ["gam", "ā", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""], "आगच्छति") + ck_vk(["गम्", "आ", "लङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""], ["gam", "ā", "laṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""], "आगच्छत्") + ck_vk(["स्था", "उद्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""], ["sthā", "ud", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""], "उत्तिष्ठति") + ck_vk(["गम्", "सम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""], ["gam", "sam", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""], "संगच्छति") + ck_vk(["रुह्", "अव", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""], ["ruh", "ava", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""], "अवरोहति")
+
+VK_UPA_LYAP3 = ck_vk(["गम्", "आ", "क्त्वा", "", "", "", "", ""], ["gam", "ā", "ktvā", "", "", "", "", ""], "आगम्य") + ck_vk(["स्था", "उद्", "क्त्वा", "", "", "", "", ""], ["sthā", "ud", "ktvā", "", "", "", "", ""], "उत्थाय") + ck_vk(["नम्", "प्र", "क्त्वा", "", "", "", "", ""], ["nam", "pra", "ktvā", "", "", "", "", ""], "प्रणम्य")
+
+VK_ORD_OK = eq_t(vkvak(["गम्", "आ", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["गम्", "एकवचनम्", "लट्", "आ", "प्रथमपुरुषः", "", "", ""])) * eq_t(vkvak(["राजन्", "पुत्र", "तत्पुरुषः", "पुंलिङ्गम्", "प्रथमा", "एकवचनम्", "", ""]), vkvak(["राजन्", "पुत्र", "एकवचनम्", "प्रथमा", "तत्पुरुषः", "पुंलिङ्गम्", "", ""]))
+
+-- ============================================================================
+-- P23.2: vkvak WITH samāsa COMPOUNDS & saṃkhyā CARDINAL NUMERALS (4 + 5 = 9/9 Deva == IAST)
+-- ============================================================================
+VK_SAM4 = ck_vk(["राजन्", "पुत्र", "तत्पुरुषः", "पुंलिङ्गम्", "प्रथमा", "एकवचनम्", "", ""], ["rājan", "putra", "tatpuruṣaḥ", "puṃliṅgam", "prathamā", "ekavacanam", "", ""], "राजपुत्रः") + ck_vk(["हिम", "आलय", "तत्पुरुषः", "पुंलिङ्गम्", "सप्तमी", "एकवचनम्", "", ""], ["hima", "ālaya", "tatpuruṣaḥ", "puṃliṅgam", "saptamī", "ekavacanam", "", ""], "हिमालये") + ck_vk(["राम", "लक्ष्मण", "द्वन्द्वः", "पुंलिङ्गम्", "प्रथमा", "द्विवचनम्", "", ""], ["rāma", "lakṣmaṇa", "dvandvaḥ", "puṃliṅgam", "prathamā", "dvivacanam", "", ""], "रामलक्ष्मणौ") + ck_vk(["मातृ", "पितृ", "द्वन्द्वः", "पुंलिङ्गम्", "प्रथमा", "द्विवचनम्", "", ""], ["mātṛ", "pitṛ", "dvandvaḥ", "puṃliṅgam", "prathamā", "dvivacanam", "", ""], "मातापितरौ")
+
+VK_NUM5 = ck_vk(["त्रि", "संख्या", "स्त्रीलिङ्गम्", "प्रथमा", "", "", "", ""], ["tri", "saṃkhyā", "strīliṅgam", "prathamā", "", "", "", ""], "तिस्रः") + ck_vk(["चतुर्", "संख्या", "नपुंसकलिङ्गम्", "प्रथमा", "", "", "", ""], ["catur", "saṃkhyā", "napuṃsakaliṅgam", "prathamā", "", "", "", ""], "चत्वारि") + ck_vk(["षष्", "संख्या", "तृतीया", "", "", "", "", ""], ["ṣaṣ", "saṃkhyā", "tṛtīyā", "", "", "", "", ""], "षड्भिः") + ck_vk(["षष्", "संख्या", "षष्ठी", "", "", "", "", ""], ["ṣaṣ", "saṃkhyā", "ṣaṣṭhī", "", "", "", "", ""], "षण्णाम्") + ck_vk(["अष्टन्", "संख्या", "प्रथमा", "", "", "", "", ""], ["aṣṭan", "saṃkhyā", "prathamā", "", "", "", "", ""], "अष्टौ")
+
+-- ============================================================================
+-- P23.3: PLANTED Layer 3 vkvak REFUSAL FAULTS (4/4 CAUGHT)
+-- ============================================================================
+VK_PLT4 = contains(vkvak(["गम्", "आ", "प्र", "लट्", "", "", "", ""]), "refused: duplicate") + contains(vkvak(["राजन्", "पुत्र", "तत्पुरुषः", "द्वन्द्वः", "", "", "", ""]), "refused: duplicate") + contains(vkvak(["गम्", "आ", "प्रथमा", "", "", "", "", ""]), "refused: mixed") + contains(vkvak(["त्रि", "संख्या", "लट्", "", "", "", "", ""]), "refused: mixed")
+
+-- ============================================================================
+-- P23.4: paricaya_vakya(W) BILINGUAL SENTENCE-LEVEL REVERSE ANALYSIS (3/3 SENTENCES, Deva == IAST)
+-- ============================================================================
+PV1_D = paricaya_vakya(["चत्वारः", "मुनयः", "हिमपर्वतात्", "देवग्रामम्", "गच्छन्ति", "", "", ""])
+PV1_I = paricaya_vakya(["catvāraḥ", "munayaḥ", "himaparvatāt", "devagrāmam", "gacchanti", "", "", ""])
+PV1_OK = eq_t(PV1_D, PV1_I) * contains(PV1_D, "4 (संख्या") * contains(PV1_D, "मुनि (सुबन्त") * contains(PV1_D, "हिम+पर्वत (समास") * contains(PV1_D, "देव+ग्राम (समास") * contains(PV1_D, "गम् (भ्वादिः)") * contains(PV1_D, "scene: decided:")
+
+PV2_D = paricaya_vakya(["अहम्", "ग्रामदेवालयम्", "पश्यामि", "", "", "", "", ""])
+PV2_I = paricaya_vakya(["aham", "grāmadevālayam", "paśyāmi", "", "", "", "", ""])
+PV2_OK = eq_t(PV2_D, PV2_I) * contains(PV2_D, "अस्मद् (सर्वनाम)") * contains(PV2_D, "ग्राम+देवालय (समास") * contains(PV2_D, "दृश् (भ्वादिः)") * contains(PV2_D, "tour: decided")
+
+PV3_D = paricaya_vakya(["तिस्रः", "मुनयः", "गच्छन्ति", "", "", "", "", ""])
+PV3_I = paricaya_vakya(["tisraḥ", "munayaḥ", "gacchanti", "", "", "", "", ""])
+PV3_OK = eq_t(PV3_D, PV3_I) * contains(PV3_D, "3 (संख्या · स्त्रीलिङ्गम्)") * contains(PV3_D, "मुनि (सुबन्त · पुंलिङ्गम्)") * contains(PV3_D, "scene: a wall: numeral-subject agreement error")
+
+PV_SENT3 = PV1_OK + PV2_OK + PV3_OK
+
+R23_ALL_OK = (VK_UPA_FIN5 == 5) * (VK_UPA_LYAP3 == 3) * VK_ORD_OK * (VK_SAM4 == 4) * (VK_NUM5 == 5) * (VK_PLT4 == 4) * (PV_SENT3 == 3)
+
+ask ["P231_VKV_UPASARGA_ORD", VK_UPA_FIN5, VK_UPA_LYAP3, VK_ORD_OK]
+ask ["P232_VKV_SAMASA_NUM", VK_SAM4, VK_NUM5]
+ask ["P233_VKV_PLANTED4", VK_PLT4]
+ask ["P234_PARICAYA_VAKYA3", PV1_OK, PV2_OK, PV3_OK, PV_SENT3]
+ask ["R23_ALL_PASS", R23_ALL_OK]

@@ -1,0 +1,107 @@
+-- ROUND 29 INTEGRATED MASTER SUITE: ALL 28 UNIFIED LIBRARIES (Libraries 1-28)
+-- Verifies HoneyMem Pure-Honey Transfer (Libraries #26-#28) integrated on the full
+-- 28-library HoneySpeak unified stack (`core` .. `mem_rank_plan`), cross-checking
+-- Sanskrit bilingual invariance (`Deva == IAST`, HE-1 / HE-HGA-04) and cross-library
+-- interoperation with earlier HoneySpeak layers (`nsa_sounds`, `nsa_sthana_counts`, `ht_expect`).
+
+-- =============================================================================
+-- TRACK 1 (Lib #26 `mem_geom_ntt.hny`): Geometric RAM, Turn-Keys, CRT, NTT, Fermat
+-- =============================================================================
+r29_v0 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+r29_h0 = mg_lay(16, 17, r29_v0)
+r29_h1 = mg_put(r29_h0, 16, 17, 5, 12)
+r29_t1_basic = (mg_differ(r29_h0, r29_h0, 16, 17) == 0) * (mg_differ(r29_h0, r29_h1, 16, 17) == 1) * (mg_differ(r29_h0, mg_unturn(mg_turn(r29_h0, 7), 16, 7), 16, 17) == 0) * (mg_differ(mg_neg(mg_neg(r29_h0)), r29_h0, 16, 17) == 0)
+
+-- Turn-key composition t^a * t^b = t^(a+b) & zero-copy mg_km_get == mg_km_view on all 16 places
+r29_ka = mg_km_turn(5, 16)
+r29_kb = mg_km_negturn(9, 16)
+r29_kab = mg_km_compose(r29_ka, r29_kb, 16)
+r29_km_s(h, k, vw, i, ok) = [h, k, vw, i + 1, ok * (mg_km_get(h, k, 16, 17, i) == mg_get(vw, i))]
+r29_km_d(h, k, vw, i, ok) = (i >= 16) + (ok == 0)
+r29_km_all(h, k) = until(r29_km_s(h, k, mg_km_view(h, k), 0, 1), r29_km_d) at 4
+r29_t1_km = (mg_differ(mg_km_view(mg_km_view(r29_h0, r29_ka), r29_kb), mg_km_view(r29_h0, r29_kab), 16, 17) == 0) * r29_km_all(r29_h0, r29_ka) * r29_km_all(r29_h0, r29_kab)
+
+-- CRT prime-split isolation (pa = 17, pb = 19)
+r29_crt0 = holding(16, [0])
+r29_crt1 = mg_put_on(r29_crt0, 16, 4, 17, 19, 13)
+r29_crt2 = mg_put_on(r29_crt1, 16, 9, 19, 17, 15)
+r29_t1_crt = (mg_differ(mg_on(r29_crt0, 17), mg_on(r29_crt1, 17), 16, 17) == 1) * (mg_differ(mg_on(r29_crt0, 19), mg_on(r29_crt1, 19), 16, 19) == 0) * (mg_differ(mg_on(r29_crt1, 17), mg_on(r29_crt2, 17), 16, 17) == 0) * (mg_differ(mg_on(r29_crt1, 19), mg_on(r29_crt2, 19), 16, 19) == 1) * (mg_get(mg_on(r29_crt2, 17), 4) == 13) * (mg_get(mg_on(r29_crt2, 19), 9) == 15)
+
+-- O(N log N) halving NTT round-trip, point reading, NTT key product, and mod-17 trap detection
+r29_rd = mg_readings(r29_h0, 16, 17, 3)
+r29_un = mg_unreadings(r29_rd, 16, 17, 3)
+r29_pl = mg_place(r29_h0, 16, 17)
+r29_k_inv = mg_lay(16, 17, [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+r29_k_inv2 = mg_lay(16, 17, [2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+r29_k_bad1 = mg_lay(16, 17, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+r29_k_bad2 = mg_lay(16, 17, [1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+r29_t1_ntt = mg_row_eq(r29_un, r29_pl, 16) * mg_row_eq(mg_rkey(r29_h0, r29_k_inv, 16, 17, 3), mg_place(mg_key(r29_h0, r29_k_inv), 16, 17), 16) * (mg_get(r29_h0 * mg_ray(16, 17, 3), 0) == mg_reading(r29_h0, 16, 17, 3))
+
+-- Fermat HE-SIL-22 invertibility judge:
+--   1 + t + t^2 & 2 + t + t^2: 0 zero readings -> invertible (1)
+--   1 + t (root 16) & 1 + 2t (root 8 = 3^10 mod 17): 1 zero reading each -> non-invertible (0)
+r29_t1_fermat = (mg_km_invertible(r29_k_inv, 16, 17, 3) == 1) * (mg_km_zeros_int(r29_k_inv, 16, 17, 3) == 0) * (mg_km_invertible(r29_k_inv2, 16, 17, 3) == 1) * (mg_km_invertible(mg_km_composek(r29_k_inv, r29_k_inv2), 16, 17, 3) == 1) * (mg_km_invertible(r29_k_bad1, 16, 17, 3) == 0) * (mg_km_zeros_int(r29_k_bad1, 16, 17, 3) == 1) * (mg_km_invertible(r29_k_bad2, 16, 17, 3) == 0) * (mg_km_zeros_int(r29_k_bad2, 16, 17, 3) == 1)
+
+-- Bilingual Sanskrit dispatch (Deva == IAST)
+r29_t1_skt = (mg_cmd_id("कोशः") == 1) * (mg_cmd_id("kośaḥ") == 1) * (mg_cmd_id("कुञ्चिका") == 2) * (mg_cmd_id("kuñcikā") == 2) * (mg_cmd_id("भेदनम्") == 3) * (mg_cmd_id("bhedanam") == 3) * (mg_cmd_id("परिवर्तनम्") == 4) * (mg_cmd_id("parivartanam") == 4) * (mg_dispatch("कोशः", r29_h0, 16, 17, 5, 0) == mg_dispatch("kośaḥ", r29_h0, 16, 17, 5, 0)) * (mg_dispatch("कुञ्चिका", r29_h0, 16, 17, 5, 2) == mg_dispatch("kuñcikā", r29_h0, 16, 17, 5, 2)) * (mg_dispatch("भेदनम्", r29_h0, 16, 17, 1, 19) == mg_dispatch("bhedanam", r29_h0, 16, 17, 1, 19)) * (mg_dispatch("परिवर्तनम्", r29_h0, 16, 17, 3, 2) == mg_dispatch("parivartanam", r29_h0, 16, 17, 3, 2))
+
+R29_T1_PASS = r29_t1_basic * r29_t1_km * r29_t1_crt * r29_t1_ntt * r29_t1_fermat * r29_t1_skt
+
+-- =============================================================================
+-- TRACK 2 (Lib #27 `mem_curve_interval.hny`): Interval-Exact Curves & HE-SIL-35 Pruning
+-- =============================================================================
+r29_in(g, v) = (mc_silu_lo(g) <= v) * (v <= mc_silu_hi(g)) * (mc_silu_width(g) < 128)
+r29_t2_c19 = r29_in(2147483648, 1569936343) * r29_in(0 - 2147483648, 0 - 577547305) * r29_in(6411141076, 6102836336) * r29_in(0 - 2745000000, 0 - 597998041) * r29_in(42949672960, 42949672871) * r29_in(0 - 42949672960, 0 - 89) * r29_in(0, 0) * ((1569937840 <= mc_silu_hi(2147483648)) == 0)
+
+r29_t2_sig = (mc_sig_lo(0) <= 536870912) * (536870912 <= mc_sig_hi(0)) * ((mc_sig_lo(0 - 2147483648) + mc_sig_hi(2147483648)) == MC_UNIT30) * ((mc_sig_hi(0 - 2147483648) + mc_sig_lo(2147483648)) == MC_UNIT30)
+
+-- Automatic 2-stage lazy escalation (stage 1 decides vs stage 1 open -> stage 2 decides)
+r29_t2_esc = (mc_decided_at_first(2147483648, 2147483648) == 1) * (mc_eval_exact(2147483648, 2147483648) == 11978) * mc_list_eq(mc_eval_trace(2147483648, 2147483648), [11978, 11978, 1]) * (mc_decided_at_first(2147483648, 2147454289) == 0) * (mc_eval_exact(2147483648, 2147454289) == 11978) * mc_list_eq(mc_eval_trace(2147483648, 2147454289), [11978, 11978, 2])
+
+-- HE-SIL-35 high-digits-first pruning: separated -> decided, tight -> a choice
+r29_sc_sep = [100, 250, 120, 90]
+r29_sc_tht = [210, 250, 220, 90]
+r29_t2_prune = (mc_hi_window(16, 10) == 150) * (mc_open_count(r29_sc_sep, 50) == 1) * (mc_winner_idx(r29_sc_sep, 50) == 1) * (mc_choice_standing(r29_sc_sep, 50) == "decided") * mc_list_eq(mc_prune_mask(r29_sc_sep, 50), [0, 1, 0, 0]) * (mc_open_count(r29_sc_tht, 50) == 3) * (mc_winner_idx(r29_sc_tht, 50) == (0 - 1)) * (mc_choice_standing(r29_sc_tht, 50) == "a choice") * mc_list_eq(mc_prune_mask(r29_sc_tht, 50), [1, 1, 1, 0])
+
+-- Bilingual Sanskrit dispatch (Deva == IAST)
+r29_t2_skt = (mc_curve_id("वक्रम्") == 1) * (mc_curve_id("vakram") == 1) * (mc_curve_id("अन्तरालम्") == 2) * (mc_curve_id("antarālam") == 2) * (mc_curve_id("छन्दनम्") == 3) * (mc_curve_id("chandanam") == 3) * (mc_dispatch("वक्रम्", [2147483648, 2147454289]) == mc_dispatch("vakram", [2147483648, 2147454289])) * (mc_dispatch("अन्तरालम्", [2147483648]) == mc_dispatch("antarālam", [2147483648])) * ((mc_dispatch("छन्दनम्", [r29_sc_sep, 50]) at 2) == (mc_dispatch("chandanam", [r29_sc_sep, 50]) at 2))
+
+R29_T2_PASS = r29_t2_c19 * r29_t2_sig * r29_t2_esc * r29_t2_prune * r29_t2_skt
+
+-- =============================================================================
+-- TRACK 3 (Lib #28 `mem_rank_plan.hny`): Sort-Free Top-K Ranking & Residency Planner
+-- =============================================================================
+r29_heats = [3, 1, 3, 0, 2, 3, 1, 2]
+r29_used  = [1, 1, 0, 1, 1, 0, 0, 1]
+r29_kept5 = mr_kept(8, r29_heats, 5)
+
+r29_t3_plan = mr_list_eq(mr_kept_list(8, r29_heats, 5), [1, 0, 1, 0, 1, 1, 0, 1]) * mr_list_eq(mr_kept_list(8, r29_heats, 4), [1, 0, 1, 0, 1, 1, 0, 0]) * mr_list_eq(mr_kept_list(8, r29_heats, 2), [1, 0, 1, 0, 0, 0, 0, 0]) * mr_list_eq(mr_bring_list(8, r29_used, r29_kept5), [0, 1, 0, 1, 0, 0, 0, 0]) * (mr_bring_count(8, r29_used, r29_kept5) == 2) * (mr_kept_count(8, r29_heats, 0) == 0) * (mr_kept_count(8, r29_heats, 5) == 5) * (mr_kept_count(8, r29_heats, 8) == 8) * mr_list_eq(mr_kept_list(8, [3, 3, 3, 0, 2, 3, 1, 2], 4), [1, 1, 1, 0, 0, 1, 0, 0])
+
+-- Sanskrit Bhagavadgītā 1.1 sthāna Top-K ranking (Deva == IAST)
+r29_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+r29_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+r29_t3_bg = mr_list_eq(mr_sthana_topk(r29_bg_d, 1), [1, 0, 0, 0, 0]) * mr_list_eq(mr_sthana_topk(r29_bg_i, 1), [1, 0, 0, 0, 0]) * mr_list_eq(mr_sthana_topk(r29_bg_d, 2), [1, 0, 0, 0, 1]) * mr_list_eq(mr_sthana_topk(r29_bg_i, 2), [1, 0, 0, 0, 1]) * mr_list_eq(mr_sthana_topk(r29_bg_d, 3), [1, 1, 0, 0, 1]) * mr_list_eq(mr_sthana_topk(r29_bg_i, 3), [1, 1, 0, 0, 1])
+
+-- Bilingual Sanskrit dispatch & cross-layer `ht_expect` contract (Lib #22 + Lib #28!)
+r29_t3_skt = (mr_term_id("क्रमः") == 1) * (mr_term_id("kramaḥ") == 1) * (mr_term_id("धारणम्") == 2) * (mr_term_id("dhāraṇam") == 2) * (mr_term_id("आनयनम्") == 3) * (mr_term_id("ānayanam") == 3) * mr_list_eq(mr_query_list("धारणम्", 8, r29_heats, 5, r29_used), mr_query_list("dhāraṇam", 8, r29_heats, 5, r29_used)) * mr_list_eq(mr_query_list("आनयनम्", 8, r29_heats, 5, r29_used), mr_query_list("ānayanam", 8, r29_heats, 5, r29_used)) * (mr_query_count("आनयनम्", 8, r29_heats, 5, r29_used) == 2) * (ht_expect(mr_kept_count(8, r29_heats, 5), 5) == 1)
+
+R29_T3_PASS = r29_t3_plan * r29_t3_bg * r29_t3_skt
+
+-- =============================================================================
+-- CROSS-LIBRARY INTEGRATION CHECK (Lib #26 + #27 + #28 + #13 + #22)
+-- =============================================================================
+-- Run BG 1.1 sthāna counts (Lib #13) -> Top-K rank (Lib #28) -> HE-SIL-35 pruning (Lib #27)
+-- -> store into prime-17 geometric RAM block & round-trip via halving NTT (Lib #26)!
+r29_bg_sc = nsa_sthana_counts(r29_bg_d)
+r29_bg_pr = (mc_open_count(r29_bg_sc, 2) == 1) * (mc_winner_idx(r29_bg_sc, 2) == 0) * (mc_choice_standing(r29_bg_sc, 2) == "decided")
+r29_bg_blk = mg_lay(16, 17, [r29_bg_sc at 0, r29_bg_sc at 1, r29_bg_sc at 2, r29_bg_sc at 3, r29_bg_sc at 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+r29_bg_ntt = mg_row_eq(mg_unreadings(mg_readings(r29_bg_blk, 16, 17, 3), 16, 17, 3), mg_place(r29_bg_blk, 16, 17), 16)
+R29_CROSS_PASS = r29_bg_pr * r29_bg_ntt
+
+R29_ALL_PASS = R29_T1_PASS * R29_T2_PASS * R29_T3_PASS * R29_CROSS_PASS
+
+ask ["R29_T1_PASS", R29_T1_PASS]
+ask ["R29_T2_PASS", R29_T2_PASS]
+ask ["R29_T3_PASS", R29_T3_PASS]
+ask ["R29_CROSS_PASS", R29_CROSS_PASS]
+ask ["R29_ALL_PASS", R29_ALL_PASS]

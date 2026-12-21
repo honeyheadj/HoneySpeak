@@ -1,0 +1,11 @@
+# Keep large reproducible binary renders and intermediate run logs untracked
+# (files remain preserved on disk; regenerated via ./verify_all.sh)
+fuzz/*.log
+fuzz/out/*.log
+fuzz/out/*.merged.hny
+fuzz/out/*_orders12_*.hny
+fuzz/out/r8_smoke_*.hny
+fuzz/out/*.ppm
+fuzz/out/*.wav
+fuzz/out/*.svg
+ref_bundle/

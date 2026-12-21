@@ -1,0 +1,11 @@
+-- Find which record j in pa_prop("अभविष्यत्") walled in lrn_a
+F = fromany("अभविष्यत्")
+PM = text([pa_prop(F), "!!"])
+ask ["LEN_M", (length(PM) div 2) - 1]
+ask ["J0_4", toiast(rr(mj(PM, 0))), rg(mj(PM, 0)), toiast(rr(mj(PM, 1))), rg(mj(PM, 1)), toiast(rr(mj(PM, 2))), rg(mj(PM, 2))]
+w_s(i, m, f) = [i + 1, m, f + (length(lrn_a(rr(mj(m, i)), gcl(rr(mj(m, i)), rg(mj(m, i))), 0, 0, is_an_rec(mj(m, i)))) > 0)]
+w_d(i, m, f) = i >= (length(m) div 2) - 1
+ask ["LRN_ALL_ACTIVE", until(w_s(0, PM, 0), w_d) at 2]
+ask ["PA_FLG_EN", pa_flg(F, pa_scan(F)), pa_en(9, pa_flg(F, pa_scan(F)))]
+ask bytes(toiast(lrn_a(fromiast("bhū"), 1, 0, 0, 0)))
+ask ["ONE_REC_0", until(pa_l_s(0, mj(PM, 0), rr(mj(PM, 0)), gcl(rr(mj(PM, 0)), rg(mj(PM, 0))), rv(mj(PM, 0)), F, pa_flg(F, pa_scan(F)), is_an_rec(mj(PM, 0)), is_ud_rec(mj(PM, 0)), "", 0), pa_l_d) at 10]

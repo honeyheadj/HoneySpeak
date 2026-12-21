@@ -1,0 +1,195 @@
+-- HONEYSPEAK UNIFIED LIBRARY #36: 4-FORM MODULAR SEQUENCE RULE INDUCTION,
+-- CENTERED-RESIDUE SMALL-INTEGER FILTER, MULTI-FORM CONSENSUS/REST ADJUDICATOR,
+-- & PURE-HONEY `.hny` JUDGE PROGRAM EMITTER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_rule_induce.hny
+--
+-- Transferred from HoneyDev/HoneySound (`intelligence_model/loop/LOOP1/parts/next/{gen,say,score}.hny`,
+-- `parts/words/gate.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `ir_` or `IR_` (100% collision-free with Libraries 1-32 & siblings).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Centered-Residue Integer Filter & Modular Arithmetic mod IR_P = 1000003 (`say.hny`):
+--      `IR_P`, `IR_HALF`, `IR_SMALL`, `ir_modp`, `ir_center`, `ir_abs`, `ir_is_small`,
+--      `ir_addp`, `ir_subp`, `ir_mulp`, `ir_powp`, `ir_invp`, `ir_divp`.
+--   B. Exact In-Process 4-Form Modular Rule Inducers (`gen.hny` F1-F4):
+--      `ir_fit_f1` (`a + d*(n-1)`), `ir_fit_f2` (`a + b*(n-1) + c*C(n-1, 2)`),
+--      `ir_fit_f3` (`p*s_{n-1} + q`), `ir_fit_f4` (`p*s_{n-1} + r*s_{n-2}`).
+--   C. Multi-Form Consensus / Rest Adjudicator, Held-Out Scorer & `.hny` Judge Emitter (`say.hny`, `gen.hny`, `score.hny`):
+--      `ir_induce_all`, `ir_adjudicate`, `ir_standing`, `ir_next_val`, `ir_valid_count`, `ir_distinct_count`,
+--      `ir_score_pred`, `ir_emit_form_hny`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `अनुक्रमः`/`anukramaḥ` (next predicted value), `नियमः`/`niyamaḥ` (valid form count),
+--      `आगामि`/`āgāmi` (adjudication standing `"lean"`/`"even"`/`"none"`).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+IR_P       = 1000003
+IR_HALF    = 500001
+IR_SMALL   = 1000
+IR_NL      = text([10])
+IR_MOD_SFX = " mod 1000003"
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+IR_S_ANUKRAMA = nsa_sounds("anukramaḥ")
+IR_S_NIYAMA   = nsa_sounds("niyamaḥ")
+IR_S_AGAMI    = nsa_sounds("āgāmi")
+
+IR_TERMS_DEVA = ["", "अनुक्रमः", "नियमः", "आगामि"]
+IR_TERMS_IAST = ["", "anukramaḥ", "niyamaḥ", "āgāmi"]
+
+IR_STAND_DEVA = ["मौनम्", "प्रवणम्", "समम्"]
+IR_STAND_IAST = ["maunam", "pravaṇam", "samam"]
+
+IR_FORM_NAMES = ["", "a + d*(n-1)", "a + b*(n-1) + c*C(n-1, 2)", "p*s(n-1) + q", "p*s(n-1) + r*s(n-2)"]
+
+ir_min2(a, b)   = [a, b] at [b < a]
+ir_get(seq, i)  = ([[0], seq] at [length(seq) > 0]) at [i * (i >= 0) * (i < length(seq))]
+ir_binom2(i)    = ((i * (i - 1)) div 2) * (i >= 2)
+ir_fmt_num2(neg, mag) = [text(mag, 10), text(["(0 - ", text(mag, 10), ")"])] at [neg]
+ir_fmt_num(x)   = ir_fmt_num2(x < 0, ir_abs(x))
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/texts, not nested lists)
+ir_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at [i]) == (b at [i]))]
+ir_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+ir_list_eq(a, b) = (length(a) == length(b)) * (until(ir_leq_s(a, b, 0, ir_min2(length(a), length(b)), 1), ir_leq_d) at 4)
+
+-- =============================================================================
+-- PART A: CENTERED-RESIDUE INTEGER FILTER & MODULAR ARITHMETIC mod IR_P
+-- =============================================================================
+ir_modp(x)       = ((x mod IR_P) + IR_P) mod IR_P
+ir_center_r(r)   = r - IR_P * (r > IR_HALF)
+ir_center(x)     = ir_center_r(ir_modp(x))
+ir_abs(x)        = x * (1 - 2 * (x < 0))
+ir_is_small(x)   = ir_abs(ir_center(x)) <= IR_SMALL
+
+ir_addp(a, b)    = ir_modp(a + b)
+ir_subp(a, b)    = ir_modp(a - b)
+ir_mulp(a, b)    = ir_modp(ir_modp(a) * ir_modp(b))
+
+-- Exact binary exponentiation mod IR_P: base^exp mod IR_P (exp >= 0)
+ir_pow_s(b, e, acc) = [(b * b) mod IR_P, e div 2, [acc, (acc * b) mod IR_P] at [(e mod 2) == 1]]
+ir_pow_d(b, e, acc) = e <= 0
+ir_powp(base, exp)  = until(ir_pow_s(ir_modp(base), exp * (exp >= 0), 1), ir_pow_d) at 2
+
+-- Exact modular inverse a^(IR_P - 2) mod IR_P (returns 0 if a == 0 mod IR_P)
+ir_invp_r(r)     = (r != 0) * ir_powp(r, IR_P - 2)
+ir_invp(a)       = ir_invp_r(ir_modp(a))
+ir_divp(a, b)    = ir_mulp(a, ir_invp(b))
+
+-- =============================================================================
+-- PART B: EXACT IN-PROCESS 4-FORM MODULAR RULE INDUCERS (`gen.hny` F1-F4)
+-- =============================================================================
+-- Every form returns [ok, next_val, c1, c2] where ok == 1 iff ALL elements of seq
+-- satisfy the form mod IR_P AND all induced parameters pass `ir_is_small`.
+
+-- Form 1: Arithmetic s(n) = a + d*(n - 1)  [c1 = a, c2 = d]
+ir_f1_s(seq, n, a, d, i, ok) = [seq, n, a, d, i + 1, ok * (ir_modp(ir_get(seq, i)) == ir_modp(a + d * i))]
+ir_f1_d(seq, n, a, d, i, ok) = (i >= n) + (ok == 0)
+ir_f1_fin(ok, pred, a, d)    = [ok, ok * pred, ok * a, ok * d]
+ir_f1_go(seq, n, a, d)       = ir_f1_fin((n >= 2) * ir_is_small(a) * ir_is_small(d) * (until(ir_f1_s(seq, n, a, d, 0, n >= 2), ir_f1_d) at 5), ir_center(a + d * n), a, d)
+ir_fit_f1(seq)               = ir_f1_go(seq, length(seq), ir_center(ir_get(seq, 0)), ir_center(ir_get(seq, 1) - ir_get(seq, 0)))
+
+-- Form 2: Quadratic s(n) = a + b*(n - 1) + c*C(n - 1, 2)  [c1 = b, c2 = c]
+ir_f2_s(seq, n, a, b, c, i, ok) = [seq, n, a, b, c, i + 1, ok * (ir_modp(ir_get(seq, i)) == ir_modp(a + b * i + c * ir_binom2(i)))]
+ir_f2_d(seq, n, a, b, c, i, ok) = (i >= n) + (ok == 0)
+ir_f2_fin(ok, pred, b, c)       = [ok, ok * pred, ok * b, ok * c]
+ir_f2_go(seq, n, a, b, c)       = ir_f2_fin((n >= 3) * ir_is_small(a) * ir_is_small(b) * ir_is_small(c) * (until(ir_f2_s(seq, n, a, b, c, 0, n >= 3), ir_f2_d) at 6), ir_center(a + b * n + c * ir_binom2(n)), b, c)
+ir_f2_init(seq, n, s0, s1, s2)  = ir_f2_go(seq, n, ir_center(s0), ir_center(s1 - s0), ir_center((s2 - s1) - (s1 - s0)))
+ir_fit_f2(seq)                  = ir_f2_init(seq, length(seq), ir_get(seq, 0), ir_get(seq, 1), ir_get(seq, 2))
+
+-- Form 3: 1st-Order Affine Recurrence s(n) = p*s(n - 1) + q  [c1 = p, c2 = q]
+ir_f3_s(seq, n, p, q, i, ok) = [seq, n, p, q, i + 1, ok * (ir_modp(ir_get(seq, i)) == ir_modp(p * ir_get(seq, i - 1) + q))]
+ir_f3_d(seq, n, p, q, i, ok) = (i >= n) + (ok == 0)
+ir_f3_fin(ok, pred, p, q)    = [ok, ok * pred, ok * p, ok * q]
+ir_f3_go(seq, n, den_ok, p, q) = ir_f3_fin((n >= 3) * den_ok * ir_is_small(p) * ir_is_small(q) * (until(ir_f3_s(seq, n, p, q, 1, (n >= 3) * den_ok), ir_f3_d) at 5), ir_center(p * ir_get(seq, n - 1) + q), p, q)
+ir_f3_sol(seq, n, s0, s1, den_ok, p) = ir_f3_go(seq, n, den_ok, p, ir_center(s1 - p * s0))
+ir_f3_init(seq, n, s0, s1, s2) = ir_f3_sol(seq, n, s0, s1, ir_subp(s1, s0) != 0, ir_center(ir_mulp(ir_subp(s2, s1), ir_invp(ir_subp(s1, s0)))))
+ir_fit_f3(seq)                 = ir_f3_init(seq, length(seq), ir_get(seq, 0), ir_get(seq, 1), ir_get(seq, 2))
+
+-- Form 4: 2nd-Order Linear Recurrence s(n) = p*s(n - 1) + r*s(n - 2)  [c1 = p, c2 = r]
+ir_f4_s(seq, n, p, r, i, ok) = [seq, n, p, r, i + 1, ok * (ir_modp(ir_get(seq, i)) == ir_modp(p * ir_get(seq, i - 1) + r * ir_get(seq, i - 2)))]
+ir_f4_d(seq, n, p, r, i, ok) = (i >= n) + (ok == 0)
+ir_f4_fin(ok, pred, p, r)    = [ok, ok * pred, ok * p, ok * r]
+ir_f4_go(seq, n, det_ok, p, r) = ir_f4_fin((n >= 4) * det_ok * ir_is_small(p) * ir_is_small(r) * (until(ir_f4_s(seq, n, p, r, 2, (n >= 4) * det_ok), ir_f4_d) at 5), ir_center(p * ir_get(seq, n - 1) + r * ir_get(seq, n - 2)), p, r)
+ir_f4_sol(seq, n, s0, s1, s2, s3, det, invd) = ir_f4_go(seq, n, det != 0, ir_center(ir_mulp(ir_subp(ir_mulp(s1, s2), ir_mulp(s0, s3)), invd)), ir_center(ir_mulp(ir_subp(ir_mulp(s1, s3), ir_mulp(s2, s2)), invd)))
+ir_f4_det(seq, n, s0, s1, s2, s3, det) = ir_f4_sol(seq, n, s0, s1, s2, s3, det, ir_invp(det))
+ir_f4_init(seq, n, s0, s1, s2, s3) = ir_f4_det(seq, n, s0, s1, s2, s3, ir_subp(ir_mulp(s1, s1), ir_mulp(s0, s2)))
+ir_fit_f4(seq)                     = ir_f4_init(seq, length(seq), ir_get(seq, 0), ir_get(seq, 1), ir_get(seq, 2), ir_get(seq, 3))
+
+-- =============================================================================
+-- PART C: MULTI-FORM CONSENSUS / REST ADJUDICATOR & `.hny` JUDGE EMITTER
+-- =============================================================================
+ir_induce_all(seq) = [ir_fit_f1(seq), ir_fit_f2(seq), ir_fit_f3(seq), ir_fit_f4(seq)]
+
+-- Adjudicator: collects all valid (ok == 1) predictions across F1-F4, counts distinct
+-- predicted values, and stays strictly honest: "lean" (unanimous), "even" (rest on split),
+-- or "none" (no valid small-integer form). Never claims "decided" on an inductive guess.
+ir_adj_res(vc, dc, first) = [[["none", "lean"] at [dc == 1], "even"] at [dc > 1], first * (dc == 1), vc, dc]
+ir_adj_vals(ok0, v0, ok1, v1, ok2, v2, ok3, v3) = ir_adj_res(ok0 + ok1 + ok2 + ok3, ok0 + ok1 * (1 - ok0 * (v1 == v0)) + ok2 * (1 - ok0 * (v2 == v0)) * (1 - ok1 * (v2 == v1)) + ok3 * (1 - ok0 * (v3 == v0)) * (1 - ok1 * (v3 == v1)) * (1 - ok2 * (v3 == v2)), [[[[0, v3] at [ok3], v2] at [ok2], v1] at [ok1], v0] at [ok0])
+ir_adj_all(all) = ir_adj_vals((all at [0]) at [0], (all at [0]) at [1], (all at [1]) at [0], (all at [1]) at [1], (all at [2]) at [0], (all at [2]) at [1], (all at [3]) at [0], (all at [3]) at [1])
+ir_adjudicate(seq) = ir_adj_all(ir_induce_all(seq))
+
+ir_standing(seq)       = ir_adjudicate(seq) at [0]
+ir_next_val(seq)       = ir_adjudicate(seq) at [1]
+ir_valid_count(seq)    = ir_adjudicate(seq) at [2]
+ir_distinct_count(seq) = ir_adjudicate(seq) at [3]
+
+-- Held-out scorer (`score.hny` semantics): "held" / "missed" / "rest_in" / "rest_out" / "none"
+ir_has_truth(all, truth) = (((all at [0]) at [0]) * (((all at [0]) at [1]) == truth) + ((all at [1]) at [0]) * (((all at [1]) at [1]) == truth) + ((all at [2]) at [0]) * (((all at [2]) at [1]) == truth) + ((all at [3]) at [0]) * (((all at [3]) at [1]) == truth)) > 0
+ir_score_2(adj, has_t, truth) = [[["none", ["missed", "held"] at [(adj at [1]) == truth]] at [(adj at [0]) == "lean"], ["rest_out", "rest_in"] at [has_t]] at [(adj at [0]) == "even"]] at [0]
+ir_score_1(all, truth) = ir_score_2(ir_adj_all(all), ir_has_truth(all, truth), truth)
+ir_score_pred(seq, truth) = ir_score_1(ir_induce_all(seq), truth)
+
+-- Pure Honey Lang 2 `number`/`know`/`ask` judge program emitter (`gen.hny` style)
+ir_em1_ln(seq, i) = text(["know a = ", ir_fmt_num(ir_get(seq, i)), " - d * ", text(i, 10), IR_MOD_SFX, IR_NL])
+ir_em1_s(seq, n, i, o) = [seq, n, i + 1, text([o, ir_em1_ln(seq, i)])]
+ir_em1_d(seq, n, i, o) = i >= n
+ir_em1_body(seq, n) = until(ir_em1_s(seq, n, 0, ""), ir_em1_d) at 3
+ir_emit_f1_n(seq, n) = ["", text(["-- IR F1: s(n) = a + d * (n - 1)", IR_NL, "number a", IR_NL, "number d", IR_NL, ir_em1_body(seq, n), "ask a", IR_MOD_SFX, IR_NL, "ask d", IR_MOD_SFX, IR_NL, "ask a + d * ", text(n, 10), IR_MOD_SFX, IR_NL])] at [n >= 2]
+
+ir_em2_ln(seq, i) = text(["know a = ", ir_fmt_num(ir_get(seq, i)), " - b * ", text(i, 10), " - c * ", text(ir_binom2(i), 10), IR_MOD_SFX, IR_NL])
+ir_em2_s(seq, n, i, o) = [seq, n, i + 1, text([o, ir_em2_ln(seq, i)])]
+ir_em2_d(seq, n, i, o) = i >= n
+ir_em2_body(seq, n) = until(ir_em2_s(seq, n, 0, ""), ir_em2_d) at 3
+ir_emit_f2_n(seq, n) = ["", text(["-- IR F2: s(n) = a + b * (n - 1) + c * C(n - 1, 2)", IR_NL, "number a", IR_NL, "number b", IR_NL, "number c", IR_NL, ir_em2_body(seq, n), "ask a", IR_MOD_SFX, IR_NL, "ask b", IR_MOD_SFX, IR_NL, "ask c", IR_MOD_SFX, IR_NL, "ask a + b * ", text(n, 10), " + c * ", text(ir_binom2(n), 10), IR_MOD_SFX, IR_NL])] at [n >= 3]
+
+ir_em3_ln(seq, i) = text(["know q = ", ir_fmt_num(ir_get(seq, i)), " - p * ", ir_fmt_num(ir_get(seq, i - 1)), IR_MOD_SFX, IR_NL])
+ir_em3_s(seq, n, i, o) = [seq, n, i + 1, text([o, ir_em3_ln(seq, i)])]
+ir_em3_d(seq, n, i, o) = i >= n
+ir_em3_body(seq, n) = until(ir_em3_s(seq, n, 1, ""), ir_em3_d) at 3
+ir_emit_f3_n(seq, n) = ["", text(["-- IR F3: s(n) = p * s(n - 1) + q", IR_NL, "number p", IR_NL, "number q", IR_NL, ir_em3_body(seq, n), "ask p", IR_MOD_SFX, IR_NL, "ask q", IR_MOD_SFX, IR_NL, "ask p * ", ir_fmt_num(ir_get(seq, n - 1)), " + q", IR_MOD_SFX, IR_NL])] at [n >= 3]
+
+ir_em4_ln(seq, i) = text(["number w", text(i + 1, 10), IR_NL, "know w", text(i + 1, 10), " = ", ir_fmt_num(ir_get(seq, i)), " - p * ", ir_fmt_num(ir_get(seq, i - 1)), IR_MOD_SFX, IR_NL, "know w", text(i + 1, 10), " = r * ", ir_fmt_num(ir_get(seq, i - 2)), IR_MOD_SFX, IR_NL])
+ir_em4_s(seq, n, i, o) = [seq, n, i + 1, text([o, ir_em4_ln(seq, i)])]
+ir_em4_d(seq, n, i, o) = i >= n
+ir_em4_body(seq, n) = until(ir_em4_s(seq, n, 2, ""), ir_em4_d) at 3
+ir_emit_f4_n(seq, n) = ["", text(["-- IR F4: s(n) = p * s(n - 1) + r * s(n - 2)", IR_NL, "number p", IR_NL, "number r", IR_NL, ir_em4_body(seq, n), "ask p", IR_MOD_SFX, IR_NL, "ask r", IR_MOD_SFX, IR_NL, "ask p * ", ir_fmt_num(ir_get(seq, n - 1)), " + r * ", ir_fmt_num(ir_get(seq, n - 2)), IR_MOD_SFX, IR_NL])] at [n >= 4]
+
+ir_emit_idx(fid) = fid * (fid >= 1) * (fid <= 4)
+ir_emit_form_hny(form_id, seq) = ["", ir_emit_f1_n(seq, length(seq)), ir_emit_f2_n(seq, length(seq)), ir_emit_f3_n(seq, length(seq)), ir_emit_f4_n(seq, length(seq))] at [ir_emit_idx(form_id)]
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = अनुक्रमः / anukramaḥ (next predicted value)
+--   2 = नियमः    / niyamaḥ   (valid form count)
+--   3 = आगामि    / āgāmi     (adjudication standing "lean"/"even"/"none")
+ir_term_id_s(s)   = (s == IR_S_ANUKRAMA) + 2 * (s == IR_S_NIYAMA) + 3 * (s == IR_S_AGAMI)
+ir_term_id(w)     = ir_term_id_s(nsa_sounds(w))
+ir_term_deva(k)   = IR_TERMS_DEVA at [cl(k, 3)]
+ir_term_iast(k)   = IR_TERMS_IAST at [cl(k, 3)]
+
+ir_stand_code(st)    = (st == "lean") + 2 * (st == "even")
+ir_standing_deva(st) = IR_STAND_DEVA at [ir_stand_code(st)]
+ir_standing_iast(st) = IR_STAND_IAST at [ir_stand_code(st)]
+
+-- Unified bilingual query dispatch:
+--   अनुक्रमः / anukramaḥ -> ir_next_val(seq)
+--   नियमः    / niyamaḥ   -> ir_valid_count(seq)
+--   आगामि    / āgāmi     -> ir_standing(seq)
+ir_q_adj(id, adj) = [0, adj at [1], adj at [2], adj at [0]] at [id]
+ir_query(w, seq)  = ir_q_adj(ir_term_id(w), ir_adjudicate(seq))

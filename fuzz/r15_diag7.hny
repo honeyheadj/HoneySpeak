@@ -1,0 +1,9 @@
+F = fromany("अभविष्यत्")
+ask ["ORIG_P", length(paricaya("भवति"))]
+-- Check if pa_chk_a(0, 9, F, 1) evaluates pa_form_j when pa_eok is 0!
+ask ["EOK_CHK", pa_eok(PA_EA, 81, 29), pa_eok(PA_EA, 82, 29), pa_eok(PA_EM, 81, 29)]
+-- Time ONLY pa_rc_s on first 20 records
+PM = text([pa_prop(F), "!!"])
+LM = pa_mask(pa_flg(F, pa_scan(F)))
+d20(i, m, f, lmask, out, n) = i >= 20
+ask ["FIRST_20", until(pa_rc_s(0, PM, F, LM, "", 0), d20) at 5]

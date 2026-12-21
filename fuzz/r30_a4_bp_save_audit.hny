@@ -1,0 +1,136 @@
+-- ROUND 30 AGENT 4 STANDALONE TEST SUITE: Library #32 (`src/unified/bp_save_audit.hny`)
+-- Verifies:
+--   Part A: All 11 stage-2 bit-packed GF(2) combinators on exhaustive 8-lane truth-table vectors,
+--           `bp_how_many`, `bp_bit_at`, `bp_lane_to_list`, `bp_count_mod_sols` (analytic checks).
+--   Part B: Parallel 4-instance 3-value CSP propagation catching a forced deduction AND a planted
+--           contradiction simultaneously, plus 4-value CSP primitives.
+--   Part C: Independent forward vs backward RFC-4180 CSV parsers (quoted commas, `""` escapes,
+--           empty/quote-only fields, CRLF, UTF-8 Sanskrit), 16-byte-tower TSV counter,
+--           and `bp_audit3` returning all 4 fault codes (0, 1, 2, 3) + live quoted-newline fault code 1.
+--   Part D: Bilingual Sanskrit dispatch (`द्व्यङ्कः`/`dvyaṅkaḥ`, `शोधनम्`/`śodhanam`, `साक्ष्यत्रयम्`/`sākṣyatrayam`).
+
+-- =============================================================================
+-- PART A: EXHAUSTIVE 8-LANE STAGE-2 GF(2) ALGEBRA & PARALLEL MODULAR COUNTER
+-- =============================================================================
+T_BP_VA = [0, 0, 0, 0, 1, 1, 1, 1]
+T_BP_VB = [0, 0, 1, 1, 0, 0, 1, 1]
+T_BP_VC = [0, 1, 0, 1, 0, 1, 0, 1]
+
+T_BP_LA = bp_lane(T_BP_VA)
+T_BP_LB = bp_lane(T_BP_VB)
+T_BP_LC = bp_lane(T_BP_VC)
+
+t_bp_comb1 = bp_lane_eq(bp_both(T_BP_LA, T_BP_LB), [0, 0, 0, 0, 0, 0, 1, 1]) * (bp_how_many(bp_both(T_BP_LA, T_BP_LB)) == 2)
+t_bp_comb2 = bp_lane_eq(bp_either(T_BP_LA, T_BP_LB), [0, 0, 1, 1, 1, 1, 1, 1]) * (bp_how_many(bp_either(T_BP_LA, T_BP_LB)) == 6)
+t_bp_comb3 = bp_lane_eq(bp_differ(T_BP_LA, T_BP_LB), [0, 0, 1, 1, 1, 1, 0, 0]) * (bp_how_many(bp_differ(T_BP_LA, T_BP_LB)) == 4)
+t_bp_comb4 = bp_lane_eq(bp_not(T_BP_LA), [1, 1, 1, 1, 0, 0, 0, 0]) * (bp_how_many(bp_not(T_BP_LA)) == 4)
+t_bp_comb5 = bp_lane_eq(bp_unless(T_BP_LA, T_BP_LB), [0, 0, 0, 0, 1, 1, 0, 0]) * (bp_how_many(bp_unless(T_BP_LA, T_BP_LB)) == 2)
+t_bp_comb6 = bp_lane_eq(bp_choose(T_BP_LC, T_BP_LA, T_BP_LB), [0, 0, 1, 0, 0, 1, 1, 1]) * (bp_how_many(bp_choose(T_BP_LC, T_BP_LA, T_BP_LB)) == 4)
+t_bp_comb7 = bp_lane_eq(bp_all3(T_BP_LA, T_BP_LB, T_BP_LC), [0, 0, 0, 0, 0, 0, 0, 1]) * (bp_how_many(bp_all3(T_BP_LA, T_BP_LB, T_BP_LC)) == 1)
+t_bp_comb8 = bp_lane_eq(bp_any3(T_BP_LA, T_BP_LB, T_BP_LC), [0, 1, 1, 1, 1, 1, 1, 1]) * (bp_how_many(bp_any3(T_BP_LA, T_BP_LB, T_BP_LC)) == 7)
+t_bp_comb9 = bp_lane_eq(bp_one3(T_BP_LA, T_BP_LB, T_BP_LC), [0, 1, 1, 0, 1, 0, 0, 0]) * (bp_how_many(bp_one3(T_BP_LA, T_BP_LB, T_BP_LC)) == 3)
+t_bp_comb10 = bp_lane_eq(bp_none3(T_BP_LA, T_BP_LB, T_BP_LC), [1, 0, 0, 0, 0, 0, 0, 0]) * (bp_how_many(bp_none3(T_BP_LA, T_BP_LB, T_BP_LC)) == 1)
+t_bp_comb11 = bp_lane_eq(bp_equiv(T_BP_LA, T_BP_LB), [1, 1, 0, 0, 0, 0, 1, 1]) * (bp_how_many(bp_equiv(T_BP_LA, T_BP_LB)) == 4)
+
+-- Plain-integer lane readout & list conversion
+t_bp_readout = bp_list_eq(bp_lane_to_list(bp_one3(T_BP_LA, T_BP_LB, T_BP_LC), 8), [0, 1, 1, 0, 1, 0, 0, 0]) * (bp_bit_at(T_BP_LA, 0) == 0) * (bp_bit_at(T_BP_LA, 4) == 1) * bp_list_eq(bp_lane_to_list(T_BP_LA, 0), []) * bp_list_eq(bp_lane_to_list(bp_lane([1]), 1), [1])
+
+-- Analytic parallel modular circle counts: x^2 + y^2 == target (mod p) over [0..n-1]^2
+--   p=17 (1 mod 4), n=17, tgt=1 -> p - 1 = 16; n=16 misses (16,0) & (0,16) -> 14
+--   p=11 (3 mod 4), n=11, tgt=1 -> p + 1 = 12
+--   p=5, n=5, tgt=0 -> 1 + 2*(5-1) = 9; p=7, n=7, tgt=0 -> 1 (only (0,0))
+t_bp_mod = (bp_count_mod_sols(17, 17, 1) == 16) * (bp_count_mod_sols(16, 17, 1) == 14) * (bp_count_mod_sols(11, 11, 1) == 12) * (bp_count_mod_sols(5, 5, 0) == 9) * (bp_count_mod_sols(7, 7, 0) == 1)
+
+T_BP_PART_A = t_bp_comb1 * t_bp_comb2 * t_bp_comb3 * t_bp_comb4 * t_bp_comb5 * t_bp_comb6 * t_bp_comb7 * t_bp_comb8 * t_bp_comb9 * t_bp_comb10 * t_bp_comb11 * t_bp_readout * t_bp_mod
+ask T_BP_PART_A
+
+-- =============================================================================
+-- PART B: PARALLEL 4-INSTANCE BIT-PACKED CSP PROPAGATION
+-- =============================================================================
+-- 4 parallel instances across lanes [0, 1, 2, 3]:
+--   Lane 0 (forced deduction):     A={0},   B={0,1} -> A'={0} (decided), B'={1} (decided!)
+--   Lane 1 (planted contradiction): A={2},  B={2}   -> A'={}  (wall!),   B'={}  (wall!)
+--   Lane 2 (open pair):            A={0,1}, B={1,2} -> A'={0,1} (open),  B'={1,2} (open)
+--   Lane 3 (already consistent):   A={1},   B={2}   -> A'={1} (decided), B'={2} (decided)
+T_BP_A0 = bp_lane([1, 0, 1, 0])
+T_BP_A1 = bp_lane([0, 0, 1, 1])
+T_BP_A2 = bp_lane([0, 1, 0, 0])
+
+T_BP_B0 = bp_lane([1, 0, 0, 0])
+T_BP_B1 = bp_lane([1, 0, 1, 0])
+T_BP_B2 = bp_lane([0, 1, 1, 1])
+
+T_BP_PR = bp_csp_propagate_pair(T_BP_A0, T_BP_A1, T_BP_A2, T_BP_B0, T_BP_B1, T_BP_B2)
+
+t_bp_csp_a = bp_lane_eq(T_BP_PR at 0, [1, 0, 1, 0]) * bp_lane_eq(T_BP_PR at 1, [0, 0, 1, 1]) * bp_lane_eq(T_BP_PR at 2, [0, 0, 0, 0])
+t_bp_csp_b = bp_lane_eq(T_BP_PR at 3, [0, 0, 0, 0]) * bp_lane_eq(T_BP_PR at 4, [1, 0, 1, 0]) * bp_lane_eq(T_BP_PR at 5, [0, 0, 1, 1])
+t_bp_csp_pred_a = bp_lane_eq(bp_csp_alive(T_BP_PR at 0, T_BP_PR at 1, T_BP_PR at 2), [1, 0, 1, 1]) * bp_lane_eq(bp_csp_contradiction(T_BP_PR at 0, T_BP_PR at 1, T_BP_PR at 2), [0, 1, 0, 0]) * bp_lane_eq(bp_csp_decided(T_BP_PR at 0, T_BP_PR at 1, T_BP_PR at 2), [1, 0, 0, 1])
+t_bp_csp_pred_b = bp_lane_eq(bp_csp_alive(T_BP_PR at 3, T_BP_PR at 4, T_BP_PR at 5), [1, 0, 1, 1]) * bp_lane_eq(bp_csp_contradiction(T_BP_PR at 3, T_BP_PR at 4, T_BP_PR at 5), [0, 1, 0, 0]) * bp_lane_eq(bp_csp_decided(T_BP_PR at 3, T_BP_PR at 4, T_BP_PR at 5), [1, 0, 0, 1])
+t_bp_csp_agg = bp_list_eq(bp_csp_stand(T_BP_PR at 0, T_BP_PR at 1, T_BP_PR at 2), [2, 1, 1]) * bp_list_eq(bp_csp_stand(T_BP_PR at 3, T_BP_PR at 4, T_BP_PR at 5), [2, 1, 1]) * (bp_csp_pair_decided(T_BP_PR) == 2) * (bp_csp_pair_walls(T_BP_PR) == 1)
+
+-- 4-value parallel CSP check across 4 instances: [empty, single, pair, all4]
+T_BP_Q0 = bp_lane([0, 1, 1, 1])
+T_BP_Q1 = bp_lane([0, 0, 1, 1])
+T_BP_Q2 = bp_lane([0, 0, 0, 1])
+T_BP_Q3 = bp_lane([0, 0, 0, 1])
+t_bp_csp4 = bp_lane_eq(bp_csp4_alive(T_BP_Q0, T_BP_Q1, T_BP_Q2, T_BP_Q3), [0, 1, 1, 1]) * bp_lane_eq(bp_csp4_contradiction(T_BP_Q0, T_BP_Q1, T_BP_Q2, T_BP_Q3), [1, 0, 0, 0]) * bp_lane_eq(bp_csp4_decided(T_BP_Q0, T_BP_Q1, T_BP_Q2, T_BP_Q3), [0, 1, 0, 0])
+
+T_BP_PART_B = t_bp_csp_a * t_bp_csp_b * t_bp_csp_pred_a * t_bp_csp_pred_b * t_bp_csp_agg * t_bp_csp4
+ask T_BP_PART_B
+
+-- =============================================================================
+-- PART C: FORWARD & BACKWARD RFC-4180 CSV/TSV PARSERS + 3-CLOSURE AUDIT JUDGE
+-- =============================================================================
+-- CSV 1 (3 rows, 9 fields): quoted comma, escaped `""`, empty quoted `""`, quote-only `""""`, CRLF & UTF-8 Sanskrit
+--   Row 1: id,name,note\r\n
+--   Row 2: 1,"धर्म,क्षेत्रे","he said ""सत्यम्"""\r\n
+--   Row 3: 2,"",""""""\n  (empty field + single-quote field `""""`!)
+T_BP_CSV1 = text(["id,name,note", 13, 10, "1,", 34, "धर्म,क्षेत्रे", 34, ",", 34, "he said ", 34, 34, "सत्यम्", 34, 34, 34, 13, 10, "2,", 34, 34, ",", 34, 34, 34, 34, 10])
+T_BP_CSV_F1 = bp_csv_fwd(T_BP_CSV1)
+T_BP_CSV_B1 = bp_csv_bwd(T_BP_CSV1)
+
+-- CSV 2 (order-sensitivity check: swap "ab" vs "ba" produces different checksum)
+T_BP_CSV_AB = "ab,cd"
+T_BP_CSV_BA = "ba,cd"
+
+-- CSV 3 (planted quoted-newline record: F and B both see 2 rows, raw newline counter C sees 3 -> fault code 1!)
+T_BP_CSV_QNL = text(["a,b", 10, 34, "x", 10, "y", 34, ",z", 10])
+T_BP_FQNL = bp_csv_fwd(T_BP_CSV_QNL)
+T_BP_BQNL = bp_csv_bwd(T_BP_CSV_QNL)
+
+t_bp_csv_eq = bp_list_eq(T_BP_CSV_F1, T_BP_CSV_B1) * ((T_BP_CSV_F1 at 0) == 3) * ((T_BP_CSV_F1 at 1) == 9) * ((T_BP_CSV_F1 at 2) > 0)
+t_bp_csv_ord = bp_list_eq(bp_csv_fwd(T_BP_CSV_AB), bp_csv_bwd(T_BP_CSV_AB)) * bp_list_eq(bp_csv_fwd(T_BP_CSV_BA), bp_csv_bwd(T_BP_CSV_BA)) * ((bp_csv_fwd(T_BP_CSV_AB) at 2) != (bp_csv_fwd(T_BP_CSV_BA) at 2))
+t_bp_csv_emp = bp_list_eq(bp_csv_fwd(""), [0, 0, 0]) * bp_list_eq(bp_csv_bwd(""), [0, 0, 0])
+t_bp_csv_qnl = bp_list_eq(T_BP_FQNL, T_BP_BQNL) * ((T_BP_FQNL at 0) == 2) * ((T_BP_FQNL at 1) == 4) * (bp_line_count(T_BP_CSV_QNL) == 3)
+
+-- Pure-Honey TSV counter (exercises 16-byte `bp_n16` tower + tail bytes, with Sanskrit UTF-8)
+T_BP_TSV1 = text(["id", 9, "word", 9, "status", 9, "note", 10, "HE-1", 9, "धर्म", 9, "proved", 9, "sutra-1", 10, "HE-2", 9, "सत्य", 9, "proved", 9, "sutra-2", 10])
+T_BP_TSV_BAD = text(["a", 9, "b", 10, "c", 9, "d", 9, "e", 10])
+t_bp_tsv = bp_list_eq(bp_tsv_counts(T_BP_TSV1), [3, 12, 9]) * (bp_tsv_cols(T_BP_TSV1) == 4) * (bp_tsv_uniform(T_BP_TSV1) == 1) * (bp_tsv_uniform(T_BP_TSV_BAD) == 0) * bp_list_eq(bp_tsv_counts(""), [0, 0, 0])
+
+-- 3-Closure Cross-Audit Judge: all 4 exact fault codes (0, 1, 2, 3) + live CSV audits
+t_bp_aud0 = (bp_audit3(42, 42, 42, BP_AUDIT_MOD) == 0) * (bp_csv_audit3(T_BP_CSV1, BP_AUDIT_MOD) == 0)
+t_bp_aud1 = (bp_audit3(42, 42, 43, BP_AUDIT_MOD) == 1) * (bp_csv_audit3(T_BP_CSV_QNL, BP_AUDIT_MOD) == 1)
+t_bp_aud2 = (bp_audit3(42, 99, 42, BP_AUDIT_MOD) == 2) * (bp_audit3(99, 42, 42, BP_AUDIT_MOD) == 2)
+t_bp_aud3 = (bp_audit3(41, 42, 43, BP_AUDIT_MOD) == 3)
+t_bp_aud_lbl = (bp_audit_label(0) == "agree") * (bp_audit_label(1) == "record conflict") * (bp_audit_label(2) == "reader bug") * (bp_audit_label(3) == "three-way split") * (nsa_sounds(bp_audit_deva(0)) == nsa_sounds(bp_audit_iast(0))) * (nsa_sounds(bp_audit_deva(1)) == nsa_sounds(bp_audit_iast(1))) * (nsa_sounds(bp_audit_deva(2)) == nsa_sounds(bp_audit_iast(2))) * (nsa_sounds(bp_audit_deva(3)) == nsa_sounds(bp_audit_iast(3)))
+
+T_BP_PART_C = t_bp_csv_eq * t_bp_csv_ord * t_bp_csv_emp * t_bp_csv_qnl * t_bp_tsv * t_bp_aud0 * t_bp_aud1 * t_bp_aud2 * t_bp_aud3 * t_bp_aud_lbl
+ask T_BP_PART_C
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+t_bp_ids = (bp_term_id("द्व्यङ्कः") == 1) * (bp_term_id("dvyaṅkaḥ") == 1) * (bp_term_id("शोधनम्") == 2) * (bp_term_id("śodhanam") == 2) * (bp_term_id("साक्ष्यत्रयम्") == 3) * (bp_term_id("sākṣyatrayam") == 3) * (bp_term_id("अन्यत्") == 0) * (nsa_sounds(bp_term_deva(1)) == nsa_sounds(bp_term_iast(1))) * (nsa_sounds(bp_term_deva(2)) == nsa_sounds(bp_term_iast(2))) * (nsa_sounds(bp_term_deva(3)) == nsa_sounds(bp_term_iast(3)))
+
+T_BP_ONE3 = bp_one3(T_BP_LA, T_BP_LB, T_BP_LC)
+t_bp_q1 = (bp_query("द्व्यङ्कः", T_BP_ONE3, T_BP_PR, 42, 42, 42, BP_AUDIT_MOD) == 3) * (bp_query("dvyaṅkaḥ", T_BP_ONE3, T_BP_PR, 42, 42, 42, BP_AUDIT_MOD) == 3)
+t_bp_q2 = (bp_query("शोधनम्", T_BP_ONE3, T_BP_PR, 42, 42, 42, BP_AUDIT_MOD) == 2) * (bp_query("śodhanam", T_BP_ONE3, T_BP_PR, 42, 42, 42, BP_AUDIT_MOD) == 2)
+t_bp_q3 = (bp_query("साक्ष्यत्रयम्", T_BP_ONE3, T_BP_PR, 42, 99, 42, BP_AUDIT_MOD) == 2) * (bp_query("sākṣyatrayam", T_BP_ONE3, T_BP_PR, 42, 99, 42, BP_AUDIT_MOD) == 2) * (bp_query("साक्ष्यत्रयम्", T_BP_ONE3, T_BP_PR, 41, 42, 43, BP_AUDIT_MOD) == 3) * (bp_query("sākṣyatrayam", T_BP_ONE3, T_BP_PR, 41, 42, 43, BP_AUDIT_MOD) == 3)
+t_bp_qc = (bp_query_csv("द्व्यङ्कः", T_BP_ONE3, T_BP_PR, T_BP_CSV1, BP_AUDIT_MOD) == bp_query_csv("dvyaṅkaḥ", T_BP_ONE3, T_BP_PR, T_BP_CSV1, BP_AUDIT_MOD)) * (bp_query_csv("शोधनम्", T_BP_ONE3, T_BP_PR, T_BP_CSV1, BP_AUDIT_MOD) == 1) * (bp_query_csv("śodhanam", T_BP_ONE3, T_BP_PR, T_BP_CSV1, BP_AUDIT_MOD) == 1) * (bp_query_csv("साक्ष्यत्रयम्", T_BP_ONE3, T_BP_PR, T_BP_CSV1, BP_AUDIT_MOD) == 0) * (bp_query_csv("sākṣyatrayam", T_BP_ONE3, T_BP_PR, T_BP_CSV_QNL, BP_AUDIT_MOD) == 1)
+
+T_BP_PART_D = t_bp_ids * t_bp_q1 * t_bp_q2 * t_bp_q3 * t_bp_qc
+ask T_BP_PART_D
+
+A4_BP_PASS = T_BP_PART_A * T_BP_PART_B * T_BP_PART_C * T_BP_PART_D
+ask A4_BP_PASS

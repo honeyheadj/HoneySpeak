@@ -1,0 +1,44 @@
+-- Round 5 (Stack B): scene.hny & tour.hny fuzz (word-order invariance, slot drop, duplicate addition, syncretism, agreement)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/speak.hny /home/kingchipo/HoneyDev/honeymcp/post/scene.hny /home/kingchipo/HoneyDev/honeymcp/post/tour.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+-- Non-syncretic masculine stems in SCN (0 sūrya, 1 candra, 2 parvata, 4 grāma, 5 taḍāga, 6 ākāśa, 7 rāma, 8 haṃsa)
+FZ_SM = [0, 1, 2, 4, 5, 6, 7, 8]
+-- Build a valid 4-word scene sentence in slots 0..3: [nom sg, abl sg, acc sg, 3sg pres/impf]
+fz_sc_w(i) = fz_sc_w2(fz_nx(6001 + i * 59), fz_nx(fz_nx(6001 + i * 59)), fz_nx(fz_nx(fz_nx(6001 + i * 59))), fz_nx(fz_nx(fz_nx(fz_nx(6001 + i * 59)))))
+fz_sc_w2(z1, z2, z3, z4) = [todeva(nn(fromiast(SCN at (FZ_SM at (z1 mod 8))), 0, 0)), todeva(nn(fromiast(SCN at (FZ_SM at (z2 mod 8))), 12, 0)), todeva(nn(fromiast(SCN at (FZ_SM at (z3 mod 8))), 3, 0)), todeva(svf(z4 mod 5, (z4 div 5) mod 2, 0)), "", "", "", ""]
+fz_rot4(W, s) = [W at ((0 + s) mod 4), W at ((1 + s) mod 4), W at ((2 + s) mod 4), W at ((3 + s) mod 4), "", "", "", ""]
+
+-- Tally P5.7: 15 seeded valid 4-word scenes permutation invariance
+fz_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+fz_s5_s(i, ok) = fz_s5_b(i, ok, fz_sc_w(i), 1 + (i mod 3))
+fz_s5_b(i, ok, W, sh) = [i + 1, ok + fz_eq7(scene(W), scene(fz_rot4(W, sh)))]
+fz_s5_d(i, ok) = i >= 15
+ask until(fz_s5_s(0, 0), fz_s5_d)
+
+-- Clean baseline from HONEYSPEAK_REVIEW.md §3
+ask scene(["रामः", "वनात्", "ग्रामं", "गच्छति", "", "", "", ""])
+ask bytes(scsay(scene(["रामः", "वनात्", "ग्रामं", "गच्छति", "", "", "", ""])))
+
+-- P5.4: scene.hny silent slot drop (slots 6 & 7) and duplicate ID addition
+ask scene(["रामः", "वनात्", "ग्रामं", "", "", "", "गच्छति", ""])
+ask scene(["रामः", "वनात्", "ग्रामं", "", "", "", "", "गच्छति"])
+ask scene(["सूर्यः", "चन्द्रः", "गच्छति", "", "", "", "", ""])
+ask bytes(scsay(scene(["सूर्यः", "चन्द्रः", "गच्छति", "", "", "", "", ""])))
+ask scene(["रामः", "गच्छति", "तिष्ठति", "", "", "", "", ""])
+
+-- P5.5: scene.hny neuter subject, syncretic वने, and missing agreement check
+ask scene(["वनम्", "तिष्ठति", "", "", "", "", "", ""])
+ask bytes(scsay(scene(["वनम्", "तिष्ठति", "", "", "", "", "", ""])))
+ask scene(["रामः", "वने", "चरति", "", "", "", "", ""])
+ask bytes(scsay(scene(["रामः", "वने", "चरति", "", "", "", "", ""])))
+ask scene(["रामः", "गच्छन्ति", "", "", "", "", "", ""])
+ask bytes(scword("गजः"))
+
+-- P5.6: tour.hny silent slot drop (slots 5..7), syncretic वने (be vs transitive), duplicate ID addition
+ask tour(["वनात्", "ग्रामं", "", "", "", "गच्छामि", "", ""])
+ask tour(["वने", "वृक्षाः", "सन्ति", "", "", "", "", ""])
+ask tour(["वने", "गच्छामि", "", "", "", "", "", ""])
+ask tour(["गृहे", "स्तः", "", "", "", "", "", ""])
+ask tour(["समुद्रः", "द्वीपः", "अस्ति", "", "", "", "", ""])
+ask tour(["वृक्षाः", "अस्ति", "", "", "", "", "", ""])

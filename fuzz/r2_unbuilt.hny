@@ -1,0 +1,14 @@
+-- Round 2 (P2.7): Silence with reason for unbuilt class-3 consonant-final root in rupa.hny
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny
+
+-- Find first Dhātupāṭha record j where built(rr(j), gcl(rr(j), rg(j))) == 0
+fz_ub_s(j, fd) = [j + 1, [fd, j] at ((fd < 0) * (built(rr(j), gcl(rr(j), rg(j))) == 0))]
+fz_ub_d(j, fd) = (j >= ND) + (fd >= 0)
+fz_ub_j = until(fz_ub_s(0, -1), fz_ub_d) at 1
+
+ask fz_ub_j
+ask bytes(toiast(rr(fz_ub_j)))
+ask gcl(rr(fz_ub_j), rg(fz_ub_j))
+ask built(rr(fz_ub_j), gcl(rr(fz_ub_j), rg(fz_ub_j)))
+ask bytes(rupani(todeva(rr(fz_ub_j))))
+ask bytes(toiast(pform(rr(fz_ub_j), gcl(rr(fz_ub_j), rg(fz_ub_j)), 0, 0)))

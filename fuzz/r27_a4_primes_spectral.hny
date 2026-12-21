@@ -1,0 +1,85 @@
+-- ROUND 27 AGENT 4 TEST SUITE: Zero-Loop Prime Sieve, Mirror-Meeting, Clocks-vs-Machines Law 8,
+-- High-Machine Spectral Energy E(r) & 4th-Moment F4(r), and Bilingual Sanskrit Sound-Chord Spectra.
+-- Merged after Libraries 1-15 + Library #19 (`api_primes_spectral.hny`).
+--
+-- EPISTEMIC NOTE (`CLOSURE.md`): All prime-sum checks below are decided at finite depth N = 128 or 256.
+-- Across every depth, Goldbach's conjecture remains open (`a choice`, HE-GLD-06 / C3).
+
+-- Helper to compute exact 5-class Parseval energy from a 5-count list (for independent cross-check vs `nsa_sthana_counts`)
+a4_e5_list(c, tot) = 5 * ((c at 0) * (c at 0) + (c at 1) * (c at 1) + (c at 2) * (c at 2) + (c at 3) * (c at 3) + (c at 4) * (c at 4)) - tot * tot
+a4_e5_of(c) = a4_e5_list(c, (c at 0) + (c at 1) + (c at 2) + (c at 3) + (c at 4))
+
+-- ---- PART A: ZERO-LOOP PLACE-RULE PRIME SIEVE
+T_P100 = (AP_PRIME_COUNT_100 == 25)
+T_P128 = (AP_PRIME_COUNT_128 == 31)
+T_P256 = (AP_PRIME_COUNT_256 == 54)
+ask AP_PRIME_COUNT_100
+ask AP_PRIME_COUNT_128
+ask AP_PRIME_COUNT_256
+
+-- ---- PART B: THE MIRROR & CHORD (FINITE DEPTH 128)
+M100 = ap_mirror_meet_128(100)
+M11  = ap_mirror_meet_128(11)
+M4   = ap_mirror_meet_128(4)
+T_M100_1 = ((M100 at 1) == 12)
+T_M100_2 = ((M100 at 2) == -12)
+T_M11_1  = ((M11 at 1) == 0)
+T_M11_2  = ((M11 at 2) == 0)
+T_M4     = ((M4 at 1) == 1) * ((M4 at 2) == 1)
+T_DEPTH128 = (AP_MISSING_EVEN_128 == 0) * (AP_SINGLE_WITNESS_128 == 4) * (AP_LAW10_TOTAL_128 == 961)
+ask M100 at 1
+ask M100 at 2
+ask M11 at 1
+ask M11 at 2
+
+-- ---- PART C: TWO ROADS / LAW 8 EQUIVALENCE (CLOCKS VS MACHINES) & C1-C2
+T_CLK100 = (ap_clock_sieve_100 == 12) * (ap_clock_sieve_100 == (M100 at 1))
+T_CLK100_STEPS = ((AP_CLOCK_SIEVE_100_STEPS at 0) == 25) * ((AP_CLOCK_SIEVE_100_STEPS at 1) == 24) * ((AP_CLOCK_SIEVE_100_STEPS at 2) == 14) * ((AP_CLOCK_SIEVE_100_STEPS at 3) == 13) * ((AP_CLOCK_SIEVE_100_STEPS at 4) == 12)
+T_LAW8_BAND = (ap_clock_sieve_128(100) == ap_goldbach_ways_128(100)) * (ap_clock_sieve_128(120) == ap_goldbach_ways_128(120)) * (ap_clock_sieve_128(64) == ap_goldbach_ways_128(64))
+T_CRT256 = (ap_crt_completions(256) == 1485)
+T_CRT210 = (ap_crt_completions(210) == 4752)
+T_CRT_ODD = (ap_crt_completions(255) == 0)
+T_C2_BAND = (ap_c2_clock_ways_256(256) == 14) * (ap_c2_clock_ways_256(210) == 34)
+ask ap_clock_sieve_100
+ask AP_CLOCK_SIEVE_100_STEPS
+ask ap_crt_completions(256)
+ask ap_crt_completions(210)
+ask ap_c2_clock_ways_256(256)
+ask ap_c2_clock_ways_256(210)
+
+-- ---- PART D1: HIGH-MACHINE EXACT PARSEVAL ENERGY E(r) & 4TH-MOMENT F4(r)
+-- Hand-checked values for primes < 128 (c = 31):
+--   r = 5: classes [1, 6, 9, 9, 6] -> E(5) = 5*235 - 961 = 214, F4(5) = 5*188515 - 923521 = 19054
+--   r = 7: classes [1, 5, 5, 6, 4, 6, 4] -> E(7) = 7*155 - 961 = 124
+E5  = ap_prime_energy_128(5)
+E5D = ap_prime_energy_128_diff(5)
+E7  = ap_prime_energy_128(7)
+E7D = ap_prime_energy_128_diff(7)
+F4_5 = ap_prime_f4_128(5)
+K5  = ap_prime_peakedness_128(5)
+T_E5  = (E5 == 214) * (E5 == E5D)
+T_E7  = (E7 == 124) * (E7 == E7D)
+T_F45 = (F4_5 == 19054)
+T_K5  = (K5 == 1664)
+ask E5
+ask E7
+ask F4_5
+ask K5
+
+-- ---- PART D2: BILINGUAL SANSKRIT SOUND-CHORD SPECTRAL ENERGY & 4TH-MOMENT (Deva == IAST)
+V1_DEVA = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+V1_IAST = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+V2_DEVA = "सत्यमेव जयते नानृतम्"
+V2_IAST = "satyameva jayate nānṛtam"
+
+-- Single-evaluation check helper (avoids re-evaluating top-level thunks across multiple assertions)
+a4_chk_skt(e1d5, e1i5, e1d7, e1i7, e1d11, e1i11, f1d5, f1i5, e2d5, e2i5, f2d5, f2i5, st1d, st1i, sc1e, stf1d, stf1i) = (e1d5 == e1i5) * (e1d5 > 0) * (e1d7 == e1i7) * (e1d7 > 0) * (e1d11 == e1i11) * (e1d11 > 0) * (f1d5 == f1i5) * (f1d5 > 0) * (e2d5 == e2i5) * (e2d5 > 0) * (f2d5 == f2i5) * (f2d5 > 0) * (e1d5 != e2d5) * (f1d5 != f2d5) * (st1d == st1i) * (st1d == sc1e) * (stf1d == stf1i) * (stf1d > 0)
+
+T_SKT = a4_chk_skt(ap_sound_energy(V1_DEVA, 5), ap_sound_energy(V1_IAST, 5), ap_sound_energy(V1_DEVA, 7), ap_sound_energy(V1_IAST, 7), ap_sound_energy(V1_DEVA, 11), ap_sound_energy(V1_IAST, 11), ap_sound_f4(V1_DEVA, 5), ap_sound_f4(V1_IAST, 5), ap_sound_energy(V2_DEVA, 5), ap_sound_energy(V2_IAST, 5), ap_sound_f4(V2_DEVA, 5), ap_sound_f4(V2_IAST, 5), ap_sthana_energy(V1_DEVA), ap_sthana_energy(V1_IAST), a4_e5_of(nsa_sthana_counts(V1_IAST)), ap_sthana_f4(V1_DEVA), ap_sthana_f4(V1_IAST))
+
+ask [ap_sound_energy(V1_DEVA, 5), ap_sound_energy(V1_DEVA, 7), ap_sound_energy(V1_DEVA, 11), ap_sound_f4(V1_DEVA, 5)]
+ask [ap_sound_energy(V2_DEVA, 5), ap_sound_f4(V2_DEVA, 5)]
+ask [ap_sthana_energy(V1_DEVA), a4_e5_of(nsa_sthana_counts(V1_IAST)), ap_sthana_f4(V1_DEVA)]
+
+A4_ALL_PASS = T_P100 * T_P128 * T_P256 * T_M100_1 * T_M100_2 * T_M11_1 * T_M11_2 * T_M4 * T_DEPTH128 * T_CLK100 * T_CLK100_STEPS * T_LAW8_BAND * T_CRT256 * T_CRT210 * T_CRT_ODD * T_C2_BAND * T_E5 * T_E7 * T_F45 * T_K5 * T_SKT
+ask A4_ALL_PASS

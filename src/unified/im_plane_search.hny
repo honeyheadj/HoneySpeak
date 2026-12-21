@@ -1,0 +1,215 @@
+-- HONEYSPEAK UNIFIED LIBRARY #33: HPLANE ZERO-WALK PLANE JUMP SEARCH,
+-- SINGLE-PRODUCT PREFIX SUMS, 1-PASS SCATTER HISTOGRAM, PARALLEL ARGMIN &
+-- PACKED 64-BIT O(LOG N) HALVING TREE REDUCTION
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_plane_search.hny
+--
+-- Transferred from HoneyDev/HoneySound intelligence_model:
+--   - `plant/hfind.hny` & `loop/LOOP1/parts/words/find.hny` (HPLANE zero-walk search,
+--     single BigInt product prefix sums, O(K log N) bisection hit extraction)
+--   - `plant/order.hny` (1-pass parallel scatter-add histogram & sort-free minimum selection)
+--   - `english/5_speech/SPK1/learn.hny` (packed 64-bit count*2^32+sum O(log N) halving reduction)
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `ip_` or `IP_` (0 collisions with Libraries 1-32).
+-- Depends only on Library #1 (`core.hny`: `by`, `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. HPLANE Zero-Walk Plane Jump Search & Single-Product Prefix Sums:
+--      `ip_text_bytes_hld`, `ip_plane_hits`, `ip_plane_count`, `ip_prefix_sums`, `ip_prefix_at`,
+--      `ip_bisect_hit`, `ip_plane_find_first`, `ip_plane_find_all`,
+--      `ip_sanskrit_count`, `ip_sanskrit_find`, `ip_sanskrit_find_all`.
+--   B. 1-Pass Parallel Scatter-Add Histogram & Sort-Free Parallel Argmin:
+--      `ip_hist_scatter`, `ip_argmin`, `ip_min_val`.
+--   C. Packed 64-Bit `(count * 2^32 + sum)` O(log N) Halving Tree Reduction:
+--      `ip_pack64`, `ip_unpack_cnt`, `ip_unpack_sum`, `ip_unpack_pair`, `ip_next_pow2`,
+--      `ip_pack_holding`, `ip_tree_reduce_hld`, `ip_tree_reduce`, `ip_tree_sum_cnt`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `अन्वेषणम्`/`anveṣaṇam` (plane find first), `सङ्कलनम्`/`saṅkalanam` (packed 64-bit tree sum),
+--      `न्यूनतमम्`/`nyūnatamam` (argmin).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+IP_B16 = 65536
+IP_P32 = 4294967296
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+IP_S_ANVESANA  = nsa_sounds("anveṣaṇam")
+IP_S_SANKALANA = nsa_sounds("saṅkalanam")
+IP_S_NYUNATAMA = nsa_sounds("nyūnatamam")
+
+IP_TERMS_DEVA = ["अज्ञातम्", "अन्वेषणम्", "सङ्कलनम्", "न्यूनतमम्"]
+IP_TERMS_IAST = ["ajñātam", "anveṣaṇam", "saṅkalanam", "nyūnatamam"]
+
+ip_min2(a, b) = [a, b] at (b < a)
+ip_max2(a, b) = [a, b] at (b > a)
+ip_safe_txt(t) = [" ", t] at (length(t) > 0)
+ip_safe_list(xs) = [[0], xs] at (length(xs) > 0)
+
+-- Unit left-shift place rule on 1D/2D square(2) holdings: place p reads (p + 1) mod N.
+ip_sh0(a) = along(a, 0)
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/texts, not nested lists).
+ip_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at [i]) == (b at [i]))]
+ip_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+ip_list_eq(a, b) = (length(a) == length(b)) * (until(ip_leq_s(a, b, 0, ip_min2(length(a), length(b)), 1), ip_leq_d) at 4)
+
+-- Extracts the first `n` non-negative integer entries of list `xs` as a plain Honey list.
+ip_tk_s(xs, n, ord, i, acc) = [xs, n, ord, i + 1, acc + (xs at [i]) * (holding(ord, [1]) after i)]
+ip_tk_d(xs, n, ord, i, acc) = i >= n
+ip_tk_vec(xs, n) = (until(ip_tk_s(xs, n * (n >= 2), ip_max2(n, 2), 0, holding(ip_max2(n, 2), [0])), ip_tk_d) at 4) at "steps"
+ip_take_n(xs, n) = [[[], [ip_safe_list(xs) at [0]]] at [(n == 1)], ip_tk_vec(ip_safe_list(xs), n)] at [(n >= 2)]
+
+-- =============================================================================
+-- PART A: HPLANE ZERO-WALK PLANE JUMP SEARCH & SINGLE-PRODUCT PREFIX SUMS
+-- =============================================================================
+-- 1. Build a `[max(length(txt), 1), 1]` byte-code holding of `txt` in ONE parallel tick (zero walk).
+ip_tb_r(u, t, ok) = [0 * u + ok * (t at (here at 0)), t, ok]
+ip_text_bytes_hld(txt) = (ip_tb_r(holding(square(2), [ip_max2(length(txt), 1), 1], 0), ip_safe_txt(txt), length(txt) > 0) after 1) at 0
+
+-- 2. Zero-walk dynamic substring hit plane:
+--    Masks valid start offsets `p + ln <= l` in 1 tick, then aligns `ip_text_bytes_hld(txt)` by
+--    `ip_sh0(b) after 1` for each needle byte `j = 0..ln-1` (O(ln) parallel shifts, zero byte-walk of txt).
+ip_val_r(u, lim, ok) = [0 * u + ok * ((here at 0) <= lim), lim, ok]
+ip_val_hld(l, ln, ok) = (ip_val_r(holding(square(2), [ip_max2(l, 1), 1], 0), l - ln, ok) after 1) at 0
+ip_eq_r(u, b) = [(u == b), b]
+ip_ph_s(h, b, nd, j, lim) = [h * ((ip_eq_r(b, by(nd, j)) after 1) at 0), ip_sh0(b) after 1, nd, j + 1, lim]
+ip_ph_d(h, b, nd, j, lim) = j >= lim
+ip_plane_hits_3(txt, nd, l, ln, ok) = until(ip_ph_s(ip_val_hld(l, ln, ok), ip_text_bytes_hld(txt), nd, 0, ln * ok), ip_ph_d) at 0
+ip_plane_hits_2(txt, nd, l, ln) = ip_plane_hits_3(txt, nd, l, ln, (l > 0) * (ln > 0) * (ln <= l))
+ip_plane_hits(txt, nd) = ip_plane_hits_2(txt, nd, length(txt), length(nd))
+
+-- Total match count via single holding `total(H)`.
+ip_plane_count(txt, nd) = total(ip_plane_hits(txt, nd))
+
+-- 3. Single BigInt product prefix sums (`hfind.hny` / `words/find.hny` / `order.hny`):
+--    Computes running suffix counts `R(p) = sum_{q=p}^{n-1} h[q]` across all `n` places in ONE product,
+--    stored big-endian as 2 bytes per place after a leading sentinel byte `1` (length `1 + 2 * n`).
+ip_ps_p(h, n) = text(((text(read(h, 2, 16)) * ((IP_B16 ^ n - 1) div (IP_B16 - 1))) mod IP_B16 ^ n) + IP_B16 ^ n)
+ip_prefix_sums(h, n) = ip_ps_p(h, ip_max2(n, 1))
+ip_prefix_at(rs, p) = 256 * by(rs, 1 + 2 * p) + by(rs, 2 + 2 * p)
+
+-- 4. O(log N) bisection on `RS`: finds the largest place `p in [0, n-1]` with `R(p) >= tgt`.
+--    Hit `j` (0-indexed from left, `0 <= j < k`) satisfies `tgt = k - j`.
+ip_bs_step2(rs, tgt, lo, hi, mid, ge) = [rs, tgt, [lo, mid] at ge, [mid, hi] at ge]
+ip_bs_s(rs, tgt, lo, hi) = ip_bs_step2(rs, tgt, lo, hi, (lo + hi) div 2, ip_prefix_at(rs, (lo + hi) div 2) >= tgt)
+ip_bs_d(rs, tgt, lo, hi) = (hi - lo) <= 1
+ip_bisect_hit(rs, n, tgt) = until(ip_bs_s(rs, tgt, 0, ip_max2(n, 1)), ip_bs_d) at 2
+
+-- Exact first match offset (`-1` if not found) via O(log N) bisection on `RS`.
+ip_ff_3(rs, n, k) = [0 - 1, ip_bisect_hit(rs, [1, n] at (k > 0), k)] at (k > 0)
+ip_ff_2(h, n, k) = ip_ff_3(ip_prefix_sums(h, [1, n] at (k > 0)), n, k)
+ip_ff_1(h, n) = ip_ff_2(h, n, total(h))
+ip_plane_find_first(txt, nd) = ip_ff_1(ip_plane_hits(txt, nd), ip_max2(length(txt), 1))
+
+-- Exact list of ALL match offsets in ascending order via O(K log N) bisection on `RS`.
+ip_fa_s(rs, n, k, ord, j, acc) = [rs, n, k, ord, j + 1, acc + ip_bisect_hit(rs, n, k - j) * (holding(ord, [1]) after j)]
+ip_fa_d(rs, n, k, ord, j, acc) = j >= k
+ip_fa_vec(rs, n, k) = (until(ip_fa_s(rs, [1, n] at (k >= 2), k * (k >= 2), ip_max2(k, 2), 0, holding(ip_max2(k, 2), [0])), ip_fa_d) at 5) at "steps"
+ip_fa_3(rs, n, k) = [[[], [ip_bisect_hit(rs, [1, n] at (k == 1), 1)]] at [(k == 1)], ip_fa_vec(rs, n, k)] at [(k >= 2)]
+ip_fa_2(h, n, k) = ip_fa_3(ip_prefix_sums(h, [1, n] at (k > 0)), n, k)
+ip_fa_1(h, n) = ip_fa_2(h, n, total(h))
+ip_plane_find_all(txt, nd) = ip_fa_1(ip_plane_hits(txt, nd), ip_max2(length(txt), 1))
+
+-- 5. Script-invariant Sanskrit plane search on canonical `nsa_sounds` (`Deva == IAST`).
+ip_sanskrit_count(txt, nd)    = ip_plane_count(nsa_sounds(txt), nsa_sounds(nd))
+ip_sanskrit_find(txt, nd)     = ip_plane_find_first(nsa_sounds(txt), nsa_sounds(nd))
+ip_sanskrit_find_all(txt, nd) = ip_plane_find_all(nsa_sounds(txt), nsa_sounds(nd))
+
+-- =============================================================================
+-- PART B: 1-PASS PARALLEL SCATTER-ADD HISTOGRAM & SORT-FREE PARALLEL ARGMIN
+-- =============================================================================
+-- 1. Exact 1-pass parallel scatter-add histogram (`plant/order.hny`):
+--    Routes every value in `0..r-1` to its bin in ONE `holding(r + 1, [1]) after H` scatter pass;
+--    out-of-range values are safely clamped to trash bin `r` (preventing modulo wraparound).
+ip_hb_r(u, r, active) = [[r, u] at (active * (u >= 0) * (u < r)), r, active]
+ip_hs_h(vals, n, r, active) = (ip_hb_r(holding(square(2), [ip_max2(n, 1), 1], [r, vals] at [(active == 1)]), r, active) after 1) at 0
+ip_hs_raw(vals, n, r) = total(holding(ip_max2(r, 1) + 1, [1]) after ip_hs_h(vals, n, ip_max2(r, 1), (n > 0) * (length(vals) >= n))) at "steps"
+ip_hist_scatter(vals, n, r) = [[], ip_take_n(ip_hs_raw(vals, n, r), r)] at [(r > 0)]
+
+-- 2. Sort-free O(log N) parallel halving argmin (returns first index attaining minimum; -1 if empty).
+--    Uses total lexicographic ordering on `(val, idx)`; since `min` is idempotent, associative, and
+--    commutative, torus wrap-around via `ip_sh0` is exact for EVERY `n >= 1` (not only powers of 2).
+ip_idx_r(u) = (here at 0) + 0 * u
+ip_am_lt(v1, i1, v2, i2) = ((v2 < v1) + (v2 == v1) * (i2 < i1)) > 0
+ip_am_r2(v1, i1, v2, i2, tk) = [v1 + tk * (v2 - v1), i1 + tk * (i2 - i1), v2, i2]
+ip_am_r(v1, i1, v2, i2) = ip_am_r2(v1, i1, v2, i2, ip_am_lt(v1, i1, v2, i2))
+ip_am_s2(res, k2, n) = [res at 0, res at 1, k2, n]
+ip_am_s(v, idx, k, n) = ip_am_s2(ip_am_r(v, idx, ip_sh0(v) after k, ip_sh0(idx) after k) after 1, 2 * k, n)
+ip_am_d(v, idx, k, n) = k >= n
+ip_am_run(xs, n) = until(ip_am_s(holding(square(2), [n, 1], xs), ip_idx_r(holding(square(2), [n, 1], 0)) after 1, 1, n), ip_am_d)
+ip_argmin_2(xs, ok) = [0 - 1, (ip_am_run(ip_safe_list(xs), ip_max2(length(xs), 1)) at 1) at [0, 0]] at ok
+ip_argmin(xs) = ip_argmin_2(xs, length(xs) > 0)
+ip_min_val_2(xs, ok) = [0, (ip_am_run(ip_safe_list(xs), ip_max2(length(xs), 1)) at 0) at [0, 0]] at ok
+ip_min_val(xs) = ip_min_val_2(xs, length(xs) > 0)
+
+-- =============================================================================
+-- PART C: PACKED 64-BIT (COUNT * 2^32 + SUM) O(LOG N) HALVING TREE REDUCTION
+-- =============================================================================
+-- 1. Packed 64-bit `(count, sum)` codecs (`SPK1/learn.hny`).
+ip_pack64(cnt, sm) = cnt * IP_P32 + sm
+ip_unpack_cnt(v)   = v div IP_P32
+ip_unpack_sum(v)   = v mod IP_P32
+ip_unpack_pair(v)  = [ip_unpack_cnt(v), ip_unpack_sum(v)]
+
+-- Next power of 2 >= max(n, 1).
+ip_np2_s(p, n) = [2 * p, n]
+ip_np2_d(p, n) = p >= n
+ip_next_pow2(n) = until(ip_np2_s(1, ip_max2(n, 1)), ip_np2_d) at 0
+
+-- 2. O(log N) parallel halving butterfly reduction on a `[n, 1]` power-of-2 holding:
+--    `h <- h + (ip_sh0(h) after step)` for `step = n div 2, n div 4, ..., 1`.
+ip_tr_s(h, st) = [h + (ip_sh0(h) after st), st div 2]
+ip_tr_d(h, st) = st <= 0
+ip_tree_reduce_hld(h, n) = until(ip_tr_s(h, n div 2), ip_tr_d) at 0
+ip_tree_reduce(h, n)     = ip_tree_reduce_hld(h, n) at [0, 0]
+
+-- 3. 1-tick padded `[p2, 1]` holding constructor + packed 64-bit `[total_count, total_sum]` reducer.
+ip_pk_r2(u, vs, ms, n, p, inb, pi) = [0 * u + inb * ip_pack64(ms at [pi], (ms at [pi]) * (vs at [pi])), vs, ms, n]
+ip_pk_r(u, vs, ms, n) = ip_pk_r2(u, vs, ms, n, here at 0, (here at 0) < n, (here at 0) * ((here at 0) < n))
+ip_pack_holding(vals, mask, n, p2) = (ip_pk_r(holding(square(2), [p2, 1], 0), ip_safe_list(vals), ip_safe_list(mask), n) after 1) at 0
+ip_tsc_2(vals, mask, n, p2) = ip_unpack_pair(ip_tree_reduce(ip_pack_holding(vals, mask, n, p2), p2))
+ip_tsc_1(vals, mask, n) = ip_tsc_2(vals, mask, n, ip_next_pow2(n))
+ip_tree_sum_cnt(vals, mask) = ip_tsc_1(vals, mask, ip_min2(length(vals), length(mask)))
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = अन्वेषणम् / anveṣaṇam  (plane find first: `ip_plane_find_first(a, b)`)
+--   2 = सङ्कलनम् / saṅkalanam (packed 64-bit tree sum: `ip_tree_sum_cnt(a, b)`)
+--   3 = न्यूनतमम् / nyūnatamam (argmin: `ip_argmin(a)`)
+ip_tid_s(s) = (s == IP_S_ANVESANA) + 2 * (s == IP_S_SANKALANA) + 3 * (s == IP_S_NYUNATAMA)
+ip_term_id(w) = ip_tid_s(nsa_sounds(w))
+ip_term_deva(k) = IP_TERMS_DEVA at [cl(k, 3)]
+ip_term_iast(k) = IP_TERMS_IAST at [cl(k, 3)]
+ip_bilingual_eq(t1, t2) = nsa_sounds(t1) == nsa_sounds(t2)
+
+-- `until`-isolated lazy scalar dispatcher: evaluates ONLY the selected Sanskrit operation.
+ip_d1_s(id, a, b, r) = [0, a, b, ip_plane_find_first(a, b)]
+ip_d1_d(id, a, b, r) = id != 1
+ip_d2_s(id, a, b, r) = [0, a, b, ip_tree_sum_cnt(a, b) at [1]]
+ip_d2_d(id, a, b, r) = id != 2
+ip_d3_s(id, a, b, r) = [0, a, b, ip_argmin(a)]
+ip_d3_d(id, a, b, r) = id != 3
+
+ip_dc1(id, a, b) = until(ip_d1_s(id, a, b, 0), ip_d1_d) at 3
+ip_dc2(id, a, b) = until(ip_d2_s(id, a, b, ip_dc1(id, a, b)), ip_d2_d) at 3
+ip_dispatch_id(id, a, b) = until(ip_d3_s(id, a, b, ip_dc2(id, a, b)), ip_d3_d) at 3
+ip_dispatch(w, a, b) = ip_dispatch_id(ip_term_id(w), a, b)
+
+-- `until`-isolated lazy pair dispatcher:
+--   1 (अन्वेषणम्/anveṣaṇam)  -> [count, first_offset]
+--   2 (सङ्कलनम्/saṅkalanam) -> [total_count, total_sum]
+--   3 (न्यूनतमम्/nyūnatamam) -> [argmin_idx, min_val]
+ip_dp1_s(id, a, b, r) = [0, a, b, [ip_plane_count(a, b), ip_plane_find_first(a, b)]]
+ip_dp1_d(id, a, b, r) = id != 1
+ip_dp2_s(id, a, b, r) = [0, a, b, ip_tree_sum_cnt(a, b)]
+ip_dp2_d(id, a, b, r) = id != 2
+ip_dp3_s(id, a, b, r) = [0, a, b, [ip_argmin(a), ip_min_val(a)]]
+ip_dp3_d(id, a, b, r) = id != 3
+
+ip_dpc1(id, a, b) = until(ip_dp1_s(id, a, b, [0, 0]), ip_dp1_d) at 3
+ip_dpc2(id, a, b) = until(ip_dp2_s(id, a, b, ip_dpc1(id, a, b)), ip_dp2_d) at 3
+ip_dispatch_pair_id(id, a, b) = until(ip_dp3_s(id, a, b, ip_dpc2(id, a, b)), ip_dp3_d) at 3
+ip_dispatch_pair(w, a, b) = ip_dispatch_pair_id(ip_term_id(w), a, b)

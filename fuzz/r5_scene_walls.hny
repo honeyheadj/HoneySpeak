@@ -1,0 +1,7 @@
+-- Round 5 (Stack B Wall Probes): scsay out-of-bounds from duplicate high noun IDs & IAST input
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/speak.hny /home/kingchipo/HoneyDev/honeymcp/post/scene.hny /home/kingchipo/HoneyDev/honeymcp/post/tour.hny
+
+ask scene(["वृक्षः", "समुद्रः", "गच्छति", "", "", "", "", ""])
+ask bytes(scsay(scene(["वृक्षः", "समुद्रः", "गच्छति", "", "", "", "", ""])))
+ask scene(["rāmaḥ", "grāmaṃ", "gacchati", "", "", "", "", ""])
+ask tour(["vane", "gacchāmi", "", "", "", "", "", ""])

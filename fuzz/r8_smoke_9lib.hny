@@ -1,0 +1,36 @@
+-- Round 8 Smoke Test: 9-library unified stack (Layers 1..5)
+-- Tests: F8.1/F8.2 fixes in gfx.hny, film_state/film_pixel, and 480x270 place-rule hex rendering
+-- comparing Devanagari vs IAST Sanskrit film shots byte-for-byte!
+
+-- 1) F8.1 & F8.2 regression checks
+c_dim = g_dim(g_rgb(255, 200, 100), 300)
+chk_f81 = (g_red(c_dim) == 255) * (g_green(c_dim) == 234) * (g_blue(c_dim) == 117)
+chk_f82_ramp1 = (g_ramp(5, 10, 10) == 0)
+chk_f82_ramp2 = (g_ramp(10, 10, 10) == 256)
+chk_f82_ramp3 = (g_ramp(5, 10, 2) == 0)
+chk_f82_root1 = (g_root(0, 0) == 0)
+chk_f82_root2 = (g_root(100, 0) == 0)
+chk_f82_face1 = (g_face(0, 0, 0, 0, 0, 1, 0) == 0)
+chk_f82_face2 = (g_face(1, 1, 1, 0, 0, 1, 0) == 0)
+chk_f82_cone  = (g_cone(0, 0, 10) == 0)
+chk_f82_cell  = (g_cell(10, 0) == 10)
+chk_f82_seed  = (g_seed(1, 0, 7) == 0)
+chk_f82_lag   = (g_lag(10, 5, 0) == 12)
+chk_f82 = chk_f82_ramp1 * chk_f82_ramp2 * chk_f82_ramp3 * chk_f82_root1 * chk_f82_root2 * chk_f82_face1 * chk_f82_face2 * chk_f82_cone * chk_f82_cell * chk_f82_seed * chk_f82_lag
+
+-- 2) Multi-shot film in Devanagari vs IAST (Layers 1 -> 4 -> 5)
+SHOTS_DEVA = [scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "उत्तिष्ठति", "", "", "", ""]), scene(["रामः", "वनात्", "ग्रामम्", "अगच्छत्", "", "", "", ""])]
+SHOTS_IAST = [scene(["sūryaḥ", "parvatāt", "samudram", "uttiṣṭhati", "", "", "", ""]), scene(["rāmaḥ", "vanāt", "grāmam", "agacchat", "", "", "", ""])]
+
+ST_D = film_state(SHOTS_DEVA, 2, 90)
+ST_I = film_state(SHOTS_IAST, 2, 90)
+
+-- Check 480x270 place-rule rendering via film_rgb_hex(ST, FR) -> [R_hex, G_hex, B_hex]
+RGB_D = film_rgb_hex(ST_D, 90)
+RGB_I = film_rgb_hex(ST_I, 90)
+
+ask ["F81_OK", chk_f81]
+ask ["F82_OK", chk_f82]
+ask ["ST_D_HEAD", ST_D at 0, ST_D at 1, ST_D at 2, ST_D at 5, ST_D at 6, ST_D at 7, ST_D at 8, ST_D at 13, ST_D at 14]
+ask ["RGB_LEN", length(RGB_D at 0), length(RGB_D at 1), length(RGB_D at 2)]
+ask ["RGB_EQUAL", (RGB_D at 0) == (RGB_I at 0), (RGB_D at 1) == (RGB_I at 1), (RGB_D at 2) == (RGB_I at 2)]

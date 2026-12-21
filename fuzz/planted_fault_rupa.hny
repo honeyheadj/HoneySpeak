@@ -1,0 +1,21 @@
+-- Phase 0: Planted-fault verification and tool measurement for Stack B (rupa.hny + vcheck.hny)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/vcheck.hny
+-- Oracles checked:
+--   P1b: fromiast(toiast(s)) == s and fromdeva(todeva(s)) == s
+--   P3b: vreal(form) >= 1 for a grammar-built present-system verb, 0 for a planted nonsense form
+
+fz_b_rt_iast(s) = fromiast(toiast(s)) == s
+fz_b_rt_deva(s) = fromdeva(todeva(s)) == s
+
+-- Clean baselines (grammar-built from rupa.hny; expected: 1, 1, >=1)
+fz_gam_3s = pform(fromiast("gam"), 1, 0, 0)
+ask fz_b_rt_iast(fz_gam_3s)
+ask fz_b_rt_deva(fz_gam_3s)
+ask vreal(fz_gam_3s) > 0
+ask bytes(toiast(fz_gam_3s))
+
+-- Planted faults (expected: 0)
+-- Fault 1: nonsense word not a verb form in vcheck
+ask vreal(fromiast("kṭp")) > 0
+-- Fault 2: unequal sound sequences
+ask fromiast("gacchati") == fromiast("gacchanti")

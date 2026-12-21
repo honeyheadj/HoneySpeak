@@ -1,0 +1,138 @@
+-- ROUND 31 AGENT 3 STANDALONE TEST SUITE: Library #35 (`src/unified/im_flow_epistemic.hny`)
+-- Verifies:
+--   Part A: Premise ask-back (`ie_back_line` / `ie_back_expr` / `ie_back_line_num`),
+--           Flow-Half Gate (Law L1: admit clean decided, refuse wall/choice/problem/empty/partial;
+--           standing NEVER promoted from "learned" to "decided"),
+--           Symmetric mutual-wall rejection (`ie_mutual_wall` & `ie_mutual_wall_pair`).
+--   Part B: Canonical witness key (`ie_wit_key` mod 999999937), `HORDER1` permutation invariance
+--           of `ie_sort_keys` & `ie_sort_witnesses` across all 6 permutations of 3 witnesses +
+--           duplicate keys + empty/singleton edge cases, `HE-FLH-03` ring addition `ie_holding_join`
+--           & `ie_holding_join_counts`, `ie_holding_count`, `ie_holding_max`, `ie_holding_ties`,
+--           `ie_holding_rest` (suspending tied/empty/zero holdings), `ie_holding_lean`, `ie_holding_standing`.
+--   Part C: All 4 sealed lean score codes (`held`/`missed`/`silent`/`walled`), `HE-FLH-05`
+--           whole-unit witness loss (`ie_witness_after_score`), `HE-RDN-32` cyclic-rotation
+--           baseline (`ie_rot_shift` & `ie_rot_matches`), and Law-6 LOO witness attribution
+--           (`ie_loo_needed` & `ie_loo_count`).
+--   Part D: Bilingual Sanskrit dispatch (`द्वारपरीक्षा`/`dvāraparīkṣā`, `विश्रामः`/`viśrāmaḥ`,
+--           `निर्णयफलम्`/`nirṇayaphalam`, verifying `Deva == IAST` via `nsa_sounds`).
+
+-- =============================================================================
+-- PART A: FLOW-HALF GATE (LAW L1), PREMISE ASK-BACK & SYMMETRIC MUTUAL WALL
+-- =============================================================================
+t_ie_back1 = (ie_back_line("m_Isaac", "m_Abraham + 1", "1000003") == "ask (m_Isaac) - (m_Abraham + 1) mod 1000003")
+t_ie_back2 = (ie_back_expr("x", "y + 2", "17") == "ask (x) - (y + 2) mod 17")
+t_ie_back3 = (ie_back_line_num("a", "b", 1000003) == "ask (a) - (b) mod 1000003")
+
+-- Gate verdicts & standing across every fault class
+t_ie_gate_ok     = (ie_gate_verdict(4, 4, 0, 0, 0) == 1) * (ie_gate_standing(4, 4, 0, 0, 0) == "admitted")
+t_ie_gate_wall   = (ie_gate_verdict(4, 3, 1, 0, 0) == 0) * (ie_gate_standing(4, 3, 1, 0, 0) == "refused:wall")
+t_ie_gate_choice = (ie_gate_verdict(4, 3, 0, 1, 0) == 0) * (ie_gate_standing(4, 3, 0, 1, 0) == "refused:choice")
+t_ie_gate_prob   = (ie_gate_verdict(4, 0, 0, 0, 1) == 0) * (ie_gate_standing(4, 0, 0, 0, 1) == "refused:problem")
+t_ie_gate_empty  = (ie_gate_verdict(0, 0, 0, 0, 0) == 0) * (ie_gate_standing(0, 0, 0, 0, 0) == "refused:empty")
+t_ie_gate_part   = (ie_gate_verdict(4, 2, 0, 0, 0) == 0) * (ie_gate_standing(4, 2, 0, 0, 0) == "refused:problem")
+t_ie_gate_prio   = (ie_gate_verdict(4, 0, 1, 1, 1) == 0) * (ie_gate_standing(4, 0, 1, 1, 1) == "refused:problem")
+t_ie_gate_stand  = (ie_gate_kept_standing(1) == "learned") * (ie_gate_kept_standing(1) != "decided") * (ie_gate_kept_standing(0) == "refused")
+
+-- Symmetric mutual-wall rejection (partners.hny)
+t_ie_mw_wall   = ie_list_eq(ie_mutual_wall(1, 1, 1), [0, 0]) * ie_list_eq(ie_mutual_wall(1, 1, 0), [0, 0])
+t_ie_mw_clean  = ie_list_eq(ie_mutual_wall(0, 1, 1), [1, 1]) * ie_list_eq(ie_mutual_wall(0, 1, 0), [1, 0])
+t_ie_mw_pair   = ie_list_eq(ie_mutual_wall_pair(1, 0, 1, 1), [0, 0]) * ie_list_eq(ie_mutual_wall_pair(1, 1, 1, 1), [1, 0]) * ie_list_eq(ie_mutual_wall_pair(0, 0, 1, 1), [1, 1])
+
+T_IE_PART_A = t_ie_back1 * t_ie_back2 * t_ie_back3 * t_ie_gate_ok * t_ie_gate_wall * t_ie_gate_choice * t_ie_gate_prob * t_ie_gate_empty * t_ie_gate_part * t_ie_gate_prio * t_ie_gate_stand * t_ie_mw_wall * t_ie_mw_clean * t_ie_mw_pair
+
+-- =============================================================================
+-- PART B: ORDER-INDEPENDENT WITNESS HOLDINGS (HORDER1), REST & HE-FLH-01..06
+-- =============================================================================
+T_IE_W1 = "Abraham (Gen 21:3)"
+T_IE_W2 = "Isaac (Gen 25:19)"
+T_IE_W3 = "Jacob (Gen 25:26)"
+
+t_ie_wk_basic = (ie_wit_key("") == 0) * (ie_wit_key(T_IE_W1) > 0) * (ie_wit_key(T_IE_W1) < IE_WIT_PRIME) * (ie_wit_key(T_IE_W1) != ie_wit_key(T_IE_W2))
+
+-- HORDER1 permutation invariance across all 6 permutations of [W1, W2, W3]
+T_IE_S123 = ie_sort_witnesses([T_IE_W1, T_IE_W2, T_IE_W3])
+T_IE_S132 = ie_sort_witnesses([T_IE_W1, T_IE_W3, T_IE_W2])
+T_IE_S213 = ie_sort_witnesses([T_IE_W2, T_IE_W1, T_IE_W3])
+T_IE_S231 = ie_sort_witnesses([T_IE_W2, T_IE_W3, T_IE_W1])
+T_IE_S312 = ie_sort_witnesses([T_IE_W3, T_IE_W1, T_IE_W2])
+T_IE_S321 = ie_sort_witnesses([T_IE_W3, T_IE_W2, T_IE_W1])
+
+t_ie_horder = ie_list_eq(T_IE_S123, T_IE_S132) * ie_list_eq(T_IE_S123, T_IE_S213) * ie_list_eq(T_IE_S123, T_IE_S231) * ie_list_eq(T_IE_S123, T_IE_S312) * ie_list_eq(T_IE_S123, T_IE_S321) * ((T_IE_S123 at [0]) <= (T_IE_S123 at [1])) * ((T_IE_S123 at [1]) <= (T_IE_S123 at [2]))
+
+-- Exact sort with duplicates, empty, and singleton edge cases
+t_ie_sort_dup = ie_list_eq(ie_sort_keys([50, 10, 30, 10, 50]), [10, 10, 30, 50, 50]) * ie_list_eq(ie_sort_keys([10, 50, 50, 30, 10]), [10, 10, 30, 50, 50])
+t_ie_sort_edge = ie_list_eq(ie_sort_keys([]), []) * ie_list_eq(ie_sort_keys([42]), [42])
+
+-- HE-FLH-03 ring addition: adding holdings in the ring never walls and commutes
+T_IE_H1 = holding(4, [1, 2, 0, 1])
+T_IE_H2 = holding(4, [0, 1, 3, 0])
+T_IE_HJ = ie_holding_join(T_IE_H1, T_IE_H2)
+T_IE_HJR = ie_holding_join(T_IE_H2, T_IE_H1)
+t_ie_join_ring = ie_list_eq(T_IE_HJ at "steps", [1, 3, 3, 1]) * ie_list_eq(T_IE_HJ at "steps", T_IE_HJR at "steps") * (ie_holding_join(3, 5) == 8)
+t_ie_join_cnt = ie_list_eq(ie_holding_join_counts([1, 2, 0, 1], [0, 1, 3, 0]), [1, 3, 3, 1]) * ie_list_eq(ie_holding_join_counts([4], [2]), [6]) * ie_list_eq(ie_holding_join_counts([], []), [])
+
+-- Holdings counts, max, ties, rest suspension & lean standing (NEVER "decided")
+T_IE_C_WIN  = [1, 4, 2]
+T_IE_C_TIE  = [1, 3, 3, 1]
+T_IE_C_ZERO = [0, 0, 0]
+T_IE_C_ONE  = [5]
+
+t_ie_win  = (ie_holding_count(T_IE_C_WIN) == 7) * (ie_holding_max(T_IE_C_WIN) == 4) * (ie_holding_ties(T_IE_C_WIN) == 1) * (ie_holding_rest(T_IE_C_WIN) == 0) * ie_list_eq(ie_holding_lean(T_IE_C_WIN), [1, 4, 0]) * (ie_holding_standing(T_IE_C_WIN) == "learned") * (ie_holding_standing(T_IE_C_WIN) != "decided")
+t_ie_tie  = (ie_holding_count(T_IE_C_TIE) == 8) * (ie_holding_max(T_IE_C_TIE) == 3) * (ie_holding_ties(T_IE_C_TIE) == 2) * (ie_holding_rest(T_IE_C_TIE) == 1) * ie_list_eq(ie_holding_lean(T_IE_C_TIE), [0 - 1, 3, 1]) * (ie_holding_standing(T_IE_C_TIE) == "rest")
+t_ie_zero = (ie_holding_count(T_IE_C_ZERO) == 0) * (ie_holding_max(T_IE_C_ZERO) == 0) * (ie_holding_rest(T_IE_C_ZERO) == 1) * ie_list_eq(ie_holding_lean(T_IE_C_ZERO), [0 - 1, 0, 1]) * (ie_holding_standing(T_IE_C_ZERO) == "rest")
+t_ie_emp  = (ie_holding_count([]) == 0) * (ie_holding_max([]) == 0) * (ie_holding_ties([]) == 0) * (ie_holding_rest([]) == 1) * ie_list_eq(ie_holding_lean([]), [0 - 1, 0, 1]) * (ie_holding_standing([]) == "rest")
+t_ie_one  = (ie_holding_count(T_IE_C_ONE) == 5) * (ie_holding_rest(T_IE_C_ONE) == 0) * ie_list_eq(ie_holding_lean(T_IE_C_ONE), [0, 5, 0]) * (ie_holding_standing(T_IE_C_ONE) == "learned") * (ie_holding_rest([0]) == 1)
+
+-- Joining two holdings can create a tie -> suspends at rest!
+T_IE_C_JOINED = ie_holding_join_counts([1, 2, 0, 1], [0, 1, 3, 0])
+t_ie_join_rest = (ie_holding_rest([1, 2, 0, 1]) == 0) * (ie_holding_rest([0, 1, 3, 0]) == 0) * (ie_holding_rest(T_IE_C_JOINED) == 1) * ie_list_eq(ie_holding_lean(T_IE_C_JOINED), [0 - 1, 3, 1])
+
+T_IE_PART_B = t_ie_wk_basic * t_ie_horder * t_ie_sort_dup * t_ie_sort_edge * t_ie_join_ring * t_ie_join_cnt * t_ie_win * t_ie_tie * t_ie_zero * t_ie_emp * t_ie_one * t_ie_join_rest
+
+-- =============================================================================
+-- PART C: SEALED LEAN SCORING (HE-FLH-05), CYCLIC ROTATION (HE-RDN-32) & LAW-6 LOO
+-- =============================================================================
+t_ie_sc_held   = (ie_score_lean(7, 1, 7, 0) == 1) * (ie_score_label(1) == "held")
+t_ie_sc_missed = (ie_score_lean(7, 1, 9, 0) == 2) * (ie_score_label(2) == "missed")
+t_ie_sc_silent = (ie_score_lean(7, 0, 7, 0) == 3) * (ie_score_label(3) == "silent")
+t_ie_sc_walled = (ie_score_lean(7, 1, 7, 1) == 4) * (ie_score_lean(7, 0, 9, 1) == 4) * (ie_score_label(4) == "walled")
+
+-- HE-FLH-05 whole-unit witness loss (only missed loses 1 whole unit, clamped at 0)
+t_ie_loss = (ie_witness_after_score(3, 1) == 3) * (ie_witness_after_score(3, 2) == 2) * (ie_witness_after_score(1, 2) == 0) * (ie_witness_after_score(0, 2) == 0) * (ie_witness_after_score(3, 3) == 3) * (ie_witness_after_score(3, 4) == 3)
+
+-- HE-RDN-32 cyclic-rotation baseline
+T_IE_PREDS  = [10, 20, 30, 40, 50]
+T_IE_TRUTHS = [10, 20, 30, 40, 50]
+t_ie_rot_s = ie_list_eq(ie_rot_shift(T_IE_PREDS, 0), [10, 20, 30, 40, 50]) * ie_list_eq(ie_rot_shift(T_IE_PREDS, 2), [30, 40, 50, 10, 20]) * ie_list_eq(ie_rot_shift(T_IE_PREDS, 5), [10, 20, 30, 40, 50]) * ie_list_eq(ie_rot_shift([], 2), []) * ie_list_eq(ie_rot_shift([9], 3), [9])
+t_ie_rot_m = (ie_rot_matches(T_IE_PREDS, T_IE_TRUTHS, 0) == 5) * (ie_rot_matches(T_IE_PREDS, T_IE_TRUTHS, 1) == 0) * (ie_rot_matches(T_IE_PREDS, T_IE_TRUTHS, 2) == 0) * (ie_rot_matches([1, 2, 1, 2], [2, 1, 2, 1], 1) == 4) * (ie_rot_matches([1, 2, 1, 2], [2, 1, 2, 1], 0) == 0)
+
+-- Law-6 leave-one-out witness attribution
+t_ie_loo1 = ie_list_eq(ie_loo_needed(1, [0, 1, 0, 1, 0]), [1, 0, 1, 0, 1]) * (ie_loo_count(1, [0, 1, 0, 1, 0]) == 3)
+t_ie_loo0 = ie_list_eq(ie_loo_needed(0, [0, 0, 0]), [0, 0, 0]) * (ie_loo_count(0, [0, 0, 0]) == 0)
+t_ie_loo_edge = ie_list_eq(ie_loo_needed(1, []), []) * (ie_loo_count(1, []) == 0) * ie_list_eq(ie_loo_needed(1, [0]), [1]) * (ie_loo_count(1, [0]) == 1)
+
+T_IE_PART_C = t_ie_sc_held * t_ie_sc_missed * t_ie_sc_silent * t_ie_sc_walled * t_ie_loss * t_ie_rot_s * t_ie_rot_m * t_ie_loo1 * t_ie_loo0 * t_ie_loo_edge
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+t_ie_tid = (ie_term_id("द्वारपरीक्षा") == 1) * (ie_term_id("dvāraparīkṣā") == 1) * (ie_term_id("विश्रामः") == 2) * (ie_term_id("viśrāmaḥ") == 2) * (ie_term_id("निर्णयफलम्") == 3) * (ie_term_id("nirṇayaphalam") == 3) * (ie_term_id("अज्ञातम्") == 0)
+t_ie_tnm = (ie_term_deva(1) == "द्वारपरीक्षा") * (ie_term_iast(1) == "dvāraparīkṣā") * (ie_term_deva(2) == "विश्रामः") * (ie_term_iast(2) == "viśrāmaḥ") * (ie_term_deva(3) == "निर्णयफलम्") * (ie_term_iast(3) == "nirṇayaphalam")
+
+t_ie_q_gate_ok   = (ie_query("द्वारपरीक्षा", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 1) * (ie_query("dvāraparīkṣā", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 1)
+t_ie_q_gate_wall = (ie_query("द्वारपरीक्षा", 3, 2, 1, 0, 0, [2, 2], 7, 1, 9, 0) == 0) * (ie_query("dvāraparīkṣā", 3, 2, 1, 0, 0, [2, 2], 7, 1, 9, 0) == 0)
+t_ie_q_rest_yes  = (ie_query("विश्रामः", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 1) * (ie_query("viśrāmaḥ", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 1)
+t_ie_q_rest_no   = (ie_query("विश्रामः", 3, 3, 0, 0, 0, [1, 4, 2], 7, 1, 9, 0) == 0) * (ie_query("viśrāmaḥ", 3, 3, 0, 0, 0, [1, 4, 2], 7, 1, 9, 0) == 0)
+t_ie_q_score     = (ie_query("निर्णयफलम्", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 2) * (ie_query("nirṇayaphalam", 3, 3, 0, 0, 0, [2, 2], 7, 1, 9, 0) == 2)
+
+t_ie_disp = (ie_dispatch("द्वारपरीक्षा", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0]) == ie_dispatch("dvāraparīkṣā", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0])) * (ie_dispatch("विश्रामः", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0]) == ie_dispatch("viśrāmaḥ", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0])) * (ie_dispatch("निर्णयफलम्", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0]) == 1) * (ie_dispatch("nirṇayaphalam", [5, 5, 0, 0, 0], [3, 3], [8, 1, 8, 0]) == 1)
+
+T_IE_PART_D = t_ie_tid * t_ie_tnm * t_ie_q_gate_ok * t_ie_q_gate_wall * t_ie_q_rest_yes * t_ie_q_rest_no * t_ie_q_score * t_ie_disp
+
+A3_IE_PASS = T_IE_PART_A * T_IE_PART_B * T_IE_PART_C * T_IE_PART_D
+
+ask T_IE_PART_A
+ask T_IE_PART_B
+ask T_IE_PART_C
+ask T_IE_PART_D
+ask A3_IE_PASS

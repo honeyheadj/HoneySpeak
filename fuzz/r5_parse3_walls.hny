@@ -1,0 +1,8 @@
+-- Round 5 (Stack A Wall Probes, P5.1): unjoined padapāṭha sentences in parse3
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+-- RULE.md Rule 2 padapāṭha (no sandhi between words) -> expected wall 85^(-1) in pick!
+ask bytes(parse3("रामः", "ग्रामम्", "गच्छति"))
+ask bytes(parse3("नरः", "फलम्", "लभते"))
+ask bytes(parse3("रामः", "फलं", "गच्छति"))
+ask bytes(words3("रामः", "ग्रामम्", "गच्छति"))

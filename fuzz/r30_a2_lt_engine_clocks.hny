@@ -1,0 +1,109 @@
+-- ROUND 30 AGENT 2 VERIFICATION SUITE: Library #30 (`src/unified/lt_engine_clocks.hny`)
+-- Tests Linear-Light Jump Engine, Clock Primitives, `le_day`, Lucas Trinomial Jump,
+-- O(log N) Clock Text Append & Binary-Search First-Byte Diff, `le_mem_day`,
+-- Zero-RAM Seeded Basis, Parallel Affine-Doubling Context Scan, & Bilingual Sanskrit Dispatch.
+
+-- =============================================================================
+-- PART A: CORE LINEAR-LIGHT JUMP ENGINE, CLOCKS, `le_day`, & LUCAS TRINOMIAL
+-- =============================================================================
+a2_p = 1000003
+a2_far = 1000000000000000000000000000000
+a2_cut = 377000000000000000000000000000
+
+-- 1. `le_age`: O(log k) 256^k mod p (including k = 0 and k = 10^30)
+a2_chk_age = (le_age(0, 17) == 1) * (le_age(1, 17) == 1) * (le_age(0, 257) == 1) * (le_age(1, 257) == 256) * (le_age(2, 257) == 1) * (le_age(4, 65537) == 1) * (le_age(1000, a2_p) == ((256 ^ 1000) mod a2_p)) * (le_age(a2_far, a2_p) == ((le_age(a2_cut, a2_p) * le_age(a2_far - a2_cut, a2_p)) mod a2_p))
+
+-- 2. `le_gpow`: O(log k) g^k mod p (including k = 0, k = 10^30, and planted fault g = 5 vs 3)
+a2_chk_gpow = (le_gpow(3, 0, a2_p) == 1) * (le_gpow(3, 1, a2_p) == 3) * (le_gpow(3, 1000, a2_p) == ((3 ^ 1000) mod a2_p)) * (le_gpow(5, 10, a2_p) == ((5 ^ 10) mod a2_p)) * (le_gpow(3, a2_far, a2_p) == ((le_gpow(3, a2_cut, a2_p) * le_gpow(3, a2_far - a2_cut, a2_p)) mod a2_p)) * (le_gpow(5, 1000, a2_p) != le_gpow(3, 1000, a2_p))
+
+-- 3. `le_day` & `le_gday`: exact multiplicative order ord_p(256) & ord_p(3)
+a2_day_big = le_day(a2_p)
+a2_gday_big = le_gday(3, a2_p)
+a2_chk_day = (le_day(17) == 1) * (le_day(257) == 2) * (le_day(65537) == 4) * (le_day(13) == 3) * (le_day(31) == 5) * (a2_day_big == 500001) * (le_age(a2_day_big, a2_p) == 1) * (le_age(a2_day_big div 3, a2_p) != 1) * (le_gpow(3, a2_gday_big, a2_p) == 1) * (a2_gday_big >= 229376)
+
+-- 4. `le_towhole`, `le_true_size`, `le_reach`, NTT clock sets, & 2D trinomial coefficient CRT readback
+-- Middle coeff of (1 + x + y)^6 at (dx=2, dy=2) is 6!/(2!2!2!) = 90.
+a2_tri_r17 = le_tri_coeff_w(6, 2, 2, 16, 17)
+a2_tri_r97 = le_tri_coeff_w(6, 2, 2, 16, 97)
+a2_tri_rs  = [[17, a2_tri_r17], [97, a2_tri_r97]]
+
+-- 16-byte learned weight text recovered via CRT clocks from LE_CLOCKS_1024 (reach > wb)
+a2_wb = "hx-weights-16B!!"
+a2_wb_rs = [[12289, a2_wb mod 12289], [13313, a2_wb mod 13313], [15361, a2_wb mod 15361], [18433, a2_wb mod 18433], [19457, a2_wb mod 19457], [25601, a2_wb mod 25601], [37889, a2_wb mod 37889], [39937, a2_wb mod 39937], [40961, a2_wb mod 40961], [50177, a2_wb mod 50177]]
+
+a2_chk_clocks = (length(LE_CLOCKS_64) == 13) * (length(LE_CLOCKS_1024) == 15) * (((LE_CLOCKS_64 at 0) mod 64) == 1) * (((LE_CLOCKS_1024 at 0) mod 1024) == 1) * (le_towhole(90 mod 17, 17) == 5) * (le_true_size(a2_tri_rs) == 90) * (le_reach(a2_tri_rs) == 1649) * (le_true_size(a2_wb_rs) == a2_wb) * (le_reach(a2_wb_rs) > a2_wb)
+
+-- 5. Lucas trinomial odd-coefficient jump: `le_lucas_trinomial_odd(t) == 3 ^ le_popcount(t)`
+a2_chk_lucas = (le_popcount(0) == 0) * (le_popcount(5) == 2) * (le_popcount(63) == 6) * (le_lucas_trinomial_odd(0) == (3 ^ le_popcount(0))) * (le_lucas_trinomial_odd(1) == (3 ^ le_popcount(1))) * (le_lucas_trinomial_odd(5) == (3 ^ le_popcount(5))) * (le_lucas_trinomial_odd(7) == (3 ^ le_popcount(7))) * (le_lucas_trinomial_odd(13) == (3 ^ le_popcount(13))) * (le_lucas_trinomial_odd(21) == (3 ^ le_popcount(21))) * (le_lucas_trinomial_odd(31) == (3 ^ le_popcount(31))) * (le_lucas_trinomial_odd(63) == (3 ^ le_popcount(63)))
+
+-- =============================================================================
+-- PART B: O(log N) CLOCK APPEND, BINARY-SEARCH FIRST-BYTE DIFF, `le_mem_day`, & `le_sb`
+-- =============================================================================
+-- 6. `le_joined` on ASCII, Devanagari, & IAST texts + planted off-by-one fault
+a2_d1 = "धर्मक्षेत्रे कुरुक्षेत्रे "
+a2_d2 = "समवेता युयुत्सवः"
+a2_i1 = "dharmakṣetre kurukṣetre "
+a2_i2 = "samavetā yuyutsavaḥ"
+a2_joined_fault = (((a2_d1 mod a2_p) * le_age(length(a2_d2) - 1, a2_p)) + (a2_d2 mod a2_p)) mod a2_p
+
+a2_chk_joined = (le_joined("honey ", "light", a2_p) == le_text_hash("honey light", a2_p)) * (le_joined(a2_d1, a2_d2, a2_p) == le_text_hash(text([a2_d1, a2_d2]), a2_p)) * (le_joined(a2_i1, a2_i2, a2_p) == le_text_hash(text([a2_i1, a2_i2]), a2_p)) * (le_joined(a2_d1, "", a2_p) == le_text_hash(a2_d1, a2_p)) * (le_joined("", a2_d2, a2_p) == le_text_hash(a2_d2, a2_p)) * (a2_joined_fault != le_text_hash(text([a2_d1, a2_d2]), a2_p))
+
+-- 7. `le_first_diff`: O(log N) exact first-byte diff on 300+ byte text (173 bytes before planted edit!)
+a2_dashes(n) = 45 * (((256 ^ n) - 1) div 255)
+a2_pfx = text(["start:", a2_dashes(167)])
+a2_sfx = text([a2_dashes(170), ":end"])
+a2_big1 = text([a2_pfx, "X", a2_sfx])
+a2_big2 = text([a2_pfx, "Y", a2_sfx])
+a2_big_two = text([a2_pfx, "Y", a2_dashes(170), ":enZ"])
+a2_big_head = text(["Start:", a2_dashes(167), "X", a2_sfx])
+a2_big_tail = text([a2_pfx, "X", a2_dashes(170), ":en!"])
+a2_fd_res = le_first_diff_steps(a2_big1, a2_big2, a2_p)
+
+a2_chk_diff = (length(a2_big1) == 348) * (length(a2_pfx) == 173) * ((a2_fd_res at 0) == 173) * ((a2_fd_res at 1) <= 9) * (le_first_diff(a2_big1, a2_big2, a2_p) == 173) * (le_first_diff(a2_big1, a2_big1, a2_p) == 348) * (le_first_diff(a2_big1, a2_big_two, a2_p) == 173) * (le_first_diff(a2_big1, a2_big_head, a2_p) == 0) * (le_first_diff(a2_big1, a2_big_tail, a2_p) == 347) * (le_first_diff("", "", a2_p) == 0)
+
+-- 8. `le_mem_day` & `le_sb` (zero-RAM seeded basis)
+a2_seed = 271828
+a2_chk_mem_sb = (le_mem_day([17, 257, 65537]) == 4) * (le_mem_day([13, 31, 257]) == 30) * (le_mem_day([13, 31, 65537]) == 60) * (le_mem_day([]) == 1) * (le_sb(a2_seed, 0, a2_p) == a2_seed) * (le_sb(a2_seed, 1, a2_p) == ((a2_seed * 3) mod a2_p)) * (le_sb(a2_seed, 1000, a2_p) == ((a2_seed * (3 ^ 1000)) mod a2_p)) * (le_sb(a2_seed, a2_far, a2_p) == ((a2_seed * le_gpow(3, a2_cut, a2_p) * le_gpow(3, a2_far - a2_cut, a2_p)) mod a2_p)) * (le_sbg(a2_seed, 5, 1000, a2_p) != le_sb(a2_seed, 1000, a2_p))
+
+-- =============================================================================
+-- PART C: PARALLEL AFFINE-DOUBLING CONTEXT SCAN HELPER (`reader3/4` PATTERN)
+-- =============================================================================
+-- 9. `le_affine_compose` associativity & function application
+a2_f1 = [7, 13]
+a2_f2 = [19, 29]
+a2_f3 = [31, 41]
+a2_f12_3 = le_affine_comp2(le_affine_comp2(a2_f1, a2_f2, a2_p), a2_f3, a2_p)
+a2_f1_23 = le_affine_comp2(a2_f1, le_affine_comp2(a2_f2, a2_f3, a2_p), a2_p)
+a2_chk_affine = ((a2_f12_3 at 0) == (a2_f1_23 at 0)) * ((a2_f12_3 at 1) == (a2_f1_23 at 1)) * (le_affine_apply(le_affine_comp2(a2_f1, a2_f2, a2_p), 53, a2_p) == le_affine_apply(a2_f1, le_affine_apply(a2_f2, 53, a2_p), a2_p))
+
+-- 10. `le_ctx_hash`, `le_ctx_scan_row` (power-of-2 & non-power-of-2), & `le_ctx_scan_affine`
+a2_word = "honey!"
+a2_row8 = le_ctx_scan_row([1, 2, 3, 4, 5, 6, 7, 8], 8, 10, a2_p)
+a2_row6 = le_ctx_scan_row([104, 111, 110, 101, 121, 33], 6, 256, a2_p)
+a2_aff8 = le_ctx_scan_affine([1, 0, 1, 1, 0, 1, 1, 1], [10, 42, 0, 0, 99, 0, 0, 0], 8, a2_p)
+a2_aff8_b = a2_aff8 at 1
+
+a2_chk_ctx_scan = (le_ctx_hash("abcdef", 5, 3, a2_p) == le_text_hash("cde", a2_p)) * (le_ctx_hash("abcdef", 2, 5, a2_p) == le_text_hash("ab", a2_p)) * (le_ctx_hash("abcdef", 4, 0, a2_p) == 0) * (le_ctx_hash(a2_d1, 18, 9, a2_p) == le_text_hash(a2_d1 at [9, 18], a2_p)) * (le_ctx_scan_at(a2_row8, 0, a2_p) == 1) * (le_ctx_scan_at(a2_row8, 1, a2_p) == 12) * (le_ctx_scan_at(a2_row8, 3, a2_p) == 1234) * (le_ctx_scan_at(a2_row8, 5, a2_p) == 123456) * (le_ctx_scan_at(a2_row8, 7, a2_p) == (12345678 mod a2_p)) * (le_ctx_scan_at(a2_row6, 5, a2_p) == le_text_hash(a2_word, a2_p)) * (le_ctx_hash_from_prefixes(le_ctx_scan_at(a2_row6, 5, a2_p), le_ctx_scan_at(a2_row6, 1, a2_p), 4, a2_p) == le_text_hash("ney!", a2_p)) * (le_ctx_scan_at(a2_aff8_b, 0, a2_p) == 10) * (le_ctx_scan_at(a2_aff8_b, 1, a2_p) == 42) * (le_ctx_scan_at(a2_aff8_b, 3, a2_p) == 42) * (le_ctx_scan_at(a2_aff8_b, 4, a2_p) == 99) * (le_ctx_scan_at(a2_aff8_b, 7, a2_p) == 99)
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+a2_chk_biling_ids = le_bilingual_eq("प्रकाशः", "prakāśaḥ") * le_bilingual_eq("कालचक्रम्", "kālacakram") * le_bilingual_eq("अन्तरम्", "antaram") * (le_term_id("प्रकाशः") == 1) * (le_term_id("prakāśaḥ") == 1) * (le_term_id("कालचक्रम्") == 2) * (le_term_id("kālacakram") == 2) * (le_term_id("अन्तरम्") == 3) * (le_term_id("antaram") == 3) * (le_term_id("अन्यत्") == 0) * le_bilingual_eq(le_term_deva(1), le_term_iast(1)) * le_bilingual_eq(le_term_deva(2), le_term_iast(2)) * le_bilingual_eq(le_term_deva(3), le_term_iast(3))
+
+a2_chk_biling_disp = (le_dispatch("प्रकाशः", 1000, a2_p, 0) == le_dispatch("prakāśaḥ", 1000, a2_p, 0)) * (le_dispatch("प्रकाशः", 1000, a2_p, 0) == le_age(1000, a2_p)) * (le_dispatch("कालचक्रम्", 65537, 0, 0) == le_dispatch("kālacakram", 65537, 0, 0)) * (le_dispatch("कालचक्रम्", 65537, 0, 0) == 4) * (le_dispatch("कालचक्रम्", a2_p, 0, 0) == 500001) * (le_dispatch("अन्तरम्", a2_big1, a2_big2, a2_p) == le_dispatch("antaram", a2_big1, a2_big2, a2_p)) * (le_dispatch("अन्तरम्", a2_big1, a2_big2, a2_p) == 173) * (le_dispatch("अन्यत्", 0, 0, 0) == 0)
+
+A2_LE_PASS = a2_chk_age * a2_chk_gpow * a2_chk_day * a2_chk_clocks * a2_chk_lucas * a2_chk_joined * a2_chk_diff * a2_chk_mem_sb * a2_chk_affine * a2_chk_ctx_scan * a2_chk_biling_ids * a2_chk_biling_disp
+
+ask a2_chk_age
+ask a2_chk_gpow
+ask a2_chk_day
+ask a2_chk_clocks
+ask a2_chk_lucas
+ask a2_chk_joined
+ask a2_chk_diff
+ask a2_chk_mem_sb
+ask a2_chk_affine
+ask a2_chk_ctx_scan
+ask a2_chk_biling_ids
+ask a2_chk_biling_disp
+ask A2_LE_PASS

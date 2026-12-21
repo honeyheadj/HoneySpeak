@@ -1,0 +1,37 @@
+-- HoneySpeak Round 24 Track 4 Verification Suite:
+-- Native Agent Messaging: in-language SHA-256 `digest(sounds(t))`, keyed marks,
+-- peer `file(...)` Sanskrit exchange (Deva == IAST != tampered), and live localhost `hny carry`
+-- 266-byte `heard` row decoding & script-invariant agreement proof.
+-- Run merged with Libraries #1-#10 + Library #13 (native_sound_agent.hny).
+
+-- ---- T4.1: In-language SHA-256 digest & keyed message mark (Deva == IAST != alt)
+T4_DIG_EQ = nsa_msg_agree("धर्मः", "dharmaḥ") * onemessage("धर्मः", "dharmaḥ") * nsa_msg_agree("धर्मक्षेत्रे कुरुक्षेत्रे । १२३", "dharmakṣetre kurukṣetre | 123") * onemessage("धर्मक्षेत्रे कुरुक्षेत्रे । १२३", "dharmakṣetre kurukṣetre | 123")
+T4_DIG_NEQ = (1 - nsa_msg_agree("धर्मः", "पुत्रः")) * (1 - onemessage("धर्मः", "पुत्रः"))
+T4_DIG_LEN = (length(nsa_msg_digest("धर्मः")) <= 32) * (length(nsa_msg_digest("धर्मः")) >= 28)
+T4_MARK_OK = nsa_msg_mark_agree("सत्यम्", "धर्मः", "satyam", "dharmaḥ") * (1 - nsa_msg_mark_agree("सत्यम्", "धर्मः", "satyam", "पुत्रः")) * (1 - nsa_msg_mark_agree("सत्यम्", "धर्मः", "असत्यम्", "dharmaḥ"))
+T4_INLANG = T4_DIG_EQ * T4_DIG_NEQ * T4_DIG_LEN * T4_MARK_OK
+
+-- ---- T4.2: Peer `file(...)` exchange (peerA Devanagari vs peerB IAST vs planted tampered)
+T4_PEER_A = nsa_norm_file(file("/home/kingchipo/AGDEV/honeyspeak/fuzz/out/r24_t4_peerA/msg_deva.txt"))
+T4_PEER_B = nsa_norm_file(file("/home/kingchipo/AGDEV/honeyspeak/fuzz/out/r24_t4_peerB/msg_iast.txt"))
+T4_PEER_BAD = nsa_norm_file(file("/home/kingchipo/AGDEV/honeyspeak/fuzz/out/r24_t4_peerB/msg_tampered.txt"))
+T4_FILE_AGREE = (length(T4_PEER_A) > 0) * (length(T4_PEER_B) > 0) * nsa_msg_agree(T4_PEER_A, T4_PEER_B) * onemessage(T4_PEER_A, T4_PEER_B) * (1 - nsa_msg_agree(T4_PEER_A, T4_PEER_BAD)) * nsa_msg_mark_agree("पञ्चतन्त्रम्", T4_PEER_A, "pañcatantram", T4_PEER_B)
+
+-- ---- T4.3: Live `hny carry` UDP peer exchange (peerA Deva -> peerB/heard; peerB IAST -> peerA/heard)
+T4_CARRY_B_RAW = file("/home/kingchipo/AGDEV/honeyspeak/fuzz/out/r24_t4_carry/peerB/heard")
+T4_CARRY_A_RAW = file("/home/kingchipo/AGDEV/honeyspeak/fuzz/out/r24_t4_carry/peerA/heard")
+T4_HEARD_BY_B = nsa_norm_file(nsa_carry_read(T4_CARRY_B_RAW, 0, 1))
+T4_HEARD_BY_A = nsa_norm_file(nsa_carry_read(T4_CARRY_A_RAW, 0, 1))
+T4_CARRY_AGREE = (length(T4_HEARD_BY_B) > 0) * (length(T4_HEARD_BY_A) > 0) * nsa_msg_agree(T4_HEARD_BY_B, T4_HEARD_BY_A) * onemessage(T4_HEARD_BY_B, T4_HEARD_BY_A) * nsa_msg_agree(T4_HEARD_BY_B, "धर्मक्षेत्रे कुरुक्षेत्रे । १२३") * (1 - nsa_msg_agree(T4_HEARD_BY_B, T4_PEER_BAD))
+
+-- ---- T4.4: Acoustic + Messaging bridge (carried peer messages also agree acoustically!)
+T4_ACOUSTIC_CARRY = nsa_ws_eq(nsa_wave_sample(T4_HEARD_BY_B, NSA_TICK), nsa_wave_sample(T4_HEARD_BY_A, NSA_TICK)) * nsa_ws_eq(nsa_wave_sample(T4_PEER_A, NSA_TICK), nsa_wave_sample(T4_PEER_B, NSA_TICK))
+
+T4_ALL_PASS = T4_INLANG * T4_FILE_AGREE * T4_CARRY_AGREE * T4_ACOUSTIC_CARRY
+
+ask ["T41_INLANG_DIGEST_MARK", T4_DIG_EQ, T4_DIG_NEQ, T4_DIG_LEN, T4_MARK_OK]
+ask ["T42_FILE_PEER_AGREE", T4_FILE_AGREE, length(T4_PEER_A), length(T4_PEER_B)]
+ask ["T43_CARRY_UDP_AGREE", T4_CARRY_AGREE, length(T4_HEARD_BY_B), length(T4_HEARD_BY_A)]
+ask ["T44_ACOUSTIC_BRIDGE", T4_ACOUSTIC_CARRY]
+ask ["T4_CARRY_DIGEST_HEX", bytes(nsa_msg_digest_hex(T4_HEARD_BY_B))]
+ask ["T4_ALL_PASS", T4_ALL_PASS]

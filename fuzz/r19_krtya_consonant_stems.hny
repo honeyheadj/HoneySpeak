@@ -1,0 +1,66 @@
+-- Round 19 Verification Suite: kṛtya Gerundives & Consonant-Stem Noun Declensions (16 noun classes in nn)
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_tav(r, g, ex) = eq_t(tavya(fromiast(r), g), fromiast(ex))
+ck_tavc(r, g, ex) = eq_t(tavya_caus(fromiast(r), g), fromiast(ex))
+ck_ani(r, g, ex) = eq_t(aniyar(fromiast(r), g), fromiast(ex))
+ck_ky(r, g, ex) = eq_t(krtya_y(fromiast(r), g), fromiast(ex))
+ck_nn(s, k, x, ex) = eq_t(nn(fromiast(s), k, x), fromiast(ex))
+
+-- Helper: check all 24 forms of a noun stem against expected list
+ck24_s(i, s, x, L, c) = [i + 1, s, x, L, c + eq_t(nn(s, i, x), fromiast(L at i))]
+ck24_d(i, s, x, L, c) = i >= 24
+ck24(s, x, L) = until(ck24_s(0, fromiast(s), x, L, 0), ck24_d) at 4
+
+-- ============================================================================
+-- P19.1: kṛtya GERUNDIVES (tavya 18, anīyar 16, yat/ṇyat/kyap 24 = 58/58)
+-- ============================================================================
+TAV_18 = ck_tav("bhū", 1, "bhavitavya") + ck_tav("paṭh", 1, "paṭhitavya") + ck_tav("edh", 1, "edhitavya") + ck_tav("cur", 10, "corayitavya") + ck_tavc("bhū", 1, "bhāvayitavya") + ck_tav("grah", 9, "grahītavya") + ck_tav("nī", 1, "netavya") + ck_tav("kṛ", 8, "kartavya") + ck_tav("śru", 5, "śrotavya") + ck_tav("ji", 1, "jetavya") + ck_tav("dā", 3, "dātavya") + ck_tav("sthā", 1, "sthātavya") + ck_tav("vac", 2, "vaktavya") + ck_tav("budh", 4, "boddhavya") + ck_tav("dah", 1, "dagdhavya") + ck_tav("labh", 1, "labdhavya") + ck_tav("dṛś", 1, "draṣṭavya") + ck_tav("gam", 1, "gantavya")
+
+ANI_16 = ck_ani("bhū", 1, "bhavanīya") + ck_ani("kṛ", 8, "karaṇīya") + ck_ani("hṛ", 1, "haraṇīya") + ck_ani("smṛ", 1, "smaraṇīya") + ck_ani("śru", 5, "śravaṇīya") + ck_ani("nī", 1, "nayanīya") + ck_ani("ji", 1, "jayanīya") + ck_ani("dā", 3, "dānīya") + ck_ani("pā", 1, "pānīya") + ck_ani("dṛś", 1, "darśanīya") + ck_ani("paṭh", 1, "paṭhanīya") + ck_ani("gam", 1, "gamanīya") + ck_ani("vac", 2, "vacanīya") + ck_ani("rakṣ", 1, "rakṣaṇīya") + ck_ani("grah", 9, "grahaṇīya") + ck_ani("cur", 10, "coraṇīya")
+
+KY_24 = ck_ky("dā", 3, "deya") + ck_ky("dhā", 3, "dheya") + ck_ky("pā", 1, "peya") + ck_ky("sthā", 1, "stheya") + ck_ky("jñā", 9, "jñeya") + ck_ky("ji", 1, "jeya") + ck_ky("nī", 1, "neya") + ck_ky("bhū", 1, "bhavya") + ck_ky("śru", 5, "śravya") + ck_ky("labh", 1, "labhya") + ck_ky("śak", 5, "śakya") + ck_ky("stu", 2, "stutya") + ck_ky("śās", 2, "śiṣya") + ck_ky("i", 2, "itya") + ck_ky("kṛ", 8, "kārya") + ck_ky("hṛ", 1, "hārya") + ck_ky("dhṛ", 1, "dhārya") + ck_ky("smṛ", 1, "smārya") + ck_ky("vac", 2, "vācya") + ck_ky("tyaj", 1, "tyājya") + ck_ky("paṭh", 1, "pāṭhya") + ck_ky("grah", 9, "grāhya") + ck_ky("gam", 1, "gamya") + ck_ky("bhid", 7, "bhedya")
+
+-- ============================================================================
+-- P19.2: FULL 24-FORM CONSONANT-STEM DECLENSIONS (5 x 24 = 120/120)
+-- ============================================================================
+L_RAJAN = ["rājā", "rājānau", "rājānaḥ", "rājānam", "rājānau", "rājñaḥ", "rājñā", "rājabhyām", "rājabhiḥ", "rājñe", "rājabhyām", "rājabhyaḥ", "rājñaḥ", "rājabhyām", "rājabhyaḥ", "rājñaḥ", "rājñoḥ", "rājñām", "rājñi", "rājñoḥ", "rājasu", "rājan", "rājānau", "rājānaḥ"]
+L_ATMAN = ["ātmā", "ātmānau", "ātmānaḥ", "ātmānam", "ātmānau", "ātmanaḥ", "ātmanā", "ātmabhyām", "ātmabhiḥ", "ātmane", "ātmabhyām", "ātmabhyaḥ", "ātmanaḥ", "ātmabhyām", "ātmabhyaḥ", "ātmanaḥ", "ātmanoḥ", "ātmanām", "ātmani", "ātmanoḥ", "ātmasu", "ātman", "ātmānau", "ātmānaḥ"]
+L_KARMAN = ["karma", "karmaṇī", "karmāṇi", "karma", "karmaṇī", "karmāṇi", "karmaṇā", "karmabhyām", "karmabhiḥ", "karmaṇe", "karmabhyām", "karmabhyaḥ", "karmaṇaḥ", "karmabhyām", "karmabhyaḥ", "karmaṇaḥ", "karmaṇoḥ", "karmaṇām", "karmaṇi", "karmaṇoḥ", "karmasu", "karma", "karmaṇī", "karmāṇi"]
+L_BHAG = ["bhagavān", "bhagavantau", "bhagavantaḥ", "bhagavantam", "bhagavantau", "bhagavataḥ", "bhagavatā", "bhagavadbhyām", "bhagavadbhiḥ", "bhagavate", "bhagavadbhyām", "bhagavadbhyaḥ", "bhagavataḥ", "bhagavadbhyām", "bhagavadbhyaḥ", "bhagavataḥ", "bhagavatoḥ", "bhagavatām", "bhagavati", "bhagavatoḥ", "bhagavatsu", "bhagavan", "bhagavantau", "bhagavantaḥ"]
+L_MARUT = ["marut", "marutau", "marutaḥ", "marutam", "marutau", "marutaḥ", "marutā", "marudbhyām", "marudbhiḥ", "marute", "marudbhyām", "marudbhyaḥ", "marutaḥ", "marudbhyām", "marudbhyaḥ", "marutaḥ", "marutoḥ", "marutām", "maruti", "marutoḥ", "marutsu", "marut", "marutau", "marutaḥ"]
+
+N_RAJ24 = ck24("rājan", 0, L_RAJAN)
+N_ATM24 = ck24("ātman", 0, L_ATMAN)
+N_KRM24 = ck24("karman", 1, L_KARMAN)
+N_BHG24 = ck24("bhagavat", 0, L_BHAG)
+N_MRT24 = ck24("marut", 0, L_MARUT)
+
+-- ============================================================================
+-- P19.3: EDGE CASES (brahman, nāman, jagat, suhṛd) + R18 tad_matup -> nn (18/18)
+-- ============================================================================
+DHV = tad_matup(fromiast("dhana"))
+N_EDG18 = ck_nn("brahman", 6, 0, "brahmaṇā") + ck_nn("brahman", 18, 0, "brahmaṇi") + ck_nn("brahman", 2, 0, "brahmāṇaḥ") + ck_nn("brahman", 21, 0, "brahman") + ck_nn("nāman", 0, 1, "nāma") + ck_nn("nāman", 1, 1, "nāmnī") + ck_nn("nāman", 2, 1, "nāmāni") + ck_nn("nāman", 6, 1, "nāmnā") + ck_nn("jagat", 0, 1, "jagat") + ck_nn("jagat", 1, 1, "jagatī") + ck_nn("jagat", 2, 1, "jaganti") + ck_nn("suhṛd", 0, 0, "suhṛt") + ck_nn("suhṛd", 6, 0, "suhṛdā") + ck_nn("suhṛd", 20, 0, "suhṛtsu") + eq_t(nn(DHV, 0, 0), fromiast("dhanavān")) + eq_t(nn(DHV, 2, 0), fromiast("dhanavantaḥ")) + eq_t(nn(DHV, 6, 0), fromiast("dhanavatā")) + eq_t(nn(DHV, 8, 0), fromiast("dhanavadbhiḥ"))
+
+-- ============================================================================
+-- P19.4: BILINGUAL vkvak FOR kṛtya & CONSONANT STEMS + 2 PLANTED FAULTS
+-- ============================================================================
+VK_KY_BI = eq_t(vkvak(["कृ", "तनादिः", "तव्य", "", "", "", "", ""]), vkvak(["kṛ", "tanādiḥ", "tavya", "", "", "", "", ""])) * contains(vkvak(["कृ", "तनादिः", "तव्य", "", "", "", "", ""]), "कर्तव्यः") * contains(vkvak(["कृ", "तनादिः", "अनीयर्", "", "", "", "", ""]), "करणीयः") * contains(vkvak(["कृ", "तनादिः", "यत्", "नपुंसकलिङ्गम्", "", "", "", ""]), "कार्यम्") * contains(vkvak(["दा", "जुहोत्यादिः", "यत्", "नपुंसकलिङ्गम्", "", "", "", ""]), "देयम्")
+
+VK_CS_BI = eq_t(vkvak(["राजन्", "पुंलिङ्गम्", "तृतीया", "एकवचनम्", "", "", "", ""]), vkvak(["rājan", "puṃliṅgam", "tṛtīyā", "ekavacanam", "", "", "", ""])) * contains(vkvak(["राजन्", "पुंलिङ्गम्", "तृतीया", "एकवचनम्", "", "", "", ""]), "राज्ञा") * contains(vkvak(["भगवत्", "पुंलिङ्गम्", "प्रथमा", "बहुवचनम्", "", "", "", ""]), "भगवन्तः") * contains(vkvak(["कर्मन्", "नपुंसकलिङ्गम्", "प्रथमा", "बहुवचनम्", "", "", "", ""]), "कर्माणि") * contains(vkvak(["मरुत्", "पुंलिङ्गम्", "तृतीया", "बहुवचनम्", "", "", "", ""]), "मरुद्भिः")
+
+PF1_DUP19 = eq_t(vkvak(["कृ", "तव्य", "अनीयर्", "", "", "", "", ""]), "refused: duplicate specifier\n")
+PF2_MIX19 = eq_t(vkvak(["कृ", "तव्य", "लट्", "", "", "", "", ""]), "refused: mixed verb and noun specifiers\n")
+
+R19_ALL_OK = (TAV_18 == 18) * (ANI_16 == 16) * (KY_24 == 24) * (N_RAJ24 == 24) * (N_ATM24 == 24) * (N_KRM24 == 24) * (N_BHG24 == 24) * (N_MRT24 == 24) * (N_EDG18 == 18) * VK_KY_BI * VK_CS_BI * PF1_DUP19 * PF2_MIX19
+
+ask ["P191_KRTYA_TAV18_ANI16_KY24", TAV_18, ANI_16, KY_24]
+ask ["P192_CS24_RAJ_ATM_KRM_BHG_MRT", N_RAJ24, N_ATM24, N_KRM24, N_BHG24, N_MRT24]
+ask ["P193_CS_EDGE18", N_EDG18]
+ask ["P194_VKV_KY_CS_PF2", VK_KY_BI, VK_CS_BI, PF1_DUP19, PF2_MIX19]
+ask ["R19_ALL_PASS", R19_ALL_OK]

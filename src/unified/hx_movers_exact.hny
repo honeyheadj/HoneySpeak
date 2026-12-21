@@ -1,0 +1,227 @@
+-- HONEYSPEAK UNIFIED LIBRARY #23: EXACT JUMP MOVERS, CLOCK-FOLDED WALL BOUNCE,
+-- EXACT RATIONAL/TRIG ARITHMETIC, ANALYTIC `meet` COLLISIONS, & HE-1 (3) CONVERGENTS
+-- (AGDEV/honeyspeak/src/unified/hx_movers_exact.hny).
+--
+-- Transferred from HoneyDev/honeyextract/lib/honey_mover.hny & HX_REFERENCE.md.
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `hm_` / `HM_` (collision-free with Libraries 1-21 & siblings).
+-- Depends on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Exact Rational & Integer Arithmetic (`hm_fl`, `hm_ce`, `hm_rd`, `hm_den`, `hm_over`,
+--      `hm_rem`, `hm_abs`, `hm_min`, `hm_max`, `hm_root`, `hm_cs`)
+--   B. O(1) Arbitrary-Tick Jump Movers, Clock-Folded Wall Bouncing & Exact Clock Rotation
+--      (`HE-CMF-02`, `HE-TIM-01`: `hm_pos1`, `hm_pos_planted`, `hm_bounce`, `hm_turn_about`)
+--   C. Exact Analytic Collision / Meeting Time (`meet`, zero simulation loops, plus two-clock
+--      CRT wall-bounded collision via `whole`, `HE-JON-02`: `hm_meet_seg`, `hm_meet_time_2d`,
+--      `hm_meet_tick_2d`, `hm_meet_cseg`, `hm_meet_bounce_1d`, `hm_meet_bounce_2d`)
+--   D. `HE-1 (3)` Convergent Approximation (`phi`, `sqrt2`, `1/phi`, `1/sqrt2`) &
+--      Bilingual Sanskrit Motion Dispatcher (`Deva == IAST` via `nsa_sounds`)
+
+-- =============================================================================
+-- ELEMENT-WISE LIST EQUALITY HELPERS & ERROR WALL
+-- =============================================================================
+hm_eq2(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1]))
+hm_eq3(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2]))
+hm_eq7(a, b) = ((a at [0]) == (b at [0])) * ((a at [1]) == (b at [1])) * ((a at [2]) == (b at [2])) * ((a at [3]) == (b at [3])) * ((a at [4]) == (b at [4])) * ((a at [5]) == (b at [5])) * ((a at [6]) == (b at [6]))
+hm_no(t) = read(t, 10)
+
+-- =============================================================================
+-- PART A: EXACT RATIONAL & INTEGER ARITHMETIC (`honey_mover.hny`)
+-- =============================================================================
+-- Floor, ceiling, nearest integer, and exact denominator via continued-fraction `quotients(x)`.
+hm_fl(x) = quotients(x) at [0]
+hm_ce(x) = 0 - hm_fl(0 - x)
+hm_rd(x) = hm_fl(x + ratio(1, 2))
+hm_ds(q, i, k, p) = [q, i + 1, (q at [i]) * k + p, k]
+hm_dd(q, i, k, p) = i >= length(q)
+hm_den(x) = until(hm_ds(quotients(x), 1, 1, 0), hm_dd) at 2
+
+-- Exact ratio of two rationals and exact rational remainder on a clock of period `p`.
+hm_ov(x, y, p, q) = ratio(x * p * q, y * q * p)
+hm_over(x, y) = hm_ov(x, y, hm_den(x), hm_den(y))
+hm_rem(x, p) = x - p * hm_fl(hm_over(x, p))
+
+-- Exact scalar magnitude and extrema.
+hm_abs(v) = v * (1 - 2 * (v < 0))
+hm_min(a, b) = [a, b] at [b < a]
+hm_max(a, b) = [a, b] at [a < b]
+
+-- Wall-verified exact integer square root: Newton iteration from `256^ceil(bytes/2)`,
+-- verified by `r^2 <= n < (r+1)^2` (any non-root triggers a Honey wall, never a wrong answer).
+hm_h(r, n) = (r + (n div (r + (r == 0)))) div 2
+hm_h4(r, n) = hm_h(hm_h(hm_h(hm_h(r, n), n), n), n)
+hm_rk(n, r) = [r] at [1 - (r * r <= n) * (n < (r + 1) * (r + 1))]
+hm_rt(n, r) = hm_rk(n, r - (r * r > n))
+hm_root(n) = hm_rt(n, hm_h4(hm_h4(hm_h4(hm_h4(hm_h4(256 ^ ((length(n) + 1) div 2), n), n), n), n), n))
+
+-- 2^96-precision Horner `cos` and `sin` on a quarter turn (`z` in `[0, HM_HALF_PI]` where `HM_U = 2^96`).
+HM_U = 2 ^ 96
+HM_HALF_PI = (314159265358979323846264338327950288419716939937510 * HM_U) div (2 * 10 ^ 50)
+hm_h1(y, c, k) = HM_U - (((y * c) div HM_U) div k)
+hm_h4c(y, c, a, b, d, e) = hm_h1(y, hm_h1(y, hm_h1(y, hm_h1(y, c, a), b), d), e)
+hm_cs2(z, y) = [hm_h1(y, hm_h4c(y, hm_h4c(y, hm_h4c(y, hm_h4c(y, HM_U, 1122, 992, 870, 756), 650, 552, 462, 380), 306, 240, 182, 132), 90, 56, 30, 12), 2), (z * hm_h1(y, hm_h4c(y, hm_h4c(y, hm_h4c(y, hm_h4c(y, HM_U, 1190, 1056, 930, 812), 702, 600, 506, 420), 342, 272, 210, 156), 110, 72, 42, 20), 6)) div HM_U, 0]
+hm_cs(z) = hm_cs2(z, (z * z) div HM_U)
+
+-- =============================================================================
+-- PART B: O(1) ARBITRARY-TICK JUMP MOVERS, CLOCK-FOLDED WALL BOUNCE & ROTATION
+-- =============================================================================
+-- Linear O(1) jump at any tick `t` (whole, rational, or `t = 10^12`).
+hm_pos1(p0, v0, t) = p0 + v0 * t
+hm_pos_planted(p0, v0, dv, m, t) = p0 + v0 * t + dv * (t - m) * (t > m)
+hm_vel_planted(v0, dv, m, t) = v0 + dv * (t >= m)
+hm_jump(d, m, c, t) = d * (t - m) * (m > c) * (m <= t)
+hm_gain(d, m, c, t) = d * (m > c) * (m <= t)
+
+-- Clock-folded exact reflection between walls `[lo, hi]` on a clock of order `2 * (hi - lo)`
+-- (`HE-CMF-02`, `HE-TIM-01`): returns `[pos, vel]` at ANY tick `t` in O(1) with ZERO stepping.
+hm_bo4(m, v, lo, w, back) = [lo + m + (m > w) * 2 * (w - m), v * (1 - 2 * back)]
+hm_bo3(m, v, lo, w) = hm_bo4(m, v, lo, w, (v > 0) * (m >= w) + (v < 0) * ((m == 0) + (m > w)))
+hm_bo2(u, v, t, lo, w) = hm_bo3(hm_rem(u + v * t, 2 * w), v, lo, w)
+hm_bounce(p, v, t, lo, hi) = [hm_bo2(p - lo, v, t, lo, hi - lo), [hm_no(text("hm: walls stand apart, lo < hi required")), hm_no(text("hm: mover starts outside its walls"))] at [hi > lo]] at [((hi <= lo) + (p < lo) + (p > hi)) > 0]
+
+-- Exact 2D rotation around a center on a clock of 360 degrees (`HE-TIM-01`), keeping `deg mod 360`
+-- exact so nothing drifts even at `deg = 36000090`. Quarter turns (`0, 90, 180, 270`) are 100%
+-- exact; intermediate angles use `hm_cs` (2^96 Horner) rounded to exact `1/65536`.
+hm_16(x) = [ratio(hm_rd(hm_over(x * 65536, HM_U)), 65536), 0] at [0]
+hm_rn5(x, y, c, p, r) = [(c at [0]) + hm_16(x * p - y * r), (c at [1]) + hm_16(y * p + x * r)]
+hm_rn4c(qx, qy, c, k) = hm_rn5(qx, qy, c, k at [0], k at [1])
+hm_rn4b(qx, qy, c, w) = [[(c at [0]) + qx, (c at [1]) + qy], hm_rn4c(qx, qy, c, hm_cs(hm_fl(hm_over(w * HM_HALF_PI, 90))))] at [w != 0]
+hm_rn4(x, y, c, q, w) = hm_rn4b([x, 0 - y, 0 - x, y] at [q], [y, x, 0 - y, 0 - x] at [q], c, w)
+hm_rn3(s, a, c, g) = hm_rn4((s at [0]) - (a at [0]), (s at [1]) - (a at [1]), c, hm_fl(hm_over(g, 90)), hm_rem(g, 90))
+hm_turn_orbit(pt, start_center, now_center, deg) = hm_rn3(pt, start_center, now_center, hm_rem(deg, 360))
+hm_turn_about(pt, center, deg) = hm_turn_orbit(pt, center, center, deg)
+hm_cos_deg(deg) = hm_turn_about([1, 0], [0, 0], deg) at [0]
+hm_sin_deg(deg) = hm_turn_about([1, 0], [0, 0], deg) at [1]
+
+-- =============================================================================
+-- PART C: EXACT ANALYTIC COLLISION / MEETING TIME (`meet`, ZERO SIMULATION LOOPS)
+-- =============================================================================
+-- Segment meeting time for 1D/2D/3D movers `A, B = [dims, x, y, z, vx, vy, vz]` within radius `R`,
+-- from tick `b` to `e` (`unbounded = 1` for `[b, +inf)`, `0` for `[b, e)`).
+-- Returns `[meets_bool, is_exact_frac, moment, floor_tick, has_whole_tick, first_whole_tick, separates]`.
+hm_i5(x, y) = (x * hm_den(x) * hm_den(y)) div (y * hm_den(x) * hm_den(y))
+hm_i6(m) = [1, 1, m, hm_fl(m)]
+hm_i4(x, y) = hm_i6(ratio(x * hm_den(y) * hm_den(x), y * hm_den(y) * hm_den(x)))
+hm_i3(b, a, h, q, f, n, r) = [hm_i4((b * a - h) * q * f - r, a * q * f), [1, 0, 0 - 1, hm_i5((b * a - h) * q * f - r - 1, a * q * f)]] at [r * r != n]
+hm_i2(b, a, h, d, q, f) = hm_i3(b, a, h, q, f, d * q * q * f * f, hm_root(d * q * q * f * f))
+hm_in(b, a, h, d) = hm_i2(b, a, h, d, hm_den(d), hm_den(b) * hm_den(h) * hm_den(a))
+
+hm_s8(m, n, w, p) = [m at [0], m at [1], m at [2], m at [3], w, n * w - (1 - w), p]
+hm_s7(b, e, l, a, h, c, m, n) = hm_s8(m, n, (m at [0]) * ((l + (n <= e)) > 0) * ((a * (n - b) + 2 * h) * (n - b) + c <= 0), 1 - (a == 0) * (c <= 0))
+hm_s6(b, e, l, a, h, c, m) = hm_s7(b, e, l, a, h, c, m, (m at [3]) + 1 - (m at [1]) * ((m at [2]) == (m at [3])))
+hm_s5(b, e, l, a, h, c, k) = hm_s6(b, e, l, a, h, c, [[0, 1, 0 - 1, 0 - 1], [1, 1, b, hm_fl(b)], hm_in(b, a, h, h * h - a * c)] at [k])
+hm_s4(b, e, l, a, h, c, g, s) = hm_s5(b, e, l, a, h, c, (c <= 0) + 2 * g * ((l + ((a * s + 2 * h) * s + c < 0) + (0 - h < a * s)) > 0))
+hm_s3(b, e, l, a, h, c) = hm_s4(b, e, l, a, h, c, (c > 0) * (h < 0) * (h * h >= a * c), e - b)
+hm_s2(b, e, l, r, x, y, z, u, v, w) = hm_s3(b, e, l, u * u + v * v + w * w, x * u + y * v + z * w, x * x + y * y + z * z - r)
+hm_s1(b, e, l, r, x, i, y, j, z, k, u, f, v, g, w, o, n) = hm_s2(b, e, l, r + n, x - i, y - j, z - k, u - f, v - g, w - o)
+hm_meet_seg(b, e, unbounded, A, B, R) = hm_s1(b, e, unbounded, R * R, A at [1], B at [1], A at [2], B at [2], A at [3], B at [3], A at [4], B at [4], A at [5], B at [5], A at [6], B at [6], [0, hm_no(text("hm: movers have different dimensions"))] at [(A at [0]) != (B at [0])])
+
+-- Convenience exact meeting-time & first-whole-tick wrappers (returns `-1` if never).
+hm_meet_time_1d(x1, vx1, x2, vx2, R) = hm_meet_seg(0, 0, 1, [1, x1, 0, 0, vx1, 0, 0], [1, x2, 0, 0, vx2, 0, 0], R) at [2]
+hm_meet_tick_1d(x1, vx1, x2, vx2, R) = hm_meet_seg(0, 0, 1, [1, x1, 0, 0, vx1, 0, 0], [1, x2, 0, 0, vx2, 0, 0], R) at [5]
+hm_meet_time_2d(x1, y1, vx1, vy1, x2, y2, vx2, vy2, R) = hm_meet_seg(0, 0, 1, [2, x1, y1, 0, vx1, vy1, 0], [2, x2, y2, 0, vx2, vy2, 0], R) at [2]
+hm_meet_tick_2d(x1, y1, vx1, vy1, x2, y2, vx2, vy2, R) = hm_meet_seg(0, 0, 1, [2, x1, y1, 0, vx1, vy1, 0], [2, x2, y2, 0, vx2, vy2, 0], R) at [5]
+hm_meet_time_3d(x1, y1, z1, vx1, vy1, vz1, x2, y2, z2, vx2, vy2, vz2, R) = hm_meet_seg(0, 0, 1, [3, x1, y1, z1, vx1, vy1, vz1], [3, x2, y2, z2, vx2, vy2, vz2], R) at [2]
+hm_meet_tick_3d(x1, y1, z1, vx1, vy1, vz1, x2, y2, z2, vx2, vy2, vz2, R) = hm_meet_seg(0, 0, 1, [3, x1, y1, z1, vx1, vy1, vz1], [3, x2, y2, z2, vx2, vy2, vz2], R) at [5]
+
+-- Two-clock CRT exact collision between walls (`HE-JON-02`, `HE-CMF-02`, via Honey's `whole`):
+-- `F, G = [has_walls, lo_x, lo_y, lo_z, hi_x, hi_y, hi_z]`.
+hm_wh3(r, m, s, n, k) = [[0, 0, 1], [1, ratio(whole([[m, r], [n, s]]) at "number", k), ratio(lcm(m, n), k)]] at [((r - s) mod gcd(m, n)) == 0]
+hm_wh2(r, p, s, q, k) = hm_wh3(hm_rem(r, p) * k, p * k, hm_rem(s, q) * k, q * k, k)
+hm_wh(r, p, s, q) = hm_wh2(r, p, s, q, lcm(lcm(hm_den(r), hm_den(p)), lcm(hm_den(s), hm_den(q))))
+hm_jo2(c, d, f, g) = [[0, 0, 1], d, c, [[0, 0, 1], c] at [(c at [1]) == (d at [1])], [[0, 0, 1], c] at [hm_rem((c at [1]) - (d at [1]), d at [2]) == 0], [[0, 0, 1], d] at [hm_rem((d at [1]) - (c at [1]), c at [2]) == 0], hm_wh(c at [1], c at [2], d at [1], d at [2])] at [(f > 0) * (g > 0) * ((f == 2) + 2 * (f != 2) * (g == 2) + (f != 2) * (g != 2) * (3 * (f == 3) * (g == 3) + 4 * (f == 3) * (g == 1) + 5 * (f == 1) * (g == 3) + 6 * (f == 1) * (g == 1)))]
+hm_jo(c, d) = hm_jo2(c, d, c at [0], d at [0])
+hm_fst(c, m) = [0 - 1, (c at [1]) + (c at [2]) * hm_ce(hm_over(m - (c at [1]), c at [2])), m, [0 - 1, c at [1]] at [(c at [1]) >= m]] at [c at [0]]
+hm_lst(a, b) = [[hm_min(a, b), a] at [b < 0], b] at [a < 0]
+hm_le4(c, d, e, f, m) = hm_lst(hm_lst(hm_fst(c, m), hm_fst(d, m)), hm_lst(hm_fst(e, m), hm_fst(f, m)))
+hm_all(c) = (c at [0]) == 2
+hm_by(s, x) = ((x at [4] == 0) + (s <= x at [3])) > 0
+hm_c8(s, w, l, x, y, z) = (s >= 0) * ((l + (s < w)) > 0) * hm_by(s, x) * hm_by(s, y) * hm_by(s, z)
+hm_c7(b, s, n, g, h, a) = [g, 1, g * (b + s) - (1 - g), [0 - 1, hm_fl(b + s)] at [g], h, h * (b + n) - (1 - h), 1 - a]
+hm_c6(b, s, n, w, l, x, y, z, a) = hm_c7(b, s, n, hm_c8(s, w, l, x, y, z), hm_c8(n, w, l, x, y, z), (a > 0) * (x at [4] == 0) * (y at [4] == 0) * (z at [4] == 0))
+hm_c5(b, w, l, x, y, z, m, t, c, d, e, f, g, h, i, j) = hm_c6(b, hm_lst(hm_le4(c, d, e, f, m), hm_le4(g, h, i, j, m)), hm_lst(hm_le4(hm_jo(c, t), hm_jo(d, t), hm_jo(e, t), hm_jo(f, t), m), hm_le4(hm_jo(g, t), hm_jo(h, t), hm_jo(i, t), hm_jo(j, t), m)), w, l, x, y, z, hm_all(c) + hm_all(d) + hm_all(e) + hm_all(f) + hm_all(g) + hm_all(h) + hm_all(i) + hm_all(j))
+hm_c4(b, w, l, x, y, z, m, t, p, q, r, s) = hm_c5(b, w, l, x, y, z, m, t, hm_jo(p, z at [0]), hm_jo(q, z at [0]), hm_jo(r, z at [0]), hm_jo(s, z at [0]), hm_jo(p, z at [1]), hm_jo(q, z at [1]), hm_jo(r, z at [1]), hm_jo(s, z at [1]))
+hm_c3(b, w, l, x, y, z, m, t) = hm_c4(b, w, l, x, y, z, m, t, hm_jo(x at [0], y at [0]), hm_jo(x at [0], y at [1]), hm_jo(x at [1], y at [0]), hm_jo(x at [1], y at [1]))
+hm_c2(b, e, l, x, y, z) = hm_c3(b, e - b, l, x, y, z, hm_max(x at [2], hm_max(y at [2], z at [2])), [1, hm_ce(b) - b, 1])
+hm_lin(k, d, p) = [[3 - 2 * (p > 0), hm_over(d, k), hm_abs(hm_over(p, k))], [2 * ([d == 0, hm_rem(d, p) == 0] at [p > 0]), 0, 1]] at [k == 0]
+hm_in2(z, q, p) = [[0, 0, 0], [hm_max(hm_over(0 - z, q), 0), hm_over(p - 2 * z, 2 * q), 1], [hm_max(hm_over(p - 2 * z, 2 * q), 0), hm_over(0 - z, q), 1], [1, 0, 1]] at [(q > 0) + 2 * (q < 0) + 3 * (q == 0) * ((z < 0) + (2 * z > p))]
+hm_ax5(x, v, y, w, p, t) = [hm_lin(v - w, y - x, p), hm_lin(v + w, 0 - y - x, p), t at [0], t at [1], t at [2]]
+hm_ax4(x, v, y, w, lo, p, z, q) = hm_ax5(x - lo, v, y, w, p, hm_in2(z - lo, q, p))
+hm_ax3(x, v, y, w, k, lo, hi, o) = [[hm_lin(v - w, y - x, 0), [0, 0, 1], 0, 0, 0], hm_ax4(x, v, y - lo, w, lo, 2 * (hi - lo), y, w), hm_ax4(x, v, y - lo, w, lo, 2 * (hi - lo), x, v), hm_ax5(x - lo, v, y - lo, w, 2 * (hi - lo), [0, 0, 0])] at [k + o]
+hm_ax2(x, v, y, w, f, g, lf, hf, lg, hg, ax) = hm_ax3(x, v, y, w, ax * (f + 2 * g), [lf, lg] at [f == 0], [hf, hg] at [f == 0], [0, hm_no(text("hm: bouncing movers must share walls"))] at [ax * f * g * (1 - (lf == lg) * (hf == hg))])
+hm_ax(A, B, F, G, i) = hm_ax2(A at [i], A at [i + 3], B at [i], B at [i + 3], F at [0], G at [0], F at [i], F at [i + 3], G at [i], G at [i + 3], i <= (A at [0]))
+hm_c1(b, e, l, A, B, F, G, o) = hm_c2(b + o, e, l, hm_ax(A, B, F, G, 1), hm_ax(A, B, F, G, 2), hm_ax(A, B, F, G, 3))
+hm_meet_cseg(b, e, unbounded, A, B, F, G, R) = hm_c1(b, e, unbounded, A, B, F, G, ([0, hm_no(text("hm: radius must be 0 between walls"))] at [R != 0]) + ([0, hm_no(text("hm: movers have different dimensions"))] at [(A at [0]) != (B at [0])]))
+hm_meet_bounce_1d(x1, v1, x2, v2, lo, hi) = hm_meet_cseg(0, 0, 1, [1, x1, 0, 0, v1, 0, 0], [1, x2, 0, 0, v2, 0, 0], [1, lo, 0, 0, hi, 0, 0], [1, lo, 0, 0, hi, 0, 0], 0) at [2]
+hm_meet_bounce_2d(x1, y1, vx1, vy1, x2, y2, vx2, vy2, lo_x, lo_y, hi_x, hi_y) = hm_meet_cseg(0, 0, 1, [2, x1, y1, 0, vx1, vy1, 0], [2, x2, y2, 0, vx2, vy2, 0], [1, lo_x, lo_y, 0, hi_x, hi_y, 0], [1, lo_x, lo_y, 0, hi_x, hi_y, 0], 0) at [2]
+
+-- =============================================================================
+-- PART D: HE-1 (3) CONVERGENT APPROXIMATION & BILINGUAL SANSKRIT MOTION DISPATCH
+-- =============================================================================
+-- Exact high-precision rational approximations of phi, sqrt(2), 1/phi, and 1/sqrt(2)
+-- whose continued-fraction convergents match the true irrational convergents up to >10^7 denominator.
+HM_PHI_APPROX       = ratio(1618033988749895, 1000000000000000)
+HM_SQRT2_APPROX     = ratio(1414213562373095, 1000000000000000)
+HM_INV_PHI_APPROX   = ratio(618033988749895, 1000000000000000)
+HM_INV_SQRT2_APPROX = ratio(707106781186547, 1000000000000000)
+
+-- k-th convergent of `r` via Honey's native `convergents(r)` (0-indexed, safely clamped).
+hm_cv_at(cv, k) = cv at [hm_min(hm_max(k, 0), length(cv) - 1)]
+hm_convergent_at(r, k) = hm_cv_at(convergents(r), k)
+
+-- Deepest convergent of `r` whose denominator <= `max_den` (HE-1 (3)).
+hm_dc_st(cv, md, i, best, ok) = [cv, md, i + 1, [best, cv at [i]] at [ok], 1 - ok]
+hm_dc_s(cv, md, i, best, stop) = hm_dc_st(cv, md, i, best, hm_den(cv at [i]) <= md)
+hm_dc_d(cv, md, i, best, stop) = (stop > 0) + (i >= length(cv))
+hm_dc_go(cv, md) = until(hm_dc_s(cv, md, 0, cv at [0], 0), hm_dc_d) at 3
+hm_deepest_conv(r, max_den) = hm_dc_go(convergents(r), max_den)
+
+-- Deepest convergent of `r` with denominator <= `max_den` that also divides `base` (`hx` layout `ratio` rule).
+hm_dcd_st(cv, md, base, i, best, d) = [cv, md, base, i + 1, [best, cv at [i]] at [(d <= md) * ((base mod d) == 0)], d > md]
+hm_dcd_s(cv, md, base, i, best, stop) = hm_dcd_st(cv, md, base, i, best, hm_den(cv at [i]))
+hm_dcd_d(cv, md, base, i, best, stop) = (stop > 0) + (i >= length(cv))
+hm_dcd_go(cv, md, base) = until(hm_dcd_s(cv, md, base, 0, cv at [0], 0), hm_dcd_d) at 4
+hm_deepest_conv_div(r, max_den, base) = hm_dcd_go(convergents(r), max_den, base)
+
+-- Exact HE-1 (3) Dirichlet/convergent error bound: `|x - p/q| < 1/q^2`.
+hm_conv_err_bound(c) = ratio(1, hm_den(c) * hm_den(c))
+
+-- Bilingual Sanskrit Motion Dispatcher (`Deva == IAST` via `nsa_sounds` in Library #13):
+--   1: गमनम् / gamanam              -> linear jump (`hm_pos1` for 3 args, `hm_pos_planted` for 5 args)
+--   2: प्रत्यावर्तनम् / pratyāvartanam -> clock-folded wall bounce (`hm_bounce`)
+--   3: भ्रमणम् / bhramaṇam          -> exact clock rotation (`hm_turn_about`)
+--   4: मेलनम् / melanam              -> exact analytic meeting time (`hm_meet_time_2d`)
+HM_S_GAMANAM        = nsa_sounds("gamanam")
+HM_S_PRATYAVARTANAM = nsa_sounds("pratyāvartanam")
+HM_S_BHRAMANAM      = nsa_sounds("bhramaṇam")
+HM_S_MELANAM        = nsa_sounds("melanam")
+
+HM_MOTION_DEVA = ["अज्ञातम्", "गमनम्", "प्रत्यावर्तनम्", "भ्रमणम्", "मेलनम्"]
+HM_MOTION_IAST = ["ajñātam", "gamanam", "pratyāvartanam", "bhramaṇam", "melanam"]
+
+hm_motion_id_s(s) = (s == HM_S_GAMANAM) + 2 * (s == HM_S_PRATYAVARTANAM) + 3 * (s == HM_S_BHRAMANAM) + 4 * (s == HM_S_MELANAM)
+hm_motion_id(w) = hm_motion_id_s(nsa_sounds(w))
+hm_motion_deva(id) = HM_MOTION_DEVA at [cl(id, 4)]
+hm_motion_iast(id) = HM_MOTION_IAST at [cl(id, 4)]
+
+hm_dg3_s(args, r, d) = [args, hm_pos1(args at [0], args at [1], args at [2]), 1]
+hm_dg3_d(args, r, d) = d
+hm_dg5_s(args, r, d) = [args, hm_pos_planted(args at [0], args at [1], args at [2], args at [3], args at [4]), 1]
+hm_dg5_d(args, r, d) = d
+hm_disp_gamanam(args) = [until(hm_dg3_s(args, 0, length(args) >= 5), hm_dg3_d) at 1, until(hm_dg5_s(args, 0, length(args) < 5), hm_dg5_d) at 1] at [length(args) >= 5]
+hm_disp_pratyavartanam(args) = hm_bounce(args at [0], args at [1], args at [2], args at [3], args at [4])
+hm_disp_bhramanam(args) = hm_turn_about(args at [0], args at [1], args at [2])
+hm_disp_melanam(args) = hm_meet_time_2d(args at [0], args at [1], args at [2], args at [3], args at [4], args at [5], args at [6], args at [7], args at [8])
+
+-- `until`-isolated lazy dispatch: only evaluates the single motion branch matching `id`.
+hm_md1_s(args, r, d) = [args, hm_disp_gamanam(args), 1]
+hm_md1_d(args, r, d) = d
+hm_md2_s(args, r, d) = [args, hm_disp_pratyavartanam(args), 1]
+hm_md2_d(args, r, d) = d
+hm_md3_s(args, r, d) = [args, hm_disp_bhramanam(args), 1]
+hm_md3_d(args, r, d) = d
+hm_md4_s(args, r, d) = [args, hm_disp_melanam(args), 1]
+hm_md4_d(args, r, d) = d
+hm_motion_dispatch_id(id, args) = [0, until(hm_md1_s(args, 0, id != 1), hm_md1_d) at 1, until(hm_md2_s(args, 0, id != 2), hm_md2_d) at 1, until(hm_md3_s(args, 0, id != 3), hm_md3_d) at 1, until(hm_md4_s(args, 0, id != 4), hm_md4_d) at 1] at [cl(id, 4)]
+hm_motion_dispatch(w, args) = hm_motion_dispatch_id(hm_motion_id(w), args)

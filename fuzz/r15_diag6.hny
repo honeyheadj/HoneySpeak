@@ -1,0 +1,2 @@
+ask ["ORIG_PARICAYA", length(paricaya("भवति"))]
+ask bytes(paricaya_all("अभविष्यत्"))

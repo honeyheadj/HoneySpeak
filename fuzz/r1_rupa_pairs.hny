@@ -1,0 +1,12 @@
+-- Round 1 (Stack B Exhaustive 50x50 varṇamālā pair check): every pair (x, y) in 0..49
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny
+
+fz_p2(k) = text([sb(k div 50), sb(k mod 50)])
+fz_ex_s(k, pd, pi, fd, fi) = fz_ex_b(k, pd, pi, fd, fi, fz_p2(k))
+fz_ex_b(k, pd, pi, fd, fi, w) = fz_ex_c(k, pd, pi, fd, fi, fromdeva(todeva(w)) == w, fromiast(toiast(w)) == w)
+fz_ex_c(k, pd, pi, fd, fi, okd, oki) = [k + 1, pd + okd, pi + oki, [fd, k] at ((fd < 0) * (okd == 0)), [fi, k] at ((fi < 0) * (oki == 0))]
+fz_ex_d(k, pd, pi, fd, fi) = k >= 2500
+
+fz_ex = until(fz_ex_s(0, 0, 0, -1, -1), fz_ex_d)
+-- [2500, pass_deva, pass_iast, first_deva_fail_k, first_iast_fail_k]
+ask fz_ex

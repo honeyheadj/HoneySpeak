@@ -1,0 +1,40 @@
+-- Round 5 (Stack A): parse3 / words3 fuzz on sentv3-generated sentences & permutations
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+-- Clean baselines (from RULE.md)
+ask bytes(parse3("रामो", "ग्रामं", "गच्छति"))
+ask bytes(parse3("नरः", "फलं", "लभते"))
+
+-- Permutations of ("नरः", "फलं", "लभते") (P5.2)
+ask bytes(parse3("फलं", "नरः", "लभते"))
+ask bytes(parse3("लभते", "नरः", "फलं"))
+ask bytes(parse3("नरः", "लभते", "फलं"))
+ask bytes(parse3("फलं", "लभते", "नरः"))
+ask bytes(parse3("लभते", "फलं", "नरः"))
+
+-- Syncretic neuter sentence: "वनं फलं गच्छति" (wait: both vanam & phalam are nom/acc sg!)
+ask bytes(parse3("वनं", "फलं", "गच्छति"))
+
+-- Seeded 12 sentv3 triples -> split into 3 tokens -> ps3
+fz_nx(z) = (z * 75 + 74) mod 65537
+-- Find nth space in sound text J (after index start)
+fz_fsp_s(J, i, fd) = [J, i + 1, [fd, i] at ((fd < 0) * (by(J, i) == 32))]
+fz_fsp_d(J, i, fd) = (i >= length(J)) + (fd >= 0)
+fz_fsp(J, st) = until(fz_fsp_s(J, st, -1), fz_fsp_d) at 2
+
+fz_mk3(i) = fz_mk3b(fz_nx(4001 + i * 67), fz_nx(fz_nx(4001 + i * 67)), fz_nx(fz_nx(fz_nx(4001 + i * 67))))
+-- pick sub in 0..7, obj in 0..7 (avoiding vowel-initial aśva=5 if needed? No, include all to discover!), root in 0..6, num 0..2, voice 0..1
+fz_mk3b(z1, z2, z3) = sentv3(LXS at (z1 mod 8), LXG at (z1 mod 8), LXS at (z2 mod 8), LXG at (z2 mod 8), LXR at (z3 mod 7), (z1 div 8) mod 3, (z2 div 8) mod 2)
+
+fz_p3_chk(J) = fz_p3_c2(J, fz_fsp(J, 0))
+fz_p3_c2(J, s1) = fz_p3_c3(J, s1, [0 - 1, fz_fsp(J, s1 + 1)] at (s1 >= 0))
+fz_p3_c3(J, s1, s2) = fz_p3_c4(J, s1, s2, (s1 >= 0) * (s2 >= 0))
+-- return [is_3tok, parsed_nonempty] (avoid calling ps3 when not 3 tokens by passing safe dummy)
+fz_p3_c4(J, s1, s2, ok3) = [ok3, [0, length(ps3([[sw("रामो"), sl(J, 0, s1)] at ok3, [sw("ग्रामं"), sl(J, s1 + 1, s2)] at ok3, [sw("गच्छति"), sl(J, s2 + 1, length(J))] at ok3])) > 0] at ok3]
+
+fz_r5a_s(i, n, tok3, pok, ff) = fz_r5a_b(i, n, tok3, pok, ff, fz_p3_chk(fz_mk3(i)))
+fz_r5a_b(i, n, tok3, pok, ff, r) = [i + 1, n, tok3 + (r at 0), pok + (r at 1), [ff, i] at ((ff < 0) * (r at 0) * ((r at 1) == 0))]
+fz_r5a_dn(i, n, tok3, pok, ff) = i >= n
+
+-- Tally over 12 seeded sentv3 sentences: [12, 12, count_3tok, count_parsed, first_fail_idx]
+ask until(fz_r5a_s(0, 12, 0, 0, -1), fz_r5a_dn)

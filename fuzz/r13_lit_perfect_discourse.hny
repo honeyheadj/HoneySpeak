@@ -1,0 +1,71 @@
+-- ROUND 13 VERIFICATION: PĀṆINIAN liṭ PERFECT TENSE & MULTI-CLAUSE LAYER 4 DISCOURSE
+-- Runs on top of all 10 unified HoneySpeak libraries.
+-- Verifies P13.1 (45 classical liṭ perfect forms + full 9-ending active kṛ & middle labh = 63 checks),
+-- P13.2 (bilingual vkvak लिट् + duplicate-lakāra refusal),
+-- and P13.3 (scene_rel anaphora + scene_when temporal -> Layer 5 480x270 RGB script invariance + 3 planted faults).
+
+-- ---- P13.1: Pāṇinian liṭ Perfect Tense (45 forms + 18 full paradigm endings = 63 checks)
+r13_l(r, g, v, k) = toiast(lit(fromiast(r), g, v, k))
+r13_lc(r, g, v, k) = toiast(lit_caus(fromiast(r), g, v, k))
+
+LT_VOW = (r13_l("bhū", 1, 0, 0) == "babhūva") + (r13_l("bhū", 1, 0, 1) == "babhūvatuḥ") + (r13_l("bhū", 1, 0, 2) == "babhūvuḥ") + (r13_l("kṛ", 8, 0, 0) == "cakāra") + (r13_l("kṛ", 8, 0, 1) == "cakratuḥ") + (r13_l("kṛ", 8, 0, 2) == "cakruḥ") + (r13_l("kṛ", 8, 1, 0) == "cakre") + (r13_l("dā", 3, 0, 0) == "dadau") + (r13_l("dā", 3, 0, 1) == "dadatuḥ") + (r13_l("dā", 3, 0, 2) == "daduḥ") + (r13_l("dā", 3, 1, 0) == "dade") + (r13_l("sthā", 1, 0, 0) == "tasthau") + (r13_l("pā", 1, 0, 0) == "papau") + (r13_l("jñā", 9, 0, 0) == "jajñau") + (r13_l("nī", 1, 0, 0) == "nināya") + (r13_l("nī", 1, 0, 2) == "ninyuḥ") + (r13_l("nī", 1, 1, 0) == "ninye") + (r13_l("śru", 5, 0, 0) == "śuśrāva") + (r13_l("śru", 5, 0, 2) == "śuśruvuḥ") + (r13_l("ji", 1, 0, 0) == "jigāya") + (r13_l("ji", 1, 0, 2) == "jigyuḥ") + (r13_l("stu", 2, 0, 0) == "tuṣṭāva") + (r13_l("stu", 2, 0, 2) == "tuṣṭuvuḥ") + (r13_l("bhṛ", 3, 0, 0) == "babhāra")
+
+LT_E98 = (r13_l("pac", 1, 0, 0) == "papāca") + (r13_l("pac", 1, 0, 2) == "pecuḥ") + (r13_l("pac", 1, 1, 0) == "pece") + (r13_l("pat", 1, 0, 0) == "papāta") + (r13_l("pat", 1, 0, 2) == "petuḥ") + (r13_l("labh", 1, 1, 0) == "lebhe") + (r13_l("labh", 1, 1, 2) == "lebhire") + (r13_l("man", 4, 1, 0) == "mene") + (r13_l("man", 4, 1, 2) == "menire") + (r13_l("nam", 1, 0, 0) == "nanāma") + (r13_l("nam", 1, 0, 2) == "nemuḥ") + (r13_l("gam", 1, 0, 0) == "jagāma") + (r13_l("gam", 1, 0, 2) == "jagmuḥ") + (r13_l("han", 2, 0, 0) == "jaghāna") + (r13_l("han", 2, 0, 2) == "jaghnuḥ") + (r13_l("dṛś", 1, 0, 0) == "dadarśa") + (r13_l("dṛś", 1, 0, 2) == "dadṛśuḥ")
+
+LT_SMP = (r13_l("vac", 2, 0, 0) == "uvāca") + (r13_l("vac", 2, 0, 2) == "ūcuḥ") + (r13_l("vad", 1, 0, 0) == "uvāda") + (r13_l("vad", 1, 0, 2) == "ūduḥ") + (r13_l("vas", 1, 0, 0) == "uvāsa") + (r13_l("vas", 1, 0, 2) == "ūṣuḥ") + (r13_l("yaj", 1, 0, 0) == "iyāja") + (r13_l("yaj", 1, 0, 2) == "ījuḥ") + (r13_l("svap", 2, 0, 0) == "suṣvāpa") + (r13_l("svap", 2, 0, 2) == "suṣupuḥ") + (r13_l("grah", 9, 0, 0) == "jagrāha") + (r13_l("grah", 9, 0, 2) == "jagṛhuḥ") + (r13_l("as", 2, 0, 0) == "āsa") + (r13_l("as", 2, 0, 2) == "āsuḥ") + (r13_l("cur", 10, 0, 0) == "corayāmāsa") + (r13_lc("bhū", 1, 0, 0) == "bhāvayāmāsa") + (r13_l("edh", 1, 1, 0) == "edhāñcakre")
+
+-- Full 9-ending active kṛ (7.2.13 aniṭ!) & 9-ending middle labh (6.4.120 e-replacement!)
+EXP_KR9 = ["cakāra", "cakratuḥ", "cakruḥ", "cakartha", "cakrathuḥ", "cakra", "cakāra", "cakṛva", "cakṛma"]
+EXP_LB9 = ["lebhe", "lebhāte", "lebhire", "lebhiṣe", "lebhāthe", "lebhidhve", "lebhe", "lebhivahe", "lebhimahe"]
+r13_9_s(r, g, v, exp, k, ok) = [r, g, v, exp, k + 1, ok + (toiast(lit(r, g, v, k)) == (exp at k))]
+r13_9_d(r, g, v, exp, k, ok) = k >= 9
+LT_KR9 = until(r13_9_s(fromiast("kṛ"), 8, 0, EXP_KR9, 0, 0), r13_9_d) at 5
+LT_LB9 = until(r13_9_s(fromiast("labh"), 1, 1, EXP_LB9, 0, 0), r13_9_d) at 5
+
+P131_OK = (LT_VOW == 24) * (LT_E98 == 17) * (LT_SMP == 17) * (LT_KR9 == 9) * (LT_LB9 == 9)
+
+-- ---- P13.2: Bilingual vkvak लिट् + duplicate-lakāra refusal
+VK_KR  = (vkvak(["कृ", "तनादिः", "लिट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["kṛ", "tanādiḥ", "liṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("कृ"), 8, 5, 0, 0, 0) == "चकार")
+VK_BHU = (vkvak(["भू", "भ्वादिः", "लिट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["bhū", "bhvādiḥ", "liṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("भू"), 1, 5, 0, 0, 0) == "बभूव")
+VK_GAM = (vkvak(["गम्", "भ्वादिः", "लिट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["gam", "bhvādiḥ", "liṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("गम्"), 1, 5, 0, 0, 0) == "जगाम")
+VK_DUP = vkvak(["भू", "लिट्", "लृट्", "", "", "", "", ""]) == "refused: duplicate specifier\n"
+P132_OK = VK_KR * VK_BHU * VK_GAM * VK_DUP
+
+-- ---- P13.3: Layer 4 Multi-Clause Discourse (scene_rel & scene_when -> Layer 5 480x270 RGB + 3 Planted Faults)
+r13_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+r13_rgb_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+
+REL1_D = scene_rel(["यः", "मुनिः", "वने", "तिष्ठति", "", "", "", ""], ["सः", "ग्रामम्", "आगच्छति", "", "", "", "", ""])
+REL1_I = scene_rel(["yaḥ", "muniḥ", "vane", "tiṣṭhati", "", "", "", ""], ["saḥ", "grāmam", "āgacchati", "", "", "", "", ""])
+REL2_D = scene_rel(["या", "सीता", "नद्याम्", "तिष्ठति", "", "", "", ""], ["सा", "ग्रामम्", "आगच्छति", "", "", "", "", ""])
+REL2_I = scene_rel(["yā", "sītā", "nadyām", "tiṣṭhati", "", "", "", ""], ["sā", "grāmam", "āgacchati", "", "", "", "", ""])
+REL3_D = scene_rel(["यौ", "रामौ", "वनात्", "आगच्छतः", "", "", "", ""], ["तौ", "ग्रामम्", "गच्छतः", "", "", "", "", ""])
+REL3_I = scene_rel(["yau", "rāmau", "vanāt", "āgacchataḥ", "", "", "", ""], ["tau", "grāmam", "gacchataḥ", "", "", "", "", ""])
+WHN_D  = scene_when(["यदा", "सूर्यः", "पर्वतात्", "उत्तिष्ठति", "", "", "", ""], ["तदा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", "", ""])
+WHN_I  = scene_when(["yadā", "sūryaḥ", "parvatāt", "uttiṣṭhati", "", "", "", ""], ["tadā", "muniḥ", "grāmam", "āgacchati", "", "", "", ""])
+
+DISC_PAR = r13_eq7(REL1_D at 1, [18, 0, 5, 0, 0, 8, 0]) * r13_eq7(REL1_D at 1, REL1_I at 1) * r13_eq7(REL2_D at 1, [16, 0, 5, 0, 0, 8, 0]) * r13_eq7(REL2_D at 1, REL2_I at 1) * r13_eq7(REL3_D at 1, [8, 1, 5, 0, 0, 1, 0]) * r13_eq7(REL3_D at 1, REL3_I at 1) * r13_eq7(WHN_D at 0, WHN_I at 0) * r13_eq7(WHN_D at 1, WHN_I at 1)
+
+-- Layer 5 480x270 RGB script invariance on multi-clause story
+RGB_W_D = film_rgb_hex(film_state(WHN_D, 2, 100), 100)
+RGB_W_I = film_rgb_hex(film_state(WHN_I, 2, 100), 100)
+RGB_R_D = film_rgb_hex(film_state(REL1_D, 2, 100), 100)
+RGB_R_I = film_rgb_hex(film_state(REL1_I, 2, 100), 100)
+DISC_RGB = r13_rgb_eq(RGB_W_D, RGB_W_I) * r13_rgb_eq(RGB_R_D, RGB_R_I)
+
+-- 3 Planted Faults:
+-- PF1: correlative pronoun-verb number mismatch (ते pl + गच्छति sg)
+PF1_AGR = scene_rel_check(["यः", "मुनिः", "वने", "तिष्ठति", "", "", "", ""], ["ते", "ग्रामम्", "गच्छति", "", "", "", "", ""]) == "a wall: correlative pronoun-verb number disagreement (1.4.21-22)"
+-- PF2: missing antecedent in relative clause W1
+PF2_ANT = scene_rel_check(["वने", "तिष्ठति", "", "", "", "", "", ""], ["सः", "ग्रामम्", "गच्छति", "", "", "", "", ""]) == "a wall: missing antecedent in relative clause"
+-- PF3: changing W1 antecedent (मुनिः -> हंसः) visibly changes rendered 480x270 RGB frame of W2!
+REL_ALT = scene_rel(["यः", "हंसः", "वने", "तिष्ठति", "", "", "", ""], ["सः", "ग्रामम्", "आगच्छति", "", "", "", "", ""])
+PF3_PIX = 1 - r13_rgb_eq(RGB_R_D, film_rgb_hex(film_state(REL_ALT, 2, 100), 100))
+
+P133_OK = DISC_PAR * DISC_RGB * PF1_AGR * PF2_ANT * PF3_PIX
+R13_ALL_OK = P131_OK * P132_OK * P133_OK
+
+ask ["P131_LIT_VOW24_E9817_SMP17_KR9_LB9", LT_VOW, LT_E98, LT_SMP, LT_KR9, LT_LB9]
+ask ["P132_VKV_LIT_DUP", VK_KR, VK_BHU, VK_GAM, VK_DUP]
+ask ["P133_DISC_PAR_RGB_PF3", DISC_PAR, DISC_RGB, PF1_AGR, PF2_ANT, PF3_PIX]
+ask ["R13_ALL_PASS", R13_ALL_OK]

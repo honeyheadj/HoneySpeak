@@ -1,0 +1,11 @@
+-- Round 3 P3.3 exact witness: decomp > 64 sound bytes silently truncated by undo's wl (64-sound cap)
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+fz_wA = sw("mahārājakumāradakṣiṇad")
+fz_wB = sw("dhāvatīti")
+fz_wDC = decomp(fz_wA, fz_wB)
+ask length(fz_wDC)
+ask bytes(undo("mahārājakumāradakṣiṇad", "dhāvatīti"))
+ask occ(fz_wDC, text(["|", sw("mahārājakumāradakṣiṇat"), " ", sw("hāvatīti"), "|"])) > 0
+ask occ(text([undo("mahārājakumāradakṣiṇad", "dhāvatīti"), FILL]), "mahārājakumāradakṣiṇat hāvatīti") > 0
+ask bytes(joiniast("mahārājakumāradakṣiṇat", "hāvatīti"))

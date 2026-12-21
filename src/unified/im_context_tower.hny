@@ -1,0 +1,152 @@
+-- HONEYSPEAK UNIFIED LIBRARY #34: 256-ADIC CONTEXT TOWER, SINGLE-EXPRESSION
+-- MULTI-DEPTH FOLLOWER PACK, SANSKRIT VARṆA-SPACE TOWER & CORPUS SALIENCE PAST REST
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_context_tower.hny
+--
+-- Transferred from HoneyDev/HoneySound (`intelligence_model/tower/TWR1/tw.hny`,
+-- `intelligence_model/measure/read.hny`) to stock Honey Lang 2 (`~/bin/hny 1.0.0`).
+-- Grounded in HE-NLM-02 (contexts as residues in Z/256^k), HE-SAR-04 (each stage
+-- reads the next), HE-1 / HE-HGA-04 (Devanagari == IAST in varṇa space), and
+-- HE-HLD-03 / HE-RPL-01 (salience past 4x rest threshold).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `ic_` or `IC_` (0 collisions with Libraries 1-32).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Sections:
+--   Part A: 256-Adic Context Tower, Multi-Depth Follower Pack & Canonical Sanskrit Varṇa-Space Tower
+--   Part B: Corpus Salience Past Rest (exact integer & rational 4x rest threshold + tower word counts)
+--   Part C: Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`)
+
+-- =============================================================================
+-- PART A: 256-ADIC CONTEXT TOWER & SINGLE-EXPRESSION MULTI-DEPTH FOLLOWER PACK
+-- =============================================================================
+IC_PACK_BASE   = 65536
+IC_SKT_SHIFT   = 65536 ^ 48
+IC_SKT_MASK    = 65536 ^ 50
+IC_REST_FACTOR = 4
+
+-- Exact big-endian base-256 integer representation of text `txt` (HE-NLM-02).
+ic_text_int(txt) = txt + 0
+
+-- Build 256-adic context tower `[n, I_hld, C_hld, B_hld]` in a single parallel `after 1` pass:
+--   I[i] = i                                           (position 0..n-1)
+--   C[i] = (T div 256^(n - i)) mod 256^dk              (up to dk context bytes before place i)
+--   B[i] = (T div 256^(n - 1 - i)) mod 256             (byte standing at place i)
+-- Clamping `dk = cl(max_k, n)` preserves every prefix residue identically since i < n.
+-- Empty text (`n = 0`) uses a 1x1 guard patch with `tw at [0] == 0` (no zero-width holding wall).
+ic_b_step(i, c, b, t, nw, mk) = [(here at 0) + 0 * i, ((t div (256 ^ (nw - (here at 0)))) mod mk) + 0 * c, ((t div (256 ^ (nw - 1 - (here at 0)))) mod 256) + 0 * b, t, nw, mk]
+ic_tb_fin(n, r) = [n, r at [0], r at [1], r at [2]]
+ic_tb_z(t, n, nw, dk, z) = ic_tb_fin(n, ic_b_step(z, z, z, t, nw, 256 ^ dk) after 1)
+ic_tb_w(t, n, nw, dk) = ic_tb_z(t, n, nw, dk, holding(square(2), [nw, 1], 0))
+ic_tower_build(txt, max_k) = ic_tb_w(txt, length(txt), [1, length(txt)] at (length(txt) > 0), cl(max_k, length(txt)))
+
+-- Single-expression parallel base-65536 follower pack across all 256 byte buckets (`TWR1/tw.hny`).
+-- Matches the exact `k`-byte suffix of `q_txt` (`q_txt mod 256^k`) at all places `I >= k`.
+ic_pk_step(i, c, b, qm, m, k, ok) = [(ok * ((c mod m) == qm) * (i >= k) * (IC_PACK_BASE ^ (b * ok))), c, b, qm, m, k, ok]
+ic_tp_valid(tw, q, k) = ((tw at [0]) > 0) * (k >= 0) * (k < (tw at [0])) * (k <= length(q))
+ic_tp_go(tw, q, k, ok) = total((ic_pk_step(tw at [1], tw at [2], tw at [3], q mod (256 ^ (k * ok)), 256 ^ (k * ok), k * ok, ok) after 1) at [0])
+ic_tower_pack(tw, q_txt, k) = ic_tp_go(tw, q_txt, k, ic_tp_valid(tw, q_txt, k))
+
+-- Exact count of a single follower byte `b` on a pre-built tower `tw` (`TWR1/tw.hny` T4/T5).
+ic_tc_step(i, c, b, qm, m, k, tb, ok) = [(ok * ((c mod m) == qm) * (i >= k) * (b == tb)), c, b, qm, m, k, tb, ok]
+ic_tc_go(tw, q, k, tb, ok) = total((ic_tc_step(tw at [1], tw at [2], tw at [3], q mod (256 ^ (k * ok)), 256 ^ (k * ok), k * ok, tb, ok) after 1) at [0])
+ic_tower_count(tw, q_txt, k, b) = ic_tc_go(tw, q_txt, k, b, ic_tp_valid(tw, q_txt, k) * (b >= 0) * (b < 256))
+
+-- Total occurrences of `k`-byte suffix `q_txt` (having a follower) on a pre-built tower `tw`.
+ic_tt_step(i, c, qm, m, k, ok) = [(ok * ((c mod m) == qm) * (i >= k)), c, qm, m, k, ok]
+ic_tt_go(tw, q, k, ok) = total((ic_tt_step(tw at [1], tw at [2], q mod (256 ^ (k * ok)), 256 ^ (k * ok), k * ok, ok) after 1) at [0])
+ic_tower_total(tw, q_txt, k) = ic_tt_go(tw, q_txt, k, ic_tp_valid(tw, q_txt, k))
+
+-- Unpack exact follower count for `byte_val` (0..255) from a base-65536 packed BigInt.
+ic_pack_get(packed, byte_val) = [0, (packed div (IC_PACK_BASE ^ cl(byte_val, 255))) mod IC_PACK_BASE] at ((byte_val >= 0) * (byte_val < 256))
+
+-- Sum all 256 bucket counts in a packed base-65536 BigInt.
+ic_pt_s(rem, acc) = [rem div IC_PACK_BASE, acc + (rem mod IC_PACK_BASE)]
+ic_pt_d(rem, acc) = rem <= 0
+ic_pack_total(packed) = until(ic_pt_s(packed, 0), ic_pt_d) at 1
+
+-- Direct one-shot exact follower count & total from raw text `txt` at depth `k`.
+ic_follower_count(txt, q_txt, k, b) = ic_tower_count(ic_tower_build(txt, k), q_txt, k, b)
+ic_follower_total(txt, q_txt, k) = ic_tower_total(ic_tower_build(txt, k), q_txt, k)
+
+-- Argmax follower `[best_byte, best_count]` (or `[-1, 0]` if empty) from a packed 256-bucket BigInt.
+-- Breaks ties deterministically in favor of the smallest byte value.
+ic_bf_s2(rem, b, bb, bc, c) = [rem div IC_PACK_BASE, b + 1, [bb, b] at (c > bc), [bc, c] at (c > bc)]
+ic_bf_s(rem, b, bb, bc) = ic_bf_s2(rem, b, bb, bc, rem mod IC_PACK_BASE)
+ic_bf_d(rem, b, bb, bc) = rem <= 0
+ic_bf_fin(r) = [r at 2, r at 3]
+ic_best_follower(packed) = ic_bf_fin(until(ic_bf_s(packed, 0, -1, 0), ic_bf_d))
+
+-- ---- Canonical Sanskrit Varṇa-Space Context Tower (`Deva == IAST` via `nsa_sounds`, HE-1 / HE-HGA-04)
+-- `nsa_sounds(t)` maps all 50 Sanskrit varṇas (0..49) identically to bytes 48..97 across Devanagari & IAST.
+ic_skt_tower_build(corpus_txt, max_k) = ic_tower_build(nsa_sounds(corpus_txt), max_k)
+ic_skt_tp2(cs, ps, k) = ic_tower_pack(ic_tower_build(cs, k), ps, k)
+ic_skt_tower_pack(corpus_txt, prompt_txt, k) = ic_skt_tp2(nsa_sounds(corpus_txt), nsa_sounds(prompt_txt), k)
+
+ic_skt_fc2(cs, ps, k, s) = [0, ic_follower_count(cs, ps, k, 48 + cl(s, 49))] at ((s >= 0) * (s < 50))
+ic_skt_follower_count(corpus_txt, prompt_txt, k, sound_idx) = ic_skt_fc2(nsa_sounds(corpus_txt), nsa_sounds(prompt_txt), k, sound_idx)
+
+ic_skt_ft2(cs, ps, k) = ic_follower_total(cs, ps, k)
+ic_skt_follower_total(corpus_txt, prompt_txt, k) = ic_skt_ft2(nsa_sounds(corpus_txt), nsa_sounds(prompt_txt), k)
+
+-- Extract best varṇa follower `[best_sound_idx, best_count]` in `0..49` (or `[-1, 0]` if unseen).
+-- Shifts packed buckets down by 48 (`div 65536^48`) and masks to 50 varṇa buckets (`mod 65536^50`).
+ic_skt_best_of_pack(packed) = ic_best_follower((packed div IC_SKT_SHIFT) mod IC_SKT_MASK)
+ic_skt_next_sound(corpus_txt, prompt_txt, k) = ic_skt_best_of_pack(ic_skt_tower_pack(corpus_txt, prompt_txt, k))
+
+-- =============================================================================
+-- PART B: CORPUS SALIENCE PAST REST (`measure/read.hny`, HE-HLD-03 / HE-RPL-01)
+-- =============================================================================
+-- A word is held past rest in a focus form when its share there is strictly more than
+-- 4 times its share across the whole corpus: `c_word / len_focus > 4 * (c_total / len_all)`,
+-- decided exactly in integers without floating point: `c_word * len_all > 4 * c_total * len_focus`.
+ic_salience_ratio_num(c_word, len_all) = c_word * len_all
+ic_salience_ratio_den(c_total, len_focus) = c_total * len_focus
+ic_sr_ok(num, den) = ratio(num, [1, den] at (den > 0))
+ic_salience_ratio(c_word, len_all, c_total, len_focus) = [ratio(0, 1), ic_sr_ok(c_word * len_all, c_total * len_focus)] at ((c_total * len_focus) > 0)
+
+ic_salience_past_k(c_word, len_all, c_total, len_focus, factor) = (c_word * len_all) > (factor * c_total * len_focus)
+ic_salience_past(c_word, len_all, c_total, len_focus) = ic_salience_past_k(c_word, len_all, c_total, len_focus, IC_REST_FACTOR)
+
+-- Exact space-delimited word occurrence count via the 256-adic context tower (`measure/read.hny` `cw`).
+ic_wc_s(go, w, txt, r) = [0, w, txt, ic_follower_count(text([" ", txt, " "]), text([" ", w]), length(w) + 1, 32)]
+ic_wc_d(go, w, txt, r) = go == 0
+ic_word_count(w, txt) = until(ic_wc_s((length(w) > 0) * (length(txt) > 0), w, txt, 0), ic_wc_d) at 3
+ic_word_salience_past(w, focus_txt, all_txt) = ic_salience_past(ic_word_count(w, focus_txt), length(all_txt), ic_word_count(w, all_txt), length(focus_txt))
+
+-- Script-invariant (`Deva == IAST`) Sanskrit word count & corpus salience past rest.
+ic_skt_word_count(w, txt) = ic_word_count(nsa_sounds(w), nsa_sounds(txt))
+ic_skt_salience_past(w, focus_txt, all_txt) = ic_word_salience_past(nsa_sounds(w), nsa_sounds(focus_txt), nsa_sounds(all_txt))
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = स्तम्भः     / stambhaḥ   (Sanskrit tower follower total: ic_skt_follower_total(a, b, c))
+--   2 = अनुगामी    / anugāmī    (best next varṇa sound index:   ic_skt_next_sound(a, b, c) at [0])
+--   3 = प्राधान्यम् / prādhānyam (salience past rest 0/1:       ic_salience_past(a, b, c, d))
+IC_S_STAMBHA   = nsa_sounds("stambhaḥ")
+IC_S_ANUGAMI   = nsa_sounds("anugāmī")
+IC_S_PRADHANYA = nsa_sounds("prādhānyam")
+
+IC_TERMS_DEVA = ["अज्ञातम्", "स्तम्भः", "अनुगामी", "प्राधान्यम्"]
+IC_TERMS_IAST = ["ajñātam", "stambhaḥ", "anugāmī", "prādhānyam"]
+
+ic_term_id_s(s) = (s == IC_S_STAMBHA) + 2 * (s == IC_S_ANUGAMI) + 3 * (s == IC_S_PRADHANYA)
+ic_term_id(w) = ic_term_id_s(nsa_sounds(w))
+ic_term_deva(k) = IC_TERMS_DEVA at [cl(k, 3)]
+ic_term_iast(k) = IC_TERMS_IAST at [cl(k, 3)]
+ic_bilingual_eq(t1, t2) = nsa_sounds(t1) == nsa_sounds(t2)
+
+-- `until`-isolated lazy scalar dispatcher: evaluates ONLY the selected Sanskrit operation.
+ic_d1_s(id, a, b, c, d, r) = [0, a, b, c, d, ic_skt_follower_total(a, b, c)]
+ic_d1_d(id, a, b, c, d, r) = id != 1
+ic_d2_s(id, a, b, c, d, r) = [0, a, b, c, d, ic_skt_next_sound(a, b, c) at [0]]
+ic_d2_d(id, a, b, c, d, r) = id != 2
+ic_d3_s(id, a, b, c, d, r) = [0, a, b, c, d, ic_salience_past(a, b, c, d)]
+ic_d3_d(id, a, b, c, d, r) = id != 3
+
+ic_dc1(id, a, b, c, d) = until(ic_d1_s(id, a, b, c, d, 0), ic_d1_d) at 5
+ic_dc2(id, a, b, c, d) = until(ic_d2_s(id, a, b, c, d, ic_dc1(id, a, b, c, d)), ic_d2_d) at 5
+ic_dispatch_id(id, a, b, c, d) = until(ic_d3_s(id, a, b, c, d, ic_dc2(id, a, b, c, d)), ic_d3_d) at 5
+ic_dispatch(w, a, b, c, d) = ic_dispatch_id(ic_term_id(w), a, b, c, d)

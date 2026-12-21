@@ -1,0 +1,227 @@
+-- HONEYSPEAK UNIFIED LIBRARY #35: HONEYMIND FLOW-HALF EPISTEMIC GATE,
+-- ORDER-INDEPENDENT WITNESS HOLDINGS, REST SUSPENSION & SEALED LEAN SCORING
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_flow_epistemic.hny
+--
+-- Transferred from HoneyDev/HoneySound (`intelligence_model/flow/{back,gate,partners}.hny`,
+-- `intelligence_model/flow/hold/{holdings,rest}.hny`, `intelligence_model/flow/lean/{score,rot}.hny`,
+-- `intelligence_model/loop/LOOP1/parts/one/lw.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `ie_` or `IE_` (100% collision-free with Libraries 1-32 & siblings).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Flow-Half Gate (Law L1), Premise Ask-Back (Law 4) & Symmetric Mutual-Wall Rejection:
+--      `ie_back_line`, `ie_back_expr`, `ie_back_line_num`, `ie_gate_verdict`, `ie_gate_standing`,
+--      `ie_gate_kept_standing`, `ie_mutual_wall`, `ie_mutual_wall_pair`.
+--   B. Order-Independent Witness Holdings (`HORDER1`), Rest Suspension & `HE-FLH-01..06` Ring Laws:
+--      `ie_wit_key`, `ie_wit_keys`, `ie_sort_keys`, `ie_sort_witnesses`, `ie_holding_join`,
+--      `ie_holding_join_counts`, `ie_holding_count`, `ie_holding_max`, `ie_holding_ties`,
+--      `ie_holding_rest`, `ie_holding_lean`, `ie_holding_standing`.
+--   C. Sealed Lean Scoring (`HE-FLH-05`), Cyclic-Rotation Baseline (`HE-RDN-32`) & Law-6 LOO Attribution:
+--      `ie_score_lean`, `ie_score_label`, `ie_witness_after_score`, `ie_rot_shift`, `ie_rot_matches`,
+--      `ie_loo_needed`, `ie_loo_count`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `द्वारपरीक्षा`/`dvāraparīkṣā` (gate verdict), `विश्रामः`/`viśrāmaḥ` (holding rest),
+--      `निर्णयफलम्`/`nirṇayaphalam` (lean score code).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+IE_WIT_PRIME    = 999999937
+IE_SCORE_HELD   = 1
+IE_SCORE_MISSED = 2
+IE_SCORE_SILENT = 3
+IE_SCORE_WALLED = 4
+
+IE_SCORE_LABELS = ["", "held", "missed", "silent", "walled"]
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+IE_S_DVARA   = nsa_sounds("dvāraparīkṣā")
+IE_S_VISRAMA = nsa_sounds("viśrāmaḥ")
+IE_S_NIRNAYA = nsa_sounds("nirṇayaphalam")
+
+IE_TERMS_DEVA = ["", "द्वारपरीक्षा", "विश्रामः", "निर्णयफलम्"]
+IE_TERMS_IAST = ["", "dvāraparīkṣā", "viśrāmaḥ", "nirṇayaphalam"]
+
+ie_min2(a, b) = [a, b] at [(b < a)]
+ie_max2(a, b) = [a, b] at [(b > a)]
+
+-- Safe positional scalar lookup on possibly-empty lists (returns 0 on empty list).
+ie_safe_at(xs, i) = ([[0], xs] at [(length(xs) > 0)]) at [cl(i, (length(xs) - 1) * (length(xs) > 0))]
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/texts, not nested lists).
+ie_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * (ie_safe_at(a, i) == ie_safe_at(b, i))]
+ie_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+ie_list_eq(a, b) = (length(a) == length(b)) * ([(until(ie_leq_s(a, b, 0, ie_min2(length(a), length(b)), 1), ie_leq_d) at 4), 1] at [(length(a) == 0)])
+
+-- List min/max helpers (safe on empty lists; return 0 when empty).
+ie_lmin_s(xs, n, i, m) = [xs, n, i + 1, ie_min2(m, ie_safe_at(xs, i))]
+ie_lmin_d(xs, n, i, m) = i >= n
+ie_list_min(xs) = [0, until(ie_lmin_s(xs, length(xs), 0, ie_safe_at(xs, 0)), ie_lmin_d) at 3] at [(length(xs) > 0)]
+
+ie_lmax_s(xs, n, i, m) = [xs, n, i + 1, ie_max2(m, ie_safe_at(xs, i))]
+ie_lmax_d(xs, n, i, m) = i >= n
+ie_list_max(xs) = [0, until(ie_lmax_s(xs, length(xs), 0, ie_safe_at(xs, 0)), ie_lmax_d) at 3] at [(length(xs) > 0)]
+
+-- =============================================================================
+-- PART A: FLOW-HALF GATE (LAW L1), PREMISE ASK-BACK & SYMMETRIC MUTUAL WALL
+-- =============================================================================
+-- Premise ask-back generator (`back.hny`, Law 4: planting the reply back changes nothing).
+ie_back_line(lhs, rhs, mod_p) = text(["ask (", lhs, ") - (", rhs, ") mod ", mod_p])
+ie_back_expr(lhs, rhs, mod_p) = ie_back_line(lhs, rhs, mod_p)
+ie_back_line_num(lhs, rhs, p) = ie_back_line(lhs, rhs, text(p, 10))
+
+-- Strict epistemic gate verdict (`gate.hny`, Law L1):
+-- Admits (1) iff at least one ask, every ask decided, 0 walls, 0 choices, 0 problems; else refuses (0).
+ie_gate_verdict(n_asks, n_decided, n_walls, n_choices, n_probs) = (n_asks > 0) * (n_decided == n_asks) * (n_walls == 0) * (n_choices == 0) * (n_probs == 0)
+
+-- Gate standing classifier: "admitted" or exact refusal fault class (priority: problem > wall > choice > empty > partial).
+-- Standing of an admitted learned program is NEVER promoted to "decided".
+ie_gs_refuse(n_asks, n_walls, n_choices, n_probs) = [[[["refused:problem", "refused:empty"] at [(n_asks <= 0)], "refused:choice"] at [(n_choices > 0)], "refused:wall"] at [(n_walls > 0)], "refused:problem"] at [(n_probs > 0)]
+ie_gate_standing(n_asks, n_decided, n_walls, n_choices, n_probs) = [ie_gs_refuse(n_asks, n_walls, n_choices, n_probs), "admitted"] at [ie_gate_verdict(n_asks, n_decided, n_walls, n_choices, n_probs)]
+
+-- Standing assigned to a gated program on disk: "learned" when admitted, "refused" otherwise (NEVER "decided").
+ie_gate_kept_standing(admitted) = ["refused", "learned"] at [(admitted != 0)]
+
+-- Symmetric mutual-wall rejection (`partners.hny`, Law L1 item 5):
+-- When two programs wall each other (has_wall == 1), BOTH are refused symmetrically.
+ie_mutual_wall(has_wall, keep_a, keep_b) = [keep_a * (1 - has_wall), keep_b * (1 - has_wall)]
+
+-- Joint-vs-alone mutual wall resolution (`partners.hny`):
+-- If new program B walls alone with the world (wall_alone == 1), only B is refused;
+-- if A and B wall jointly without B walling alone, BOTH A and B are refused symmetrically.
+ie_mutual_wall_pair(wall_joint, wall_alone, keep_a, keep_b) = [keep_a * (1 - wall_joint * (1 - wall_alone)), keep_b * (1 - ((wall_joint + wall_alone) > 0))]
+
+-- =============================================================================
+-- PART B: ORDER-INDEPENDENT WITNESS HOLDINGS (HORDER1), REST & HE-FLH-01..06
+-- =============================================================================
+-- Canonical base-256 polynomial hash mod IE_WIT_PRIME (`holdings.hny`, HORDER1).
+ie_wit_key(wtx) = (wtx - "") mod IE_WIT_PRIME
+
+-- Map a list of witness texts to their list of canonical integer keys.
+ie_wk_s(ws, n, ord, i, acc) = [ws, n, ord, i + 1, acc + ie_wit_key(ie_safe_at(ws, i)) * (holding(ord, [1]) after i)]
+ie_wk_d(ws, n, ord, i, acc) = i >= n
+ie_wk_vec(ws, n) = (until(ie_wk_s(ws, n * (n >= 2), ie_max2(n, 2), 0, holding(ie_max2(n, 2), [0])), ie_wk_d) at 4) at "steps"
+ie_wit_keys(ws) = [[[], [ie_wit_key(ie_safe_at(ws, 0))]] at [(length(ws) == 1)], ie_wk_vec(ws, length(ws))] at [(length(ws) >= 2)]
+
+-- Exact canonical ascending sort of a witness-key list (HORDER1 permutation invariance).
+-- Selection by lexicographic (key, original_index) preserves exact multiplicity of duplicates.
+ie_pk_aft(k, j, lk, lj) = ((k > lk) + (k == lk) * (j > lj)) > 0
+ie_pk_bef(k, j, bk, bj) = ((k < bk) + (k == bk) * (j < bj)) > 0
+ie_pk_u(ks, n, lk, lj, j, bk, bj, k, g) = [ks, n, lk, lj, j + 1, [bk, k] at [g], [bj, j] at [g]]
+ie_pk_s2(ks, n, lk, lj, j, bk, bj, k) = ie_pk_u(ks, n, lk, lj, j, bk, bj, k, ie_pk_aft(k, j, lk, lj) * ie_pk_bef(k, j, bk, bj))
+ie_pk_s(ks, n, lk, lj, j, bk, bj) = ie_pk_s2(ks, n, lk, lj, j, bk, bj, ie_safe_at(ks, j))
+ie_pk_d(ks, n, lk, lj, j, bk, bj) = j >= n
+ie_pk_run(ks, n, lk, lj, hi) = until(ie_pk_s(ks, n, lk, lj, 0, hi, n), ie_pk_d)
+
+ie_sk_n(ks, n, ord, hi, r, lk, lj, acc, p) = [ks, n, ord, hi, r + 1, p at 5, p at 6, acc + (p at 5) * (holding(ord, [1]) after r)]
+ie_sk_s(ks, n, ord, hi, r, lk, lj, acc) = ie_sk_n(ks, n, ord, hi, r, lk, lj, acc, ie_pk_run(ks, n, lk, lj, hi))
+ie_sk_d(ks, n, ord, hi, r, lk, lj, acc) = r >= n
+ie_sk_vec(ks, n) = (until(ie_sk_s(ks, n * (n >= 2), ie_max2(n, 2), ie_list_max(ks) + 1, 0, ie_list_min(ks) - 1, 0 - 1, holding(ie_max2(n, 2), [0])), ie_sk_d) at 7) at "steps"
+ie_sort_keys(ks) = [[[], [ie_safe_at(ks, 0)]] at [(length(ks) == 1)], ie_sk_vec(ks, length(ks))] at [(length(ks) >= 2)]
+
+-- Canonical order-independent sorted key fingerprint of a list of witness texts.
+ie_sort_witnesses(ws) = ie_sort_keys(ie_wit_keys(ws))
+
+-- HE-FLH-03: Two holdings join by adding in the ring (adding never walls).
+ie_holding_join(h1, h2) = h1 + h2
+
+-- Element-wise holding join on plain integer witness-count lists of equal length.
+ie_hjc_s(a, b, n, ord, i, acc) = [a, b, n, ord, i + 1, acc + (ie_safe_at(a, i) + ie_safe_at(b, i)) * (holding(ord, [1]) after i)]
+ie_hjc_d(a, b, n, ord, i, acc) = i >= n
+ie_hjc_vec(a, b, n) = (until(ie_hjc_s(a, b, n * (n >= 2), ie_max2(n, 2), 0, holding(ie_max2(n, 2), [0])), ie_hjc_d) at 5) at "steps"
+ie_holding_join_counts(c1, c2) = [[[], [ie_safe_at(c1, 0) + ie_safe_at(c2, 0)]] at [(ie_min2(length(c1), length(c2)) == 1)], ie_hjc_vec(c1, c2, ie_min2(length(c1), length(c2)))] at [(ie_min2(length(c1), length(c2)) >= 2)]
+
+-- HE-FLH-01 & HE-FLH-05: Total whole-unit witness count across all answers.
+ie_sum_s(xs, n, i, s) = [xs, n, i + 1, s + ie_safe_at(xs, i)]
+ie_sum_d(xs, n, i, s) = i >= n
+ie_holding_count(counts) = [0, until(ie_sum_s(counts, length(counts), 0, 0), ie_sum_d) at 3] at [(length(counts) > 0)]
+
+-- Maximum witness count attained by any answer (0 on empty list).
+ie_holding_max(counts) = [0, ie_list_max(counts)] at [(length(counts) > 0)]
+
+-- Number of distinct answers attaining the maximum count (0 on empty list).
+ie_ties_s(xs, n, m, i, t) = [xs, n, m, i + 1, t + (ie_safe_at(xs, i) == m)]
+ie_ties_d(xs, n, m, i, t) = i >= n
+ie_holding_ties(counts) = [0, until(ie_ties_s(counts, length(counts), ie_holding_max(counts), 0, 0), ie_ties_d) at 4] at [(length(counts) > 0)]
+
+-- Rest suspension (`rest.hny`): 1 iff tied (ties != 1) or zero total witnesses, else 0.
+ie_holding_rest(counts) = ((ie_holding_ties(counts) != 1) + (ie_holding_count(counts) == 0)) > 0
+
+-- First index attaining maximum count (used when unique leader exists).
+ie_argm_s(xs, n, m, i, idx, found) = [xs, n, m, i + 1, [idx, i] at [(1 - found) * (ie_safe_at(xs, i) == m)], found + (1 - found) * (ie_safe_at(xs, i) == m)]
+ie_argm_d(xs, n, m, i, idx, found) = (i >= n) + (found > 0)
+ie_argm(xs, m) = until(ie_argm_s(xs, length(xs), m, 0, 0, 0), ie_argm_d) at 4
+
+-- Holding lean verdict: [winner_idx, max_count, is_at_rest].
+-- Returns winner_idx == -1 when at rest; otherwise unique leading answer index.
+ie_hl2(counts, m, rst) = [[ie_argm(counts, m), 0 - 1] at [rst], m, rst]
+ie_holding_lean(counts) = ie_hl2(counts, ie_holding_max(counts), ie_holding_rest(counts))
+
+-- Holding epistemic standing: ALWAYS "learned" (unique leader) or "rest" (tied/empty), NEVER "decided".
+ie_holding_standing(counts) = ["learned", "rest"] at [ie_holding_rest(counts)]
+
+-- =============================================================================
+-- PART C: SEALED LEAN SCORING (HE-FLH-05), CYCLIC ROTATION (HE-RDN-32) & LAW-6 LOO
+-- =============================================================================
+-- Sealed lean score code (`score.hny`):
+--   1 = "held"   (truth decided, pred present, pred == truth)
+--   2 = "missed" (truth decided, pred present, pred != truth)
+--   3 = "silent" (no prediction / left a choice)
+--   4 = "walled" (truth walls with the world)
+ie_score_lean(pred_val, has_pred, truth_val, has_wall) = [[IE_SCORE_SILENT, [IE_SCORE_MISSED, IE_SCORE_HELD] at [(pred_val == truth_val)]] at [(has_pred != 0)], IE_SCORE_WALLED] at [(has_wall != 0)]
+ie_score_label(code) = IE_SCORE_LABELS at [cl(code, 4)]
+
+-- HE-FLH-05 whole-unit witness loss: a missed witness loses 1 whole unit (or nothing at 0), never a fraction.
+ie_witness_after_score(units, score_code) = units - (score_code == IE_SCORE_MISSED) * (units > 0)
+
+-- Cyclic-rotation baseline (`rot.hny`, HE-RDN-32):
+-- Returns list of length n where slot i holds xs at [(i + shift) mod n].
+ie_rot_idx(i, shift, n) = ((i + shift) mod n) * (n > 0)
+ie_rs_s(xs, n, ord, sh, i, acc) = [xs, n, ord, sh, i + 1, acc + ie_safe_at(xs, ie_rot_idx(i, sh, n)) * (holding(ord, [1]) after i)]
+ie_rs_d(xs, n, ord, sh, i, acc) = i >= n
+ie_rs_vec(xs, n, sh) = (until(ie_rs_s(xs, n * (n >= 2), ie_max2(n, 2), sh, 0, holding(ie_max2(n, 2), [0])), ie_rs_d) at 5) at "steps"
+ie_rot_shift(xs, shift) = [[[], [ie_safe_at(xs, 0)]] at [(length(xs) == 1)], ie_rs_vec(xs, length(xs), shift)] at [(length(xs) >= 2)]
+
+-- Count matches between cyclically shifted preds (by `shift`) and truths (`HE-RDN-32`).
+ie_rm_s(ps, ts, n, sh, i, m) = [ps, ts, n, sh, i + 1, m + (ie_safe_at(ps, ie_rot_idx(i, sh, n)) == ie_safe_at(ts, i))]
+ie_rm_d(ps, ts, n, sh, i, m) = i >= n
+ie_rot_matches(preds, truths, shift) = [0, until(ie_rm_s(preds, truths, ie_min2(length(preds), length(truths)), shift, 0, 0), ie_rm_d) at 5] at [(ie_min2(length(preds), length(truths)) > 0)]
+
+-- Law-6 leave-one-out witness attribution (`lw.hny`):
+-- Entry i is 1 iff base_decided == 1 and dropping witness i loses decided (loo_decided_flags at [i] == 0).
+ie_loo_bit(base_decided, flag) = base_decided * (1 - flag)
+ie_ln_s(bd, fs, n, ord, i, acc) = [bd, fs, n, ord, i + 1, acc + ie_loo_bit(bd, ie_safe_at(fs, i)) * (holding(ord, [1]) after i)]
+ie_ln_d(bd, fs, n, ord, i, acc) = i >= n
+ie_ln_vec(bd, fs, n) = (until(ie_ln_s(bd, fs, n * (n >= 2), ie_max2(n, 2), 0, holding(ie_max2(n, 2), [0])), ie_ln_d) at 5) at "steps"
+ie_loo_needed(base_decided, loo_decided_flags) = [[[], [ie_loo_bit(base_decided, ie_safe_at(loo_decided_flags, 0))]] at [(length(loo_decided_flags) == 1)], ie_ln_vec(base_decided, loo_decided_flags, length(loo_decided_flags))] at [(length(loo_decided_flags) >= 2)]
+
+-- Total count of indispensable witnesses under Law-6 leave-one-out attribution.
+ie_lc_s(bd, fs, n, i, c) = [bd, fs, n, i + 1, c + ie_loo_bit(bd, ie_safe_at(fs, i))]
+ie_lc_d(bd, fs, n, i, c) = i >= n
+ie_loo_count(base_decided, loo_decided_flags) = [0, until(ie_lc_s(base_decided, loo_decided_flags, length(loo_decided_flags), 0, 0), ie_lc_d) at 4] at [(length(loo_decided_flags) > 0)]
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = द्वारपरीक्षा / dvāraparīkṣā (gate verdict)
+--   2 = विश्रामः     / viśrāmaḥ      (holding rest check)
+--   3 = निर्णयफलम्   / nirṇayaphalam (lean score code)
+ie_term_id_s(s) = (s == IE_S_DVARA) + 2 * (s == IE_S_VISRAMA) + 3 * (s == IE_S_NIRNAYA)
+ie_term_id(w)   = ie_term_id_s(nsa_sounds(w))
+ie_term_deva(k) = IE_TERMS_DEVA at [cl(k, 3)]
+ie_term_iast(k) = IE_TERMS_IAST at [cl(k, 3)]
+
+-- Unified bilingual scalar query dispatch:
+--   द्वारपरीक्षा / dvāraparīkṣā -> ie_gate_verdict(n_asks, n_decided, n_walls, n_choices, n_probs)
+--   विश्रामः     / viśrāmaḥ      -> ie_holding_rest(counts)
+--   निर्णयफलम्   / nirṇayaphalam -> ie_score_lean(pred_val, has_pred, truth_val, has_wall)
+ie_q2(id, n_asks, n_decided, n_walls, n_choices, n_probs, counts, pred_val, has_pred, truth_val, has_wall) = [0, ie_gate_verdict(n_asks, n_decided, n_walls, n_choices, n_probs), ie_holding_rest(counts), ie_score_lean(pred_val, has_pred, truth_val, has_wall)] at [id]
+ie_query(w, n_asks, n_decided, n_walls, n_choices, n_probs, counts, pred_val, has_pred, truth_val, has_wall) = ie_q2(ie_term_id(w), n_asks, n_decided, n_walls, n_choices, n_probs, counts, pred_val, has_pred, truth_val, has_wall)
+
+-- Compact tuple-argument bilingual dispatcher:
+--   gate_args  = [n_asks, n_decided, n_walls, n_choices, n_probs]
+--   counts     = witness counts list
+--   score_args = [pred_val, has_pred, truth_val, has_wall]
+ie_dispatch(w, gate_args, counts, score_args) = ie_query(w, ie_safe_at(gate_args, 0), ie_safe_at(gate_args, 1), ie_safe_at(gate_args, 2), ie_safe_at(gate_args, 3), ie_safe_at(gate_args, 4), counts, ie_safe_at(score_args, 0), ie_safe_at(score_args, 1), ie_safe_at(score_args, 2), ie_safe_at(score_args, 3))

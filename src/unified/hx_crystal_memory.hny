@@ -1,0 +1,153 @@
+-- HONEYSPEAK UNIFIED LAYER 8c: MULTI-REGION CRYSTAL MEMORY, SPARE MEMORY, SYMMETRIC WALLS & DYADIC TOWER (Library #24).
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/hx_crystal_memory.hny
+-- Joins after Libraries 1-21 (core .. api_panini_compile).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers use prefix `hc_` or `HC_` (zero collisions with Libraries 1-21 or sibling prefixes).
+--
+-- Transfers Honey Extract (`hx`) crystal memory & wall capabilities from:
+--   - honey_memory.hny: HE-MEM-05 / HE-MEM-06 multi-region crystal memory & row product verifier
+--   - HE-GAP-06: spare memory factor (`spare(square(2), m)`)
+--   - honey_walls.hny: HE-TSD-04 canonical side-invariant symmetric wall group elements {g, g^-1} mod ck
+--   - HE-SAR-04: dyadic tower read-down predicate & crystal agreement check (`stages read(c, m)`)
+--   - Bilingual Sanskrit crystal dispatch (Deva == IAST via `nsa_sounds` from Library #13)
+
+-- ---- 1. CONSTANTS & CORE HELPERS
+HC_SQ = square(2)
+HC_HX = hexagonal(2)
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+HC_S_KSETRA = nsa_sounds("kṣetram")
+HC_S_SIMA   = nsa_sounds("sīmā")
+HC_S_SMRTI  = nsa_sounds("smṛtiḥ")
+HC_S_BHITTI = nsa_sounds("bhittiḥ")
+
+HC_TERMS_DEVA = ["", "क्षेत्रम्", "सीमा", "स्मृतिः", "भित्तिः"]
+HC_TERMS_IAST = ["", "kṣetram", "sīmā", "smṛtiḥ", "bhittiḥ"]
+
+hc_min2(a, b) = [a, b] at (b < a)
+hc_max2(a, b) = [a, b] at (b > a)
+hc_pair_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1))
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/rationals/texts, not nested lists)
+hc_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at i) == (b at i))]
+hc_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+hc_list_eq(a, b) = (length(a) == length(b)) * (until(hc_leq_s(a, b, 0, hc_min2(length(a), length(b)), 1), hc_leq_d) at 4)
+
+-- Exact holding equality on integer-valued placed holdings (avoids `zero(h1 - h2)` wall inside user functions)
+hc_holding_eq(h1, h2) = total((h1 - h2) * (h1 - h2)) == 0
+
+-- ---- 2. PART A: MULTI-REGION CRYSTAL MEMORY VERIFIER (honey_memory.hny, HE-MEM-05 / HE-MEM-06)
+-- Region entry g = [stage, clock, places, full_places, patch_cond, even_sound] (length 6)
+-- Border entry b = [reg_a, reg_b, gcd_clocks, facing_full_places] (length 4)
+
+-- Safe read of first region's clock (0 if regions is empty)
+hc_r0_s(r, v, k) = [r, (r at 0) at 1, 1]
+hc_r0_d(r, v, k) = (length(r) == 0) + k
+hc_reg0_clock(r) = until(hc_r0_s(r, 0, 0), hc_r0_d) at 1
+
+-- Check whether borders form a sequential row 0-1, 1-2, ..., (m-2)-(m-1)
+hc_mr_s(b, i, ok) = [b, i + 1, ok * (((b at i) at 0) == i) * (((b at i) at 1) == i + 1)]
+hc_mr_d(b, i, ok) = (i >= length(b)) + (ok == 0)
+hc_mem_row_ok(regions, borders) = (length(regions) > 0) * (length(borders) == length(regions) - 1) * (until(hc_mr_s(borders, 0, 1), hc_mr_d) at 2)
+
+-- Exact HE-MEM-06 product for a row of regions: 2 * L_1 * prod_k (L_{k+1} / gcd_k)
+hc_mp_s(r, b, i, p) = [r, b, i + 1, p * (((r at (i + 1)) at 1) div (((b at i) at 2) + (((b at i) at 2) == 0)))]
+hc_mp_d(r, b, i, p) = (i >= length(b)) + (i + 1 >= length(r))
+hc_mem_row_product(regions, borders) = until(hc_mp_s(regions, borders, 0, 2 * hc_reg0_clock(regions)), hc_mp_d) at 3
+
+-- HE-MEM-05 conditions: every region meets patch condition (g at 4 == 1) & even sound stage (g at 5 == 1),
+-- and every border has full places facing across it (b at 3 > 0)
+hc_mem_region_ok(g) = ((g at 4) == 1) * ((g at 5) == 1)
+hc_mem_border_ok(b) = (b at 3) > 0
+
+hc_mcr_s(r, i, ok) = [r, i + 1, ok * hc_mem_region_ok(r at i)]
+hc_mcr_d(r, i, ok) = (i >= length(r)) + (ok == 0)
+hc_mem_regions_ok(regions) = (length(regions) > 0) * (until(hc_mcr_s(regions, 0, 1), hc_mcr_d) at 2)
+
+hc_mcb_s(b, i, ok) = [b, i + 1, ok * hc_mem_border_ok(b at i)]
+hc_mcb_d(b, i, ok) = (i >= length(b)) + (ok == 0)
+hc_mem_borders_ok(borders) = until(hc_mcb_s(borders, 0, 1), hc_mcb_d) at 2
+
+hc_mem_conditions_ok(regions, borders) = hc_mem_regions_ok(regions) * hc_mem_borders_ok(borders)
+
+-- Exact agreement with the judge's `c at "count"`
+hc_mem_matches_judge(regions, borders, judge_count) = hc_mem_row_product(regions, borders) == judge_count
+
+-- Full HE-MEM-05 + HE-MEM-06 verification predicate (row + conditions + exact judge match)
+hc_mem_verified(regions, borders, judge_count) = hc_mem_row_ok(regions, borders) * hc_mem_conditions_ok(regions, borders) * hc_mem_matches_judge(regions, borders, judge_count)
+
+-- Compact 6-tuple summary: [n_regions, n_borders, conditions_ok, row_product, judge_count, matches_judge]
+hc_mem_summary(regions, borders, judge_count) = [length(regions), length(borders), hc_mem_conditions_ok(regions, borders), hc_mem_row_product(regions, borders), judge_count, hc_mem_matches_judge(regions, borders, judge_count)]
+
+-- ---- 3. PART B: SPARE MEMORY FACTOR (HE-GAP-06)
+-- On square(2) at stage m: ratio of wholes to clock states (> 1 where spare memory exists, e.g. m = 138; == 1 at m = 32)
+hc_spare_wholes(m) = spare(HC_SQ, m) at "wholes"
+hc_spare_clocks(m) = spare(HC_SQ, m) at "clock states"
+hc_spare_factor(m) = (spare(HC_SQ, m) at "wholes") div (spare(HC_SQ, m) at "clock states")
+hc_has_spare(m) = hc_spare_factor(m) > 1
+hc_spare_report(m) = [m, hc_spare_wholes(m), hc_spare_clocks(m), hc_spare_factor(m), hc_has_spare(m)]
+
+-- ---- 4. PART C: SYMMETRIC WALL GROUP ELEMENTS (HE-TSD-04, honey_walls.hny)
+-- A domain wall between two sides carries element g from one side and g^-1 = (ck - g) mod ck from the other.
+-- Canonicalizing to [min(g mod ck, inv), max(g mod ck, inv)] makes wall identity invariant under side/order flips.
+hc_ck_safe(ck) = ck + (ck <= 0) * (1 - ck)
+hc_wall_mod(g, ck) = ((g mod hc_ck_safe(ck)) + hc_ck_safe(ck)) mod hc_ck_safe(ck)
+hc_wall_inv(g, ck) = (hc_ck_safe(ck) - hc_wall_mod(g, ck)) mod hc_ck_safe(ck)
+hc_wall_sym2(a, b) = [hc_min2(a, b), hc_max2(a, b)]
+hc_wall_sym(g, ck) = hc_wall_sym2(hc_wall_mod(g, ck), hc_wall_inv(g, ck))
+hc_wall_sym_eq(g1, g2, ck) = hc_pair_eq(hc_wall_sym(g1, ck), hc_wall_sym(g2, ck))
+hc_wall_self_inv(g, ck) = ((2 * hc_wall_mod(g, ck)) mod hc_ck_safe(ck)) == 0
+
+-- Turn group multiplication at multi-domain wall junctions: (s1 * t^g1) * (s2 * t^g2) = (s1*s2) * t^((g1+g2) mod ck)
+hc_wall_mul(g1, s1, g2, s2, ck) = [hc_wall_mod(g1 + g2, ck), s1 * s2]
+
+-- Extract uniform per-wall-place turn from `domains(c)` totals (`wall` and `turn` holdings)
+hc_wall_from_totals(wall_places, turn_total) = turn_total div (wall_places + (wall_places == 0))
+hc_wall_crystal_turn(dom) = hc_wall_from_totals(total(dom at "wall"), total(dom at "turn"))
+hc_wall_crystal_sym(dom, ck) = hc_wall_sym(hc_wall_crystal_turn(dom), ck)
+hc_wall_crystals_sym_eq(dom1, dom2, ck) = hc_wall_sym_eq(hc_wall_crystal_turn(dom1), hc_wall_crystal_turn(dom2), ck)
+
+-- ---- 5. PART D: DYADIC TOWER READ-DOWN HELPER (HE-SAR-04)
+-- Checks power-of-2 ratio hi / lo with hi > lo >= 2 and exact count + domains(c) agreement for `stages read(c, lo)`.
+hc_p2_s(n, k) = [n div 2, k + 1]
+hc_p2_d(n, k) = (n <= 1) + ((n mod 2) != 0)
+hc_pow2_info(n) = until(hc_p2_s(n, 0), hc_p2_d)
+hc_is_pow2(n) = (n >= 1) * ((hc_pow2_info(n) at 0) == 1)
+hc_log2_exact(n) = (hc_pow2_info(n) at 1) * hc_is_pow2(n)
+
+hc_lo_safe(lo) = lo + (lo <= 0) * (1 - lo)
+hc_is_dyadic_down(hi, lo) = (hi > lo) * (lo >= 2) * ((hi mod hc_lo_safe(lo)) == 0) * hc_is_pow2(hi div hc_lo_safe(lo))
+hc_dyadic_steps(hi, lo) = hc_is_dyadic_down(hi, lo) * hc_log2_exact(hi div hc_lo_safe(lo))
+
+-- Crystal tower snapshot `[c at "count", domains(c)]` (pass as `c_read_lo` / `c_grown_lo` to `hc_tower_agree`)
+hc_tower_view(cnt, dom) = [cnt, dom]
+hc_tower_dom_agree(d1, d2) = hc_holding_eq(d1 at "state", d2 at "state") * hc_holding_eq(d1 at "negative", d2 at "negative") * hc_holding_eq(d1 at "clock", d2 at "clock") * hc_holding_eq(d1 at "domain", d2 at "domain") * hc_holding_eq(d1 at "wall", d2 at "wall")
+hc_tower_agree(c_read_lo, c_grown_lo) = ((c_read_lo at 0) == (c_grown_lo at 0)) * hc_tower_dom_agree(c_read_lo at 1, c_grown_lo at 1)
+
+-- ---- 6. PART E: BILINGUAL SANSKRIT CRYSTAL DISPATCH (Deva == IAST via `nsa_sounds`)
+-- Terms:
+--   1 = क्षेत्रम् / kṣetram (regions)
+--   2 = सीमा     / sīmā    (borders)
+--   3 = स्मृतिः   / smṛtiḥ  (memory count / spare factor)
+--   4 = भित्तिः   / bhittiḥ (symmetric wall element)
+hc_term_id_s(s) = (s == HC_S_KSETRA) + 2 * (s == HC_S_SIMA) + 3 * (s == HC_S_SMRTI) + 4 * (s == HC_S_BHITTI)
+hc_term_id(w) = hc_term_id_s(nsa_sounds(w))
+hc_term_deva(k) = HC_TERMS_DEVA at cl(k, 4)
+hc_term_iast(k) = HC_TERMS_IAST at cl(k, 4)
+
+-- Bilingual dispatch over multi-region crystal memory readings:
+--   क्षेत्रम्/kṣetram -> length(regions)
+--   सीमा/sīmā       -> length(borders)
+--   स्मृतिः/smṛtiḥ  -> hc_mem_row_product(regions, borders)
+--   भित्तिः/bhittiḥ -> hc_mem_matches_judge(regions, borders, judge_count)
+hc_query_mem(w, regions, borders, judge_count) = [0, length(regions), length(borders), hc_mem_row_product(regions, borders), hc_mem_matches_judge(regions, borders, judge_count)] at hc_term_id(w)
+
+-- Bilingual dispatch over spare memory & symmetric wall element:
+--   क्षेत्रम्/kṣetram -> hc_spare_clocks(m)
+--   सीमा/sīmā       -> hc_is_dyadic_down(ck, m)
+--   स्मृतिः/smṛtiḥ  -> hc_spare_factor(m)
+--   भित्तिः/bhittiḥ -> hc_wall_sym(g, ck) at 0 (canonical minimal generator)
+hc_query_stage(w, m, g, ck) = [0, hc_spare_clocks(m), hc_is_dyadic_down(ck, m), hc_spare_factor(m), hc_wall_sym(g, ck) at 0] at hc_term_id(w)
+
+-- Bilingual wall-pair dispatch: returns canonical [min(g, g^-1), max(g, g^-1)] for भित्तिः/bhittiḥ
+hc_query_wall_sym(w, g, ck) = [[0, 0], hc_wall_sym(g, ck)] at (hc_term_id(w) == 4)

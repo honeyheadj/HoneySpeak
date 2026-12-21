@@ -1,0 +1,74 @@
+-- ROUND 27 INTEGRATED 21-LIBRARY MASTER SUITE: COMPLETE `honeyapi` MATHEMATICAL TRANSFER.
+-- Merged after ALL 21 unified libraries:
+--   Libraries 1-15 (core .. native_physics)
+--   + Library #16: src/unified/api_object_closure.hny  (Agent 1: Honey Object & 10 Closure Laws)
+--   + Library #17: src/unified/api_ganita_proofs.hny   (Agent 2: Gaṇita Solvers, Universal Proofs & p-adic Arithmetic)
+--   + Library #18: src/unified/api_algebra_dynamics.hny (Agent 3: Rings, Gluing, Torus Dynamics & Quantum/Relativity)
+--   + Library #19: src/unified/api_primes_spectral.hny  (Agent 4: Prime Sieve, Mirror, Law-8 Clocks/Machines & Spectra)
+--   + Library #20: src/unified/api_panini_discover.hny  (Agent 5: Varṇamālā 6-Axis Metric, Mora, Ambiguity & 8.2.1)
+--   + Library #21: src/unified/api_panini_compile.hny   (Agent 6: 294 Pratyāhāras, Rule-Reach & Vowel-Fusion Maximality)
+
+-- ============================================================================
+-- TRACK 1 (Lib #16): 5-LINE HONEY OBJECT & 10 LAWS OF A CLOSURE (HE-RTR-01)
+-- ============================================================================
+state r27_one on family(pair(), 32)
+crystal r27_plane on AO_SQ size 9 stage 32
+crystal r27_comb on AO_HX size 9 stage 32
+
+r27_h24 = holding(24, [1])
+R27_T1_OBJ = ao_list_eq(ao_pair_family(32), [1, 2, 3, 4, 6, 8, 12, 24]) * (ao_pair_order(32) == 24) * (ao_pair_complete(32) == 1) * (ao_link_wholes(4, 6) == 24) * (ao_link_wholes(4, 8) == 16) * (ao_link_wholes(8, 24) == 24) * (ao_wholes([1, 2, 4, 8]) == 16) * (ao_wholes([3, 6, 12, 24]) == 48) * ((r27_plane at "count") == 16) * ((r27_comb at "count") == 48) * (ao_light_share("चतुरस्र", 32) == ratio(15, 16)) * (ao_decides(ao_pair_family(32), 24) == 1)
+R27_T1_LAWS = ao_law1_link_comm(4, 6) * ao_law2_kept([[4, 1], [6, 3], [12, 9]]) * ao_law3_mono(12, [[4, 1], [6, 2]], [[4, 1], [6, 2], [2, 1]]) * ao_law4_idemp(12, [[4, 1], [6, 2]], [[4, 1], [6, 2], [12, 5]]) * ao_law5_altered_walls(6, [[3, 1], [3, 2]]) * ao_law6_survives(12, [[4, 1], [6, 2], [12, 5]], [[4, 1], [6, 2]], [[4, 1], [12, 5]]) * ao_law7_choice_decides(4, [[6, 1]], 4, [[6, 1], [4, 1]]) * ao_law8_same_script("युग्म", "yugma", 32) * ao_law9_depth_alone("चतुरस्र", 32) * ao_law10_tick_conserved(r27_h24, 7)
+R27_T1_PASS = R27_T1_OBJ * R27_T1_LAWS
+ask ["P271_OBJECT_CLOSURE", R27_T1_OBJ, R27_T1_LAWS, R27_T1_PASS]
+
+-- ============================================================================
+-- TRACK 2 (Lib #17): GAṆITA MODULAR SOLVERS, UNIVERSAL PROOFS & p-ADIC THEORY
+-- ============================================================================
+R27_T2_EQS  = ag_eq_int(ag_sol_sq2_343, 2) * ag_eq_int(ag_sol_sq2_125, 0) * ag_eq_int(ag_sol_neg1_125, 2) * ag_eq_int(ag_sol_cube1_343, 3) * ag_eq_int(ag_sol_circle_7, 8) * ag_eq_int(ag_sol_unit_7, 6)
+R27_T2_UNIV = ag_eq_int(ag_univ_even, 2) * ag_eq_int(ag_univ_six2, 2) * ag_eq_int(ag_univ_six3, 3) * ag_eq_int(ag_univ_fermat7, 7) * ag_eq_int(ag_univ_never5, 0) * ag_eq_int(ag_univ_odd_sq8, 8) * ag_eq_int(ag_univ_no_sum2sq_3mod4, 0)
+R27_T2_SKT  = (ag_ganita_holds_all("सप्त") == 1) * (ag_ganita_holds_all("sapta") == 1) * (ag_ganita_holds_none("वर्गयोग") == 1) * (ag_ganita_holds_none("vargayoga") == 1) * (ag_ganita_count("वृत्त") == 8) * (ag_ganita_count("vṛtta") == 8)
+R27_T2_PAD  = ag_eq_int(ag_carry(100, 2, 7), 42) * (ag_delta(3, 2) == (0 - 3)) * ag_eq_int(ag_lift(5, 3, 1), 8) * (ag_digital_root(13 * 29, 10) == 8) * (ag_gcd(4, 6) == 2) * (ag_lcm(4, 6) == 12) * ((ag_convergents(ratio(355, 113)) at 1) == ratio(22, 7))
+R27_T2_PASS = R27_T2_EQS * R27_T2_UNIV * R27_T2_SKT * R27_T2_PAD
+ask ["P272_GANITA_PROOFS", R27_T2_EQS, R27_T2_UNIV, R27_T2_SKT, R27_T2_PAD, R27_T2_PASS]
+
+-- ============================================================================
+-- TRACK 3 (Lib #18): ALGEBRAIC RINGS, GLUING, TORUS DYNAMICS & QUANTUM/RELATIVITY
+-- ============================================================================
+R27_T3_RING = (aa_gluing([4, 6]) == 1) * (aa_whole_trace_sixth == 1) * (aa_holonomy_measure2([[0, -1], [1, 0]]) == 1) * (aa_orbit_period_n(1, 7, 3) == 147) * (aa_joint_cut_points(10) == 5757)
+R27_T3_PHYS = (aa_harper_whole(1, 3) == 1) * ((aa_hall_ints(3, 8) at 0) == 3) * (aa_factor_gamma([1, 0, 1], [2, 1, 1]) == ratio(3, 2)) * (aa_mass_eight_val([[1, 0, 0, 0], [0, 1, 0, 0]]) == 2) * (aa_dial_eight_c2("N2") == ratio(2, 9)) * (aa_pattern_12_points(3, 2) == 133)
+R27_T3_SKT  = aa_dispatch_agree("सन्धि", "sandhi") * aa_dispatch_agree("विभाग", "vibhāga") * aa_dispatch_agree("चुम्बक", "cumbaka") * aa_dispatch_agree("वेग", "vega") * aa_dispatch_agree("द्रव्यमान", "dravyamāna") * aa_dispatch_agree("भ्रमण", "bhramaṇa")
+R27_T3_PASS = R27_T3_RING * R27_T3_PHYS * R27_T3_SKT
+ask ["P273_ALGEBRA_DYNAMICS", R27_T3_RING, R27_T3_PHYS, R27_T3_SKT, R27_T3_PASS]
+
+-- ============================================================================
+-- TRACK 4 (Lib #19): PRIME SIEVE, MIRROR, LAW-8 CLOCKS/MACHINES & SPECTRA
+-- ============================================================================
+R27_T4_PR   = (AP_PRIME_COUNT_100 == 25) * (AP_PRIME_COUNT_128 == 31) * (AP_PRIME_COUNT_256 == 54) * (ap_goldbach_ways_128(100) == 12) * (ap_goldbach_parity_128(100) == -12) * (ap_goldbach_ways_128(11) == 0) * (ap_clock_sieve_100 == 12) * (ap_crt_completions(256) == 1485) * (ap_crt_completions(210) == 4752)
+R27_T4_SPEC = (ap_prime_energy_128(5) == 214) * (ap_prime_energy_128_diff(5) == 214) * (ap_prime_energy_128(7) == 124) * (ap_prime_f4_128(5) == 19054)
+R27_T4_SKT  = (ap_sound_energy("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः", 5) == 1144) * (ap_sound_energy("dharmakṣetre kurukṣetre samavetā yuyutsavaḥ", 5) == 1144) * (ap_sthana_energy("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः") == 74) * (ap_sthana_energy("dharmakṣetre kurukṣetre samavetā yuyutsavaḥ") == 74) * (ap_sound_energy("सत्यमेव जयते नानृतम्", 5) == 176)
+R27_T4_PASS = R27_T4_PR * R27_T4_SPEC * R27_T4_SKT
+ask ["P274_PRIMES_SPECTRAL", R27_T4_PR, R27_T4_SPEC, R27_T4_SKT, R27_T4_PASS]
+
+-- ============================================================================
+-- TRACK 5 (Lib #20): VARṆAMĀLĀ 6-AXIS METRIC, MORA, AMBIGUITY & 8.2.1 ORDER
+-- ============================================================================
+R27_T5_MORA = av_vec_eq(av_vowel_mora_audit, [196, 35, 161, 0]) * (av_mora_delta_w("रामः", "गच्छति") == 1) * (av_mora_delta_w("rāmaḥ", "gacchati") == 1) * (av_mora_delta_w("हरिः", "रमते") == 1) * (av_mora_delta_w("hariḥ", "ramate") == 1)
+R27_T5_COLL = av_vec_eq(av_vowel_collisions, [196, 115, 56, 48, 11]) * (av_prec_options(1) == 2) * (av_prec_options(2) == 4)
+R27_T5_MET  = (av_dist_119(2, 39) == 1) * (av_dist_119(38, 47) == 1) * (av_dist_119(15, 16) == 2) * av_vec_eq(av_deva_step_check, [20, 5, 10, 1, 1, 1]) * av_vec_eq(av_order_821_check, [0, 1, 2, 4, 2, 1])
+R27_T5_PASS = R27_T5_MORA * R27_T5_COLL * R27_T5_MET
+ask ["P275_PANINI_DISCOVER", R27_T5_MORA, R27_T5_COLL, R27_T5_MET, R27_T5_PASS]
+
+-- ============================================================================
+-- TRACK 6 (Lib #21): 294-PRATYĀHĀRA ALGEBRA, RULE-REACH & VOWEL MAXIMALITY
+-- ============================================================================
+R27_T6_294  = (ac_count_294_classes == 294) * ac_eq3(ac_praty_summary, [294, 305, 11])
+R27_T6_RCH  = ac_eq2(ac_verify_rule_reach(AC_R_6177_EC), [32, 32]) * ac_eq2(ac_verify_rule_reach(AC_R_6177_EC_IAST), [32, 32]) * ac_eq2(ac_verify_rule_reach(AC_R_8239_BHAS), [56, 56]) * ac_eq2(ac_verify_rule_reach(AC_R_6177_AC), [112, 96]) * ac_eq2(ac_verify_rule_reach(AC_R_8230_8239), [42, 42]) * ac_eq2(ac_verify_rule_reach(AC_R_8230_8455), [20, 20])
+R27_T6_ESC  = ac_eq8(ac_row_escape_audit, [1645, 900, 228, 180, 4, 20, 24, 0]) * ac_eq8(ac_vowel_fusion_audit, [196, 38, 38, 20, 8, 8, 2, 0])
+R27_T6_PASS = R27_T6_294 * R27_T6_RCH * R27_T6_ESC
+ask ["P276_PANINI_COMPILE", R27_T6_294, R27_T6_RCH, R27_T6_ESC, R27_T6_PASS]
+
+-- ============================================================================
+-- FINAL 21-LIBRARY INTEGRATED VERDICT
+-- ============================================================================
+R27_ALL_PASS = R27_T1_PASS * R27_T2_PASS * R27_T3_PASS * R27_T4_PASS * R27_T5_PASS * R27_T6_PASS
+ask ["R27_ALL_PASS", R27_ALL_PASS]

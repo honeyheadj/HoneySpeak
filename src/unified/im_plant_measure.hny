@@ -1,0 +1,220 @@
+-- HONEYSPEAK UNIFIED LIBRARY #37: 6-AXIS SEMANTIC FIDELITY HOLDING,
+-- ORDER-INVARIANT SET DISTANCE, CLAUSE REVERSAL & HE-OLN-01 COMMUTING-SHADOW ALIGNMENT
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/im_plant_measure.hny
+--
+-- Transferred from HoneyDev/HoneySound (`intelligence_model/measure/{judge,apart,turn}.hny`
+-- and `intelligence_model/plant/order.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `im_` or `IM_` (100% collision-free with Libraries 1-32).
+-- Depends only on Library #13 (`native_sound_agent.hny`: `nsa_sounds`) and Honey V1 built-ins.
+--
+-- Parts:
+--   A. 6-Axis Semantic Fidelity Holding (`measure/judge.hny`, `HE-HLD-01`, `HE-JON-02`, `HE-RJW-01`):
+--      `im_fidelity_vec`, `im_fidelity_holding`, `im_fidelity_dist`, `im_fidelity_amount`,
+--      `im_fidelity_exact`, `im_fidelity_verdict`, `im_kept_said_clock`, `im_kept_said_agree`.
+--   B. Order-Invariant Set Distance & Clause Reversal (`measure/apart.hny`, `measure/turn.hny`, `HE-OPN-02`):
+--      `im_list_has`, `im_has_before`, `im_more_count`, `im_set_apart`, `im_reverse_list`,
+--      `im_turn_clauses`, `im_lines_apart`, `im_skt_list_has`, `im_skt_more_count`, `im_skt_set_apart`.
+--   C. `HE-OLN-01` Commuting-Shadow vs Ordered-Side Alignment (`plant/order.hny`):
+--      `im_tok_code`, `im_bag_hash`, `im_commute_shadow`, `im_order_sig`,
+--      `im_order_shadow_same`, `im_order_strict`, `im_order_audit`, `im_seq_hash`, `im_seq_same`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `मापनम्`/`māpanam` (6-axis fidelity distance), `भेदः`/`bhedaḥ` (order-invariant Sanskrit set distance),
+--      `क्रमसमता`/`kramasamatā` (strict ordered-side match 0/1).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+IM_MOD   = 1000000007
+IM_MOD1  = 1000000006
+IM_CLOCK = 4096
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+IM_S_MAPANAM     = nsa_sounds("māpanam")
+IM_S_BHEDAH      = nsa_sounds("bhedaḥ")
+IM_S_KRAMASAMATA = nsa_sounds("kramasamatā")
+
+IM_TERMS_DEVA = ["", "मापनम्", "भेदः", "क्रमसमता"]
+IM_TERMS_IAST = ["", "māpanam", "bhedaḥ", "kramasamatā"]
+
+im_abs(x) = [x, 0 - x] at [(x < 0)]
+im_min2(a, b) = [a, b] at [(b < a)]
+im_max2(a, b) = [a, b] at [(b > a)]
+im_clamp(x, hi) = im_min2(im_max2(x, 0), hi)
+im_mod2(x) = (im_abs(x)) mod 2
+
+-- Safe positional list lookup guarded by `until` (never indexes out of bounds or empty `[]`)
+im_sa_s(xs, k, st, v) = [xs, k, 1, xs at [k]]
+im_sa_d(xs, k, st, v) = (st >= 1) + (k < 0) + (k >= length(xs))
+im_safe_at(xs, k) = until(im_sa_s(xs, k, 0, 0), im_sa_d) at 3
+
+-- Element-wise scalar/text list equality using positional `at [i]`
+im_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at [i]) == (b at [i]))]
+im_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+im_list_eq(a, b) = (length(a) == length(b)) * (until(im_leq_s(a, b, 0, im_min2(length(a), length(b)), 1), im_leq_d) at 4)
+
+-- Safe text byte reader (returns 0 outside [0, length(t)))
+im_byte(t, i) = (text([t, " "]) at (i * (i >= 0) * (i < length(t)))) * (i >= 0) * (i < length(t))
+
+-- =============================================================================
+-- PART A: 6-AXIS SEMANTIC FIDELITY HOLDING (`measure/judge.hny`)
+-- =============================================================================
+-- Six discrepancy axes on the engine of order 6 (each non-negative via `im_abs`):
+--   0: |said - kept|  words of the request not held by the planting
+--   1: |lost|         numbers of the request not held
+--   2: |brought|      numbers brought that the request does not say
+--   3: |open|         answers left open past the first
+--   4: |turned|       lines apart when clauses are turned round (`HE-OPN-02`)
+--   5: |reworded|     lines apart in another wording
+im_fidelity_vec(said, kept, lost, brought, open, turned, reworded) = [im_abs(said - kept), im_abs(lost), im_abs(brought), im_abs(open), im_abs(turned), im_abs(reworded)]
+
+im_fidelity_holding(said, kept, lost, brought, open, turned, reworded) = holding(6, im_fidelity_vec(said, kept, lost, brought, open, turned, reworded))
+
+-- Sum of absolute values of all 6 steps (prevents negative/positive axis cancellation even on raw holdings)
+im_fdist_v(st) = im_abs(st at [0]) + im_abs(st at [1]) + im_abs(st at [2]) + im_abs(st at [3]) + im_abs(st at [4]) + im_abs(st at [5])
+im_fidelity_dist(h) = im_fdist_v(h at "steps")
+
+-- Native order-1 machine amount projection `W at 1` (`HE-HLD-01`; equals `im_fidelity_dist` on non-negative holdings)
+im_fidelity_amount(h) = ((h at 1) at "reading") at [0]
+
+-- 1 iff every one of the 6 discrepancy axes is 0
+im_fidelity_exact(said, kept, lost, brought, open, turned, reworded) = im_fidelity_dist(im_fidelity_holding(said, kept, lost, brought, open, turned, reworded)) == 0
+
+-- Judge verdict code (`judge.hny`): 0 = whole (exact), 1 = choice (only open > 0), 2 = wall (discrepancy)
+im_fverd_d(d, op) = (d > 0) * (1 + ((d - im_abs(op)) > 0))
+im_fidelity_verdict(said, kept, lost, brought, open, turned, reworded) = im_fverd_d(im_fidelity_dist(im_fidelity_holding(said, kept, lost, brought, open, turned, reworded)), open)
+
+-- Order-4096 Choice-clock agreement check between `kept` and `said` (`HE-JON-02`, `HE-RJW-01`)
+im_kept_said_clock(kept, said) = whole([[IM_CLOCK, kept], [IM_CLOCK, said]])
+im_kept_said_agree(kept, said) = (decided(im_kept_said_clock(kept, said)) == (0 == 0)) * (kept == said)
+
+-- =============================================================================
+-- PART B: ORDER-INVARIANT SET DISTANCE & CLAUSE REVERSAL (`apart.hny`, `turn.hny`, `HE-OPN-02`)
+-- =============================================================================
+-- Exact membership check over scalar/text list `xs` using positional `xs at [i]`
+im_lh_s(xs, v, i, n, f) = [xs, v, i + 1, n, f + (f == 0) * ((xs at [i]) == v)]
+im_lh_d(xs, v, i, n, f) = (i >= n) + (f > 0)
+im_list_has(xs, v) = until(im_lh_s(xs, v, 0, length(xs), 0), im_lh_d) at 4
+
+-- True (1) iff value `v` already appeared in `xs` at an earlier index `0 <= j < lim`
+im_hb_s(xs, v, j, lim, f) = [xs, v, j + 1, lim, f + (f == 0) * ((xs at [j]) == v)]
+im_hb_d(xs, v, j, lim, f) = (j >= lim) + (f > 0)
+im_has_before(xs, lim, v) = until(im_hb_s(xs, v, 0, lim, 0), im_hb_d) at 4
+
+-- Counts distinct elements of `a` absent from `b` (`|set(a) \ set(b)|`)
+im_mc_s(a, b, i, n, c) = [a, b, i + 1, n, c + (1 - im_list_has(b, a at [i])) * (1 - im_has_before(a, i, a at [i]))]
+im_mc_d(a, b, i, n, c) = i >= n
+im_more_count(a, b) = until(im_mc_s(a, b, 0, length(a), 0), im_mc_d) at 4
+
+-- Order-invariant symmetric set difference `|set(a) \Delta set(b)|` (`HE-OPN-02`)
+im_set_apart(a, b) = im_more_count(a, b) + im_more_count(b, a)
+
+-- Exact list reversal for any element type (UTF-8 texts, nested lists, scalars) up to length 16,
+-- plus arbitrary-length small-integer fallback via `holding(n, [1])` for `length(xs) > 16`.
+im_rv_pick(n, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15) = [[], [e0], [e1, e0], [e2, e1, e0], [e3, e2, e1, e0], [e4, e3, e2, e1, e0], [e5, e4, e3, e2, e1, e0], [e6, e5, e4, e3, e2, e1, e0], [e7, e6, e5, e4, e3, e2, e1, e0], [e8, e7, e6, e5, e4, e3, e2, e1, e0], [e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e13, e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e14, e13, e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0], [e15, e14, e13, e12, e11, e10, e9, e8, e7, e6, e5, e4, e3, e2, e1, e0]] at [im_clamp(n, 16)]
+
+im_rv16(xs) = im_rv_pick(length(xs), im_safe_at(xs, 0), im_safe_at(xs, 1), im_safe_at(xs, 2), im_safe_at(xs, 3), im_safe_at(xs, 4), im_safe_at(xs, 5), im_safe_at(xs, 6), im_safe_at(xs, 7), im_safe_at(xs, 8), im_safe_at(xs, 9), im_safe_at(xs, 10), im_safe_at(xs, 11), im_safe_at(xs, 12), im_safe_at(xs, 13), im_safe_at(xs, 14), im_safe_at(xs, 15))
+
+im_rvl_s(xs, n, i, acc) = [xs, n, i + 1, acc + (xs at [n - 1 - i]) * (holding(n, [1]) after i)]
+im_rvl_d(xs, n, i, acc) = i >= n
+im_rv_big(xs, n) = (until(im_rvl_s(xs, n, 0, holding(n, [0])), im_rvl_d) at 3) at "steps"
+
+-- Guarded dispatch via 1-step `until` so `im_rv_big` is NEVER evaluated for length <= 16 (preserves UTF-8/nested lists)
+im_rv_dis_s(xs, st, out) = [xs, 1, im_rv_big(xs, length(xs))]
+im_rv_dis_d(xs, st, out) = (st >= 1) + (length(xs) <= 16)
+im_reverse_list(xs) = until(im_rv_dis_s(xs, 0, im_rv16(xs)), im_rv_dis_d) at 2
+
+-- Reverses a list of clause strings and joins them with `sep` (faithful to `measure/turn.hny`)
+im_tc_s(cs, sep, i, out) = [cs, sep, i - 1, text([out, cs at [i], [sep, ""] at [(i == 0)]])]
+im_tc_d(cs, sep, i, out) = i < 0
+im_turn_clauses(cs, sep) = until(im_tc_s(cs, sep, length(cs) - 1, ""), im_tc_d) at 3
+
+-- Newline-delimited line-set distance (faithful to `measure/apart.hny`, order-invariant)
+im_lu_s(t, j) = [t, j + 1]
+im_lu_d(t, j) = (j >= length(t)) + (im_byte(t, j) == 10)
+im_line_end(t, j) = until(im_lu_s(t, j), im_lu_d) at 1
+
+im_sub_s(t, p, i, r) = [t, p, i + 1, r + (r == -1) * ((t at [i, i + length(p)]) == p) * (i + 1)]
+im_sub_d(t, p, i, r) = (i + length(p) > length(t)) + (r >= 0)
+im_txt_has(t, p) = (until(im_sub_s(t, p, 0, -1), im_sub_d) at 3) >= 0
+
+im_la_r(t, u, j, n, e) = [t, u, e + 1, n + (1 - im_txt_has(u, text([10, t at [j, e], 10])))]
+im_la_s(t, u, j, n) = im_la_r(t, u, j, n, im_line_end(t, j))
+im_la_d(t, u, j, n) = j >= length(t)
+im_lines_more(t, u) = until(im_la_s(t, text([10, u, 10]), 0, 0), im_la_d) at 3
+im_lines_apart(t1, t2) = im_lines_more(t1, t2) + im_lines_more(t2, t1)
+
+-- Canonical Sanskrit sound-bag set distance (`Deva == IAST` via `nsa_sounds`, order-invariant)
+im_slh_s(xs, sv, i, n, f) = [xs, sv, i + 1, n, f + (f == 0) * (nsa_sounds(xs at [i]) == sv)]
+im_slh_d(xs, sv, i, n, f) = (i >= n) + (f > 0)
+im_skt_list_has(xs, sv) = until(im_slh_s(xs, sv, 0, length(xs), 0), im_slh_d) at 4
+
+im_shb_s(xs, sv, j, lim, f) = [xs, sv, j + 1, lim, f + (f == 0) * (nsa_sounds(xs at [j]) == sv)]
+im_shb_d(xs, sv, j, lim, f) = (j >= lim) + (f > 0)
+im_skt_has_before(xs, lim, sv) = until(im_shb_s(xs, sv, 0, lim, 0), im_shb_d) at 4
+
+im_smc_s2(a, b, i, n, c, sv) = [a, b, i + 1, n, c + (1 - im_skt_list_has(b, sv)) * (1 - im_skt_has_before(a, i, sv))]
+im_smc_s(a, b, i, n, c) = im_smc_s2(a, b, i, n, c, nsa_sounds(a at [i]))
+im_smc_d(a, b, i, n, c) = i >= n
+im_skt_more_count(a, b) = until(im_smc_s(a, b, 0, length(a), 0), im_smc_d) at 4
+
+im_skt_set_apart(words_a, words_b) = im_skt_more_count(words_a, words_b) + im_skt_more_count(words_b, words_a)
+
+-- =============================================================================
+-- PART C: HE-OLN-01 COMMUTING-SHADOW VS ORDERED-SIDE ALIGNMENT (`plant/order.hny`)
+-- =============================================================================
+-- Canonical non-zero token hash over `nsa_sounds(w)` (1 .. IM_MOD - 1), script-invariant (`Deva == IAST`).
+im_sh_s(s, i, n, h) = [s, i + 1, n, ((h * 257) + im_byte(s, i) + 1) mod IM_MOD]
+im_sh_d(s, i, n, h) = i >= n
+im_str_hash(s) = (((until(im_sh_s(s, 0, length(s), 131), im_sh_d) at 3) * 257) + length(s) + 1) mod IM_MOD
+im_mix(h) = 1 + (((((h * h) mod IM_MOD) * 1000003) + (h * 9176) + 7) mod IM_MOD1)
+im_tok_code(w) = im_mix(im_str_hash(nsa_sounds(w)))
+
+-- Order-invariant additive commuting-bag hash mod `IM_MOD` over `nsa_sounds` tokens.
+-- Additive across side concatenation: `bag(L + R) == (bag(L) + bag(R)) mod IM_MOD`.
+im_bh_s(ws, i, n, acc) = [ws, i + 1, n, (acc + im_tok_code(ws at [i])) mod IM_MOD]
+im_bh_d(ws, i, n, acc) = i >= n
+im_bag_hash(words) = until(im_bh_s(words, 0, length(words), 0), im_bh_d) at 3
+
+-- Free-order commuting shadow: packs `(im_bag_hash(words), neg_parity mod 2)` into a single exact integer.
+-- Invariant under any permutation of Sanskrit vibhakti words (`Deva == IAST`), sensitive to negation parity & substitution.
+im_commute_shadow(words, neg_parity) = (2 * im_bag_hash(words)) + im_mod2(neg_parity)
+
+-- Ordered-side directional signature across a joining/causal word (`plant/order.hny`, `HE-OLN-01`):
+-- Free order *within* each side (`im_bag_hash`), strict order *between* `left_words` and `right_words`.
+im_order_sig(left_words, right_words) = (im_bag_hash(left_words) * IM_MOD) + im_bag_hash(right_words)
+
+-- Commuting-shadow agreement across combined sides vs strict directional side-order agreement
+im_order_shadow_same(l1, r1, l2, r2) = (((im_bag_hash(l1) + im_bag_hash(r1)) mod IM_MOD) == ((im_bag_hash(l2) + im_bag_hash(r2)) mod IM_MOD))
+im_order_strict(l1, r1, l2, r2) = im_order_sig(l1, r1) == im_order_sig(l2, r2)
+
+-- Returns `[shadow_same, strict_same]`:
+--   [1, 1] = exact semantic & directional match (including within-side vibhakti permutation & Deva == IAST)
+--   [1, 0] = same commuting shadow, swapped directional sides or boundary crossing (`HE-OLN-01` swap!)
+--   [0, 0] = different lexical/semantic content
+im_order_audit(l1, r1, l2, r2) = [im_order_shadow_same(l1, r1, l2, r2), im_order_strict(l1, r1, l2, r2)]
+
+-- Strict word-by-word sequence signature over `nsa_sounds` (`Deva == IAST`, catches any linear reorder)
+im_sq_s(ws, i, n, acc) = [ws, i + 1, n, ((acc * 1000003) + im_tok_code(ws at [i])) mod IM_MOD]
+im_sq_d(ws, i, n, acc) = i >= n
+im_seq_hash(words) = until(im_sq_s(words, 0, length(words), 17), im_sq_d) at 3
+im_seq_same(a, b) = (length(a) == length(b)) * (im_seq_hash(a) == im_seq_hash(b))
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = मापनम्    / māpanam     (6-axis fidelity distance)
+--   2 = भेदः      / bhedaḥ      (order-invariant Sanskrit set distance)
+--   3 = क्रमसमता  / kramasamatā (strict ordered-side match 0/1)
+im_term_id_s(s) = (s == IM_S_MAPANAM) + (2 * (s == IM_S_BHEDAH)) + (3 * (s == IM_S_KRAMASAMATA))
+im_term_id(w)   = im_term_id_s(nsa_sounds(w))
+im_term_deva(k) = IM_TERMS_DEVA at [im_clamp(k, 3)]
+im_term_iast(k) = IM_TERMS_IAST at [im_clamp(k, 3)]
+
+-- Unified bilingual scalar query dispatch:
+--   मापनम्/māpanam         -> im_fidelity_dist(h)
+--   भेदः/bhedaḥ            -> im_skt_set_apart(wa, wb)
+--   क्रमसमता/kramasamatā   -> im_order_strict(l1, r1, l2, r2)
+im_q2(id, h, wa, wb, l1, r1, l2, r2) = [0, im_fidelity_dist(h), im_skt_set_apart(wa, wb), im_order_strict(l1, r1, l2, r2)] at [id]
+im_query(w, h, wa, wb, l1, r1, l2, r2) = im_q2(im_term_id(w), h, wa, wb, l1, r1, l2, r2)

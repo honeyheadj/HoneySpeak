@@ -1,0 +1,5 @@
+-- Round 8 (Layer 5a Wall Probes, P8.2): division-by-zero in honey_gfx
+-- Joins: /home/kingchipo/AGDEV/honeyspeak/ref_bundle/honey_gfx.hny.txt
+ask g_ramp(5, 10, 10)
+ask g_root(0, 0)
+ask g_face(0, 0, 0, 1, 1, 0 - 1, 443)

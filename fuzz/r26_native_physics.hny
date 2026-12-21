@@ -1,0 +1,110 @@
+-- ROUND 26 FULL-STACK VERIFICATION: REMAINING NATIVE HONEY V1 PHYSICS & DYNAMICS FRONTIER (15-Library Stack).
+-- Merged after Libraries 1-15 (core .. native_frontier + native_physics).
+-- Verifies P26.1 (Icosahedral Space-A 120-step wave propagation & native wall formation),
+--          P26.2 (Leech rounding(35), coarse-graining conservation, front/rest/fluid/channel(silent)/flux/status),
+--          P26.3 (Multi-frame Full 1080p 3D Sanskrit island animation clip: fr = 0, 36, 71, Deva == IAST).
+
+-- ============================================================================
+-- P26.1: ICOSAHEDRAL SPACE-A 120-STEP WAVE PROPAGATION & WALL FORMATION (4.8c)
+-- ============================================================================
+r26_ico_o = np_ico_origin(NP_ICO_PTS, NP_ICO_UNIT)
+r26_ico_s = np_ico_spread(r26_ico_o)
+r26_ico_w = np_ico_wall_at(NP_ICO_PTS, [0, 0, 0, 0, 0, 0])
+r26_push  = (r26_ico_s at [0, 0, 0, 0, 0, -1]) at "push"
+
+-- Emit native wall and exact golden-ratio quaternion push directly to stdout
+ask r26_ico_w
+ask r26_push
+
+R26_ICO_LEN   = (length(NP_ICO_PTS) == 43)
+R26_ICO_ORIG  = (((r26_ico_o at [0, 0, 0, 0, 0, 0]) at "amount") == 1) * (((r26_ico_o at [0, 0, 0, 0, 0, -1]) at "amount") == 0)
+R26_ICO_WAVE  = (((r26_ico_s at [0, 0, 0, 0, 0, 0]) at "amount") == 1) * (((r26_ico_s at [0, 0, 0, 0, 0, -1]) at "amount") == 1) * (((r26_ico_s at [0, 0, 0, 0, -1, -1]) at "amount") == 0)
+-- Note: r26_push = [[0, 1/2], [1/2, 0], [-1/2, 1/2], [0, 0]]; key `0` triggers pair-map lookup -> 1/2,
+-- while indices 1, 2, 3 are not keys and read positional elements [1/2, 0], [-1/2, 1/2], [0, 0].
+R26_ICO_PUSH  = (length(r26_push) == 4) * ((r26_push at 0) == ratio(1, 2)) * (((r26_push at 1) at 0) == ratio(1, 2)) * (((r26_push at 1) at 1) == 0) * (((r26_push at 2) at 0) == ratio(-1, 2)) * (((r26_push at 2) at 1) == ratio(1, 2)) * (((r26_push at 3) at 0) == 0) * (((r26_push at 3) at 1) == 0)
+R26_P1_PASS = R26_ICO_LEN * R26_ICO_ORIG * R26_ICO_WAVE * R26_ICO_PUSH
+ask R26_P1_PASS
+
+-- ============================================================================
+-- P26.2: LEECH ROUNDING, COARSE-GRAINING, & ENGINE PHYSICS (12/12 CHECKS)
+-- ============================================================================
+r26_lv1 = [3001, -3000, 3000, 0, 0, 2000, -2000, 0, 0, 1000, -1000, 1000, 0, -2000, 3000, -2000, 1000, 0, -2000, 3000, -1000, 0, -1000, 1000]
+r26_lv2 = [3003, -3000, 3000, 0, 0, 2000, -2003, 0, 0, 1000, -1000, 1000, 0, -2000, 3000, -2000, 1000, 0, -2000, 3000, -1000, 0, -1000, 1002]
+r26_lpt = np_leech_point(r26_lv1, 1000)
+
+-- Leech lattice rounding (HE-LEE-02/04, HE-GFC-08)
+R26_PH01 = ((r26_lpt at 0) == 3) * ((r26_lpt at 1) == -3) * ((r26_lpt at 23) == 1) * (np_leech_dist2(r26_lv1, 1000) == ratio(33627, 500000))
+R26_PH02 = (np_leech_dist2(r26_lv2, 1000) == ratio(634683, 500000))
+
+-- Coarse-graining total conservation (HE-UTC-09, HE-APP-04)
+R26_PH03 = np_coarsen_conserved(np_cg_sample, 3)
+
+-- Bilingual Sanskrit light front (`front`, Choice-isolated on twelve(2))
+R26_PH04 = (np_front_places("चतुरस्र", 5) == 20) * (np_front_places("caturasra", 5) == 20)
+R26_PH05 = (np_front_places("षट्कोण", 7) == 42) * (np_front_places("ṣaṭkoṇa", 7) == 42)
+R26_PH06 = (np_front_places("अष्टकोण", 6) == 608) * (np_front_places("aṣṭakoṇa", 6) == 608)
+R26_PH07 = (np_front_places("द्वादशकोण", 4) == 408) * (np_front_places("dvādaśakoṇa", 4) == 408) * (np_twelve_front(4) == 408)
+
+-- Bilingual Sanskrit rest-frame invariant (`rest`, HE-RST-04..06)
+R26_PH08 = (np_rest_norm("अष्टकोण", [1, 1, 0, 0]) == 2) * (np_rest_norm("aṣṭakoṇa", [1, 1, 0, 0]) == 2) * (np_rest_norm("पञ्चकोण", [-3, -3, 3, 3]) == 405) * (np_rest_norm("pañcakoṇa", [-3, -3, 3, 3]) == 405)
+
+-- Engine fluid viscosity & channel flow + genuine native `silent` on 24-step open walls (HE-TDV-10!)
+r26_ch_ok   = np_channel_plane(10, ratio(1, 1000), 0, 5)
+r26_ch_open = np_channel_open_24(10, ratio(1, 1000), 0, 5)
+ask r26_ch_open
+
+R26_PH09 = (np_fluid_shear(6) == ratio(1, 24)) * (np_fluid_bulk(6) == ratio(1, 32)) * (np_fluid_keeps(6) == 3) * (np_fluid_keeps(12) == 5)
+R26_PH10 = ((r26_ch_ok at "flow") == ratio(338, 1125)) * (decided(r26_ch_open) == 0)
+
+-- Sanskrit sthāna-driven glued quantum flux (Deva == IAST) & [4, 6, 12] split index
+r26_fl_d = np_sthana_flux("रामः वनम् गच्छति")
+r26_fl_i = np_sthana_flux("rāmaḥ vanam gacchati")
+R26_PH11 = ((r26_fl_d at "split index") == (r26_fl_i at "split index")) * (np_flux_split([4, 6, 12]) == 6)
+
+-- Live Honey Model registry query (`status`, 11.4)
+r26_st_hld = np_model_status("HE-HLD-01")
+R26_PH12 = (decided(r26_st_hld) == 1)
+
+-- Inspect Choice isolation directly: square(2) front stays free of HE-LDG-07 while np_twelve_front carries it
+ask np_front_places("चतुरस्र", 5)
+ask np_twelve_front(4)
+
+R26_P2_SCORE = R26_PH01 + R26_PH02 + R26_PH03 + R26_PH04 + R26_PH05 + R26_PH06 + R26_PH07 + R26_PH08 + R26_PH09 + R26_PH10 + R26_PH11 + R26_PH12
+R26_P2_PASS  = (R26_P2_SCORE == 12)
+ask R26_P2_SCORE
+ask R26_P2_PASS
+
+-- ============================================================================
+-- P26.3: MULTI-FRAME FULL 1080p (1920x1080) SANSKRIT 3D ANIMATION CLIP
+-- ============================================================================
+r26_w3_d = [tour(["द्वीपः", "अस्ति", "", "", "", "", "", ""]), tour(["पर्वतः", "अस्ति", "", "", "", "", "", ""]), tour(["हिमम्", "अस्ति", "", "", "", "", "", ""]), tour(["चत्वारि", "गृहाणि", "सन्ति", "", "", "", "", ""]), tour(["पञ्च", "वृक्षाः", "सन्ति", "", "", "", "", ""]), tour(["देवालयः", "अस्ति", "", "", "", "", "", ""]), tour(["नदी", "अस्ति", "", "", "", "", "", ""]), tour(["तडागः", "अस्ति", "", "", "", "", "", ""])]
+r26_w3_i = [tour(["dvīpaḥ", "asti", "", "", "", "", "", ""]), tour(["parvataḥ", "asti", "", "", "", "", "", ""]), tour(["himam", "asti", "", "", "", "", "", ""]), tour(["catvāri", "gṛhāṇi", "santi", "", "", "", "", ""]), tour(["pañca", "vṛkṣāḥ", "santi", "", "", "", "", ""]), tour(["devālayaḥ", "asti", "", "", "", "", "", ""]), tour(["nadī", "asti", "", "", "", "", "", ""]), tour(["taḍāgaḥ", "asti", "", "", "", "", "", ""])]
+r26_s3_d = [tour(["अहम्", "समुद्रात्", "द्वीपम्", "गच्छामि", "", "", "", ""])]
+r26_s3_i = [tour(["aham", "samudrāt", "dvīpam", "gacchāmi", "", "", "", ""])]
+
+r26_f00_d = np_clip3d_frame_ppm(r26_w3_d, 8, r26_s3_d, 1, 0)
+r26_f00_i = np_clip3d_frame_ppm(r26_w3_i, 8, r26_s3_i, 1, 0)
+r26_f36_d = np_clip3d_frame_ppm(r26_w3_d, 8, r26_s3_d, 1, 36)
+r26_f71_d = np_clip3d_frame_ppm(r26_w3_d, 8, r26_s3_d, 1, 71)
+
+r26_d00_d = digest(r26_f00_d)
+r26_d00_i = digest(r26_f00_i)
+r26_d36_d = digest(r26_f36_d)
+r26_d71_d = digest(r26_f71_d)
+
+R26_CLIP_LEN  = (length(r26_f00_d) == 6220817) * (length(r26_f00_i) == 6220817) * (length(r26_f36_d) == 6220817) * (length(r26_f71_d) == 6220817)
+R26_CLIP_EQ   = (r26_d00_d == r26_d00_i)
+R26_CLIP_MOT  = (r26_d00_d != r26_d36_d) * (r26_d36_d != r26_d71_d) * (r26_d00_d != r26_d71_d)
+
+R26_CLIP_HEX00 = nm_digest_hex(r26_d00_d)
+R26_CLIP_HEX36 = nm_digest_hex(r26_d36_d)
+R26_CLIP_HEX71 = nm_digest_hex(r26_d71_d)
+ask R26_CLIP_HEX00
+ask R26_CLIP_HEX36
+ask R26_CLIP_HEX71
+
+R26_P3_PASS = R26_CLIP_LEN * R26_CLIP_EQ * R26_CLIP_MOT
+ask R26_P3_PASS
+
+R26_ALL_PASS = R26_P1_PASS * R26_P2_PASS * R26_P3_PASS
+ask R26_ALL_PASS

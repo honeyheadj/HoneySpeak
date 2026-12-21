@@ -1,0 +1,164 @@
+-- HONEYSPEAK NATIVE CRYSTAL & STANDINGS BRIDGE (Library #11: AGDEV/honeyspeak/src/unified/native_crystal.hny).
+-- Joined after the 10 unified HoneySpeak libraries:
+--   core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+--
+-- Bridges Layer 4 HoneySpeak grammar evaluation (sc_all(W) and tu_all(W)) into genuine Honey V1 engine primitives:
+--   - whole(R) (HE-JON-02, HE-RJW-01, HE-MEM-04, HE-MEM-05): machine-reading judge over grammatical premises
+--   - newcomer(6, R) (HE-CHO-01, HE-CHO-02, HE-OWN-01): exact 3-way Honey V1 standing (decided / a choice [2 options] / a wall)
+--   - standing(...) & decided(...): native Honey V1 standing statement and boolean decision indicator
+--   - certificate(square(2), 32, R) (HE-WLC-02, -03, -04): minimal local conflict certificate on the full family [1, 2, 4, 8]
+--   - chooses(R, 24) (HE-CHO-01, HE-CHO-06, HE-JON-01): surroundings-selected highest decided order
+--   - off(R) (HE-GCK-01): off-the-clock fault distance (0 = on one clock, >0 = conflicting machines)
+--   - holding(8, [1]) after (t mod 8) (HE-HLD-01): native clock holding ticked to the sentence's grammatical turn
+--   - Crystal & State planting bridges (nc_crystal_*, nc_tour_crystal_*, nc_scene_mod*, nc_tour_mod*)
+--     for real top-level `crystal` + `plant` + `grow` + `walls` + `domains` + `hny draw --svg` declarations.
+--
+-- Pure library: NO top-level `ask` statements. All top-level symbols use prefix `nc_` or `NC_`.
+
+-- ---- 1. CANONICAL ENGINE PARAMETERS
+NC_SQ = square(2)
+NC_STAGE = 32
+NC_MOST = 24
+
+-- ---- 2. LAYER 4 TUPLE EXTRACTORS (Deva == IAST by sc_all / tu_all)
+-- sc_all(W) = [k, kn, o, a, l, root, tense, status]
+--   status: 0=decided, 1=choice (syncretic), 2=wall (dup), 3=wall (1.4.21-22), 4=wall (numeral)
+-- tu_all(W) = [actor, actor_num, goal, start, place, root, person, verb_num, status]
+--   status: 0=decided, 1=choice (syncretic), 2=wall (dup), 3=wall (1.4.21-22), 4=wall (1.4.105-107), 5=wall (numeral)
+nc_sc_status(E) = E at 7
+nc_tu_status(E) = E at 8
+nc_sc_turn_e(E) = (E at 0) + 3 * ((E at 1) + 1) + 7 * (E at 2) + 11 * (E at 3) + 13 * (E at 4) + 17 * (E at 5) + 19 * (E at 6)
+nc_tu_turn_e(E) = (E at 0) + 3 * (E at 1) + 7 * (E at 2) + 11 * (E at 3) + 13 * (E at 4) + 17 * (E at 5) + 19 * (E at 6) + 23 * (E at 7)
+nc_scene_turn(W) = nc_sc_turn_e(sc_all(W))
+nc_tour_turn(W) = nc_tu_turn_e(tu_all(W))
+nc_scene_status(W) = nc_sc_status(sc_all(W))
+nc_tour_status(W) = nc_tu_status(tu_all(W))
+
+-- ---- 3. REAL HONEY V1 `whole(R)` MACHINE-READING PREMISES & JUDGE
+-- Encodes (turn, status) into machine readings R = [[order, reading], ...]:
+--   status 0 (decided):         [[4, t%4], [6, t%6], [12, t%12]] -> decided (order 12, turn t%12)
+--   status 1 (syncretic):       [[4, t%4], [6, t%6]]             -> consistent order 12 (2-way choice judged by newcomer)
+--   status 2 (dup role/verb):   [[4, t%4], [4, (t+2)%4]]         -> wall: same order-4 kāraka machine read twice
+--   status 3 (1.4.21-22 num):   [[3, t%3], [6, (t+1)%6]]         -> wall: order-3 vacana clock clashes with order-6 verb
+--   status 4 (num/1.4.105-107): [[4, t%4], [6, (t+1)%6]]         -> wall: order-4 and order-6 clash mod 2
+--   status 5 (tour numeral):    [[6, t%6], [12, (t+3)%12]]       -> wall: order-6 and order-12 clash mod 6
+nc_whole_prem(t, st) = [[[4, t mod 4], [6, t mod 6], [12, t mod 12]], [[4, t mod 4], [6, t mod 6]], [[4, t mod 4], [4, (t + 2) mod 4]], [[3, t mod 3], [6, (t + 1) mod 6]], [[4, t mod 4], [6, (t + 1) mod 6]], [[6, t mod 6], [12, (t + 3) mod 12]]] at cl(st, 5)
+nc_sp2(E) = nc_whole_prem(nc_sc_turn_e(E), nc_sc_status(E))
+nc_tp2(E) = nc_whole_prem(nc_tu_turn_e(E), nc_tu_status(E))
+nc_scene_premises(W) = nc_sp2(sc_all(W))
+nc_tour_premises(W) = nc_tp2(tu_all(W))
+nc_scene_whole(W) = whole(nc_scene_premises(W))
+nc_tour_whole(W) = whole(nc_tour_premises(W))
+nc_scene_whole_standing(W) = standing(nc_scene_whole(W))
+nc_tour_whole_standing(W) = standing(nc_tour_whole(W))
+nc_scene_whole_decided(W) = decided(nc_scene_whole(W))
+nc_tour_whole_decided(W) = decided(nc_tour_whole(W))
+
+-- ---- 4. REAL HONEY V1 THREE-WAY STANDING JUDGE VIA `newcomer(6, R)`
+-- Maps grammatical standing directly onto Honey V1's three native standings:
+--   status 0 -> [[3, t%3], [2, t%2]]         -> decided  (decided == 1, options == 1)
+--   status 1 -> [[3, t%3]]                   -> a choice (decided == 0, options == 2: exact 2 syncretic readings!)
+--   status>=2-> [[3, t%3], [3, (t+1)%3]]     -> a wall   (decided == 0, options == 0)
+nc_judge_prem(t, st) = [[[3, t mod 3], [2, t mod 2]], [[3, t mod 3]], [[3, t mod 3], [3, (t + 1) mod 3]]] at cl(st, 2)
+nc_sjp2(E) = nc_judge_prem(nc_sc_turn_e(E), nc_sc_status(E))
+nc_tjp2(E) = nc_judge_prem(nc_tu_turn_e(E), nc_tu_status(E))
+nc_scene_judge_prem(W) = nc_sjp2(sc_all(W))
+nc_tour_judge_prem(W) = nc_tjp2(tu_all(W))
+nc_scene_judge(W) = newcomer(6, nc_scene_judge_prem(W))
+nc_tour_judge(W) = newcomer(6, nc_tour_judge_prem(W))
+nc_scene_standing(W) = standing(nc_scene_judge(W))
+nc_tour_standing(W) = standing(nc_tour_judge(W))
+nc_scene_decided(W) = decided(nc_scene_judge(W))
+nc_tour_decided(W) = decided(nc_tour_judge(W))
+nc_scene_options(W) = nc_scene_judge(W) at "options"
+nc_tour_options(W) = nc_tour_judge(W) at "options"
+
+-- ---- 5. REAL HONEY V1 LOCAL CONFLICT CERTIFICATE & OFF-THE-CLOCK METRIC
+-- Evaluated on square(2) at stage 32 (full family [1, 2, 4, 8]):
+--   status < 2 -> consistent stack [[1, 0], [2, t%2], [4, t%4], [8, t%8]] -> refused == 0, off == 0
+--   status == 2 (dup) -> [[4, t%4], [8, (t+1)%8]]                         -> refused == 1, cert [4, 8], off == 1
+--   status == 3 (num) -> [[1, 0], [2, (t+1)%2], [4, t%4], [8, t%8]]       -> refused == 1, seam cert, off == 1
+--   status >= 4 (pron/num) -> [[1, 0], [2, t%2], [4, t%4], [8, (t+1)%8]]  -> refused == 1, cert [4, 8], off == 1
+nc_cert_prem(t, st) = [[[1, 0], [2, t mod 2], [4, t mod 4], [8, t mod 8]], [[1, 0], [2, t mod 2], [4, t mod 4], [8, t mod 8]], [[4, t mod 4], [8, (t + 1) mod 8]], [[1, 0], [2, (t + 1) mod 2], [4, t mod 4], [8, t mod 8]], [[1, 0], [2, t mod 2], [4, t mod 4], [8, (t + 1) mod 8]]] at cl(st, 4)
+nc_scp2(E) = nc_cert_prem(nc_sc_turn_e(E), nc_sc_status(E))
+nc_tcp2(E) = nc_cert_prem(nc_tu_turn_e(E), nc_tu_status(E))
+nc_scene_cert_prem(W) = nc_scp2(sc_all(W))
+nc_tour_cert_prem(W) = nc_tcp2(tu_all(W))
+nc_scene_cert(W) = certificate(NC_SQ, NC_STAGE, nc_scene_cert_prem(W))
+nc_tour_cert(W) = certificate(NC_SQ, NC_STAGE, nc_tour_cert_prem(W))
+nc_scene_refused(W) = nc_scene_cert(W) at "refused"
+nc_tour_refused(W) = nc_tour_cert(W) at "refused"
+nc_scene_off(W) = off(nc_scene_cert_prem(W)) at "off"
+nc_tour_off(W) = off(nc_tour_cert_prem(W)) at "off"
+
+-- ---- 6. REAL HONEY V1 `chooses(R, 24)` & CLOCK `holding(8, ...)`
+nc_choice_prem(t) = [[4, t mod 4], [6, t mod 6]]
+nc_scene_choice(W) = chooses(nc_choice_prem(nc_scene_turn(W)), NC_MOST)
+nc_tour_choice(W) = chooses(nc_choice_prem(nc_tour_turn(W)), NC_MOST)
+nc_clock_holding(t) = holding(8, [1]) after (t mod 8)
+nc_scene_holding(W) = nc_clock_holding(nc_scene_turn(W))
+nc_tour_holding(W) = nc_clock_holding(nc_tour_turn(W))
+
+-- ---- 7. CRYSTAL & STATE PLANTING BRIDGES (for top-level `crystal` / `plant` / `grow` / `walls` / `domains` / `hny draw --svg`)
+-- Single-place stack for `plant c at [1, 0] = nc_crystal_stack(W)` on NC_SQ stage 32 ([1, 2, 4, 8]):
+--   status < 2 -> consistent stack -> crystal standing = decided, count = 1, 0 walls
+--   status >=2 -> clashing stack   -> crystal standing = a wall, count = 0, walls > 0
+nc_stack_from(t, st) = [[[1, 0], [2, t mod 2], [4, t mod 4], [8, t mod 8]], [[1, 0], [2, (t + 1) mod 2], [4, t mod 4], [8, (t + 1) mod 8]]] at (st >= 2)
+nc_cst2(E) = nc_stack_from(nc_sc_turn_e(E), nc_sc_status(E))
+nc_tct2(E) = nc_stack_from(nc_tu_turn_e(E), nc_tu_status(E))
+nc_crystal_stack(W) = nc_cst2(sc_all(W))
+nc_tour_crystal_stack(W) = nc_tct2(tu_all(W))
+
+-- Two-seed unified crystal bridge for `crystal c on NC_SQ size 9 stage 32`:
+--   plant c at nc_crystal_pos_l(W) = nc_crystal_left(W)
+--   plant c at nc_crystal_pos_r(W) = nc_crystal_right(W)
+-- Produces ALL THREE native Honey V1 crystal standings on the crystal itself:
+--   status == 0 (decided):   full places [-3,0] & [3,0] with equal seed t%8        -> standing = decided, count = 1, 0 walls
+--   status == 1 (syncretic): share-2 places [-2,0] & [2,0] with clock-4 seed t%4   -> standing = a choice, count = 2, 0 walls
+--   status >= 2 (wall):      full places [-3,0] & [3,0] with d = cl(st-1,4) != 0   -> standing = a wall, count = 0, walls > 0, 2 domains!
+nc_pos_l(st) = [[0 - 3, 0 - 2] at (st == 1), 0]
+nc_pos_r(st) = [[3, 2] at (st == 1), 0]
+nc_seed_l(t, st) = [t mod 8, t mod 4, t mod 8] at cl(st, 2)
+nc_seed_r(t, st) = [t mod 8, t mod 4, (t + cl(st - 1, 4)) mod 8] at cl(st, 2)
+nc_sc_pl2(E) = nc_pos_l(nc_sc_status(E))
+nc_sc_pr2(E) = nc_pos_r(nc_sc_status(E))
+nc_sc_sl2(E) = nc_seed_l(nc_sc_turn_e(E), nc_sc_status(E))
+nc_sc_sr2(E) = nc_seed_r(nc_sc_turn_e(E), nc_sc_status(E))
+nc_tu_pl2(E) = nc_pos_l(nc_tu_status(E))
+nc_tu_pr2(E) = nc_pos_r(nc_tu_status(E))
+nc_tu_sl2(E) = nc_seed_l(nc_tu_turn_e(E), nc_tu_status(E))
+nc_tu_sr2(E) = nc_seed_r(nc_tu_turn_e(E), nc_tu_status(E))
+
+nc_crystal_pos_l(W) = nc_sc_pl2(sc_all(W))
+nc_crystal_pos_r(W) = nc_sc_pr2(sc_all(W))
+nc_crystal_left(W) = nc_sc_sl2(sc_all(W))
+nc_crystal_right(W) = nc_sc_sr2(sc_all(W))
+nc_tour_pos_l(W) = nc_tu_pl2(tu_all(W))
+nc_tour_pos_r(W) = nc_tu_pr2(tu_all(W))
+nc_tour_left(W) = nc_tu_sl2(tu_all(W))
+nc_tour_right(W) = nc_tu_sr2(tu_all(W))
+
+-- Clock-state premise helpers for top-level `state s on [1, 2, 3, 6]` + `know s at 3 = ...`
+nc_scene_mod3(W) = nc_scene_turn(W) mod 3
+nc_scene_mod2(W) = nc_scene_turn(W) mod 2
+nc_tour_mod3(W) = nc_tour_turn(W) mod 3
+nc_tour_mod2(W) = nc_tour_turn(W) mod 2
+
+-- ---- 8. SINGLE-PASS PAIR [turn, status] BRIDGES (evaluate sc_all / tu_all once per sentence)
+nc_sc_pair_e(E) = [nc_sc_turn_e(E), nc_sc_status(E)]
+nc_tu_pair_e(E) = [nc_tu_turn_e(E), nc_tu_status(E)]
+nc_sc_pair(W) = nc_sc_pair_e(sc_all(W))
+nc_tu_pair(W) = nc_tu_pair_e(tu_all(W))
+nc_p_whole(P) = whole(nc_whole_prem(P at 0, P at 1))
+nc_p_judge(P) = newcomer(6, nc_judge_prem(P at 0, P at 1))
+nc_p_cert(P) = certificate(NC_SQ, NC_STAGE, nc_cert_prem(P at 0, P at 1))
+nc_p_off(P) = off(nc_cert_prem(P at 0, P at 1)) at "off"
+nc_p_choice(P) = chooses(nc_choice_prem(P at 0), NC_MOST)
+nc_p_holding(P) = nc_clock_holding(P at 0)
+nc_p_stack(P) = nc_stack_from(P at 0, P at 1)
+nc_p_pos_l(P) = nc_pos_l(P at 1)
+nc_p_pos_r(P) = nc_pos_r(P at 1)
+nc_p_left(P) = nc_seed_l(P at 0, P at 1)
+nc_p_right(P) = nc_seed_r(P at 0, P at 1)
+nc_p_mod3(P) = (P at 0) mod 3
+nc_p_mod2(P) = (P at 0) mod 2

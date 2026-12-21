@@ -1,0 +1,162 @@
+-- HONEYSPEAK UNIFIED LIBRARY #25: EXACT 3D CSG SOLIDS, CLOCK-TURN OCEAN WAVES,
+-- BINARY P6 PPM + SHA-256 EXPORT & SELF-GENERATED 25-LIBRARY API REFERENCE
+-- (AGDEV/honeyspeak/src/unified/hx_solids_waves.hny).
+--
+-- Transferred from HoneyDev/honeyextract (`light_sea.hny`, `cell_reference.hny`, `comb_09_solids.hny`).
+-- Joins as Library #25 after Libraries 1-21 (core .. api_panini_compile) and sibling Round 28 libraries.
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `hs_` or `HS_` (zero collisions with Libraries 1-24).
+-- Performance discipline: ZERO list literals or list indexing inside `after 1` (pure scalar whole-number math).
+-- Reuses `g_*` from `src/unified/gfx.hny`, `nm_*`/`NM2_NL` from `src/unified/native_media.hny`,
+-- and `nsa_sounds` from `src/unified/native_sound_agent.hny`.
+
+-- =============================================================================
+-- SHARED 240x180 RESOLUTION, BINARY P6 PPM HEADER & COORDINATE PLANE
+-- =============================================================================
+HS_W = 240
+HS_H = 180
+HS_BYTES = 129600
+HS_HDR = text(["P6", NM2_NL, "240 180", NM2_NL, "255", NM2_NL])
+
+hs_zs = holding(nm_sq, [HS_W, HS_H], 0)
+hs_ps = nm_xyw(hs_zs, hs_zs) after 1
+
+-- =============================================================================
+-- PART A: EXACT WHOLE-NUMBER 3D CSG PRIMITIVES & PYTHAGOREAN-TRIPLE ROTATIONS
+-- =============================================================================
+-- Exact inside/outside predicates (returns 1 inside, 0 outside; pure scalar integer math).
+hs_ball(x, y, z, cx, cy, cz, r) = (r >= 0) * ((((x - cx) * (x - cx)) + ((y - cy) * (y - cy)) + ((z - cz) * (z - cz))) <= (r * r))
+hs_block(x, y, z, x0, y0, z0, x1, y1, z1) = (x >= x0) * (x <= x1) * (y >= y0) * (y <= y1) * (z >= z0) * (z <= z1)
+hs_cyl_y(x, y, z, cx, cz, y0, y1, r) = (r >= 0) * (y >= y0) * (y <= y1) * ((((x - cx) * (x - cx)) + ((z - cz) * (z - cz))) <= (r * r))
+hs_rc_d2(dx, dy, dz, r) = (r >= 0) * (((dx * dx) + (dy * dy) + (dz * dz)) <= (r * r))
+hs_round_cube(x, y, z, cx, cy, cz, s, r) = hs_rc_d2(g_pos(g_abs(x - cx) - g_pos(s - r)), g_pos(g_abs(y - cy) - g_pos(s - r)), g_pos(g_abs(z - cz) - g_pos(s - r)), r)
+
+-- Exact boolean CSG combinators
+hs_union(a, b) = (a + b) > 0
+hs_inter(a, b) = a * b
+hs_diff(a, b) = a * (1 - b)
+
+-- Exact Pythagorean-triple Y-rotation (zero floats; e.g. (4,3,5)=37 deg, (3,4,5)=53 deg, (5,12,13), (8,15,17))
+hs_rot_x(x, z, ca, sa, h) = (x * ca - z * sa) div g_top(1, h)
+hs_rot_z(x, z, ca, sa, h) = (x * sa + z * ca) div g_top(1, h)
+
+-- 3 canonical CSG solids:
+--   kind == 1: गोलः / golaḥ       (sphere, r = 42)
+--   kind == 2: घनाकृतिः / ghanākṛtiḥ (bevelled cube s=38, r=10 minus vertical cylinder r=20)
+--   kind == 3: स्तम्भः / stambhaḥ   (temple pillar: square base block + cylindrical shaft + spherical capital)
+hs_hit1(x, y, z) = hs_ball(x, y, z, 0, 0, 0, 42)
+hs_hit2(x, y, z) = hs_diff(hs_round_cube(x, y, z, 0, 0, 0, 38, 10), hs_cyl_y(x, y, z, 0, 0, 0 - 48, 48, 20))
+hs_hit3(x, y, z) = hs_union(hs_union(hs_block(x, y, z, 0 - 34, 0 - 44, 0 - 34, 34, 0 - 24, 34), hs_cyl_y(x, y, z, 0, 0, 0 - 24, 22, 16)), hs_ball(x, y, z, 0, 30, 0, 22))
+hs_solid_hit(kind, x, y, z) = (kind == 1) * hs_hit1(x, y, z) + (kind == 2) * hs_hit2(x, y, z) + (kind == 3) * hs_hit3(x, y, z)
+
+-- Exact whole-number orthonormal camera tilted by Pythagorean triple (5, 12, 13):
+--   eye = (0, 65, -156) [distance 169 = 13*13], fwd = (0, -5, 12), right = (13, 0, 0), up = (0, 12, 5).
+--   Focal length 260 -> ray length 3380; scaled by 2 (div 6760) for 0.5-unit binary-halving resolution.
+hs_ptx(oex, odx, t2) = oex + ((odx * t2) div 6760)
+hs_pty(oey, ody, t2) = oey + ((ody * t2) div 6760)
+hs_ptz(oez, odz, t2) = oez + ((odz * t2) div 6760)
+
+-- Integer-packed CSG ray marcher: acc = t_lo + 1024 * t_hi + 1048576 * hit
+hs_cs(acc, tp, tc, kind, oex, oey, oez, odx, ody, odz) = g_pick((1 - (acc div 1048576)) * hs_solid_hit(kind, hs_ptx(oex, odx, tc), hs_pty(oey, ody, tc), hs_ptz(oez, odz, tc)), tp + 1024 * tc + 1048576, acc)
+hs_bs(acc, kind, oex, oey, oez, odx, ody, odz) = hs_bs2(acc div 1048576, acc mod 1024, (acc div 1024) mod 1024, kind, oex, oey, oez, odx, ody, odz)
+hs_bs2(alr, t0, t1, kind, oex, oey, oez, odx, ody, odz) = g_pick(alr, hs_bs3(t0, t1, (t0 + t1) div 2, kind, oex, oey, oez, odx, ody, odz), 0)
+hs_bs3(t0, t1, tm, kind, oex, oey, oez, odx, ody, odz) = g_pick(hs_solid_hit(kind, hs_ptx(oex, odx, tm), hs_pty(oey, ody, tm), hs_ptz(oez, odz, tm)), t0 + 1024 * tm + 1048576, tm + 1024 * t1 + 1048576)
+
+-- 16 coarse steps (t2 = 200..456, step 16) + 4 binary halving steps (down to step 1 = 0.5 world units)
+hs_march_a(kind, oex, oey, oez, odx, ody, odz) = hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(0, 200, 216, kind, oex, oey, oez, odx, ody, odz), 216, 232, kind, oex, oey, oez, odx, ody, odz), 232, 248, kind, oex, oey, oez, odx, ody, odz), 248, 264, kind, oex, oey, oez, odx, ody, odz), 264, 280, kind, oex, oey, oez, odx, ody, odz), 280, 296, kind, oex, oey, oez, odx, ody, odz), 296, 312, kind, oex, oey, oez, odx, ody, odz), 312, 328, kind, oex, oey, oez, odx, ody, odz)
+hs_march_b(acc, kind, oex, oey, oez, odx, ody, odz) = hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(hs_cs(acc, 328, 344, kind, oex, oey, oez, odx, ody, odz), 344, 360, kind, oex, oey, oez, odx, ody, odz), 360, 376, kind, oex, oey, oez, odx, ody, odz), 376, 392, kind, oex, oey, oez, odx, ody, odz), 392, 408, kind, oex, oey, oez, odx, ody, odz), 408, 424, kind, oex, oey, oez, odx, ody, odz), 424, 440, kind, oex, oey, oez, odx, ody, odz), 440, 456, kind, oex, oey, oez, odx, ody, odz)
+hs_march(kind, oex, oey, oez, odx, ody, odz) = hs_bs(hs_bs(hs_bs(hs_bs(hs_march_b(hs_march_a(kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz)
+
+-- Architectural material palette & 8-corner exact integer surface-normal shading
+hs_bg(y) = g_mixrgb(g_rgb(22, 30, 54), g_rgb(58, 74, 106), g_ramp(y, 0, HS_H))
+hs_mat(kind, hx, hy, hz) = g_pick(kind == 1, g_rgb(218, 134, 74), g_pick(kind == 2, g_pick(((hx * hx) + (hz * hz)) <= 529, g_rgb(84, 152, 168), g_rgb(214, 186, 138)), g_pick(hy >= 18, g_rgb(236, 188, 78), g_pick(hy <= 0 - 22, g_rgb(186, 98, 72), g_rgb(228, 214, 188)))))
+
+hs_sh_lit(mc, nx, ny, nz, olx, oly, olz, thit) = hs_sh_lit2(mc, g_pos(nx * olx + ny * oly + nz * olz), g_top(1, g_root(256 * (nx * nx + ny * ny + nz * nz), 16 * (g_abs(nx) + g_abs(ny) + g_abs(nz)))), g_ramp(440 - thit, 0, 220))
+hs_sh_lit2(mc, pdot, nlen16, dep) = g_mixrgb(g_mixrgb(g_dim(mc, 66 + ((dep * 44) div 256)), g_rgb(38, 46, 78), 46), g_mixrgb(g_lit(mc, 216 + ((dep * 40) div 256)), g_rgb(255, 242, 214), 34), g_clamp((4096 * pdot) div (315 * nlen16), 0, 256))
+
+hs_sh_nrm(kind, hx, hy, hz, olx, oly, olz, thit, c000, c001, c010, c011, c100, c101, c110, c111) = hs_sh_lit(hs_mat(kind, hx, hy, hz), (c000 + c001 + c010 + c011) - (c100 + c101 + c110 + c111), (c000 + c001 + c100 + c101) - (c010 + c011 + c110 + c111), (c000 + c010 + c100 + c110) - (c001 + c011 + c101 + c111), olx, oly, olz, thit)
+hs_shade(kind, hx, hy, hz, olx, oly, olz, thit) = hs_sh_nrm(kind, hx, hy, hz, olx, oly, olz, thit, hs_solid_hit(kind, hx - 3, hy - 3, hz - 3), hs_solid_hit(kind, hx - 3, hy - 3, hz + 3), hs_solid_hit(kind, hx - 3, hy + 3, hz - 3), hs_solid_hit(kind, hx - 3, hy + 3, hz + 3), hs_solid_hit(kind, hx + 3, hy - 3, hz - 3), hs_solid_hit(kind, hx + 3, hy - 3, hz + 3), hs_solid_hit(kind, hx + 3, hy + 3, hz - 3), hs_solid_hit(kind, hx + 3, hy + 3, hz + 3))
+
+hs_eval_ray(acc, kind, oex, oey, oez, odx, ody, odz, olx, oly, olz, y) = g_pick(acc div 1048576, hs_shade(kind, hs_ptx(oex, odx, (acc div 1024) mod 1024), hs_pty(oey, ody, (acc div 1024) mod 1024), hs_ptz(oez, odz, (acc div 1024) mod 1024), olx, oly, olz, (acc div 1024) mod 1024), hs_bg(y))
+hs_cast(kind, oex, oey, oez, odx, ody, odz, olx, oly, olz, y) = hs_eval_ray(hs_march(kind, oex, oey, oez, odx, ody, odz), kind, oex, oey, oez, odx, ody, odz, olx, oly, olz, y)
+hs_csg_px_s(kind, oex, oey, oez, olx, oly, olz, ca, sa, h, x, y) = hs_cast(kind, oex, oey, oez, hs_rot_x(13 * (x - 120), 3120 + 5 * (90 - y), ca, sa, h), 12 * (90 - y) - 1300, hs_rot_z(13 * (x - 120), 3120 + 5 * (90 - y), ca, sa, h), olx, oly, olz, y)
+hs_csg_pixel(kind, ca, sa, h, x, y) = hs_csg_px_s(kind, hs_rot_x(0, 0 - 156, ca, sa, h), 65, hs_rot_z(0, 0 - 156, ca, sa, h), hs_rot_x(160, 0 - 160, ca, sa, h), 220, hs_rot_z(160, 0 - 160, ca, sa, h), ca, sa, h, x, y)
+
+hs_csg_col(x, y, kind, oex, oey, oez, olx, oly, olz, ca, sa, h) = [hs_csg_px_s(kind, oex, oey, oez, olx, oly, olz, ca, sa, h, x, y), y, kind, oex, oey, oez, olx, oly, olz, ca, sa, h]
+hs_solid_plane_s(kind, oex, oey, oez, olx, oly, olz, ca, sa, h) = (hs_csg_col(hs_ps at 0, hs_ps at 1, kind, oex, oey, oez, olx, oly, olz, ca, sa, h) after 1) at 0
+hs_solid_plane(kind, ca, sa, h) = hs_solid_plane_s(kind, hs_rot_x(0, 0 - 156, ca, sa, h), 65, hs_rot_z(0, 0 - 156, ca, sa, h), hs_rot_x(160, 0 - 160, ca, sa, h), 220, hs_rot_z(160, 0 - 160, ca, sa, h), ca, sa, h)
+hs_solid_ppm(kind, ca, sa, h) = nm_join_raw(HS_HDR, text(read(hs_solid_plane(kind, ca, sa, h), 2, 24)), HS_BYTES)
+hs_solid_digest(kind, ca, sa, h) = digest(hs_solid_ppm(kind, ca, sa, h))
+
+-- =============================================================================
+-- PART B: EXACT CLOCK-TURN OCEAN WAVES (`light_sea.hny` PATTERN — O(1) AT t=10^9)
+-- =============================================================================
+-- Three clock-folded integer `g_arc` harmonic waves with spatial clocks 120, 84, 60.
+-- Wave 1 advances 2 units/tick on clock 120 (temporal period 60); Wave 2 advances 1/tick on clock 84 (period 84);
+-- Wave 3 advances 1/tick on clock 60 (period 60). Exact combined clock period = lcm(60, 84, 60) = 420.
+-- Phase is folded purely by `(t mod period)` — ZERO stepping, so tick 10^9 costs the exact same time as tick 0.
+HS_SEA_HZ = 68
+
+hs_tmod(t, p) = ((t mod p) + p) mod p
+hs_wave_h_s(x, z, t1, t2, t3) = g_arc(2 * x + 3 * z + 2 * t1, 120) + g_arc(3 * x - 2 * z + t2, 84) + g_arc(x + 4 * z + t3, 60)
+hs_wave_h(x, z, t) = hs_wave_h_s(x, z, hs_tmod(t, 120), hs_tmod(t, 84), hs_tmod(t, 60))
+
+hs_wsky(x, y) = g_pick(g_within(x - 184, y - 34, 12), g_rgb(255, 244, 198), g_mixrgb(g_mixrgb(g_rgb(28, 86, 174), g_rgb(186, 224, 246), g_ramp(y, 0, HS_SEA_HZ)), g_rgb(255, 232, 168), g_ramp(48 - g_dist(x - 184, y - 34), 0, 48) div 2))
+hs_wsea_col(wh, sx, sz, wz, x) = hs_wsea_c2(g_mixrgb(g_rgb(10, 42, 96), g_rgb(26, 158, 174), g_ramp(wh, 0 - 52, 52)), g_face(sx, sz, 18, 120, 80, 0 - 140, 200), g_ramp(g_abs(sx) + g_abs(sz) + g_pos(wh - 10), 50, 84), g_ramp(wz, 240, 880), g_ramp(36 - g_abs(x - 184), 0, 36) * (sz < 0))
+hs_wsea_c2(base, fc, foam, haze, glint) = g_mixrgb(g_mixrgb(g_mixrgb(g_mixrgb(g_dim(base, 84), g_lit(base, 244), fc), g_rgb(255, 244, 206), glint div 4), g_rgb(242, 248, 252), foam), g_rgb(186, 224, 246), haze)
+
+hs_wsea_at(wx, wz, t1, t2, t3, x) = hs_wsea_col(hs_wave_h_s(wx, wz, t1, t2, t3), hs_wave_h_s(wx + 4, wz, t1, t2, t3) - hs_wave_h_s(wx - 4, wz, t1, t2, t3), hs_wave_h_s(wx, wz + 4, t1, t2, t3) - hs_wave_h_s(wx, wz - 4, t1, t2, t3), wz, x)
+hs_wsea_rz(wz, t1, t2, t3, x) = hs_wsea_at(((x - 120) * wz) div 160, wz, t1, t2, t3, x)
+hs_wave_px_s(t1, t2, t3, x, y) = g_pick(y < HS_SEA_HZ, hs_wsky(x, y), hs_wsea_rz(3600 div g_top(1, y - HS_SEA_HZ + 4), t1, t2, t3, x))
+hs_wave_pixel(t, x, y) = hs_wave_px_s(hs_tmod(t, 120), hs_tmod(t, 84), hs_tmod(t, 60), x, y)
+
+hs_wave_col(x, y, t1, t2, t3) = [hs_wave_px_s(t1, t2, t3, x, y), y, t1, t2, t3]
+hs_wave_plane_s(t1, t2, t3) = (hs_wave_col(hs_ps at 0, hs_ps at 1, t1, t2, t3) after 1) at 0
+hs_wave_plane(t) = hs_wave_plane_s(hs_tmod(t, 120), hs_tmod(t, 84), hs_tmod(t, 60))
+hs_wave_ppm(t) = nm_join_raw(HS_HDR, text(read(hs_wave_plane(t), 2, 24)), HS_BYTES)
+hs_wave_digest(t) = digest(hs_wave_ppm(t))
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT SOLID / WAVE DISPATCHER (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Maps Devanagari and IAST identically:
+--   गोलः / golaḥ -> 1, घनाकृतिः / ghanākṛtiḥ -> 2, स्तम्भः / stambhaḥ -> 3, तरङ्गः / taraṅgaḥ -> 4
+HS_W_GOLA = nsa_sounds("गोलः")
+HS_W_GHANA = nsa_sounds("घनाकृतिः")
+HS_W_STAMBHA = nsa_sounds("स्तम्भः")
+HS_W_TARANGA = nsa_sounds("तरङ्गः")
+
+hs_shape_id_s(s) = 1 * (s == HS_W_GOLA) + 2 * (s == HS_W_GHANA) + 3 * (s == HS_W_STAMBHA) + 4 * (s == HS_W_TARANGA)
+hs_shape_id(w) = hs_shape_id_s(nsa_sounds(w))
+
+-- Exact Pythagorean rotation presets indexed by `t mod 7` (t=0 gives (4, 3, 5) = 37 deg showcase view)
+HS_PY_CA = [4, 5, 3, 12, 5, 15, 8]
+HS_PY_SA = [3, 0, 4, 5, 12, 8, 15]
+HS_PY_H = [5, 5, 5, 13, 13, 17, 17]
+
+hs_py_idx(t) = hs_tmod(t, 7)
+hs_rot_ca(t) = HS_PY_CA at hs_py_idx(t)
+hs_rot_sa(t) = HS_PY_SA at hs_py_idx(t)
+hs_rot_h(t) = HS_PY_H at hs_py_idx(t)
+
+-- Unified single-plane word renderer (avoids rendering unused branches on dispatch)
+hs_disp_col(x, y, k, oex, oey, oez, olx, oly, olz, ca, sa, h, t1, t2, t3) = [g_pick(k == 4, hs_wave_px_s(t1, t2, t3, x, y), hs_csg_px_s(k, oex, oey, oez, olx, oly, olz, ca, sa, h, x, y)), y, k, oex, oey, oez, olx, oly, olz, ca, sa, h, t1, t2, t3]
+hs_disp_plane_s(k, oex, oey, oez, olx, oly, olz, ca, sa, h, t1, t2, t3) = (hs_disp_col(hs_ps at 0, hs_ps at 1, k, oex, oey, oez, olx, oly, olz, ca, sa, h, t1, t2, t3) after 1) at 0
+hs_disp_plane_k(k, ca, sa, h, t) = hs_disp_plane_s(k, hs_rot_x(0, 0 - 156, ca, sa, h), 65, hs_rot_z(0, 0 - 156, ca, sa, h), hs_rot_x(160, 0 - 160, ca, sa, h), 220, hs_rot_z(160, 0 - 160, ca, sa, h), ca, sa, h, hs_tmod(t, 120), hs_tmod(t, 84), hs_tmod(t, 60))
+hs_render_k_ppm(k, t) = ["", nm_join_raw(HS_HDR, text(read(hs_disp_plane_k(k, hs_rot_ca(t), hs_rot_sa(t), hs_rot_h(t), t), 2, 24)), HS_BYTES)] at (k > 0)
+hs_render_word_ppm(w, t) = hs_render_k_ppm(hs_shape_id(w), t)
+hs_render_word_digest(w, t) = digest(hs_render_word_ppm(w, t))
+
+-- =============================================================================
+-- PART D: SELF-GENERATED HONEYSPEAK 25-LIBRARY API REFERENCE (`cell_reference.hny`)
+-- =============================================================================
+HS_REF_LIB = ["src/unified/core.hny", "src/unified/sandhi_tools.hny", "src/unified/rupa_engine.hny", "src/vcheck.hny", "src/speak.hny", "src/scene.hny", "src/tour.hny", "src/unified/gfx.hny", "src/unified/film.hny", "src/unified/tour3d.hny", "src/unified/native_crystal.hny", "src/unified/native_media.hny", "src/unified/native_sound_agent.hny", "src/unified/native_frontier.hny", "src/unified/native_physics.hny", "src/unified/api_object_closure.hny", "src/unified/api_ganita_proofs.hny", "src/unified/api_algebra_dynamics.hny", "src/unified/api_primes_spectral.hny", "src/unified/api_panini_discover.hny", "src/unified/api_panini_compile.hny", "src/unified/hx_trust_laws.hny", "src/unified/hx_movers_exact.hny", "src/unified/hx_crystal_memory.hny", "src/unified/hx_solids_waves.hny"]
+HS_REF_PFX = ["core", "sent2/say", "vkr/dh", "vreal", "speak", "scene/sc_", "tour/tu_", "g_", "fl_/film_", "t3_/tour3d_", "nc_/NC_", "nm_/NM2_", "nsa_/NSA_", "nf_/NF_", "np_/NP_", "ao_/AO_", "ag_/AG_", "aa_/AA_", "ap_/AP_", "av_/AV_", "ac_/AC_", "ht_/HT_", "hm_/HM_", "hc_/HC_", "hs_/HS_"]
+HS_REF_DESC = ["Unified Varnamala, Devanagari/IAST sounds, Siva Sutras, sandhi & noun/verb core", "Sanskrit sandhi tools, lexicon & sentence builders", "Dhatupatha root engine, 10 lakaras, krdanta & Paninian morphology", "Prime-hashed stem index & real verb-form verifier", "Bilingual HoneySpeak grammar specifiers & sentence generator", "Sanskrit sentence-to-scene semantic role reader", "3D world landmark & camera-tour semantic reader", "Exact whole-number 2D/3D graphics, geometry & shading primitives", "2D 480x270 place-rule Sanskrit animated film renderer", "3D 320x180 ray-marched perspective tour renderer", "Honey V1 crystal & standing-order grammar bridge", "Native binary P6 PPM & zero-padded SHA-256 hex digest engine", "Varnamala sthana, Chandas prosody, acoustics & agent messaging", "1080p HD rendering, multi-voice acoustics & Honey V1 frontier", "Honey V1 physics, dynamics & 3D animated clip operators", "Honey object & 10 laws of a closure", "Sanskrit ganita, all-places solvers, proofs & p-adic number theory", "Algebraic rings, gluing, holonomy, torus & quantum/relativistic operators", "Prime sieve, mirror-meeting, clocks-vs-machines & spectral analysis", "Varnamala metric space, mora ledger, sandhi ambiguity & 8.2.1 order proof", "Paninian compile-reach, 294-pratyahara algebra, row-escape & vowel-fusion", "Honey Extract witness trust, drift, closure laws & pratyasa contract", "Exact jump movers, clock-folded wall bounce, analytic meet & HE-1 convergents", "Multi-region crystal memory, spare memory, symmetric walls & dyadic tower", "Exact 3D CSG solids, Pythagorean rotations, clock-turn ocean waves & API ref"]
+HS_REF_ROWS = [HS_REF_LIB, HS_REF_PFX, HS_REF_DESC]
+
+hs_ref_count = length(HS_REF_LIB)
+hs_ref_row(i) = text(["| ", text(i + 1, 10), " | `", HS_REF_LIB at i, "` | `", HS_REF_PFX at i, "` | ", HS_REF_DESC at i, " |", NM2_NL])
+hs_ref_s(i, out) = [i + 1, text([out, hs_ref_row(i)])]
+hs_ref_d(i, out) = i >= hs_ref_count
+hs_reference_table = text(["# HoneySpeak 25-Library Unified API Reference", NM2_NL, NM2_NL, "| # | Library | Prefix | Summary |", NM2_NL, "|---|---|---|---|", NM2_NL, until(hs_ref_s(0, ""), hs_ref_d) at 1])

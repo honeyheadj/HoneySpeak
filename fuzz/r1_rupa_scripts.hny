@@ -1,0 +1,44 @@
+-- Round 1 (Stack B): Seeded varṇamālā sound-grid fuzz & boundary probes for post/rupa.hny
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+fz_snd(z) = z mod 50
+
+fz_w2(z) = fz_w3(fz_nx(z), fz_nx(fz_nx(z)), fz_nx(fz_nx(fz_nx(z))), fz_nx(fz_nx(fz_nx(fz_nx(z)))), fz_nx(fz_nx(fz_nx(fz_nx(fz_nx(z))))), 2 + (z mod 4))
+fz_w3(z1, z2, z3, z4, z5, n) = [text([sb(fz_snd(z1)), sb(fz_snd(z2))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4)), sb(fz_snd(z5))])] at (n - 2)
+fz_word(i) = fz_w2(fz_nx(1001 + i * 97))
+
+-- Tally over 64 seeded sound words in Stack B (rupa.hny)
+fz_tb_s(i, n, pd, pi, fd, fi) = fz_tb_b(i, n, pd, pi, fd, fi, fz_word(i))
+fz_tb_b(i, n, pd, pi, fd, fi, w) = fz_tb_c(i, n, pd, pi, fd, fi, w, fromdeva(todeva(w)) == w, fromiast(toiast(w)) == w)
+fz_tb_c(i, n, pd, pi, fd, fi, w, okd, oki) = [i + 1, n, pd + okd, pi + oki, [fd, i] at ((fd < 0) * (okd == 0)), [fi, i] at ((fi < 0) * (oki == 0))]
+fz_tb_d(i, n, pd, pi, fd, fi) = i >= n
+
+fz_res_b = until(fz_tb_s(0, 64, 0, 0, -1, -1), fz_tb_d)
+-- [i, total, pass_deva, pass_iast, first_deva_fail_idx, first_iast_fail_idx]
+ask fz_res_b
+
+-- Inspect first failing IAST case and first failing Deva case (if any)
+fz_bfi = [0, fz_res_b at 5] at ((fz_res_b at 5) >= 0)
+ask bytes(todeva(fz_word(fz_bfi)))
+ask bytes(toiast(fz_word(fz_bfi)))
+ask fromiast(toiast(fz_word(fz_bfi))) == fz_word(fz_bfi)
+
+-- Targeted P1.3 in Stack B: digraph collisions
+ask fromiast(toiast(fromdeva("अइ"))) == fromdeva("अइ")
+ask fromiast(toiast(fromdeva("अउ"))) == fromdeva("अउ")
+ask fromiast(toiast(fromdeva("क्ह"))) == fromdeva("क्ह")
+
+-- Targeted P1.7: unknown glyph in fromiast silently becomes sound 0 ("a")
+ask bytes(toiast(fromiast("z")))
+ask fromiast("z") == fromiast("a")
+ask bytes(toiast(fromiast("123")))
+
+-- Targeted P1.8: 32-sound output cap and 64-byte input cap in Stack B
+fz_s8 = text([sb(0), sb(14), sb(0), sb(16), sb(0), sb(19), sb(0), sb(21)])
+fz_s32 = text([fz_s8, fz_s8, fz_s8, fz_s8])
+fz_s33 = text([fz_s32, sb(29)])
+ask length(fz_s33)
+ask length(fromiast(toiast(fz_s33)))
+ask length(fromdeva(todeva(fz_s33)))
+ask fromiast(toiast(fz_s33)) == fz_s33

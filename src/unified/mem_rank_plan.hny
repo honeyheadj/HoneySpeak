@@ -1,0 +1,139 @@
+-- HONEYSPEAK UNIFIED LIBRARY #28: SORT-FREE RING-PRODUCT TOP-K SELECTOR,
+-- RESIDENCY PLANNER & SANSKRIT STHĀNA TOP-K RANKER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/mem_rank_plan.hny
+--
+-- Transferred from HoneyMem (`engine/geom_plan.hny`, `checks/c17_plan.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `mr_` or `MR_` (100% collision-free with Libraries 1-25 & siblings).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sthana_counts`, `nsa_sounds`).
+--
+-- Parts:
+--   A. Sort-Free Ring-Product Top-K Ranking & Residency Planner (`HE-HLD-01`, `HE-TIM-01`, `HE-FLR-02`, `HE-ONE-04`, `HE-SIL-29`):
+--      `mr_patch`, `mr_count`, `mr_own`, `mr_turned`, `mr_ones`, `mr_upto`, `mr_cold`, `mr_fit`,
+--      `mr_levels`, `mr_held`, `mr_next`, `mr_keep`, `mr_kept`, `mr_bring`,
+--      plus value extractors `mr_kept_at`, `mr_kept_count`, `mr_bring_count`, `mr_row_to_list`,
+--      `mr_kept_list`, `mr_bring_list`, `mr_list_eq`, `mr_holding_eq`.
+--   B. Sanskrit Sthāna Top-K Ranker (`Deva == IAST` via `nsa_sthana_counts`):
+--      `mr_sthana_pad5`, `mr_sthana_heat`, `mr_sthana_topk_hld`, `mr_sthana_topk`, `mr_sthana_topk_count`, `mr_sthana_bring5`.
+--   C. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `क्रमः`/`kramaḥ` (Top-K rank), `धारणम्`/`dhāraṇam` (residency kept), `आनयनम्`/`ānayanam` (bring from storage).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+MR_PRIME    = 65537
+MR_MAX_HEAT = 255
+MR_LEVELS_N = 256
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+MR_S_KRAMA   = nsa_sounds("kramaḥ")
+MR_S_DHARANA = nsa_sounds("dhāraṇam")
+MR_S_ANAYANA = nsa_sounds("ānayanam")
+
+MR_TERMS_DEVA = ["", "क्रमः", "धारणम्", "आनयनम्"]
+MR_TERMS_IAST = ["", "kramaḥ", "dhāraṇam", "ānayanam"]
+
+mr_min2(a, b) = [a, b] at (b < a)
+mr_max2(a, b) = [a, b] at (b > a)
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/rationals/texts, not nested lists)
+mr_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at i) == (b at i))]
+mr_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+mr_list_eq(a, b) = (length(a) == length(b)) * (until(mr_leq_s(a, b, 0, mr_min2(length(a), length(b)), 1), mr_leq_d) at 4)
+
+-- Exact holding equality on integer-valued placed holdings
+mr_holding_eq(h1, h2) = total((h1 - h2) * (h1 - h2)) == 0
+
+-- =============================================================================
+-- PART A: SORT-FREE RING-PRODUCT TOP-K RANKING & RESIDENCY PLANNER
+-- =============================================================================
+-- A model larger than memory is n units (n a power of 2 from 2 to 4096), each with integer heat 0..255.
+-- Memory keeps the b units of greatest heat, breaking ties by lowest unit index — computed by counting
+-- and one ring product mod 65537 (HE-HLD-01, HE-TIM-01, HE-FLR-02, HE-ONE-04, HE-SIL-29):
+-- ZERO sorting and ZERO stepping.
+
+mr_patch(m, u) = holding(square(2), [m, 2], u)
+mr_count(m, ticks) = total(holding(2 * m, [1]) after ticks)
+mr_own(m, a) = [m, (here at 0) * ((here at 1) == 0) + m * ((here at 1) == 1) + 0 * a]
+mr_turned(h, k) = h after k
+mr_ones(m) = mr_count(m, (mr_own(m, mr_patch(m, 0)) after 1) at 1) - (m * mr_turned(holding(2 * m, [1]), m))
+mr_upto(u, ones) = (read(u, MR_PRIME, 1) * read(ones, MR_PRIME, 1)) at "steps"
+
+-- 1. The levels: cold = 255 - heat so greatest heat is counted first; spare row ticks to 256.
+mr_cold(h) = (MR_MAX_HEAT - h) * ((here at 1) == 0) + MR_LEVELS_N * ((here at 1) == 1)
+--    d: how many units are as cold as x or less, x = 0..255. Whole levels that fit have d <= b.
+mr_fit(d, b) = [(d <= b) * ((here at 1) == 0), b]
+mr_levels(d, b) = total((mr_fit(mr_patch(MR_LEVELS_N, holding(2 * MR_LEVELS_N, d)), b) after 1) at 0)
+--    how many units the k whole levels hold
+mr_held(d, k) = (d at (k - (k > 0))) * (k > 0)
+
+-- 2. The boundary level fills remaining capacity left = b - held(d, k), in ascending unit index order.
+mr_next(c, k, m) = [(here at 0) * (c == k) + m * (1 - (c == k)), k, m]
+mr_keep(c, q, k, left) = [(c < k) + (c == k) * (q <= left), q, k, left]
+mr_kept3(n, c, k, left, q) = (mr_keep(c, mr_patch(n, holding(2 * n, q)), k, left) after 1) at 0
+mr_kept2(n, c, d, b, k, ones) = mr_kept3(n, c, k, b - mr_held(d, k), mr_upto(mr_count(n, (mr_next(c, k, n) after 1) at 0), ones))
+mr_kept1(n, c, d, b, ones) = mr_kept2(n, c, d, b, mr_levels(d, b), ones)
+mr_kept0(n, c, b, ones) = mr_kept1(n, c, mr_upto(mr_count(MR_LEVELS_N, c), mr_ones(MR_LEVELS_N)), b, ones)
+
+--    mr_kept(n, heat, b): returns [n, 2] holding with 1 at kept units in row 0, 0 elsewhere.
+mr_kept(n, heat, b) = mr_kept0(n, mr_cold(mr_patch(n, holding(2 * n, heat))) after 1, b, mr_ones(n))
+
+-- 3. Residency bring mask: units used in a pass and NOT kept in memory.
+mr_bring1(u, k) = [u * (1 - k), k]
+mr_bring(n, used, kept) = (mr_bring1(mr_patch(n, holding(2 * n, used)), kept) after 1) at 0
+
+-- 4. Clean value extractors from [n, 2] holdings
+mr_kept_at(k_hld, i) = k_hld at [i, 0]
+mr_kept_count(n, heat, b) = total(mr_kept(n, heat, b))
+mr_bring_count(n, used, kept) = total(mr_bring(n, used, kept))
+
+mr_rl_s(hld, n, ord, i, acc) = [hld, n, ord, i + 1, acc + (hld at [i, 0]) * (holding(ord, [1]) after i)]
+mr_rl_d(hld, n, ord, i, acc) = i >= n
+mr_row_to_list(hld, n) = [[[], [hld at [0, 0]]] at (n == 1), (until(mr_rl_s(hld, n, mr_max2(n, 2), 0, holding(mr_max2(n, 2), [0])), mr_rl_d) at 4) at "steps"] at (n >= 2)
+
+mr_kept_list(n, heat, b) = mr_row_to_list(mr_kept(n, heat, b), n)
+mr_bring_list(n, used, kept) = mr_row_to_list(mr_bring(n, used, kept), n)
+
+-- =============================================================================
+-- PART B: SANSKRIT STHĀNA TOP-K RANKER (Deva == IAST via `nsa_sthana_counts`)
+-- =============================================================================
+-- Pads the 5 Pāṇinian sthāna counts [kaṇṭha, tālu, mūrdhan, danta, oṣṭha] (clamping >255 to 255)
+-- onto an 8-unit block [c0, c1, c2, c3, c4, 0, 0, 0] and runs exact sort-free `mr_kept(8, ..., cl(b, 5))`.
+-- Because ties break by lowest index, slots 0..4 always precede padding slots 5..7 even when count == 0.
+mr_sthana_pad5(c) = [cl(c at 0, MR_MAX_HEAT), cl(c at 1, MR_MAX_HEAT), cl(c at 2, MR_MAX_HEAT), cl(c at 3, MR_MAX_HEAT), cl(c at 4, MR_MAX_HEAT), 0, 0, 0]
+mr_sthana_heat(t) = mr_sthana_pad5(nsa_sthana_counts(t))
+mr_take5(k_hld) = [k_hld at [0, 0], k_hld at [1, 0], k_hld at [2, 0], k_hld at [3, 0], k_hld at [4, 0]]
+mr_sthana_topk_hld(t, b) = mr_kept(8, mr_sthana_heat(t), cl(b, 5))
+mr_sthana_topk(t, b) = mr_take5(mr_sthana_topk_hld(t, b))
+mr_sthana_topk_count(t, b) = total(mr_sthana_topk_hld(t, b))
+mr_sthana_bring5(used5, k_hld) = mr_take5(mr_bring(8, [used5 at 0, used5 at 1, used5 at 2, used5 at 3, used5 at 4, 0, 0, 0], k_hld))
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = क्रमः   / kramaḥ   (Top-K rank)
+--   2 = धारणम् / dhāraṇam (residency kept)
+--   3 = आनयनम् / ānayanam (bring from storage)
+mr_term_id_s(s) = (s == MR_S_KRAMA) + 2 * (s == MR_S_DHARANA) + 3 * (s == MR_S_ANAYANA)
+mr_term_id(w) = mr_term_id_s(nsa_sounds(w))
+mr_term_deva(k) = MR_TERMS_DEVA at cl(k, 3)
+mr_term_iast(k) = MR_TERMS_IAST at cl(k, 3)
+
+-- Unified bilingual plan dispatch:
+--   क्रमः/kramaḥ     -> mr_sthana_topk(t, b)                   (5-element Sanskrit sthāna Top-K mask)
+--   धारणम्/dhāraṇam -> mr_kept_list(n, heat, b)               (n-element residency kept mask)
+--   आनयनम्/ānayanam -> mr_bring_list(n, used, kept(n,heat,b)) (n-element brought-from-storage mask)
+mr_qp2(id, t, n, b, used, k_hld) = [[], mr_sthana_topk(t, b), mr_row_to_list(k_hld, n), mr_bring_list(n, used, k_hld)] at id
+mr_query_plan(w, t, n, heat, b, used) = mr_qp2(mr_term_id(w), t, n, b, used, mr_kept(n, heat, b))
+
+-- Memory-block bilingual list & count dispatch (no text required):
+mr_ql2(id, n, used, k_hld) = [[], mr_row_to_list(k_hld, n), mr_row_to_list(k_hld, n), mr_bring_list(n, used, k_hld)] at id
+mr_query_list(w, n, heat, b, used) = mr_ql2(mr_term_id(w), n, used, mr_kept(n, heat, b))
+
+mr_qc2(id, n, used, k_hld) = [0, total(k_hld), total(k_hld), mr_bring_count(n, used, k_hld)] at id
+mr_query_count(w, n, heat, b, used) = mr_qc2(mr_term_id(w), n, used, mr_kept(n, heat, b))
+
+-- Pure Sanskrit sthāna bilingual dispatch (over text `t`, budget `b` in 0..5, active mask `used5`):
+mr_qs2(id, used5, k_hld) = [[], mr_take5(k_hld), mr_take5(k_hld), mr_sthana_bring5(used5, k_hld)] at id
+mr_query_sthana(w, t, b, used5) = mr_qs2(mr_term_id(w), used5, mr_sthana_topk_hld(t, b))

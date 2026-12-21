@@ -1,0 +1,53 @@
+-- HONEYSPEAK UNIFIED LAYER 5a: GRAPHICS PRIMITIVES (AGDEV/honeyspeak/src/unified/gfx.hny, 20 Dec 2026).
+-- Derived from honey_gfx.hny (4 Dec 2026) with F8.1 & F8.2 safety patches:
+--   - g_dim clamps RGB channels to [0, 255] (matching g_lit, preventing channel carry overflow)
+--   - g_ramp guards hi <= lo (returns 0 if v < lo else 256, never divides by 0)
+--   - g_root guards above <= 0 (returns 0, never divides by 0)
+--   - g_face guards zero normal / zero plen cleanly
+-- Zero symbol collisions with the 7-library HoneySpeak unified stack.
+
+g_abs(v) = v * (2 * (v > 0) - 1)
+g_pos(v) = v * (v > 0)
+g_top(a, b) = a + (b - a) * (b > a)
+g_low(a, b) = a + (b - a) * (b < a)
+g_clamp(v, lo, hi) = v + (lo - v) * (v < lo) + (hi - v) * (v > hi)
+g_between(v, lo, hi) = (v >= lo) * (v <= hi)
+g_ramp(v, lo, hi) = g_pick(hi > lo, g_clamp((256 * (v - lo)) div g_top(1, hi - lo), 0, 256), 256 * (v >= lo))
+g_mix(a, b, w) = a + (((b - a) * w) div 256)
+g_half(r, s) = (r + (s div g_top(1, r))) div 2
+g_root(s, above) = ((s > 0) * (above > 0)) * g_half(g_half(g_half(g_top(1, above), s), s), s)
+g_dist(a, b) = (15 * g_top(g_abs(a), g_abs(b)) + 6 * g_low(g_abs(a), g_abs(b))) div 16
+g_rgb(r, g, b) = (r * 65536) + (g * 256) + b
+g_red(k) = k div 65536
+g_green(k) = (k div 256) mod 256
+g_blue(k) = k mod 256
+g_mixrgb(a, b, w) = g_rgb(g_mix(g_red(a), g_red(b), w), g_mix(g_green(a), g_green(b), w), g_mix(g_blue(a), g_blue(b), w))
+g_lit(k, l) = g_rgb(g_clamp((g_red(k) * l) div 256, 0, 255), g_clamp((g_green(k) * l) div 256, 0, 255), g_clamp((g_blue(k) * l) div 256, 0, 255))
+g_pick(yes, a, b) = (yes * a) + ((1 - yes) * b)
+g_box(d, v, hd, hv) = (g_abs(d) <= hd) * (g_abs(v) <= hv)
+g_round(d, v, r) = ((d * d) + (v * v)) <= (r * r)
+g_wedge(d, v, hd, hv) = (g_abs(d) <= hd) * ((hd * g_abs(v)) <= (hv * (hd - g_abs(d))))
+g_stripe(q, width) = (((q mod (2 * width)) + (2 * width)) mod (2 * width)) < width
+g_wrap(q, n) = (((q mod n) + n) mod n) - (n div 2)
+g_tri(q, n) = g_abs(g_wrap(q, n)) - (n div 4)
+g_arc(q, n) = (4 * g_wrap(q, n) * ((n div 2) - g_abs(g_wrap(q, n)))) div n
+g_face(a, b, unit, pi, pj, pk, plen) = ((plen > 0) * ((a * a + b * b + unit * unit) > 0)) * g_clamp((65536 * ((g_pos(0 - pk) * unit) + g_pos(pi * a) + g_pos(pj * b))) div g_top(1, plen * g_root((a * a) + (b * b) + (unit * unit), g_abs(a) + g_abs(b) + unit)), 0, 256)
+g_lag(g, d, per) = (g > d) * (2 * (((g - d) div g_top(1, per)) + 1))
+g_beat(q, n, m, d) = (q < 128) * (n + (((m - n) * q) div 128)) + (q >= 128) * (m + (((d - m) * (q - 128)) div 128))
+g_sqd(a, b) = g_abs(a) + g_abs(b)
+g_hexd(a, b) = g_top(g_top(g_abs(a), g_abs(b)), g_abs(a + b))
+g_norm(a, b) = a * a + b * b
+g_within(a, b, r) = (g_norm(a, b) <= r * r)
+g_lens(d, v, r, c) = (r * r) - g_top(g_norm(d, v - c), g_norm(d, v + c))
+g_arcwall(d, v, r, t) = (g_norm(d, v) >= r * r) * (g_norm(d, v) < (r + t) * (r + t))
+g_cone(dist, reach, height) = (dist < reach) * ((height * (reach - dist)) div g_top(1, reach))
+g_cell(x, c) = (x - (c div 2)) div g_top(1, c)
+g_seed(i, c, h) = (i * c) + (c div 4) + (h mod g_top(1, c div 2))
+g_chain8(n, w) = (w * ((985 * n) + (408 * ((408 * n) div 985)))) div 985
+g_image8(n) = (((408 * n) mod 985) * 8) div 985
+g_place8(n, w) = (w * ((70 * n) + (99 * (((70 * n) + 49) div 99)))) div 99
+g_depth8(n) = g_abs((99 * (((70 * n) + 49) div 99)) - (70 * n))
+g_level(top_of, drop) = top_of - drop
+g_band(lv, lo, hi) = (lv >= lo) * (lv <= hi)
+g_inspan(q, lo, hi) = (q >= lo) * (q <= hi)
+g_dim(k, s) = g_rgb(g_clamp((g_red(k) * s) div 256, 0, 255), g_clamp((g_green(k) * s) div 256, 0, 255), g_clamp((g_blue(k) * s) div 256, 0, 255))

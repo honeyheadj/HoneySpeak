@@ -1,0 +1,4 @@
+-- ROUND 25 BINARY EMITTER: Full 1080p (1920x1080) 2D Sanskrit Film P6 PPM (`--bytes`).
+-- Merged after Libraries 1-14; emits exact 6,220,817-byte binary P6 PPM matching R25_FHD2_HEX.
+r25_em2_sh = [scene(["चत्वारः", "रामाः", "पर्वतात्", "ग्रामम्", "गच्छन्ति", "", "", ""]), scene(["सूर्यः", "अस्ति", "", "", "", "", "", ""])]
+ask bytes(nf_film_ppm_1080p(film_state(r25_em2_sh, 2, 24), 24))

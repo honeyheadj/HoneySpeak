@@ -1,0 +1,119 @@
+-- HONEYSPEAK UNIFIED LAYER 5c: 3D RAY-RULE TOUR RENDERER (AGDEV/honeyspeak/src/unified/tour3d.hny, 20 Dec 2026).
+-- Joins as library #10 after core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, and film.
+-- Drives a 100% pure whole-number 3D perspective ray-marching heightfield & normal-shaded renderer (320x180)
+-- directly from Sanskrit tour(W) sentences (Lesson 14 architecture: sentences of being build the world;
+-- 1st-person verbs move the camera/eye; 3rd-person verbs move the sun/light; HE-1/HE-HGA-04 script-invariant).
+-- Zero list literals or list indexing inside after 1 (uses Honey V1 fast scalar place-rule engine).
+-- Exports:
+--   - tour3d_world(WLIST, NW): [wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+--   - tour3d_state(WORLD, NW, SHOTS, NS, FRAME): 27-element flat camera, basis, sun, and world state
+--   - tour3d_pixel(ST, x, y) & tour3d_pixel_s(...): packed RGB colour at (x, y)
+--   - tour3d_plane(ST) & tour3d_rgb_hex(ST): [R_hex, G_hex, B_hex] (115,201 hex bytes per 320x180 plane)
+
+T3_W = 320
+T3_H = 180
+T3_SL = 72
+
+-- 3D world landmark coordinates for tour.hny's 15 nouns (IDs 1..15 -> indices 0..14):
+-- samudra, dvīpa, parvata, vana, grāma, devālaya, taḍāga, vṛkṣa, gṛha, hima, sūrya, asta, saras, nadī, latā
+T3_LX = [0, 0, 24, 0 - 52, 48, 60, 0 - 18, 0 - 52, 48, 24, 0, 0, 0 - 18, 4, 0 - 44]
+T3_LY = [32, 38, 62, 26, 26, 28, 22, 26, 26, 62, 60, 12, 22, 22, 24]
+T3_LZ = [0 - 210, 0 - 120, 52, 12, 0 - 32, 0 - 20, 0 - 32, 12, 0 - 32, 52, 0, 0, 0 - 32, 0, 18]
+
+t3_lx(id) = T3_LX at g_clamp(id - 1, 0, 14)
+t3_ly(id) = T3_LY at g_clamp(id - 1, 0, 14)
+t3_lz(id) = T3_LZ at g_clamp(id - 1, 0, 14)
+
+-- Scan world-building sentences of being (verb == 4: अस्ति / सन्ति) by nominative kartṛ (s at 0);
+-- numeral-quantified subjects (kn >= 3, e.g. चत्वारि गृहाणि सन्ति / पञ्च वृक्षाः सन्ति) elevate wvil/wtree to 2.
+t3_wf_s(wl, nw, id, i, f) = [wl, nw, id, i + 1, f + (((wl at i) at 5) == 4) * (((wl at i) at 0) == id)]
+t3_wf_d(wl, nw, id, i, f) = i >= nw
+t3_wh(wl, nw, id) = (until(t3_wf_s(wl, nw, id, 0, 0), t3_wf_d) at 4) > 0
+t3_wm_s(wl, nw, id, i, m) = [wl, nw, id, i + 1, g_top(m, (((wl at i) at 5) == 4) * (((wl at i) at 0) == id) * (1 + (((wl at i) at 1) >= 3)))]
+t3_wm(wl, nw, id) = until(t3_wm_s(wl, nw, id, 0, 0), t3_wf_d) at 4
+tour3d_world(wl, nw) = [t3_wh(wl, nw, 2), t3_wh(wl, nw, 3), t3_wh(wl, nw, 10), g_top(t3_wm(wl, nw, 4), t3_wm(wl, nw, 8)), g_top(t3_wm(wl, nw, 5), t3_wm(wl, nw, 9)), t3_wh(wl, nw, 6), (t3_wh(wl, nw, 7) + t3_wh(wl, nw, 13)) > 0, t3_wh(wl, nw, 14), t3_wh(wl, nw, 15)]
+
+-- Shot endpoint camera/look-at/sun computation from a single tour tuple s = [act, anum, goal, start, place, verb, pers, vnum]
+t3_gid(s) = [[2, s at 4] at ((s at 4) > 0), s at 2] at ((s at 2) > 0)
+t3_iseye(s) = (s at 6) == 2
+t3_issun(s) = ((s at 6) == 0) * ((s at 0) == 11)
+-- Target eye position for a 1st-person shot
+t3_end_ex(s, px) = [px, t3_lx(t3_gid(s)) - 14 * ((s at 5) == 2) - 28 * ((s at 5) == 3)] at t3_iseye(s)
+t3_end_ey(s, py) = [py, t3_ly(t3_gid(s)) - 6 * ((s at 5) == 2) + 52 * ((s at 5) == 3) - 4 * ((s at 5) == 7)] at t3_iseye(s)
+t3_end_ez(s, pz) = [pz, t3_lz(t3_gid(s)) - 74 * (((s at 5) == 1) + ((s at 5) == 6) > 0) - 46 * ((s at 5) == 2) - 96 * ((s at 5) == 3) - 42 * ((s at 5) == 5) - 60 * ((s at 5) == 7)] at t3_iseye(s)
+t3_end_tx(s, lx) = [lx, [t3_lx(t3_gid(s)), 10] at ((s at 5) == 3)] at t3_iseye(s)
+t3_end_ty(s, ly) = [ly, [16, 18] at ((s at 5) == 3)] at t3_iseye(s)
+t3_end_tz(s, lz) = [lz, [t3_lz(t3_gid(s)), 12] at ((s at 5) == 3)] at t3_iseye(s)
+t3_end_su(s, su) = [su, [200, 18] at ((s at 2) == 12)] at t3_issun(s)
+
+-- Accumulate camera & sun state up to start of current shot
+t3_acc_s(sh, shot, i, ex, ey, ez, tx, ty, tz, su) = [sh, shot, i + 1, t3_end_ex(sh at i, ex), t3_end_ey(sh at i, ey), t3_end_ez(sh at i, ez), t3_end_tx(sh at i, tx), t3_end_ty(sh at i, ty), t3_end_tz(sh at i, tz), t3_end_su(sh at i, su)]
+t3_acc_d(sh, shot, i, ex, ey, ez, tx, ty, tz, su) = i >= shot
+t3_acc(sh, shot) = until(t3_acc_s(sh, shot, 0, 0, 34, 0 - 210, 0, 18, 0, 180), t3_acc_d)
+
+t3_ease(t) = (((t * t) div 256) * (768 - (2 * t))) div 256
+t3_lerp(a, b, t) = a + (((b - a) * t) div 256)
+
+-- Compute full 27-element state: [shot, tau, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+tour3d_state(wl, nw, sh, ns, fr) = t3_st1(tour3d_world(wl, nw), sh, ns, fr, g_clamp(fr div T3_SL, 0, g_top(0, ns - 1)))
+t3_st1(wf, sh, ns, fr, shot) = t3_st2(wf, sh at shot, shot, t3_ease(g_clamp(((fr - T3_SL * shot) * 256) div (T3_SL - 1), 0, 256)), t3_acc(sh, shot))
+t3_st2(wf, s, shot, et, a) = t3_st3(wf, s, shot, et, [a at 3, t3_lx(s at 3)] at (t3_iseye(s) * ((s at 3) > 0)), [a at 4, t3_ly(s at 3) + 36 * ((s at 5) == 7)] at (t3_iseye(s) * ((s at 3) > 0)), [a at 5, t3_lz(s at 3) - 20 * ((s at 3) != 1)] at (t3_iseye(s) * ((s at 3) > 0)), t3_end_ex(s, a at 3), t3_end_ey(s, a at 4), t3_end_ez(s, a at 5), a at 6, a at 7, a at 8, t3_end_tx(s, a at 6), t3_end_ty(s, a at 7), t3_end_tz(s, a at 8), a at 9, t3_end_su(s, a at 9))
+t3_st3(wf, s, shot, et, sx, sy, sz, gx, gy, gz, l0x, l0y, l0z, l1x, l1y, l1z, su0, su1) = t3_st4(wf, shot, et, t3_lerp(sx, gx, et), t3_lerp(sy, gy, et), t3_lerp(sz, gz, et), t3_lerp(l0x, l1x, et), t3_lerp(l0y, l1y, et), t3_lerp(l0z, l1z, et), t3_lerp(su0, su1, et))
+t3_st4(wf, shot, et, ex, ey, ez, tx, ty, tz, suny) = t3_st5(wf, shot, et, ex, ey, ez, tx - ex, ty - ey, tz - ez, suny, g_top(1, g_root((tx - ex) * (tx - ex) + (ty - ey) * (ty - ey) + (tz - ez) * (tz - ez), g_abs(tx - ex) + g_abs(ty - ey) + g_abs(tz - ez))))
+t3_st5(wf, shot, et, ex, ey, ez, dx, dy, dz, suny, fl) = t3_st6(wf, shot, et, ex, ey, ez, (dx * 256) div fl, (dy * 256) div fl, (dz * 256) div fl, suny)
+t3_st6(wf, shot, et, ex, ey, ez, fx, fy, fz, suny) = t3_st7(wf, shot, et, ex, ey, ez, fx, fy, fz, g_top(1, g_root(fx * fx + fz * fz, g_abs(fx) + g_abs(fz))), suny)
+t3_st7(wf, shot, et, ex, ey, ez, fx, fy, fz, rl, suny) = t3_st8(wf, shot, et, ex, ey, ez, fx, fy, fz, (fz * 256) div rl, 0, ((0 - fx) * 256) div rl, 200, 120, 0 - suny)
+t3_st8(wf, shot, et, ex, ey, ez, fx, fy, fz, rx, ry, rz, pi, pj, pk) = [shot, et, ex, ey, ez, fx, fy, fz, rx, ry, rz, (fy * rz - fz * ry) div 256, (fz * rx - fx * rz) div 256, (fx * ry - fy * rx) div 256, pi, pj, pk, g_top(1, g_root(pi * pi + pj * pj + pk * pk, g_abs(pi) + g_abs(pj) + g_abs(pk))), wf at 0, wf at 1, wf at 2, wf at 3, wf at 4, wf at 5, wf at 6, wf at 7, wf at 8]
+
+-- ---- PURE WHOLE-NUMBER 3D HEIGHTFIELD (zero list ops, zero div-by-zero)
+t3_rivx(z) = ((z + 60) div 6) + ((g_arc(z, 64) * 6) div 32)
+t3_inriv(wriver, x, z) = wriver * (z <= 42) * (z >= 0 - 130) * (g_abs(x - t3_rivx(z)) <= 7)
+t3_inlake(wlake, x, z) = wlake * g_within(x + 18, z + 32, 24)
+t3_intree(wtree, x, z) = (wtree > 0) * g_within(x + 52, z - 12, 42 + 10 * (wtree >= 2))
+t3_inhouse(wvil, x, z) = (wvil > 0) * ((g_box(x - 42, z + 32, 6, 5) + g_box(x - 56, z + 38, 6, 5) + g_box(x - 44, z + 18, 5, 5) + (wvil >= 2) * g_box(x - 30, z + 34, 6, 5)) > 0)
+t3_intmp(wtmp, x, z) = wtmp * (g_sqd(x - 60, z + 20) < 16)
+
+t3_hmtn(wmtn, x, z) = wmtn * (g_top(g_cone(g_dist(x - 24, z - 52), 76, 56), g_cone(g_dist(x - 62, z - 28), 54, 38)) + g_cone(g_dist(x + 16, z - 66), 48, 32))
+t3_hisl(wisl, x, z) = wisl * (g_cone(g_dist(x, z), 148, 22) + (((g_arc(x + z, 96) * 2) div 96) * (g_dist(x, z) < 120)))
+t3_htree(wtree, x, z) = t3_intree(wtree, x, z) * (10 + ((g_abs(g_arc(3 * x, 26)) + g_abs(g_arc(3 * z, 26))) div 6))
+t3_hhouse(wvil, x, z) = 12 * t3_inhouse(wvil, x, z)
+t3_htmp(wtmp, x, z) = wtmp * g_cone(g_sqd(x - 60, z + 20), 16, 26)
+t3_hraw(x, z, wisl, wmtn, wtree, wvil, wtmp) = t3_hisl(wisl, x, z) + t3_hmtn(wmtn, x, z) + t3_htree(wtree, x, z) + t3_hhouse(wvil, x, z) + t3_htmp(wtmp, x, z)
+t3_h(x, z, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = g_pick(((t3_inlake(wlake, x, z) + t3_inriv(wriver, x, z)) > 0) * (t3_hmtn(wmtn, x, z) < 20), 0, t3_hraw(x, z, wisl, wmtn, wtree, wvil, wtmp))
+
+-- ---- INTEGER-PACKED 3D RAY MARCH: acc = t_lo + 1024 * t_hi + 1048576 * hit
+t3_cs(acc, tp, tc, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = g_pick((1 - (acc div 1048576)) * ((ey + ((dy * tc) div 256)) <= t3_h(ex + ((dx * tc) div 256), ez + ((dz * tc) div 256), wisl, wmtn, wtree, wvil, wtmp, wlake, wriver)), tp + 1024 * tc + 1048576, acc)
+t3_bs(acc, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = t3_bs2(acc div 1048576, acc mod 1024, (acc div 1024) mod 1024, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver)
+t3_bs2(alr, t0, t1, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = g_pick(alr, t3_bs3(t0, t1, (t0 + t1) div 2, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 0)
+t3_bs3(t0, t1, tm, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = g_pick((ey + ((dy * tm) div 256)) <= t3_h(ex + ((dx * tm) div 256), ez + ((dz * tm) div 256), wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), t0 + 1024 * tm + 1048576, tm + 1024 * t1 + 1048576)
+
+-- 16 coarse steps (t = 12..404) + 4 binary halving steps -> sub-unit accuracy
+t3_march_a(ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(0, 4, 12, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 12, 22, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 22, 34, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 34, 48, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 48, 64, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 64, 82, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 82, 102, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 102, 124, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver)
+t3_march_b(acc, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(t3_cs(acc, 124, 148, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 148, 174, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 174, 204, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 204, 236, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 236, 272, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 272, 312, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 312, 356, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), 356, 404, ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver)
+t3_march(ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) = t3_bs(t3_bs(t3_bs(t3_bs(t3_march_b(t3_march_a(ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver)
+
+-- ---- 3D SKY & FACE-NORMAL SHADING (gold toward sun, violet in shade, snow on gentle high slopes)
+t3_sky(dx, dy, dz, pi, pj, pk, plen) = t3_sky2(g_ramp(0 - pk, 10, 180), g_ramp(90 - g_abs((0 - pk) - 42), 0, 90), g_ramp(dy, 0 - 10, 180), ((dx * pi) + (dz * pj) + (dy * (0 - pk))) div g_top(1, plen))
+t3_sky2(dl, wm, el, sdot) = g_pick(sdot > 246, g_mixrgb(g_rgb(255, 240, 185), g_rgb(255, 130, 60), wm), g_mixrgb(g_mixrgb(g_mixrgb(g_rgb(24, 28, 66), g_rgb(170, 210, 245), dl), g_rgb(252, 148, 86), wm), g_mixrgb(g_rgb(10, 14, 42), g_rgb(56, 112, 204), dl), el))
+
+t3_mat(hx, hz, hv, slope, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = g_pick(t3_intmp(wtmp, hx, hz), g_pick(hv >= 32, g_rgb(240, 198, 72), g_rgb(228, 196, 146)), g_pick(t3_inhouse(wvil, hx, hz), g_rgb(186, 84, 58), g_pick(t3_inlake(wlake, hx, hz) + t3_inriv(wriver, hx, hz) > 0, g_rgb(36, 138, 174), g_pick(hv <= 0, g_rgb(22, 68, 128), g_pick(whima * (hv >= 34) * (slope <= 8), g_rgb(242, 246, 252), g_pick(wmtn * ((hv >= 26) + (slope > 7) > 0), g_rgb(118, 122, 146), g_pick(t3_intree(wtree, hx, hz), g_pick(wlata * (g_stripe(hx + hz, 4)), g_rgb(84, 152, 74), g_rgb(34, 108, 48)), g_pick(hv <= 4, g_rgb(212, 194, 140), g_rgb(86, 144, 62)))))))))
+
+t3_shade(hx, hz, thit, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = t3_sh2(hx, hz, thit, t3_h(hx, hz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), t3_h(hx + 2, hz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) - t3_h(hx - 2, hz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), t3_h(hx, hz + 2, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver) - t3_h(hx, hz - 2, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata)
+t3_sh2(hx, hz, thit, hv, ax, az, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = t3_sh3(t3_mat(hx, hz, hv, g_abs(ax) + g_abs(az), wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata), g_face(ax, az, 4, pi, pj, pk, plen), g_ramp(0 - pk, 10, 180), g_ramp(90 - g_abs((0 - pk) - 42), 0, 90), g_ramp(thit, 150, 420), t3_sky(dx, dy, dz, pi, pj, pk, plen))
+t3_sh3(mc, fc, dl, wm, fog, skyc) = g_mixrgb(g_mixrgb(g_mixrgb(g_dim(mc, 60 + ((dl * 70) div 256)), g_rgb(68, 52, 108), 54), g_mixrgb(g_lit(mc, 110 + ((dl * 146) div 256)), g_rgb(255, 206, 128), (wm * 90) div 256), fc), skyc, fog)
+
+t3_eval(acc, ex, ey, ez, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = g_pick(acc div 1048576, t3_shade(ex + ((dx * ((acc div 1024) mod 1024)) div 256), ez + ((dz * ((acc div 1024) mod 1024)) div 256), (acc div 1024) mod 1024, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata), t3_sky(dx, dy, dz, pi, pj, pk, plen))
+
+t3_ray(ex, ey, ez, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = t3_eval(t3_march(ex, ey, ez, dx, dy, dz, wisl, wmtn, wtree, wvil, wtmp, wlake, wriver), ex, ey, ez, dx, dy, dz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata)
+
+tour3d_pixel_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y) = t3_ray(ex, ey, ez, fx + ((rx * (x - (T3_W div 2))) div 160) + ((ux * ((T3_H div 2) - y)) div 160), fy + ((ry * (x - (T3_W div 2))) div 160) + ((uy * ((T3_H div 2) - y)) div 160), fz + ((rz * (x - (T3_W div 2))) div 160) + ((uz * ((T3_H div 2) - y)) div 160), pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata)
+
+tour3d_pixel(st, x, y) = tour3d_pixel_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26, x, y)
+
+-- Place-rule full-plane 3D renderer (320x180 at once, pure scalar fast path)
+t3_zs = holding(fl_sq, [T3_W, T3_H], 0)
+t3_ps = fl_xyw(t3_zs, t3_zs) after 1
+t3_col_p(x, y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = [tour3d_pixel_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y), y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+t3_plane_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = (t3_col_p(t3_ps at 0, t3_ps at 1, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) after 1) at 0
+tour3d_plane(st) = t3_plane_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26)
+tour3d_rgb_hex(st) = fl_rgb_h(tour3d_plane(st))

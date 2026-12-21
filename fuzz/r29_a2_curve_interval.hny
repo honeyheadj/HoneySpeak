@@ -1,0 +1,73 @@
+-- ROUND 29 AGENT 2 TEST SUITE: `src/unified/mem_curve_interval.hny` (Library #27)
+-- Verifies:
+--   Part A: HE-HGA-03 / HE-SHR-02 / HE-NLM-02 digit-product interval-exact real curves
+--           (all c19_curve.hny exact reference points, planted fault detection, sigmoid
+--            bracketing & mirror identity, and automatic 2-stage lazy escalation).
+--   Part B: HE-SIL-35 high-digits-first exact winner/choice pruning (A.33 standing).
+--   Part C: Bilingual Sanskrit dispatch (`Deva == IAST` via `nsa_sounds`).
+
+-- =============================================================================
+-- PART A: c19_curve.hny EXACT REFERENCE POINTS, SIGMOID & 2-STAGE ESCALATION
+-- =============================================================================
+a2_in(g, v)    = (mc_silu_lo(g) <= v) * (v <= mc_silu_hi(g)) * ((mc_silu_hi(g) - mc_silu_lo(g)) < 128)
+a2_in3(g, v)   = [mc_silu_lo(g) <= v, v <= mc_silu_hi(g), (mc_silu_hi(g) - mc_silu_lo(g)) < 128]
+
+-- 19.1: z = 1, -1, 6411141076/2^31, -2745000000/2^31
+A2_C19_1       = a2_in(2147483648, 1569936343) * a2_in(0 - 2147483648, 0 - 577547305) * a2_in(6411141076, 6102836336) * a2_in(0 - 2745000000, 0 - 597998041)
+
+-- 19.2: z = 20, -20, and 0
+A2_C19_2       = a2_in(42949672960, 42949672871) * a2_in(0 - 42949672960, 0 - 89) * a2_in(0, 0)
+
+-- 19.3: Planted fault (moved by 1 part in 2^20): caught outside [lo, hi] => [1, 0, 1]
+A2_C19_FAULT   = mc_list_eq(a2_in3(2147483648, 1569937840), [1, 0, 1])
+
+-- Sigmoid exact interval checks:
+--   At g = 0: brackets 2^29 = 536870912; at g = 2^31 (z=1): > 536870912 & brackets floor(2^30 * 0.731058578630) = 784968171;
+--   At g = -2^31 (z=-1): brackets 288773652; exact mirror symmetry sig_lo(-g) + sig_hi(g) == 2^30.
+A2_SIG_ZERO    = (mc_sig_lo(0) <= 536870912) * (536870912 <= mc_sig_hi(0)) * ((mc_sig_hi(0) - mc_sig_lo(0)) < 16)
+A2_SIG_POS     = (mc_sig_lo(2147483648) > 536870912) * (mc_sig_lo(2147483648) <= 784968171) * (784968171 <= mc_sig_hi(2147483648))
+A2_SIG_NEG     = (mc_sig_hi(0 - 2147483648) < 536870912) * (mc_sig_lo(0 - 2147483648) <= 288773652) * (288773652 <= mc_sig_hi(0 - 2147483648))
+A2_SIG_MIRROR  = ((mc_sig_lo(0 - 2147483648) + mc_sig_hi(2147483648)) == MC_UNIT30) * ((mc_sig_hi(0 - 2147483648) + mc_sig_lo(2147483648)) == MC_UNIT30)
+A2_SIG_OK      = A2_SIG_ZERO * A2_SIG_POS * A2_SIG_NEG * A2_SIG_MIRROR
+
+-- 19.4 & 19.5: Automatic 2-stage precision escalation via lazy `until`
+--   At U = 2147483648: stage 1 decides [11978, 11978], mc_decided_at_first == 1, trace stage == 1, mc_eval_exact == 11978.
+--   At boundary U = 2147454289: stage 1 open (mc_decided_at_first == 0), mc_next == [11978, 11978], trace stage == 2, mc_eval_exact == 11978.
+A2_ESC_S1      = (mc_decided_at_first(2147483648, 2147483648) == 1) * mc_pair_eq(mc_first(2147483648, 2147483648), [11978, 11978]) * (mc_eval_exact(2147483648, 2147483648) == 11978) * mc_list_eq(mc_eval_trace(2147483648, 2147483648), [11978, 11978, 1])
+A2_ESC_S2      = (mc_decided_at_first(2147483648, 2147454289) == 0) * mc_pair_eq(mc_next(2147483648, 2147454289), [11978, 11978]) * (mc_eval_exact(2147483648, 2147454289) == 11978) * mc_list_eq(mc_eval_trace(2147483648, 2147454289), [11978, 11978, 2])
+A2_PART_A      = A2_C19_1 * A2_C19_2 * A2_C19_FAULT * A2_SIG_OK * A2_ESC_S1 * A2_ESC_S2
+
+-- =============================================================================
+-- PART B: HE-SIL-35 HIGH-DIGITS-FIRST EXACT WINNER/CHOICE PRUNING
+-- =============================================================================
+A2_WIN_CALC    = (mc_hi_window(16, 10) == 150) * (mc_hi_window(4, 25) == 75)
+
+A2_SC_SEP      = [100, 250, 120, 90]
+A2_SC_TIGHT    = [210, 250, 220, 90]
+A2_SC_NEG      = [0 - 80, 0 - 15, 0 - 90, 0 - 120]
+
+A2_PRUNE_SEP   = (mc_best_lo(A2_SC_SEP) == 250) * mc_list_eq(mc_prune_mask(A2_SC_SEP, 50), [0, 1, 0, 0]) * (mc_open_count(A2_SC_SEP, 50) == 1) * (mc_winner_idx(A2_SC_SEP, 50) == 1) * (mc_choice_standing(A2_SC_SEP, 50) == "decided")
+A2_PRUNE_TIGHT = (mc_best_lo(A2_SC_TIGHT) == 250) * mc_list_eq(mc_prune_mask(A2_SC_TIGHT, 50), [1, 1, 1, 0]) * (mc_open_count(A2_SC_TIGHT, 50) == 3) * (mc_winner_idx(A2_SC_TIGHT, 50) == (0 - 1)) * (mc_choice_standing(A2_SC_TIGHT, 50) == "a choice")
+A2_PRUNE_NEG   = (mc_best_lo(A2_SC_NEG) == (0 - 15)) * mc_list_eq(mc_prune_mask(A2_SC_NEG, 20), [0, 1, 0, 0]) * (mc_open_count(A2_SC_NEG, 20) == 1) * (mc_winner_idx(A2_SC_NEG, 20) == 1) * (mc_choice_standing(A2_SC_NEG, 20) == "decided")
+A2_PRUNE_BOUND = mc_list_eq(mc_prune_mask([200, 250, 199], 50), [1, 1, 0]) * (mc_open_count([200, 250, 199], 50) == 2) * (mc_winner_idx([200, 250, 199], 50) == (0 - 1)) * (mc_choice_standing([200, 250, 199], 50) == "a choice")
+A2_PART_B      = A2_WIN_CALC * A2_PRUNE_SEP * A2_PRUNE_TIGHT * A2_PRUNE_NEG * A2_PRUNE_BOUND
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+A2_SKT_ID      = (mc_curve_id("वक्रम्") == 1) * (mc_curve_id("vakram") == 1) * (mc_curve_id("अन्तरालम्") == 2) * (mc_curve_id("antarālam") == 2) * (mc_curve_id("छन्दनम्") == 3) * (mc_curve_id("chandanam") == 3)
+A2_SKT_VAKRA1  = mc_pair_eq(mc_dispatch("वक्रम्", [2147483648]), mc_dispatch("vakram", [2147483648])) * mc_pair_eq(mc_dispatch("वक्रम्", [2147483648]), mc_silu_interval(2147483648))
+A2_SKT_VAKRA2  = (mc_dispatch("वक्रम्", [2147483648, 2147454289]) == 11978) * (mc_dispatch("वक्रम्", [2147483648, 2147454289]) == mc_dispatch("vakram", [2147483648, 2147454289]))
+A2_SKT_ANTARA  = (mc_dispatch("अन्तरालम्", [2147483648]) == mc_dispatch("antarālam", [2147483648])) * (mc_dispatch("अन्तरालम्", [2147483648]) < 128) * (mc_dispatch("अन्तरालम्", [2147483648, 2147454289]) == mc_dispatch("antarālam", [2147483648, 2147454289])) * (mc_dispatch("अन्तरालम्", [2147483648, 2147454289]) > 0)
+
+a2_ch_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * mc_list_eq(a at 3, b at 3)
+A2_SKT_CHAND1  = a2_ch_eq(mc_dispatch("छन्दनम्", [A2_SC_SEP, 50]), mc_dispatch("chandanam", [A2_SC_SEP, 50])) * a2_ch_eq(mc_dispatch("छन्दनम्", [A2_SC_SEP, 50]), [1, 1, "decided", [0, 1, 0, 0]])
+A2_SKT_CHAND2  = a2_ch_eq(mc_dispatch("छन्दनम्", [A2_SC_TIGHT, 50]), mc_dispatch("chandanam", [A2_SC_TIGHT, 50])) * a2_ch_eq(mc_dispatch("छन्दनम्", [A2_SC_TIGHT, 50]), [3, 0 - 1, "a choice", [1, 1, 1, 0]])
+A2_PART_C      = A2_SKT_ID * A2_SKT_VAKRA1 * A2_SKT_VAKRA2 * A2_SKT_ANTARA * A2_SKT_CHAND1 * A2_SKT_CHAND2
+
+A2_MC_PASS     = A2_PART_A * A2_PART_B * A2_PART_C
+
+ask A2_PART_A
+ask A2_PART_B
+ask A2_PART_C
+ask A2_MC_PASS

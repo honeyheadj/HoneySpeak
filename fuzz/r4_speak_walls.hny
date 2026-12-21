@@ -1,0 +1,8 @@
+-- Round 4 Wall Probes (P4.3): out-of-range duplicate index sums and IAST input to speak.hny
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/speak.hny
+
+ask bytes(vkvak(["राम", "पुंलिङ्गम्", "नपुंसकलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", ""]))
+ask bytes(vkvak(["गम्", "तुदादिः", "रुधादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkvak(["गम्", "णिच्", "आत्मनेपदम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkvak(["gam", "भ्वादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]))
+ask bytes(vkread(vkr(["", "", "", "इकः", "अकः", "यण्", "अचि", ""])))

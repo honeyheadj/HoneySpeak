@@ -1,0 +1,127 @@
+-- ROUND 30 AGENT 1 TEST SUITE: Pure-Honey PCM Oscillator, RIFF/WAVE Encoder,
+-- Closed-Form Acoustic Sound Dictionary & 16-Syllable Anuṣṭubh Metrical Analyzer
+-- Library #29: `src/unified/snd_pcm_dict.hny` (strict `sd_`/`SD_` prefix).
+-- Verifies:
+--   Part A: `sd_wheel` quarter-turn & arbitrary-tick accuracy, `sd_le2`/`sd_le4`, `sd_wav_header`,
+--           parallel binary-tree `sd_peak` / `sd_peak_norm` anti-clipping & silent safety,
+--           `sd_tone_wav` & `sd_sanskrit_tone_wav` (`Deva == IAST`, exact `44 + 2*N` bytes, `nm_sha256_hex`).
+--   Part B: Closed-form Sound Dictionary (`HE-SDC`, `HE-DMP`, `HE-MCH`, `HE-PRM`, `HE-DIA`, `HE-ADB`)
+--           for n = 4, 5, 6, 7, 8, 9, 10, 12, 15, 25, 30 and exact viscosity rationals.
+--   Part C: 16-syllable Anuṣṭubh Śloka analyzer (`HE-LGR-01`/`HE-OLN-01`/`HE-OLN-05`) on BG 1.1ab & 1.1cd
+--           (`Deva == IAST`, pādānta) + all 5 planted metrical & word-order wall faults caught.
+--   Part D: Bilingual Sanskrit dispatch (`स्वरः`/`svaraḥ`, `नादकोशः`/`nādakośaḥ`, `छन्दः`/`chandaḥ`,
+--           `तरङ्गध्वनिः`/`taraṅgadhvaniḥ`, `Deva == IAST`).
+
+-- =============================================================================
+-- PART A: PURE-HONEY PCM OSCILLATOR & BINARY RIFF/WAVE ENCODER
+-- =============================================================================
+-- Quarter-turn checks on r = 16 and r = 100, symmetry, negative tick, and O(1) t = 10^12
+t_sd_w16 = (sd_wheel(0, 16) == 32767) * (sd_wheel(4, 16) == 0) * (sd_wheel(8, 16) == (0 - 32767)) * (sd_wheel(12, 16) == 0) * (sd_wheel(16, 16) == 32767) * (sd_wheel(0 - 4, 16) == 0) * (sd_wheel(1000000000000, 16) == 32767)
+t_sd_w100 = (sd_wheel(0, 100) == 32767) * (sd_wheel(25, 100) == 0) * (sd_wheel(50, 100) == (0 - 32767)) * (sd_wheel(75, 100) == 0) * (sd_wheel(10, 100) == sd_wheel(90, 100)) * (sd_wheel(10, 100) == (0 - sd_wheel(40, 100))) * (sd_wheel(1, 100) <= 32767) * (sd_wheel(51, 100) >= (0 - 32767))
+
+-- Little-endian 2-byte & 4-byte encoders (unsigned + signed 16-bit two's complement)
+t_sd_le = (sd_le2(1) == 256) * (sd_le2(32767) == (255 * 256 + 127)) * (sd_le2(0 - 1) == 65535) * (sd_le2(0 - 32767) == (1 * 256 + 128)) * (sd_le4(8000) == (64 * 16777216 + 31 * 65536))
+
+-- 44-byte RIFF/WAVE header verification
+T_SD_HDR = sd_wav_header(64, 8000)
+t_sd_hdr = (length(T_SD_HDR) == 44) * ((T_SD_HDR at 0) == 82) * ((T_SD_HDR at 1) == 73) * ((T_SD_HDR at 2) == 70) * ((T_SD_HDR at 3) == 70) * ((T_SD_HDR at 4) == 164) * ((T_SD_HDR at 8) == 87) * ((T_SD_HDR at 9) == 65) * ((T_SD_HDR at 10) == 86) * ((T_SD_HDR at 11) == 69) * ((T_SD_HDR at 36) == 100) * ((T_SD_HDR at 37) == 97) * ((T_SD_HDR at 38) == 116) * ((T_SD_HDR at 39) == 97) * ((T_SD_HDR at 40) == 128) * ((T_SD_HDR at 41) == 0)
+
+-- Parallel binary-tree peak finder & anti-clipping normalizer (overdrive >32767, quiet <32767, and silent 0)
+t_sd_hot_r(u) = 0 * u + ((here at 0) - 8) * 10000
+T_SD_HOT = t_sd_hot_r(holding(square(2), [17, 1], 0)) after 1
+T_SD_HOT_N = sd_peak_norm(T_SD_HOT, 17, 32767)
+t_sd_low_r(u) = 0 * u + ((here at 0) - 4) * 100
+T_SD_LOW = t_sd_low_r(holding(square(2), [9, 1], 0)) after 1
+T_SD_LOW_N = sd_peak_norm(T_SD_LOW, 9, 32767)
+T_SD_ZERO = holding(square(2), [8, 1], 0)
+T_SD_ZERO_N = sd_peak_norm(T_SD_ZERO, 8, 32767)
+t_sd_pk = (sd_peak(T_SD_HOT, 17) == 80000) * (sd_peak(T_SD_HOT_N, 17) == 32767) * ((T_SD_HOT_N at [0, 0]) == (0 - 32767)) * ((T_SD_HOT_N at [8, 0]) == 0) * ((T_SD_HOT_N at [16, 0]) == 32767) * (sd_peak(T_SD_LOW, 9) == 400) * (sd_peak(T_SD_LOW_N, 9) == 32767) * (sd_peak(T_SD_ZERO_N, 8) == 0) * (length(sd_wav_encode(T_SD_ZERO_N, 8, 8000)) == 60)
+
+-- Tone WAV binary stream: exact length 44 + 2*N, "RIFF" header, sample 0 = +32767 (0xFF, 0x7F), SHA-256 hex
+T_SD_WAV64 = sd_tone_wav(16, 64, 8000)
+T_SD_WAV64_HEX = nm_sha256_hex(T_SD_WAV64)
+t_sd_tone = (length(T_SD_WAV64) == (44 + 2 * 64)) * ((T_SD_WAV64 at 0) == 82) * ((T_SD_WAV64 at 1) == 73) * ((T_SD_WAV64 at 2) == 70) * ((T_SD_WAV64 at 3) == 70) * ((T_SD_WAV64 at 44) == 255) * ((T_SD_WAV64 at 45) == 127) * ((T_SD_WAV64 at 52) == 0) * ((T_SD_WAV64 at 53) == 0) * ((T_SD_WAV64 at 60) == 1) * ((T_SD_WAV64 at 61) == 128) * (length(T_SD_WAV64_HEX) == 64)
+
+-- Sanskrit sthāna harmonic WAV: Deva == IAST bit-for-bit & SHA-256 identical, distinct on different verse
+T_SD_BG1_DEVA = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+T_SD_BG1_IAST = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+T_SD_BG2_DEVA = "मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय"
+T_SD_BG2_IAST = "māmakāḥ pāṇḍavāścaiva kimakurvata sañjaya"
+
+T_SD_SWAV_D = sd_sanskrit_tone_wav(T_SD_BG1_DEVA, 64, 8000)
+T_SD_SWAV_I = sd_sanskrit_tone_wav(T_SD_BG1_IAST, 64, 8000)
+T_SD_SWAV_ALT = sd_sanskrit_tone_wav(T_SD_BG2_DEVA, 64, 8000)
+t_sd_swav = (length(T_SD_SWAV_D) == (44 + 2 * 64)) * (T_SD_SWAV_D == T_SD_SWAV_I) * (nm_sha256_hex(T_SD_SWAV_D) == nm_sha256_hex(T_SD_SWAV_I)) * (sd_sanskrit_period(T_SD_BG1_DEVA) == sd_sanskrit_period(T_SD_BG1_IAST)) * (T_SD_SWAV_D != T_SD_SWAV_ALT) * (nm_sha256_hex(T_SD_SWAV_D) != nm_sha256_hex(T_SD_SWAV_ALT))
+
+T_SD_PART_A = t_sd_w16 * t_sd_w100 * t_sd_le * t_sd_hdr * t_sd_pk * t_sd_tone * t_sd_swav
+ask T_SD_PART_A
+
+-- =============================================================================
+-- PART B: CLOSED-FORM ACOUSTIC SOUND DICTIONARY (HE-SDC/DMP/MCH/PRM/DIA/ADB)
+-- =============================================================================
+-- HE-SDC-02 table verification for n = 4, 5, 6, 7, 8, 9, 10, 12, 15, 25, 30
+t_sd_lpf = (sd_lpf(4) == 2) * (sd_lpf(5) == 5) * (sd_lpf(6) == 2) * (sd_lpf(7) == 7) * (sd_lpf(8) == 2) * (sd_lpf(9) == 3) * (sd_lpf(10) == 2) * (sd_lpf(12) == 2) * (sd_lpf(15) == 3) * (sd_lpf(25) == 5)
+t_sd_phi = (sd_phi(1) == 1) * (sd_phi(4) == 2) * (sd_phi(5) == 4) * (sd_phi(6) == 2) * (sd_phi(7) == 6) * (sd_phi(8) == 4) * (sd_phi(9) == 6) * (sd_phi(10) == 4) * (sd_phi(12) == 4) * (sd_phi(15) == 8) * (sd_phi(25) == 20) * (sd_phi(30) == 8)
+t_sd_kind = (sd_kind(4) == 0) * (sd_kind(5) == 2) * (sd_kind(6) == 0) * (sd_kind(7) == 2) * (sd_kind(8) == 0) * (sd_kind(9) == 1) * (sd_kind(10) == 0) * (sd_kind(12) == 0) * (sd_kind(15) == 1) * (sd_kind(25) == 1)
+t_sd_cut = (sd_cut_count(4) == 1) * (sd_cut_count(5) == 0) * (sd_cut_count(6) == 3) * (sd_cut_count(7) == 0) * (sd_cut_count(8) == 3) * (sd_cut_count(9) == 2) * (sd_cut_count(10) == 4) * (sd_cut_count(12) == 7) * (sd_cut_count(15) == 6) * (sd_cut_count(25) == 4) * (sd_cut_count(30) == 19)
+t_sd_dir = (sd_dir_order(4) == 2) * (sd_dir_order(5) == 1) * (sd_dir_order(6) == 4) * (sd_dir_order(7) == 1) * (sd_dir_order(8) == 4) * (sd_dir_order(9) == 3) * (sd_dir_order(10) == 5) * (sd_dir_order(12) == 8) * (sd_dir_order(15) == 7) * (sd_dir_order(25) == 5) * (sd_dir_order(30) == 20)
+t_sd_pairs = (sd_sound_pairs(4) == 1) * (sd_sound_pairs(5) == 0) * (sd_sound_pairs(6) == 1) * (sd_sound_pairs(7) == 0) * (sd_sound_pairs(8) == 1) * (sd_sound_pairs(9) == 1) * (sd_sound_pairs(10) == 1) * (sd_sound_pairs(12) == 1) * (sd_sound_pairs(15) == 1) * (sd_sound_pairs(25) == 2) * (sd_has_heat(9) == 1) * (sd_has_heat(6) == 0) * (sd_has_heat(7) == 0)
+
+-- HE-DMP-03..06 exact rational viscosity & rates
+t_sd_gam = (sd_gamma_even(4) == ratio(31, 240)) * (sd_gamma_even(6) == ratio(19, 224)) * (sd_gamma_even(8) == ratio(91, 720)) * (sd_gamma_even(10) == ratio(133, 1056)) * (sd_gamma_even(12) == ratio(181, 1872)) * (sd_gamma_even(14) == ratio(241, 1920)) * (sd_gamma_even(16) == ratio(307, 2448)) * (sd_gamma_even(18) == ratio(377, 3648)) * (sd_gamma_even(24) == ratio(43, 400)) * (sd_c2_even(6) == ratio(3, 7)) * (sd_r2_even(4) == ratio(6, 5)) * (sd_r2_even(6) == ratio(12, 7)) * (sd_r_rest_even(8) == 2) * (sd_r_rest_even(12) == 3)
+
+-- HE-MCH-02..06 two-unit exchanges, kept quantities, sufficiency & frozen shear
+t_sd_mch = (sd_exchanges(4) == 3) * (sd_exchanges(6) == 12) * (sd_exchanges(8) == 10) * (sd_exchanges(10) == 15) * (sd_exchanges(12) == 33) * (sd_exchanges(5) == 0) * (sd_exchanges(9) == 0) * (sd_exchanges(15) == 0) * (sd_kept_qty(4) == 3) * (sd_kept_qty(6) == 3) * (sd_kept_qty(8) == 5) * (sd_kept_qty(10) == 6) * (sd_kept_qty(12) == 5) * (sd_kept_qty(9) == 10) * (sd_kept_qty(30) == 11) * (sd_two_suffice(4) == 1) * (sd_two_suffice(6) == 1) * (sd_two_suffice(8) == 1) * (sd_two_suffice(12) == 1) * (sd_two_suffice(10) == 0) * (sd_two_suffice(30) == 0) * (sd_frozen_shear(4) == 1) * (sd_frozen_shear(8) == 1) * (sd_frozen_shear(10) == 1) * (sd_frozen_shear(6) == 0) * (sd_frozen_shear(12) == 0) * (sd_frozen_shear(5) == 0) * (sd_frozen_shear(9) == 0)
+
+-- HE-PRM-02 prime-order speed polynomials P_3(s) and P_5(s)
+t_sd_prm = (sd_prime_poly3(0) == 0) * (sd_prime_poly3(ratio(0 - 1, 2)) == 3) * (sd_prime_poly3(1) == 6) * (sd_prime_poly3(ratio(0 - 1, 3)) == (0 - sd_prime_poly3(ratio(1, 3)))) * (sd_prime_poly5(0) == 0) * (sd_prime_poly5(1) == 10) * (sd_prime_poly5(ratio(1, 2)) == 2) * (sd_prime_poly5(ratio(0 - 1, 2)) == (0 - 2))
+
+-- HE-DIA-03..04 dial speed c^2, N2 isotropy, two-way sign & HE-ADB-03 hexagonal F_3 conservation
+t_sd_dia = (sd_dial_c2(8, ratio(1, 2), 0) == ratio(2, 9)) * (sd_dial_c2(8, ratio(1, 2), 1) == ratio(2, 9)) * (sd_dial_c2(8, ratio(1, 2), ratio(1, 3)) == ratio(2, 9)) * (sd_dial_c2(10, ratio(1, 2), ratio(1, 5)) == ratio(5, 22)) * (sd_dial_c2(12, ratio(1, 2), ratio(3, 4)) == ratio(3, 13)) * (sd_dial_c2(8, ratio(3, 4), 1) != sd_dial_c2(8, ratio(3, 4), 0)) * (sd_dial_isotropic(ratio(1, 2)) == 1) * (sd_dial_isotropic(ratio(3, 5)) == 0) * (sd_dial_twoway(8) == 1) * (sd_dial_twoway(9) == 0)
+t_sd_adb = (sd_f3_kept_len(6) == 1) * (sd_f3_kept_len(12) == 1) * (sd_f3_kept_len(30) == 1) * (sd_f3_kept_len(4) == 0) * (sd_f3_kept_len(5) == 0) * (sd_f3_kept_len(7) == 0) * (sd_f3_kept_len(8) == 0) * (sd_f3_kept_len(9) == 0) * (sd_f3_kept_len(10) == 0) * (sd_f3_kept_len(15) == 0) * sd_list_eq(sd_dict_row(12), [0, 2, 5, 7, 1, 8, 0, 1]) * sd_list_eq(sd_dict_row(15), [1, 3, 9, 6, 1, 7, 0, 0])
+
+T_SD_PART_B = t_sd_lpf * t_sd_phi * t_sd_kind * t_sd_cut * t_sd_dir * t_sd_pairs * t_sd_gam * t_sd_mch * t_sd_prm * t_sd_dia * t_sd_adb
+ask T_SD_PART_B
+
+-- =============================================================================
+-- PART C: 16-SYLLABLE ANUṢṬUBH ŚLOKA METRICAL & WORD-ORDER WALL ANALYZER
+-- =============================================================================
+-- BG 1.1ab: dhar-ma-kṣe-tre ku-ru-kṣe-tre | sa-ma-ve-tā yu-yut-sa-vaḥ
+-- Expected 16 weights: [1,1,1,1, 0,1,1,1, 0,0,1,1, 0,1,0,1], cadence [0, 1, 0]
+T_SD_BG1_EXP = [1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 1]
+t_sd_bg1 = (sd_anustubh_count(T_SD_BG1_DEVA) == 16) * (sd_anustubh_count(T_SD_BG1_IAST) == 16) * sd_list_eq(sd_anustubh_weights(T_SD_BG1_DEVA), T_SD_BG1_EXP) * sd_list_eq(sd_anustubh_weights(T_SD_BG1_IAST), T_SD_BG1_EXP) * sd_list_eq(sd_anustubh_cadence(T_SD_BG1_DEVA), [0, 1, 0]) * (sd_anustubh_ok(T_SD_BG1_DEVA) == 1) * (sd_anustubh_ok(T_SD_BG1_IAST) == 1) * (sd_anustubh_wall(T_SD_BG1_DEVA) == 0) * (sd_anustubh_wall(T_SD_BG1_IAST) == 0)
+
+-- BG 1.1cd: mā-ma-kāḥ pāṇ-ḍa-vāś-cai-va | ki-ma-kur-va-ta sañ-ja-ya (verifies pādānta at 7 & 15)
+T_SD_BG2_EXP = [1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 1]
+t_sd_bg2 = (sd_anustubh_count(T_SD_BG2_DEVA) == 16) * (sd_anustubh_count(T_SD_BG2_IAST) == 16) * sd_list_eq(sd_anustubh_weights(T_SD_BG2_DEVA), T_SD_BG2_EXP) * sd_list_eq(sd_anustubh_weights(T_SD_BG2_IAST), T_SD_BG2_EXP) * (sd_anustubh_ok(T_SD_BG2_DEVA) == 1) * (sd_anustubh_ok(T_SD_BG2_IAST) == 1) * (sd_anustubh_wall(T_SD_BG2_DEVA) == 0)
+
+-- Planted metrical & word-order faults (ALL 5 wall codes, Deva == IAST):
+--   Wall 1: wrong syllable count (12 != 16)
+--   Wall 2: pos 12 heavy (yūyutsavaḥ)
+--   Wall 3: pos 13 light (yuyusavaḥ)
+--   Wall 4: pos 14 heavy (yuyutsāvaḥ) AND word-order swap (samavetā yuyutsavaḥ dharmakṣetre kurukṣetre, HE-OLN-05)
+--   Wall 5: vowel-less token (`क्` / `k`, HE-OLN-05)
+t_sd_f1 = (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे समवेता") == 1) * (sd_anustubh_wall("dharmakṣetre kurukṣetre samavetā") == 1) * (sd_anustubh_ok("धर्मक्षेत्रे कुरुक्षेत्रे समवेता") == 0)
+t_sd_f2 = (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे समवेता यूयुत्सवः") == 2) * (sd_anustubh_wall("dharmakṣetre kurukṣetre samavetā yūyutsavaḥ") == 2) * (sd_anustubh_ok("धर्मक्षेत्रे कुरुक्षेत्रे समवेता यूयुत्सवः") == 0)
+t_sd_f3 = (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुसवः") == 3) * (sd_anustubh_wall("dharmakṣetre kurukṣetre samavetā yuyusavaḥ") == 3) * (sd_anustubh_ok("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुसवः") == 0)
+t_sd_f4 = (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सावः") == 4) * (sd_anustubh_wall("dharmakṣetre kurukṣetre samavetā yuyutsāvaḥ") == 4) * (sd_anustubh_wall("समवेता युयुत्सवः धर्मक्षेत्रे कुरुक्षेत्रे") == 4) * (sd_anustubh_wall("samavetā yuyutsavaḥ dharmakṣetre kurukṣetre") == 4)
+t_sd_f5 = (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे क् समवेता युयुत्सवः") == 5) * (sd_anustubh_wall("dharmakṣetre kurukṣetre k samavetā yuyutsavaḥ") == 5) * (sd_anustubh_ok("dharmakṣetre kurukṣetre k samavetā yuyutsavaḥ") == 0)
+
+T_SD_PART_C = t_sd_bg1 * t_sd_bg2 * t_sd_f1 * t_sd_f2 * t_sd_f3 * t_sd_f4 * t_sd_f5
+ask T_SD_PART_C
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+t_sd_ids = (sd_term_id("स्वरः") == 1) * (sd_term_id("svaraḥ") == 1) * (sd_term_id("नादकोशः") == 2) * (sd_term_id("nādakośaḥ") == 2) * (sd_term_id("छन्दः") == 3) * (sd_term_id("chandaḥ") == 3) * (sd_term_id("तरङ्गध्वनिः") == 4) * (sd_term_id("taraṅgadhvaniḥ") == 4) * (sd_term_id("अन्यत्") == 0) * (nsa_sounds(sd_term_deva(1)) == nsa_sounds(sd_term_iast(1))) * (nsa_sounds(sd_term_deva(2)) == nsa_sounds(sd_term_iast(2))) * (nsa_sounds(sd_term_deva(3)) == nsa_sounds(sd_term_iast(3))) * (nsa_sounds(sd_term_deva(4)) == nsa_sounds(sd_term_iast(4)))
+
+t_sd_q1 = (sd_query("स्वरः", 8, 16, T_SD_BG1_DEVA) == (0 - 32767)) * (sd_query("svaraḥ", 8, 16, T_SD_BG1_IAST) == (0 - 32767))
+t_sd_q2 = (sd_query("नादकोशः", 9, 16, T_SD_BG1_DEVA) == 1) * (sd_query("nādakośaḥ", 9, 16, T_SD_BG1_IAST) == 1) * (sd_query("नादकोशः", 7, 16, T_SD_BG1_DEVA) == 2) * (sd_query_sound("नादकोशः", 8, 16, T_SD_BG1_DEVA, 8000) == 1) * (sd_query_sound("nādakośaḥ", 6, 16, T_SD_BG1_IAST, 8000) == 0)
+t_sd_q3 = (sd_query("छन्दः", 16, 16, T_SD_BG1_DEVA) == 1) * (sd_query("chandaḥ", 16, 16, T_SD_BG1_IAST) == 1) * (sd_query("छन्दः", 16, 16, "समवेता युयुत्सवः धर्मक्षेत्रे कुरुक्षेत्रे") == 0)
+t_sd_q4 = (sd_query("तरङ्गध्वनिः", 32, 16, T_SD_BG1_DEVA) == 108) * (sd_query("taraṅgadhvaniḥ", 32, 16, T_SD_BG1_IAST) == 108) * (sd_query_sound("तरङ्गध्वनिः", 32, 16, T_SD_BG1_DEVA, 8000) == 108) * (sd_query_sound("taraṅgadhvaniḥ", 32, 16, T_SD_BG1_IAST, 8000) == 108)
+
+T_SD_PART_D = t_sd_ids * t_sd_q1 * t_sd_q2 * t_sd_q3 * t_sd_q4
+ask T_SD_PART_D
+
+A1_SD_PASS = T_SD_PART_A * T_SD_PART_B * T_SD_PART_C * T_SD_PART_D
+ask A1_SD_PASS

@@ -1,0 +1,88 @@
+-- ROUND 30 INTEGRATED MASTER SUITE: ALL 32 UNIFIED LIBRARIES (Libraries 1-32)
+-- Verifies Layer 10 HoneySound Pure-Honey Transfer (Libraries #29-#32) integrated
+-- across the full 32-library HoneySpeak unified stack (`core` .. `bp_save_audit`),
+-- including cross-library interoperation and bilingual Sanskrit invariance (Deva == IAST).
+
+-- =============================================================================
+-- TRACK 1 (Lib #29 `snd_pcm_dict.hny`): PCM WAV, Sound Dictionary, Anuṣṭubh Meter
+-- =============================================================================
+r30_t1_wheel = (sd_wheel(0, 400) == 32767) * (sd_wheel(100, 400) == 0) * (sd_wheel(200, 400) == (0 - 32767)) * (sd_wheel(300, 400) == 0)
+
+r30_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+r30_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+r30_wav_d = sd_sanskrit_tone_wav(r30_bg_d, 2000, 8000)
+r30_wav_i = sd_sanskrit_tone_wav(r30_bg_i, 2000, 8000)
+r30_wav_sha_d = nm_sha256_hex(r30_wav_d)
+r30_wav_sha_i = nm_sha256_hex(r30_wav_i)
+r30_t1_wav = ((r30_wav_d at [0, 4]) == "RIFF") * ((r30_wav_d at [8, 12]) == "WAVE") * (length(r30_wav_d) == 4044) * (r30_wav_sha_d == r30_wav_sha_i)
+
+r30_t1_dict = (sd_kind(6) == 0) * (sd_kind(9) == 1) * (sd_kind(7) == 2) * (sd_frozen_shear(4) == 1) * (sd_frozen_shear(8) == 1) * (sd_frozen_shear(10) == 1) * (sd_frozen_shear(6) == 0) * (sd_frozen_shear(12) == 0) * (sd_gamma_even(6) == ratio(19, 224)) * (sd_prime_poly3(2) == 108) * (sd_dial_isotropic(ratio(1, 2)) == 1) * (sd_dial_isotropic(ratio(1, 3)) == 0) * (sd_f3_kept_len(6) == 1) * (sd_f3_kept_len(8) == 0)
+
+r30_t1_meter = (sd_anustubh_count(r30_bg_d) == 16) * (sd_anustubh_ok(r30_bg_d) == 1) * (sd_anustubh_ok(r30_bg_i) == 1) * (sd_anustubh_wall(r30_bg_d) == 0) * (sd_anustubh_wall("धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सुः") > 0)
+
+r30_t1_skt = (sd_term_id("स्वरः") == 1) * (sd_term_id("svaraḥ") == 1) * (sd_term_id("नादकोशः") == 2) * (sd_term_id("nādakośaḥ") == 2) * (sd_term_id("छन्दः") == 3) * (sd_term_id("chandaḥ") == 3) * (sd_term_id("तरङ्गध्वनिः") == 4) * (sd_term_id("taraṅgadhvaniḥ") == 4) * (sd_query("छन्दः", 6, 400, r30_bg_d) == sd_query("chandaḥ", 6, 400, r30_bg_i))
+
+R30_T1_PASS = r30_t1_wheel * r30_t1_wav * r30_t1_dict * r30_t1_meter * r30_t1_skt
+
+-- =============================================================================
+-- TRACK 2 (Lib #30 `lt_engine_clocks.hny`): Linear-Light Jumps, day(p), Text-Clock Diff
+-- =============================================================================
+r30_t2_clocks = (le_age(0, 65537) == 1) * (le_age(2, 65537) == 65536) * (le_age(4, 65537) == 1) * (le_day(17) == 1) * (le_day(257) == 2) * (le_day(65537) == 4) * (le_day(1000003) == 500001) * (le_lucas_trinomial_odd(13) == 27) * (le_lucas_trinomial_odd(31) == 243)
+
+r30_t2_txt = (le_joined("धर्मक्षेत्रे ", "कुरुक्षेत्रे", 1000003) == le_text_hash("धर्मक्षेत्रे कुरुक्षेत्रे", 1000003)) * (le_first_diff("dharmaksetre kuruksetre", "dharmaksetre kuruksetre", 1000003) == 23) * (le_first_diff("dharmaksetre kuruksetre", "dharmaksetre Xuruksetre", 1000003) == 13) * (le_mem_day([13, 31, 65537]) == 60) * (le_sb(7, 10, 65537) == ((7 * le_gpow(3, 10, 65537)) mod 65537))
+
+r30_t2_skt = (le_term_id("प्रकाशः") == 1) * (le_term_id("prakāśaḥ") == 1) * (le_term_id("कालचक्रम्") == 2) * (le_term_id("kālacakram") == 2) * (le_term_id("अन्तरम्") == 3) * (le_term_id("antaram") == 3) * (le_dispatch("कालचक्रम्", 65537, 0, 0) == le_dispatch("kālacakram", 65537, 0, 0))
+
+R30_T2_PASS = r30_t2_clocks * r30_t2_txt * r30_t2_skt
+
+-- =============================================================================
+-- TRACK 3 (Lib #31 `pc_light_circuits.hny`): Phase Calculator, Tropical & Optical Circuits
+-- =============================================================================
+r30_t3_phase = (ph_add420(250, 311) == 141) * (ph_mul420(17, 10 ^ 30) == ((17 * (10 ^ 30)) mod 420)) * (ph_beat_ticks(12, 18) == 36)
+
+r30_t3_trop = (ph_trop_min(17, 9) == 9) * (ph_trop_sub(20, 11, 50, 29) == 18) * (ph_trop_wave_min(40, 5, 100, 12, 70, 90) == 35)
+
+r30_t3_gates = (ph_nor_wave(0, 0) == 1) * (ph_nor_wave(1, 0) == 0) * (ph_nor_wave(0, 1) == 0) * (ph_nor_wave(1, 1) == 0) * (ph_xor(1, 0) == 1) * (ph_xor(1, 1) == 0) * ph_list_eq(ph_add4(13, 7), [4, 1]) * ph_list_eq(ph_add4(6, 9), [15, 0]) * (ph_circuit_and(0, 1) == 0) * (ph_circuit_and(1, 1) == 1) * (ph_passes_s([6, 10], 30) == 1) * (ph_passes_s([6, 10], 25) == 0)
+
+r30_t3_skt = (ph_term_id("कला") == 1) * (ph_term_id("kalā") == 1) * (ph_term_id("द्वारम्") == 2) * (ph_term_id("dvāram") == 2) * (ph_term_id("परिपथः") == 3) * (ph_term_id("paripathaḥ") == 3) * (ph_term_id("पारगमनम्") == 4) * (ph_term_id("pāragamanam") == 4) * (ph_query("कला", 250, 311, [6, 10], 30) == ph_query("kalā", 250, 311, [6, 10], 30))
+
+R30_T3_PASS = r30_t3_phase * r30_t3_trop * r30_t3_gates * r30_t3_skt
+
+-- =============================================================================
+-- TRACK 4 (Lib #32 `bp_save_audit.hny`): Stage-2 Bit-Packed GF(2)/CSP & 3-Closure Auditor
+-- =============================================================================
+r30_la = bp_lane([0, 0, 1, 1, 0, 0, 1, 1])
+r30_lb = bp_lane([0, 1, 0, 1, 0, 1, 0, 1])
+r30_lc = bp_lane([0, 0, 0, 0, 1, 1, 1, 1])
+r30_t4_gf2 = (bp_how_many(bp_both(r30_la, r30_lb)) == 2) * (bp_how_many(bp_either(r30_la, r30_lb)) == 6) * (bp_how_many(bp_differ(r30_la, r30_lb)) == 4) * (bp_how_many(bp_one3(r30_la, r30_lb, r30_lc)) == 3) * (bp_count_mod_sols(17, 17, 1) == 16)
+
+r30_q = text(34)
+r30_nl = text(10)
+r30_csv = text(["pada,verse,note", r30_nl, "1,", r30_q, "धर्मक्षेत्रे, कुरुक्षेत्रे", r30_q, ",", r30_q, "ok", r30_q, r30_q, "1", r30_q, r30_nl, "2,समवेता,युयुत्सवः", r30_nl])
+r30_cf = bp_csv_fwd(r30_csv)
+r30_cb = bp_csv_bwd(r30_csv)
+r30_t4_csv = bp_list_eq(r30_cf, r30_cb) * ((r30_cf at 0) == 3) * ((r30_cf at 1) == 9) * (bp_csv_audit3(r30_csv, 65521) == 0) * (bp_audit3(10, 10, 10, 65521) == 0) * (bp_audit3(10, 10, 11, 65521) == 1) * (bp_audit3(10, 11, 10, 65521) == 2) * (bp_audit3(10, 11, 12, 65521) == 3)
+
+r30_t4_skt = (bp_term_id("द्व्यङ्कः") == 1) * (bp_term_id("dvyaṅkaḥ") == 1) * (bp_term_id("शोधनम्") == 2) * (bp_term_id("śodhanam") == 2) * (bp_term_id("साक्ष्यत्रयम्") == 3) * (bp_term_id("sākṣyatrayam") == 3) * (bp_query("साक्ष्यत्रयम्", r30_la, [r30_la, r30_lb, r30_lc, r30_la, r30_lb, r30_lc], 10, 10, 11, 65521) == bp_query("sākṣyatrayam", r30_la, [r30_la, r30_lb, r30_lc, r30_la, r30_lb, r30_lc], 10, 10, 11, 65521))
+
+R30_T4_PASS = r30_t4_gf2 * r30_t4_csv * r30_t4_skt
+
+-- =============================================================================
+-- CROSS-LIBRARY PIPELINE (Lib #29 + #30 + #31 + #32 + #12)
+-- =============================================================================
+-- Hash pure-Honey Sanskrit WAV (Lib #29) with clock-diff (Lib #30) confirming 0 diffs Deva vs IAST,
+-- feed WAV length mod 420 into phase adder (Lib #31), and cross-audit 3 matching lengths (Lib #32)!
+r30_cross_diff = le_first_diff(r30_wav_sha_d, r30_wav_sha_i, 1000003) == 64
+r30_cross_ph   = ph_add420(length(r30_wav_d), 0) == (4044 mod 420)
+r30_cross_aud  = bp_audit3(length(r30_wav_d), length(r30_wav_i), 4044, 65521) == 0
+R30_CROSS_PASS = r30_cross_diff * r30_cross_ph * r30_cross_aud
+
+R30_ALL_PASS = R30_T1_PASS * R30_T2_PASS * R30_T3_PASS * R30_T4_PASS * R30_CROSS_PASS
+
+ask ["R30_T1_PASS", R30_T1_PASS]
+ask ["R30_T2_PASS", R30_T2_PASS]
+ask ["R30_T3_PASS", R30_T3_PASS]
+ask ["R30_T4_PASS", R30_T4_PASS]
+ask ["R30_CROSS_PASS", R30_CROSS_PASS]
+ask ["R30_WAV_SHA256", r30_wav_sha_d]
+ask ["R30_ALL_PASS", R30_ALL_PASS]

@@ -1,0 +1,64 @@
+-- HoneySpeak Round 24 Track 3 Verification Suite:
+-- Native Sanskrit Varṇamālā (1.1.9 sthāna) & Chandas Prosody -> Honey V1 Acoustic Operators
+-- (pitch, sound, beat, figures, strike, holding, nsa_wave_sample).
+-- Run merged with Library #1 (core.hny) .. Library #10 + Library #13 (native_sound_agent.hny).
+
+t3_eq(a, b) = (length(a) == length(b)) * zero(a - b)
+
+-- ---- T3.1: All 50 Varṇamālā sounds 0..49 sthāna match Pāṇini 1.1.9 (`rw(s)` in core.hny)
+t3_sth_s(i, ok) = [i + 1, ok + (nsa_sthana(i) == rw(i))]
+t3_sth_d(i, ok) = i >= 50
+T3_STH50 = until(t3_sth_s(0, 0), t3_sth_d) at 1
+T3_STH_NAMES = t3_eq(nsa_sthana_name(0), "कण्ठः") * t3_eq(nsa_sthana_name(1), "तालु") * t3_eq(nsa_sthana_name(2), "मूर्धा") * t3_eq(nsa_sthana_name(3), "दन्ताः") * t3_eq(nsa_sthana_name(4), "ओष्ठौ")
+
+-- ---- T3.2: All 50 sounds mātrā weights (5 short vowels = 1, 9 long/diphthongs = 2, 36 consonants/marks = 0)
+t3_exp_m(s) = ((s == 0) + (s == 2) + (s == 4) + (s == 6) + (s == 8)) + 2 * (((s == 1) + (s == 3) + (s == 5) + (s == 7) + (s == 9) + (s == 10) + (s == 11) + (s == 12) + (s == 13)) > 0)
+t3_mat_s(i, ok) = [i + 1, ok + (nsa_matra(i) == t3_exp_m(i))]
+t3_mat_d(i, ok) = i >= 50
+T3_MAT50 = until(t3_mat_s(0, 0), t3_mat_d) at 1
+
+-- ---- T3.3: Chandas prosody weight & L/G pattern (Devanagari == IAST, Piṅgala saṃyoge guru)
+t3_ck_ch(td, ti, em, es, ep) = (nsa_chandas_matras(td) == em) * (nsa_chandas_matras(ti) == em) * (nsa_chandas_syllables(td) == es) * (nsa_chandas_syllables(ti) == es) * t3_eq(nsa_chandas_pattern(td), ep) * t3_eq(nsa_chandas_pattern(ti), ep)
+
+T3_CH1 = t3_ck_ch("धर्मः", "dharmaḥ", 4, 2, "GG")
+T3_CH2 = t3_ck_ch("गच्छति", "gacchati", 4, 3, "GLL")
+T3_CH3 = t3_ck_ch("रामः", "rāmaḥ", 4, 2, "GG")
+T3_CH4 = t3_ck_ch("धर्मक्षेत्रे कुरुक्षेत्रे", "dharmakṣetre kurukṣetre", 15, 8, "GGGGLGGG")
+T3_CH5 = t3_ck_ch("सत्यमेव जयते", "satyameva jayate", 10, 7, "GLGLLLG")
+T3_CHANDAS5 = T3_CH1 + T3_CH2 + T3_CH3 + T3_CH4 + T3_CH5
+
+-- ---- T3.4: All 5 Pāṇinian sthānas -> 5 distinct Honey V1 engine order families (Deva == IAST)
+t3_ck_ord(td, ti, ek, r0, r1) = (nsa_dominant_sthana(td) == ek) * (nsa_dominant_sthana(ti) == ek) * ((nsa_orders(td) at 0) == r0) * ((nsa_orders(td) at 1) == r1) * ((nsa_orders(ti) at 0) == r0) * ((nsa_orders(ti) at 1) == r1)
+
+T3_O0 = t3_ck_ord("कण्ठः", "kaṇṭhaḥ", 0, 4, 6)
+T3_O1 = t3_ck_ord("चितिः", "citiḥ", 1, 6, 8)
+T3_O2 = t3_ck_ord("राष्ट्रम्", "rāṣṭram", 2, 4, 8)
+T3_O3 = t3_ck_ord("तत्त्वम्", "tattvam", 3, 6, 10)
+T3_O4 = t3_ck_ord("पुष्पम्", "puṣpam", 4, 4, 12)
+T3_ORDERS5 = T3_O0 + T3_O1 + T3_O2 + T3_O3 + T3_O4
+
+-- ---- T3.5: Native Honey V1 acoustic operators (pitch, sound, beat, figures, strike, holding, nsa_wave_sample)
+T3_PITCH_OK = ((nsa_pitch_hertz("कण्ठः", NSA_TICK) at 0) == 660) * ((nsa_pitch_hertz("कण्ठः", NSA_TICK) at 1) == 440) * (nsa_pitch_period("कण्ठः", NSA_TICK) == 12) * (nsa_pitch_common("कण्ठः", NSA_TICK) == 220) * nsa_pair_eq(nsa_pitch_hertz("कण्ठः", NSA_TICK), nsa_pitch_hertz("kaṇṭhaḥ", NSA_TICK))
+T3_SOUND_OK = (nsa_sound_c2("कण्ठः") == ratio(3, 7)) * (nsa_sound_damping("कण्ठः") == ratio(19, 224)) * (nsa_sound_c2("चितिः") == ratio(4, 9)) * (nsa_sound_damping("चितिः") == ratio(91, 720)) * (nsa_sound_c2("पुष्पम्") == ratio(6, 13)) * (nsa_sound_c2("पुष्पम्") == nsa_sound_c2("puṣpam"))
+T3_BEAT_OK = (nsa_beat_period("कण्ठः") == 12) * (nsa_beat_count("कण्ठः") == 1) * (nsa_beat_period("चितिः") == 24) * (nsa_beat_period("राष्ट्रम्") == 8) * (nsa_beat_period("तत्त्वम्") == 30) * (nsa_beat_period("पुष्पम्") == 12)
+T3_FIG_OK = (nsa_figures_count("धर्मक्षेत्रे कुरुक्षेत्रे", 11) >= 1) * (nsa_figures_hertz("धर्मक्षेत्रे कुरुक्षेत्रे", 11) == 11 * nsa_plate_level("धर्मक्षेत्रे कुरुक्षेत्रे")) * (nsa_figures_count("धर्मक्षेत्रे कुरुक्षेत्रे", 11) == nsa_figures_count("dharmakṣetre kurukṣetre", 11))
+T3_STRK_OK = (length(nsa_strike_sounding("कण्ठः")) == length(nsa_strike_sounding("kaṇṭhaḥ"))) * (length(nsa_strike_silent("कण्ठः")) == length(nsa_strike_silent("kaṇṭhaḥ"))) * (length(nsa_strike_sounding("धर्मक्षेत्रे कुरुक्षेत्रे")) == length(nsa_strike_sounding("dharmakṣetre kurukṣetre"))) * ((length(nsa_strike_sounding("कण्ठः")) + length(nsa_strike_silent("कण्ठः"))) == nsa_figures_count("कण्ठः", 11))
+T3_HLD_OK = ((pitch(nsa_holding("कण्ठः"), NSA_TICK) at "common") == (pitch(nsa_holding("kaṇṭhaḥ"), NSA_TICK) at "common")) * ((pitch(nsa_holding("पुष्पम्"), NSA_TICK) at "period") == 12) * ((pitch(nsa_holding("पुष्पम्"), NSA_TICK) at "period") == (pitch(nsa_holding("puṣpam"), NSA_TICK) at "period"))
+T3_WS_EQ = nsa_ws_eq(nsa_wave_sample("कण्ठः", NSA_TICK), nsa_wave_sample("kaṇṭhaḥ", NSA_TICK)) * nsa_ws_eq(nsa_wave_sample("चितिः", NSA_TICK), nsa_wave_sample("citiḥ", NSA_TICK)) * nsa_ws_eq(nsa_wave_sample("राष्ट्रम्", NSA_TICK), nsa_wave_sample("rāṣṭram", NSA_TICK)) * nsa_ws_eq(nsa_wave_sample("तत्त्वम्", NSA_TICK), nsa_wave_sample("tattvam", NSA_TICK)) * nsa_ws_eq(nsa_wave_sample("पुष्पम्", NSA_TICK), nsa_wave_sample("puṣpam", NSA_TICK)) * nsa_ws_eq(nsa_wave_sample("धर्मक्षेत्रे कुरुक्षेत्रे", NSA_TICK), nsa_wave_sample("dharmakṣetre kurukṣetre", NSA_TICK))
+
+-- ---- T3.6: Planted discrimination faults (distinct Sanskrit inputs produce distinct acoustic signatures)
+T3_PLT1 = (1 - nsa_pair_eq(nsa_orders("कण्ठः"), nsa_orders("पुष्पम्")))
+T3_PLT2 = (1 - nsa_ws_eq(nsa_wave_sample("धर्मक्षेत्रे कुरुक्षेत्रे", NSA_TICK), nsa_wave_sample("पुष्पम्", NSA_TICK)))
+T3_PLT3 = (1 - t3_eq(nsa_chandas_pattern("गच्छति"), nsa_chandas_pattern("धर्मः")))
+T3_PLANTED3 = T3_PLT1 + T3_PLT2 + T3_PLT3
+
+T3_SND_EQ = (nsa_sounds("धर्मक्षेत्रे कुरुक्षेत्रे । १२३") == sounds("धर्मक्षेत्रे कुरुक्षेत्रे । १२३")) * (nsa_sounds("dharmakṣetre kurukṣetre | 123") == sounds("dharmakṣetre kurukṣetre | 123"))
+
+T3_ALL_PASS = (T3_STH50 == 50) * T3_STH_NAMES * (T3_MAT50 == 50) * (T3_CHANDAS5 == 5) * (T3_ORDERS5 == 5) * T3_PITCH_OK * T3_SOUND_OK * T3_BEAT_OK * T3_FIG_OK * T3_STRK_OK * T3_HLD_OK * T3_WS_EQ * (T3_PLANTED3 == 3) * T3_SND_EQ
+
+ask ["T31_STH50_MAT50", T3_STH50, T3_STH_NAMES, T3_MAT50]
+ask ["T32_CHANDAS5_ORDERS5", T3_CHANDAS5, T3_ORDERS5]
+ask ["T33_ACOUSTICS", T3_PITCH_OK, T3_SOUND_OK, T3_BEAT_OK, T3_FIG_OK, T3_STRK_OK, T3_HLD_OK, T3_WS_EQ]
+ask ["T34_PLANTED3", T3_PLANTED3]
+ask ["T3_GITA_SAMPLE", nsa_chandas_weight("धर्मक्षेत्रे कुरुक्षेत्रे"), nsa_orders("धर्मक्षेत्रे कुरुक्षेत्रे"), nsa_audible_orders("धर्मक्षेत्रे कुरुक्षेत्रे")]
+ask ["T3_ALL_PASS", T3_ALL_PASS]

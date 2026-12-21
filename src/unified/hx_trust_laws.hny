@@ -1,0 +1,216 @@
+-- HONEYSPEAK UNIFIED LIBRARY #22: HONEY EXTRACT WITNESS TRUST, DRIFT, CLOSURE LAWS & PRATYĀŚĀ CONTRACT.
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/hx_trust_laws.hny
+-- Joins as Library #22 after Libraries 1-21 (core .. api_panini_compile).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers use prefix `ht_` or `HT_` (100% collision-free with Libraries 1-21 & siblings).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Transfers Honey Extract (`hx`) research capabilities from HoneyDev/honeyextract:
+--   Part A: Multi-Agent N-1 Witness Trust (`seal_trust.hny`, HE-AUD-01 / Law 6) with zero failure simulation
+--   Part B: Timeline Drift Detection ("since when", `light_time.hny` / `since.hxc`) & 3-peer outlier repair (HE-RQA-01)
+--   Part C: Formal Unknown-Level & Crystal-Level Closure Law Predicates (`seal_laws.hny`, HE-RTR-01)
+--   Part D: Self-Holding Sanskrit `प्रत्याशा` (`expect`) Assertion Contract & Bilingual Dispatcher (Deva == IAST)
+
+-- ============================================================================
+-- PART A: MULTI-AGENT N-1 WITNESS TRUST (`seal_trust.hny` PATTERN)
+-- ============================================================================
+-- Texture codes: 0 = empty jar (undecided), 1 = set honey (survives any 1-agent loss),
+-- 2 = milk and honey (decided, rests on a critical single agent).
+HT_TEX_EMPTY = 0
+HT_TEX_SET   = 1
+HT_TEX_MILK  = 2
+
+HT_TEX_DEVA = ["रिक्तम्", "स्थिरम्", "साक्षिबद्धम्"]
+HT_TEX_IAST = ["riktam", "sthiram", "sākṣibaddham"]
+HT_TEX_EN   = ["empty jar", "set honey", "milk and honey"]
+
+ht_texture_deva(t) = HT_TEX_DEVA at cl(t, 2)
+ht_texture_iast(t) = HT_TEX_IAST at cl(t, 2)
+ht_texture_en(t)   = HT_TEX_EN at cl(t, 2)
+
+-- Positional membership in a flat witness agent list `w` (uses `at [i]` to avoid Honey's pair-map trap).
+ht_ha_s(w, ag, i, h) = [w, ag, i + 1, h + ((w at [i]) == ag)]
+ht_ha_d(w, ag, i, h) = (i >= length(w)) + (h > 0)
+ht_has_agent(w, ag)  = (until(ht_ha_s(w, ag, 0, 0), ht_ha_d) at 3) > 0
+
+-- Script-invariant Sanskrit agent membership (`दूत१` == `dūta1` via `nsa_sounds`).
+ht_has_s(w, ags, i, h) = [w, ags, i + 1, h + (nsa_sounds(w at [i]) == ags)]
+ht_has_d(w, ags, i, h) = (i >= length(w)) + (h > 0)
+ht_has_agent_snd(w, ag) = (until(ht_has_s(w, nsa_sounds(ag), 0, 0), ht_has_d) at 3) > 0
+
+-- Native Honey V1 `at "witness"` pair-list membership: each entry is `[origin, precision]`.
+ht_hwp_s(w, ag, i, h) = [w, ag, i + 1, h + (((w at [i]) at 0) == ag)]
+ht_hwp_d(w, ag, i, h) = (i >= length(w)) + (h > 0)
+ht_has_witness_pair(w, ag) = (until(ht_hwp_s(w, ag, 0, 0), ht_hwp_d) at 3) > 0
+
+-- Texture classification: 1 = set (decided & empty witness), 2 = milk and honey (decided & critical witness), 0 = empty jar.
+ht_texture(w, known_mod, target_mod) = (target_mod > 1) * (known_mod == target_mod) * (1 + (length(w) > 0))
+ht_texture_known(w, kn, target_mod)  = ht_texture(w, kn at 1, target_mod)
+
+-- 4-element fact record constructor (never 2-element, avoiding pair-map ambiguity):
+-- [name, witness_list, known_mod, target_mod]
+ht_fact(name, w, known_mod, target_mod) = [name, w, known_mod, target_mod]
+ht_fact_known(name, w, kn, target_mod)  = [name, w, kn at 1, target_mod]
+
+-- Predicate: does fact `e` go dark if agent `ag` is lost? (Zero simulation: read directly from witness.)
+ht_fact_dark(e, ag)      = (ht_texture(e at 1, e at 2, e at 3) == 2) * ht_has_agent(e at 1, ag)
+ht_fact_dark_snd(e, ag)  = (ht_texture(e at 1, e at 2, e at 3) == 2) * ht_has_agent_snd(e at 1, ag)
+ht_fact_dark_pair(e, ag) = (ht_texture(e at 1, e at 2, e at 3) == 2) * ht_has_witness_pair(e at 1, ag)
+
+-- Exact count of facts that go dark when agent `ag` is lost.
+ht_lc_s(fs, ag, j, cnt) = [fs, ag, j + 1, cnt + ht_fact_dark(fs at [j], ag)]
+ht_lc_d(fs, ag, j, cnt) = j >= length(fs)
+ht_lose_count(facts, ag) = until(ht_lc_s(facts, ag, 0, 0), ht_lc_d) at 3
+
+ht_lcs_s(fs, ag, j, cnt) = [fs, ag, j + 1, cnt + ht_fact_dark_snd(fs at [j], ag)]
+ht_lose_count_snd(facts, ag) = until(ht_lcs_s(facts, ag, 0, 0), ht_lc_d) at 3
+
+ht_lcp_s(fs, ag, j, cnt) = [fs, ag, j + 1, cnt + ht_fact_dark_pair(fs at [j], ag)]
+ht_lose_count_pair(facts, ag) = until(ht_lcp_s(facts, ag, 0, 0), ht_lc_d) at 3
+
+-- Dark-fact names & human-readable N-1 loss summary (matching `seal_trust.hny`'s `hx_lose`).
+ht_ld_add(out, nm, hit) = [out, text([out, ["", " "] at (length(out) > 0), nm])] at hit
+ht_ld_s(fs, ag, j, out) = [fs, ag, j + 1, ht_ld_add(out, (fs at [j]) at 0, ht_fact_dark(fs at [j], ag))]
+ht_ld_d(fs, ag, j, out) = j >= length(fs)
+ht_lose_dark_names(facts, ag) = until(ht_ld_s(facts, ag, 0, ""), ht_ld_d) at 3
+
+ht_lds_s(fs, ag, j, out) = [fs, ag, j + 1, ht_ld_add(out, (fs at [j]) at 0, ht_fact_dark_snd(fs at [j], ag))]
+ht_lose_dark_names_snd(facts, ag) = until(ht_lds_s(facts, ag, 0, ""), ht_ld_d) at 3
+
+ht_ldp_s(fs, ag, j, out) = [fs, ag, j + 1, ht_ld_add(out, (fs at [j]) at 0, ht_fact_dark_pair(fs at [j], ag))]
+ht_lose_dark_names_pair(facts, ag) = until(ht_ldp_s(facts, ag, 0, ""), ht_ld_d) at 3
+
+ht_lose_fmt(ag, names) = [text(["lose ", ag, ": nothing goes dark"]), text(["lose ", ag, ": dark: ", names])] at (length(names) > 0)
+ht_lose_dark(facts, ag)      = ht_lose_fmt(ag, ht_lose_dark_names(facts, ag))
+ht_lose_dark_snd(facts, ag)  = ht_lose_fmt(ag, ht_lose_dark_names_snd(facts, ag))
+ht_lose_dark_pair(facts, ag) = ht_lose_fmt(ag, ht_lose_dark_names_pair(facts, ag))
+
+-- ============================================================================
+-- PART B: TIMELINE DRIFT DETECTION ("SINCE WHEN") & 3-PEER OUTLIER (HE-RQA-01)
+-- ============================================================================
+-- Given a per-tick timeline `tl` and reference value `ref`:
+--   `ht_drift_first(tl, ref)` -> first tick index where `tl at [i] != ref` (-1 if never)
+--   `ht_drift_last(tl, ref)`  -> last tick index where `tl at [i] != ref` (-1 if never)
+--   `ht_drift_count(tl, ref)` -> total count of drifted ticks
+ht_df_s(tl, ref, i, f) = [tl, ref, i + 1, [f, i] at ((f < 0) * ((tl at [i]) != ref))]
+ht_df_d(tl, ref, i, f) = (i >= length(tl)) + (f >= 0)
+ht_drift_first(tl, ref) = until(ht_df_s(tl, ref, 0, 0 - 1), ht_df_d) at 3
+
+ht_dl_s(tl, ref, i, l) = [tl, ref, i + 1, [l, i] at ((tl at [i]) != ref)]
+ht_dl_d(tl, ref, i, l) = i >= length(tl)
+ht_drift_last(tl, ref) = until(ht_dl_s(tl, ref, 0, 0 - 1), ht_dl_d) at 3
+
+ht_dc_s(tl, ref, i, c) = [tl, ref, i + 1, c + ((tl at [i]) != ref)]
+ht_dc_d(tl, ref, i, c) = i >= length(tl)
+ht_drift_count(tl, ref) = until(ht_dc_s(tl, ref, 0, 0), ht_dc_d) at 3
+
+ht_drift_span(tl, ref) = [ht_drift_first(tl, ref), ht_drift_last(tl, ref), ht_drift_count(tl, ref)]
+
+-- Decision-count timeline (`light_time.hny` `tl_since` pattern): 0 = crystal/clash, 1 = set, >1 = open.
+-- Returns [first_crystal_moment, last_crystal_moment, crystal_count] starting at moment `t0` (-1 if set throughout).
+ht_sc_s(cs, t0, j, f, l, c) = ht_sc2(cs, t0, j, f, l, c, (cs at [j]) == 0)
+ht_sc2(cs, t0, j, f, l, c, clh) = [cs, t0, j + 1, [f, j + t0] at ((f < 0) * clh), [l, j + t0] at clh, c + clh]
+ht_sc_d(cs, t0, j, f, l, c) = j >= length(cs)
+ht_sc_fin(r) = [r at 3, r at 4, r at 5]
+ht_since_counts(cs, t0) = ht_sc_fin(until(ht_sc_s(cs, t0, 0, 0 - 1, 0 - 1, 0), ht_sc_d))
+
+-- 3-peer consensus & minimal repair outlier detection (HE-RQA-01):
+--   `ht_majority_val(a, b, c)` -> majority reading, or -1 if all 3 peers disagree
+--   `ht_outlier_idx(a, b, c)`  -> 0 unanimous, 1/2/3 lone dissenter, -1 all 3 disagree
+ht_majority_val(a, b, c) = (a == b) * a + (a != b) * ((a == c) * a + (a != c) * ((b == c) * b + (b != c) * (0 - 1)))
+ht_outlier_idx(a, b, c)  = (b == c) * (a != b) + 2 * (a == c) * (b != a) + 3 * (a == b) * (c != a) - (a != b) * (a != c) * (b != c)
+
+-- 3-peer timeline scanner: returns [first_dissent_tick, outlier_peer_idx] (-1 and 0 if unanimous throughout).
+ht_to_s(a, b, c, i, f, o) = ht_to2(a, b, c, i, f, o, ht_outlier_idx(a at [i], b at [i], c at [i]))
+ht_to2(a, b, c, i, f, o, k) = [a, b, c, i + 1, [f, i] at ((f < 0) * (k != 0)), [o, k] at ((f < 0) * (k != 0))]
+ht_to_d(a, b, c, i, f, o) = (i >= length(a)) + (i >= length(b)) + (i >= length(c)) + (f >= 0)
+ht_to_fin(r) = [r at 4, r at 5]
+ht_tl_outlier_first(a, b, c) = ht_to_fin(until(ht_to_s(a, b, c, 0, 0 - 1, 0), ht_to_d))
+
+-- ============================================================================
+-- PART C: FORMAL CLOSURE LAW PREDICATES (`seal_laws.hny`, HE-RTR-01)
+-- ============================================================================
+-- Laws 1 & 4: order means nothing / planting the reply back changes nothing (same reading, wall == wall).
+ht_laws_same(r1, m1, r2, m2) = (r1 == r2) * (m1 == m2)
+
+-- Law 3: more planted never un-decides (wall stays wall; open becomes anything; known modulus divides new modulus with same residue).
+ht_laws_more(r1, m1, r2, m2) = (m1 == 0) * (m2 == 0) + (m1 == 1) + (m1 > 1) * (m2 > 0) * ((m2 mod ([1, m1] at (m1 >= 2))) == 0) * (((r2 + m1 - r1) mod ([1, m1] at (m1 >= 2))) == 0)
+
+-- Law 5: an altered filling walls (modulus 0).
+ht_laws_wall(m2) = m2 == 0
+
+-- Law 6: decided survives the loss of any one witness; when a witness is named at precision `p`, losing it drops modulus `m2 < m` dividing `p`.
+ht_laws_lost(m, m2, p) = (m2 < m) * (m2 > 0) * ((p mod ([1, m2] at (m2 > 0))) == 0)
+
+-- Law 2: the planting is kept (`0` = nothing to check, `1` = broken, `2` = kept; `ht_laws_two` requires != 1).
+ht_laws_kept(c, ok) = c * (1 + ok)
+ht_laws_two(k)      = k != 1
+
+-- Law 7: a choice is counted and its decider decides.
+ht_laws_choice(n, cnt, nopt, d, dv, r, m, q, o, c) = (n == cnt) * (cnt == nopt) * (d == dv) * (m == q) * (r == o) * (c == 0)
+
+-- Law verdict formatter (`seal_laws.hny` `laws_say`).
+ht_laws_say(name, law, ok, n) = text([name, "  law ", text(law, 10), ": ", ["nothing to check", ["BROKEN", "held"] at (ok != 0)] at (n > 0)])
+
+-- Crystal-level laws (Laws 2, 3, 7, 9):
+-- Clock turn normalization: -t^n on an even clock m is t^(n + m/2) mod m.
+ht_laws_turn(n, g, m) = (n + g * (m div 2) * ((m mod 2) == 0)) mod ([1, m] at (m > 0))
+
+-- Crystal Law 2: planted place holds t^k (negative k plants -t^-k; odd clock checks sign too).
+ht_laws_cplant(w, dm, br, st, ng, ck, k) = ht_laws_kept(w == 0, (((dm > 0) + br) > 0) * (ht_laws_turn(st, ng, ck) == ht_laws_turn(k * (1 - 2 * (k < 0)), k < 0, ck)) * (((ck mod 2) == 0) + ((ck mod 2) == 1) * (ng == (k < 0))))
+
+-- Crystal Law 3: more planted never raises option count, and each region's room r2 divides r1 (0 divides only 0).
+ht_laws_cmore(n1, n2) = n2 <= n1
+ht_laws_croom(r1, r2) = (r2 > 0) * ((r1 mod ([1, r2] at (r2 > 0))) == 0) + (r2 == 0) * (r1 == 0)
+
+-- Crystal Law 7: crystal choice counted and picked option holds.
+ht_laws_cchoice(n, k, cnt, nopt, clk, picked) = (n == cnt) * (cnt == nopt) * (k == clk) * (picked == 1)
+ht_laws_cpick(dm, count, same) = (dm > 0) * (count > 0) * same
+
+-- Place-by-place scalar list equality (safe against empty lists, unequal lengths, and pair-map trap via `at [i]`).
+ht_ls_s(a, b, i, s) = [a, b, i + 1, s * ((a at [i]) == (b at [i]))]
+ht_ls_d(a, b, i, s) = (i >= length(a)) + (i >= length(b)) + (s == 0)
+ht_laws_lsame(a, b) = (length(a) == length(b)) * (until(ht_ls_s(a, b, 0, 1), ht_ls_d) at 3)
+
+-- ============================================================================
+-- PART D: SELF-HOLDING SANSKRIT `प्रत्याशा` (`expect`) CONTRACT & DISPATCHER
+-- ============================================================================
+ht_expect(actual, expected)      = actual == expected
+ht_expect_text(actual, expected) = ["broken", "held"] at (actual == expected)
+ht_pratyasa_deva(ok)             = ["भग्नम्", "सिद्धम्"] at (ok != 0)
+ht_pratyasa_iast(ok)             = ["bhagnam", "siddham"] at (ok != 0)
+ht_expect_deva(actual, expected) = ht_pratyasa_deva(actual == expected)
+ht_expect_iast(actual, expected) = ht_pratyasa_iast(actual == expected)
+
+-- Aggregate contract check over a list of boolean flags: returns [total, held, broken, all_ok].
+-- Note: an empty list has total=0 and all_ok=0 (an empty product holds on nothing, HX_CHARTER.md).
+ht_ea_s(fs, i, h) = [fs, i + 1, h + ((fs at [i]) != 0)]
+ht_ea_d(fs, i, h) = i >= length(fs)
+ht_ea_fin(tot, held) = [tot, held, tot - held, (tot > 0) * (held == tot)]
+ht_expect_all(flags) = ht_ea_fin(length(flags), until(ht_ea_s(flags, 0, 0), ht_ea_d) at 2)
+
+-- Bilingual Sanskrit dispatcher (`Deva == IAST` via `nsa_sounds`):
+--   1 = साक्षी / sākṣī (witness)
+--   2 = विश्वासः / viśvāsaḥ (trust)
+--   3 = प्रत्याशा / pratyāśā (expectation)
+--   4 = विरोधः / virodhaḥ (drift / clash)
+HT_S_WITNESS = nsa_sounds("sākṣī")
+HT_S_TRUST   = nsa_sounds("viśvāsaḥ")
+HT_S_EXPECT  = nsa_sounds("pratyāśā")
+HT_S_DRIFT   = nsa_sounds("virodhaḥ")
+
+HT_CMD_DEVA = ["अज्ञातम्", "साक्षी", "विश्वासः", "प्रत्याशा", "विरोधः"]
+HT_CMD_IAST = ["ajñātam", "sākṣī", "viśvāsaḥ", "pratyāśā", "virodhaḥ"]
+
+ht_cmd_id_s(s) = (s == HT_S_WITNESS) + 2 * (s == HT_S_TRUST) + 3 * (s == HT_S_EXPECT) + 4 * (s == HT_S_DRIFT)
+ht_cmd_id(w)   = ht_cmd_id_s(nsa_sounds(w))
+ht_cmd_deva(k) = HT_CMD_DEVA at cl(k, 4)
+ht_cmd_iast(k) = HT_CMD_IAST at cl(k, 4)
+ht_bilingual_eq(t1, t2) = nsa_sounds(t1) == nsa_sounds(t2)
+
+-- Type-safe bilingual scalar dispatcher for `(cmd_word, a, b, c)`:
+--   साक्षी / sākṣī     -> ht_laws_lost(a, b, c)
+--   विश्वासः / viśvāsaḥ -> texture code from (witness_count=a, known_mod=b, target_mod=c)
+--   प्रत्याशा / pratyāśā -> ht_expect(a, b)
+--   विरोधः / virodhaḥ  -> ht_outlier_idx(a, b, c)
+ht_dispatch_scalar(w, a, b, c) = [0, ht_laws_lost(a, b, c), (c > 1) * (b == c) * (1 + (a > 0)), ht_expect(a, b), ht_outlier_idx(a, b, c)] at ht_cmd_id(w)

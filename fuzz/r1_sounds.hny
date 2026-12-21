@@ -1,0 +1,73 @@
+-- Round 1 (Stack A): Seeded varṇamālā sound-grid fuzz & targeted probes for post/sounds.hny
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+fz_snd(z) = z mod 50
+
+-- Generate a 2-to-5 sound sequence directly from the 50-sound varṇamālā (0..49)
+fz_w2(z) = fz_w3(fz_nx(z), fz_nx(fz_nx(z)), fz_nx(fz_nx(fz_nx(z))), fz_nx(fz_nx(fz_nx(fz_nx(z)))), fz_nx(fz_nx(fz_nx(fz_nx(fz_nx(z))))), 2 + (z mod 4))
+fz_w3(z1, z2, z3, z4, z5, n) = [text([sb(fz_snd(z1)), sb(fz_snd(z2))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4)), sb(fz_snd(z5))])] at (n - 2)
+fz_word(i) = fz_w2(fz_nx(1001 + i * 97))
+
+-- Swap first two sounds of w
+fz_swap(w) = text([sl(w, 1, 2), sl(w, 0, 1), sl(w, 2, length(w))])
+
+-- Honey tally over 64 seeded sound words (choice loop: tallying 64 generated cases)
+fz_t1_s(i, n, pd, pi, pom, psw, dsw, fd, fi) = fz_t1_b(i, n, pd, pi, pom, psw, dsw, fd, fi, fz_word(i))
+fz_t1_b(i, n, pd, pi, pom, psw, dsw, fd, fi, w) = fz_t1_c(i, n, pd, pi, pom, psw, dsw, fd, fi, w, devanagari(w), iast(w), fz_swap(w))
+fz_t1_c(i, n, pd, pi, pom, psw, dsw, fd, fi, w, dv, ia, sw) = fz_t1_d(i, n, pd, pi, pom, psw, dsw, fd, fi, w, dv, ia, sw, sounds(dv) == w, sounds(ia) == w, onemessage(dv, ia), w != sw, onemessage(dv, iast(sw)) == 0)
+fz_t1_d(i, n, pd, pi, pom, psw, dsw, fd, fi, w, dv, ia, sw, okd, oki, okm, diff, oksw) = [i + 1, n, pd + okd, pi + oki, pom + okm, psw + diff * oksw, dsw + diff, [fd, i] at ((fd < 0) * (okd == 0)), [fi, i] at ((fi < 0) * (oki == 0))]
+fz_t1_d2(i, n, pd, pi, pom, psw, dsw, fd, fi) = i >= n
+
+fz_res = until(fz_t1_s(0, 64, 0, 0, 0, 0, 0, -1, -1), fz_t1_d2)
+
+-- Tally results: [i, total, pass_deva, pass_iast, pass_onemessage, pass_swap, distinct_swaps, first_deva_fail_idx, first_iast_fail_idx]
+ask fz_res
+
+-- Inspect first failing IAST case (if any) and first failing Deva case (if any)
+fz_fi = [0, fz_res at 8] at ((fz_res at 8) >= 0)
+ask bytes(devanagari(fz_word(fz_fi)))
+ask bytes(iast(fz_word(fz_fi)))
+ask sounds(iast(fz_word(fz_fi))) == fz_word(fz_fi)
+
+-- Targeted P1.3: Digraph collisions (a+i, a+u, k+h, t+h, ṭ+h)
+ask sounds(toiast("अइ")) == sounds("अइ")
+ask sounds(toiast("अउ")) == sounds("अउ")
+ask sounds(toiast("क्ह")) == sounds("क्ह")
+ask onemessage("क्ह", toiast("क्ह"))
+ask bytes(toiast("क्ह"))
+ask bytes(todevanagari(toiast("क्ह")))
+
+-- Targeted P1.4: Repeated pipes vs Devanagari double danda
+ask sounds("||") == sounds("॥")
+ask sounds("|||") == sounds("॥।")
+ask sounds("||||") == sounds("॥॥")
+ask bytes(todevanagari("|||"))
+ask bytes(todevanagari("||||"))
+
+-- Targeted P1.5: Curly-quoted English vs backtick literal
+ask bytes(todevanagari("“speak”"))
+ask bytes(todevanagari("`speak`"))
+ask onemessage("`rāmaḥ`", "`rāmaḥ`")
+ask sounds("`rāmaḥ`") == sounds("`रामः`")
+
+-- Targeted digits, danda, ṃ vs ṁ, avagraha
+ask onemessage("०१२३४५६७८९ । ॥", "0123456789 | ||")
+ask onemessage("रामं", "rāmaṁ")
+ask onemessage("तेऽत्र", "te'tra")
+
+-- Targeted 2048-byte cap (build 2048+ bytes by doubling "a" -> 11 doublings = 2048)
+fz_a2 = text(["a", "a"])
+fz_a4 = text([fz_a2, fz_a2])
+fz_a8 = text([fz_a4, fz_a4])
+fz_a16 = text([fz_a8, fz_a8])
+fz_a32 = text([fz_a16, fz_a16])
+fz_a64 = text([fz_a32, fz_a32])
+fz_a128 = text([fz_a64, fz_a64])
+fz_a256 = text([fz_a128, fz_a128])
+fz_a512 = text([fz_a256, fz_a256])
+fz_a1024 = text([fz_a512, fz_a512])
+fz_a2048 = text([fz_a1024, fz_a1024])
+ask length(sounds(fz_a2048))
+ask length(sounds(text([fz_a2048, "k"])))
+ask onemessage(fz_a2048, text([fz_a2048, "k"]))

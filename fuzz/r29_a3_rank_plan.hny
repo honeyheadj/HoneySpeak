@@ -1,0 +1,87 @@
+-- ROUND 29 AGENT 3 TEST SUITE: Sort-Free Ring-Product Top-K Selector,
+-- Residency Planner & Sanskrit Sthāna Top-K Ranker (Library #28: `src/unified/mem_rank_plan.hny`).
+-- Verifies:
+--   1. All 9 `c17_plan.hny` residency & ranking cases + value extractors (`mr_kept_at`, `mr_row_to_list`, `mr_kept_count`, `mr_bring_count`).
+--   2. `mr_sthana_topk` on Bhagavadgītā 1.1 (`Deva == IAST`, hand-counted sthāna frequencies `[11, 7, 6, 7, 8]`, `b = 1, 2, 3, 0, 5` + >255 clamp).
+--   3. Bilingual Sanskrit dispatch (`क्रमः`/`kramaḥ`, `धारणम्`/`dhāraṇam`, `आनयनम्`/`ānayanam`, `Deva == IAST`).
+
+-- ---- PART A: ALL 9 `c17_plan.hny` CASES ----
+T_MR_HEATS = [3, 1, 3, 0, 2, 3, 1, 2]
+T_MR_USED  = [1, 1, 0, 1, 1, 0, 0, 1]
+
+T_MR_KEPT5_HLD = mr_kept(8, T_MR_HEATS, 5)
+T_MR_KEPT4_HLD = mr_kept(8, T_MR_HEATS, 4)
+
+-- 17.1 b = 5 -> [1, 0, 1, 0, 1, 1, 0, 1]
+t_mr_c17_1 = mr_list_eq(mr_row_to_list(T_MR_KEPT5_HLD, 8), [1, 0, 1, 0, 1, 1, 0, 1]) * mr_list_eq(mr_kept_list(8, T_MR_HEATS, 5), [1, 0, 1, 0, 1, 1, 0, 1])
+
+-- 17.2 b = 4 -> [1, 0, 1, 0, 1, 1, 0, 0]
+t_mr_c17_2 = mr_list_eq(mr_row_to_list(T_MR_KEPT4_HLD, 8), [1, 0, 1, 0, 1, 1, 0, 0]) * mr_list_eq(mr_kept_list(8, T_MR_HEATS, 4), [1, 0, 1, 0, 1, 1, 0, 0])
+
+-- 17.3 b = 2 -> [1, 0, 1, 0, 0, 0, 0, 0]
+t_mr_c17_3 = mr_list_eq(mr_kept_list(8, T_MR_HEATS, 2), [1, 0, 1, 0, 0, 0, 0, 0])
+
+-- 17.4 b = 0 -> all 0; b = 8 -> all 1
+t_mr_c17_4 = mr_list_eq(mr_kept_list(8, T_MR_HEATS, 0), [0, 0, 0, 0, 0, 0, 0, 0]) * mr_list_eq(mr_kept_list(8, T_MR_HEATS, 8), [1, 1, 1, 1, 1, 1, 1, 1])
+
+-- 17.5 uniform [9,9,9,9,9,9,9,9], b = 3 -> [1, 1, 1, 0, 0, 0, 0, 0]
+t_mr_c17_5 = mr_list_eq(mr_kept_list(8, [9, 9, 9, 9, 9, 9, 9, 9], 3), [1, 1, 1, 0, 0, 0, 0, 0])
+
+-- 17.6 extremes [0,255,0,255,0,0,0,0], b = 3 -> [1, 1, 0, 1, 0, 0, 0, 0]
+t_mr_c17_6 = mr_list_eq(mr_kept_list(8, [0, 255, 0, 255, 0, 0, 0, 0], 3), [1, 1, 0, 1, 0, 0, 0, 0])
+
+-- 17.7 bring(8, [1,1,0,1,1,0,0,1], kept5) -> [0, 1, 0, 1, 0, 0, 0, 0], count = 2
+t_mr_c17_7 = mr_list_eq(mr_bring_list(8, T_MR_USED, T_MR_KEPT5_HLD), [0, 1, 0, 1, 0, 0, 0, 0]) * (mr_bring_count(8, T_MR_USED, T_MR_KEPT5_HLD) == 2)
+
+-- 17.8 mr_kept_count(8, heats, b) == b for all b = 0..8
+t_mr_c17_8 = (mr_kept_count(8, T_MR_HEATS, 0) == 0) * (mr_kept_count(8, T_MR_HEATS, 1) == 1) * (mr_kept_count(8, T_MR_HEATS, 2) == 2) * (mr_kept_count(8, T_MR_HEATS, 3) == 3) * (mr_kept_count(8, T_MR_HEATS, 4) == 4) * (mr_kept_count(8, T_MR_HEATS, 5) == 5) * (mr_kept_count(8, T_MR_HEATS, 6) == 6) * (mr_kept_count(8, T_MR_HEATS, 7) == 7) * (mr_kept_count(8, T_MR_HEATS, 8) == 8)
+
+-- 17.9 planted heat boost [3,3,3,0,2,3,1,2], b = 4 -> [1, 1, 1, 0, 0, 1, 0, 0] (pushes out unit 4!)
+t_mr_c17_9 = mr_list_eq(mr_kept_list(8, [3, 3, 3, 0, 2, 3, 1, 2], 4), [1, 1, 1, 0, 0, 1, 0, 0])
+
+-- Extra extractors & scaling check: mr_kept_at, mr_holding_eq, n = 4 block
+t_mr_ext = (mr_kept_at(T_MR_KEPT5_HLD, 0) == 1) * (mr_kept_at(T_MR_KEPT5_HLD, 1) == 0) * (mr_kept_at(T_MR_KEPT5_HLD, 4) == 1) * (mr_kept_at(T_MR_KEPT5_HLD, 7) == 1) * mr_holding_eq(T_MR_KEPT5_HLD, mr_kept(8, T_MR_HEATS, 5)) * mr_list_eq(mr_kept_list(4, [10, 50, 50, 20], 2), [0, 1, 1, 0]) * mr_list_eq(mr_row_to_list(T_MR_KEPT5_HLD, 0), []) * mr_list_eq(mr_row_to_list(T_MR_KEPT5_HLD, 1), [1])
+
+T_MR_PART_A = t_mr_c17_1 * t_mr_c17_2 * t_mr_c17_3 * t_mr_c17_4 * t_mr_c17_5 * t_mr_c17_6 * t_mr_c17_7 * t_mr_c17_8 * t_mr_c17_9 * t_mr_ext
+
+ask T_MR_PART_A
+
+-- ---- PART B: SANSKRIT STHĀNA TOP-K RANKER (BG 1.1, Deva == IAST) ----
+-- Hand-counted BG 1.1 sthāna frequencies:
+--   kaṇṭha=11, tālu=7, mūrdhan=6, danta=7, oṣṭha=8 -> [11, 7, 6, 7, 8]
+--   b = 1 -> [1, 0, 0, 0, 0] (kaṇṭha)
+--   b = 2 -> [1, 0, 0, 0, 1] (kaṇṭha, oṣṭha)
+--   b = 3 -> [1, 1, 0, 0, 1] (kaṇṭha, oṣṭha, tālu -- tie 7==7 broken by index 1 < 3)
+T_MR_BG_DEVA = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+T_MR_BG_IAST = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+
+t_mr_bg_cnt = mr_list_eq(nsa_sthana_counts(T_MR_BG_DEVA), [11, 7, 6, 7, 8]) * mr_list_eq(nsa_sthana_counts(T_MR_BG_IAST), [11, 7, 6, 7, 8])
+t_mr_bg_b1  = mr_list_eq(mr_sthana_topk(T_MR_BG_DEVA, 1), [1, 0, 0, 0, 0]) * mr_list_eq(mr_sthana_topk(T_MR_BG_IAST, 1), [1, 0, 0, 0, 0]) * (mr_sthana_topk_count(T_MR_BG_DEVA, 1) == 1)
+t_mr_bg_b2  = mr_list_eq(mr_sthana_topk(T_MR_BG_DEVA, 2), [1, 0, 0, 0, 1]) * mr_list_eq(mr_sthana_topk(T_MR_BG_IAST, 2), [1, 0, 0, 0, 1]) * (mr_sthana_topk_count(T_MR_BG_IAST, 2) == 2)
+t_mr_bg_b3  = mr_list_eq(mr_sthana_topk(T_MR_BG_DEVA, 3), [1, 1, 0, 0, 1]) * mr_list_eq(mr_sthana_topk(T_MR_BG_IAST, 3), [1, 1, 0, 0, 1])
+t_mr_bg_end = mr_list_eq(mr_sthana_topk(T_MR_BG_DEVA, 0), [0, 0, 0, 0, 0]) * mr_list_eq(mr_sthana_topk(T_MR_BG_IAST, 5), [1, 1, 1, 1, 1]) * mr_list_eq(mr_sthana_pad5([300, 10, 0, 260, 5]), [255, 10, 0, 255, 5, 0, 0, 0])
+
+T_MR_PART_B = t_mr_bg_cnt * t_mr_bg_b1 * t_mr_bg_b2 * t_mr_bg_b3 * t_mr_bg_end
+
+ask T_MR_PART_B
+
+-- ---- PART C: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`) ----
+t_mr_ids = (mr_term_id("क्रमः") == 1) * (mr_term_id("kramaḥ") == 1) * (mr_term_id("धारणम्") == 2) * (mr_term_id("dhāraṇam") == 2) * (mr_term_id("आनयनम्") == 3) * (mr_term_id("ānayanam") == 3) * (mr_term_id("अन्यत्") == 0) * (nsa_sounds(mr_term_deva(1)) == nsa_sounds(mr_term_iast(1))) * (nsa_sounds(mr_term_deva(2)) == nsa_sounds(mr_term_iast(2))) * (nsa_sounds(mr_term_deva(3)) == nsa_sounds(mr_term_iast(3)))
+
+-- Unified `mr_query_plan`: Deva == IAST for all 3 terms
+t_mr_qp_1 = mr_list_eq(mr_query_plan("क्रमः", T_MR_BG_DEVA, 8, T_MR_HEATS, 2, T_MR_USED), [1, 0, 0, 0, 1]) * mr_list_eq(mr_query_plan("kramaḥ", T_MR_BG_IAST, 8, T_MR_HEATS, 2, T_MR_USED), [1, 0, 0, 0, 1])
+t_mr_qp_2 = mr_list_eq(mr_query_plan("धारणम्", T_MR_BG_DEVA, 8, T_MR_HEATS, 5, T_MR_USED), [1, 0, 1, 0, 1, 1, 0, 1]) * mr_list_eq(mr_query_plan("dhāraṇam", T_MR_BG_IAST, 8, T_MR_HEATS, 5, T_MR_USED), [1, 0, 1, 0, 1, 1, 0, 1])
+t_mr_qp_3 = mr_list_eq(mr_query_plan("आनयनम्", T_MR_BG_DEVA, 8, T_MR_HEATS, 5, T_MR_USED), [0, 1, 0, 1, 0, 0, 0, 0]) * mr_list_eq(mr_query_plan("ānayanam", T_MR_BG_IAST, 8, T_MR_HEATS, 5, T_MR_USED), [0, 1, 0, 1, 0, 0, 0, 0])
+
+-- Memory-block `mr_query_list` & `mr_query_count`: Deva == IAST
+t_mr_ql = mr_list_eq(mr_query_list("क्रमः", 8, T_MR_HEATS, 4, T_MR_USED), mr_query_list("kramaḥ", 8, T_MR_HEATS, 4, T_MR_USED)) * mr_list_eq(mr_query_list("धारणम्", 8, T_MR_HEATS, 5, T_MR_USED), mr_query_list("dhāraṇam", 8, T_MR_HEATS, 5, T_MR_USED)) * mr_list_eq(mr_query_list("आनयनम्", 8, T_MR_HEATS, 5, T_MR_USED), mr_query_list("ānayanam", 8, T_MR_HEATS, 5, T_MR_USED)) * (mr_query_count("धारणम्", 8, T_MR_HEATS, 5, T_MR_USED) == 5) * (mr_query_count("dhāraṇam", 8, T_MR_HEATS, 5, T_MR_USED) == 5) * (mr_query_count("आनयनम्", 8, T_MR_HEATS, 5, T_MR_USED) == 2) * (mr_query_count("ānayanam", 8, T_MR_HEATS, 5, T_MR_USED) == 2)
+
+-- Pure sthāna `mr_query_sthana`: active=[1,1,1,0,1], kept b=2 is [1,0,0,0,1] -> brought=[0,1,1,0,0]
+t_mr_qs = mr_list_eq(mr_query_sthana("क्रमः", T_MR_BG_DEVA, 2, [1, 1, 1, 0, 1]), [1, 0, 0, 0, 1]) * mr_list_eq(mr_query_sthana("kramaḥ", T_MR_BG_IAST, 2, [1, 1, 1, 0, 1]), [1, 0, 0, 0, 1]) * mr_list_eq(mr_query_sthana("आनयनम्", T_MR_BG_DEVA, 2, [1, 1, 1, 0, 1]), [0, 1, 1, 0, 0]) * mr_list_eq(mr_query_sthana("ānayanam", T_MR_BG_IAST, 2, [1, 1, 1, 0, 1]), [0, 1, 1, 0, 0])
+
+T_MR_PART_C = t_mr_ids * t_mr_qp_1 * t_mr_qp_2 * t_mr_qp_3 * t_mr_ql * t_mr_qs
+
+ask T_MR_PART_C
+
+A3_MR_PASS = T_MR_PART_A * T_MR_PART_B * T_MR_PART_C
+ask A3_MR_PASS

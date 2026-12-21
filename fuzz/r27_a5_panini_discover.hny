@@ -1,0 +1,122 @@
+-- ROUND 27 AGENT 5 VERIFICATION: PĀṆINI VARṆAMĀLĀ 6-AXIS SPACE, MORA LEDGER, SANDHI AMBIGUITY,
+-- PRECISION-DUALITY, DEVANAGARI MOD-5 ALIGNMENT & 8.2.1 ORDER PROOF (16-Library Stack).
+-- Merged after Libraries 1-15 + api_panini_discover.hny.
+-- Verifies Parts A-E with exact hand-checked counts + bilingual Devanagari == IAST symmetry.
+
+-- ============================================================================
+-- PART A: VARṆAMĀLĀ 6-AXIS 1.1.9 COORDINATE SPACE & STEP-DISTANCE METRIC
+-- ============================================================================
+A5_A_LEN = (length(AV_PLACE) == 50) * (length(AV_INNER) == 50) * (length(AV_VOICE) == 50) * (length(AV_BREATH) == 50) * (length(AV_NASAL) == 50) * (length(AV_LEN) == 50)
+A5_A_ROWS = av_vec_eq([AV_PLACE at 14, AV_PLACE at 19, AV_PLACE at 24, AV_PLACE at 29, AV_PLACE at 34], [1, 2, 4, 8, 16])
+A5_A_COLS = av_vec_eq([AV_VOICE at 14, AV_BREATH at 14, AV_NASAL at 14], [0, 0, 0]) * av_vec_eq([AV_VOICE at 15, AV_BREATH at 15, AV_NASAL at 15], [0, 1, 0]) * av_vec_eq([AV_VOICE at 16, AV_BREATH at 16, AV_NASAL at 16], [1, 0, 0]) * av_vec_eq([AV_VOICE at 17, AV_BREATH at 17, AV_NASAL at 17], [1, 1, 0]) * av_vec_eq([AV_VOICE at 18, AV_BREATH at 18, AV_NASAL at 18], [1, 0, 1])
+A5_A_COORDS = av_vec_eq(av_sound_coords(0), [1, 3, 1, 0, 0, 1]) * av_vec_eq(av_sound_coords(29), [8, 0, 0, 0, 0, 0]) * av_vec_eq(av_sound_coords(32), [8, 0, 1, 1, 0, 0]) * av_vec_eq(av_sound_coords(48), [1, 2, 0, 1, 0, 0])
+
+-- Raw 6-axis vs Pāṇini 1.1.9 savarṇa distance (place+inner bundled; vowel-only length)
+A5_A_DIST = (av_dist_raw(29, 31) == 1) * (av_dist_119(29, 31) == 1) * (av_dist_raw(29, 19) == 1) * (av_dist_119(29, 19) == 1) * (av_dist_raw(46, 32) == 2) * (av_dist_119(46, 32) == 1) * (av_dist_raw(38, 47) == 2) * (av_dist_119(38, 47) == 1) * (av_dist_raw(2, 39) == 2) * (av_dist_119(2, 39) == 1) * (av_dist_raw(15, 16) == 2) * (av_dist_119(15, 16) == 2) * (av_dist_raw(40, 48) == 4) * (av_dist_119(40, 48) == 3)
+
+-- Rule-by-rule 1.1.9 step verification: out-of-order (rules 1, 2, 5) -> 2..3; in Pāṇini 8.2.1 order (rules 15, 16, 17) -> 1!
+a5_r0  = av_rule_range(0)
+a5_r1  = av_rule_range(1)
+a5_r2  = av_rule_range(2)
+a5_r5  = av_rule_range(5)
+a5_r6  = av_rule_range(6)
+a5_r11 = av_rule_range(11)
+a5_r12 = av_rule_range(12)
+a5_r13 = av_rule_range(13)
+a5_r15 = av_rule_range(15)
+a5_r16 = av_rule_range(16)
+a5_r17 = av_rule_range(17)
+A5_A_RULES = ((a5_r0 at 5) == 2) * ((a5_r1 at 5) == 2) * ((a5_r2 at 5) == 3) * ((a5_r5 at 5) == 3) * ((a5_r6 at 4) == 1) * ((a5_r6 at 5) == 1) * ((a5_r11 at 5) == 3) * ((a5_r12 at 5) == 1) * ((a5_r13 at 5) == 1) * ((a5_r15 at 4) == 1) * ((a5_r15 at 5) == 1) * ((a5_r16 at 4) == 1) * ((a5_r16 at 5) == 1) * ((a5_r17 at 4) == 1) * ((a5_r17 at 5) == 1)
+
+-- Bilingual word-level sandhi step metric (Deva == IAST)
+A5_A_WORD = av_vec_eq(av_word_step("tat", "api"), [1, 1]) * av_vec_eq(av_word_step("तत्", "अपि"), [1, 1]) * av_vec_eq(av_word_step("vanam", "gacchati"), [2, 1]) * av_vec_eq(av_word_step("वनम्", "गच्छति"), [2, 1]) * av_vec_eq(av_word_step("rāmaḥ", "tatra"), [1, 1]) * av_vec_eq(av_word_step("रामः", "तत्र"), [1, 1]) * av_vec_eq(av_word_step("iti", "api"), [2, 1]) * av_vec_eq(av_word_step("इति", "अपि"), [2, 1]) * av_vec_eq(av_word_step("punar", "karoti"), [4, 3]) * av_vec_eq(av_word_step("पुनर्", "करोति"), [4, 3])
+
+A5_PART_A = A5_A_LEN * A5_A_ROWS * A5_A_COLS * A5_A_COORDS * A5_A_DIST * A5_A_RULES * A5_A_WORD
+ask A5_PART_A
+
+-- ============================================================================
+-- PART B: MORA (MĀTRĀ) CONSERVATION LEDGER
+-- ============================================================================
+A5_B_MORA_S = (av_mora_s(0) == 1) * (av_mora_s(1) == 2) * (av_mora_s(2) == 1) * (av_mora_s(3) == 2) * (av_mora_s(10) == 2) * (av_mora_s(11) == 2) * (av_mora_s(12) == 2) * (av_mora_s(13) == 2) * (av_mora_s(14) == 0) * (av_mora_s(48) == 0) * (av_mora_s(49) == 0)
+A5_B_STR = (av_mora_str(fromany("rāmaḥ")) == 3) * (av_mora_str(fromany("रामः")) == 3) * (av_mora_str(fromany("rāmo")) == 4) * (av_mora_str(fromany("रामो")) == 4) * (av_mora_str(fromany("hariḥ")) == 2) * (av_mora_str(fromany("harī")) == 3)
+
+-- Hand-checked vowel sandhi deltas: [a+a, a+i, ā+i, i+a, e+a] == [0, 0, -1, -1, -1]
+A5_B_HAND = av_vec_eq([av_mora_delta(sb(0), sb(0)), av_mora_delta(sb(0), sb(2)), av_mora_delta(sb(1), sb(2)), av_mora_delta(sb(2), sb(0)), av_mora_delta(sb(10), sb(0))], [0, 0, -1, -1, -1])
+
+-- Exhaustive 14x14 = 196 vowel+vowel sweep: [total=196, kept=35, lost=161, gained=0]
+ask av_vowel_mora_audit
+A5_B_AUDIT = av_vec_eq(av_vowel_mora_audit, [196, 35, 161, 0]) * av_vec_eq(av_vowel_mora_audit_pd(0), [196, 35, 161, 0]) * ((av_vowel_mora_audit at 3) == 0)
+
+-- Direct verification of the ONLY two external sandhi mora-gain rules (6.1.114 and 6.3.111), Deva == IAST
+A5_B_GAIN61114 = (av_mora_delta_w("rāmaḥ", "gacchati") == 1) * (av_mora_delta_w("रामः", "गच्छति") == 1)
+A5_B_GAIN63111 = (av_mora_delta_w("hariḥ", "ramate") == 1) * (av_mora_delta_w("हरिः", "रमते") == 1) * (av_mora_delta_w("punar", "ramate") == 1) * (av_mora_delta_w("पुनर्", "रमते") == 1)
+A5_B_LOSS = (av_mora_delta_w("mahā", "indraḥ") == -1) * (av_mora_delta_w("महा", "इन्द्रः") == -1) * (av_mora_delta_w("iti", "api") == -1) * (av_mora_delta_w("इति", "अपि") == -1)
+
+A5_PART_B = A5_B_MORA_S * A5_B_STR * A5_B_HAND * A5_B_AUDIT * A5_B_GAIN61114 * A5_B_GAIN63111 * A5_B_LOSS
+ask A5_PART_B
+
+-- ============================================================================
+-- PART C: SANDHI AMBIGUITY & COLLISION-CLASS COUNTER
+-- ============================================================================
+ask av_vowel_collisions
+A5_C_COLL = av_vec_eq(av_vowel_collisions, [196, 115, 56, 48, 11]) * av_vec_eq(av_vowel_collisions_full, [196, 115, 56, 48, 0, 11])
+A5_C_SUM  = ((av_vowel_collisions at 2) + 2 * (av_vowel_collisions at 3) + 4 * (av_vowel_collisions at 4) == 196) * ((av_vowel_collisions at 2) + (av_vowel_collisions at 3) + (av_vowel_collisions at 4) == (av_vowel_collisions at 1))
+A5_C_WIT  = (av_vowel_undo_count("ā") == 4) * (av_vowel_undo_count("आ") == 4) * (av_vowel_undo_count("e") == 4) * (av_vowel_undo_count("ए") == 4) * (av_vowel_undo_count("ya") == 2) * (av_vowel_undo_count("य") == 2) * (av_vowel_undo_count("e'") == 1) * (av_vowel_undo_count("एऽ") == 1)
+
+A5_PART_C = A5_C_COLL * A5_C_SUM * A5_C_WIT
+ask A5_PART_C
+
+-- ============================================================================
+-- PART D: COMPILER / DECOMPILER PRECISION-DUALITY (NATIVE `newcomer`)
+-- ============================================================================
+-- Emit native Honey V1 `a choice` holdings for 1 and 2 erased features
+ask av_prec_newcomer(1)
+ask av_prec_newcomer(2)
+
+A5_D_OPTS = (av_prec_options(0) == 1) * (av_prec_options(1) == 2) * (av_prec_options(2) == 4) * (av_prec_options(3) == 8)
+-- Documented Honey V1 HE-CHO-01 base-4 2-adic walk check: [1, 4, 8]
+A5_D_B4   = ((av_prec_newcomer_base4(0) at "options") == 1) * ((av_prec_newcomer_base4(1) at "options") == 4) * ((av_prec_newcomer_base4(2) at "options") == 8)
+-- Exact match against decompiler `undo`/`decomp` counts on all 5 feature-product witnesses (Deva == IAST)
+A5_D_DUAL = (av_vowel_undo_count("e") == av_prec_options(2)) * (av_vowel_undo_count("ए") == av_prec_options(2)) * (av_vowel_undo_count("ya") == av_prec_options(1)) * (av_vowel_undo_count("य") == av_prec_options(1)) * (av_undo_count("tad", "api") == av_prec_options(1)) * (av_undo_count("तद्", "अपि") == av_prec_options(1)) * (av_undo_count("tad", "dhitam") == av_prec_options(2)) * (av_undo_count("तद्", "धितम्") == av_prec_options(2)) * (av_undo_count("rāmo", "gacchati") == av_prec_options(1)) * (av_undo_count("रामो", "गच्छति") == av_prec_options(1))
+-- Non-product witness: harī ramate has 5 sources (2 lengths x 3 endings - 1 forbidden)
+A5_D_HARI = (av_undo_count("harī", "ramate") == 5) * (av_undo_count("हरी", "रमते") == 5)
+
+A5_PART_D = A5_D_OPTS * A5_D_B4 * A5_D_DUAL * A5_D_HARI
+ask A5_PART_D
+
+-- ============================================================================
+-- PART E: DEVANAGARI MOD-5 STEP ALIGNMENT & 8.2.1 ORDER-SENSITIVITY PROOF
+-- ============================================================================
+ask av_deva_step_check
+A5_E1_STEP = av_vec_eq(av_deva_step_check, [20, 5, 10, 1, 1, 1]) * av_vec_eq(av_stop_row_mod5, [0, 0, 0, 0, 1]) * (av_deva_offset(14) == 2311) * (av_deva_offset(33) == 2311) * (av_deva_offset(34) == 2312) * (av_cp_utf8(2345) == "ऩ") * (av_matra_offset(1) == 56) * (av_matra_offset(13) == 56)
+
+ask av_order_821_check
+A5_E2_GRID = av_vec_eq(av_order_821_check, [0, 1, 2, 4, 2, 1])
+
+-- Bilingual minimal witness checks on `av_order_pair` (Deva == IAST)
+-- 1. ap + nayati: Pāṇini 1234 (0) -> m (38); swapped 1243 (2) -> ṃ (47)
+a5_p1_i0 = av_order_pair("ap", "nayati", 0)
+a5_p1_d0 = av_order_pair("अप्", "नयति", 0)
+a5_p1_i2 = av_order_pair("ap", "nayati", 2)
+a5_p1_d2 = av_order_pair("अप्", "नयति", 2)
+-- 2. rāmaḥ + tatra: Pāṇini 1234 (0) -> s (45); swapped 1324 (3) -> ḥ (48)
+a5_p2_i0 = av_order_pair("rāmaḥ", "tatra", 0)
+a5_p2_d0 = av_order_pair("रामः", "तत्र", 0)
+a5_p2_i3 = av_order_pair("rāmaḥ", "tatra", 3)
+a5_p2_d3 = av_order_pair("रामः", "तत्र", 3)
+-- 3. rāmaḥ + gacchati: Pāṇini 1234 (0) -> o (xv=12); swapped 2341 (5) -> a (xv=0)
+a5_p3_i0 = av_order_pair("rāmaḥ", "gacchati", 0)
+a5_p3_d0 = av_order_pair("रामः", "गच्छति", 0)
+a5_p3_i5 = av_order_pair("rāmaḥ", "gacchati", 5)
+a5_p3_d5 = av_order_pair("रामः", "गच्छति", 5)
+
+A5_E2_PAIR = av_vec_eq(a5_p1_i0, a5_p1_d0) * av_vec_eq(a5_p1_i2, a5_p1_d2) * ((a5_p1_i0 at 1) == 38) * ((a5_p1_i2 at 1) == 47) * av_vec_eq(a5_p2_i0, a5_p2_d0) * av_vec_eq(a5_p2_i3, a5_p2_d3) * ((a5_p2_i0 at 1) == 45) * ((a5_p2_i3 at 1) == 48) * av_vec_eq(a5_p3_i0, a5_p3_d0) * av_vec_eq(a5_p3_i5, a5_p3_d5) * ((a5_p3_i0 at 0) == 12) * ((a5_p3_i5 at 0) == 0)
+
+A5_PART_E = A5_E1_STEP * A5_E2_GRID * A5_E2_PAIR
+ask A5_PART_E
+
+-- ============================================================================
+-- GRAND TOTAL PASS GATE
+-- ============================================================================
+A5_ALL_PASS = A5_PART_A * A5_PART_B * A5_PART_C * A5_PART_D * A5_PART_E
+ask A5_ALL_PASS

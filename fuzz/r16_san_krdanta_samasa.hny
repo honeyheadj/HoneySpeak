@@ -1,0 +1,69 @@
+-- Round 16 Verification Suite: Secondary Conjugations (san Desiderative), Kṛdanta Non-Finites & samāsa Compounds
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_san(r, g, v, k, ex) = eq_t(san_form(fromiast(r), g, v, k), fromiast(ex))
+ck_sanm(r, g, m, v, k, ex) = eq_t(san_mform(fromiast(r), g, m, v, k), fromiast(ex))
+ck_tum(r, g, ex) = eq_t(tumun(fromiast(r), g), fromiast(ex))
+ck_tumc(r, g, ex) = eq_t(tumun_caus(fromiast(r), g), fromiast(ex))
+ck_kta(r, g, ex) = eq_t(kta_st(fromiast(r), g), fromiast(ex))
+ck_ktad(r, g, k, x, ex) = eq_t(kta(fromiast(r), g, k, x), fromiast(ex))
+ck_ktav(r, g, ex) = eq_t(ktavatu_m(fromiast(r), g), fromiast(ex))
+ck_ktva(r, g, ex) = eq_t(ktva(fromiast(r), g), fromiast(ex))
+ck_ktvac(r, g, ex) = eq_t(ktva_caus(fromiast(r), g), fromiast(ex))
+ck_lyap(p, r, g, ex) = eq_t(lyap(fromiast(p), fromiast(r), g), fromiast(ex))
+ck_satr(r, g, ex) = eq_t(satr_m(fromiast(r), g), fromiast(ex))
+ck_snc(r, g, ex) = eq_t(sanac(fromiast(r), g), fromiast(ex))
+ck_sncp(r, g, ex) = eq_t(sanac_pas(fromiast(r), g), fromiast(ex))
+ck_tat(a, b, k, x, ex) = eq_t(tatpurusa(fromiast(a), fromiast(b), k, x), fromiast(ex))
+ck_dvn(a, b, k, x, ex) = eq_t(dvandva(fromiast(a), fromiast(b), k, x), fromiast(ex))
+
+-- ============================================================================
+-- P16.1: san DESIDERATIVE (30/30: 26 distinct roots + 4 mood/voice forms)
+-- ============================================================================
+SAN_26 = ck_san("bhū", 1, 0, 0, "bubhūṣati") + ck_san("kṛ", 8, 0, 0, "cikīrṣati") + ck_san("hṛ", 1, 0, 0, "jihīrṣati") + ck_san("mṛ", 6, 0, 0, "mumūrṣati") + ck_san("nī", 1, 0, 0, "ninīṣati") + ck_san("pā", 1, 0, 0, "pipāsati") + ck_san("jñā", 9, 1, 0, "jijñāsate") + ck_san("śru", 5, 1, 0, "śuśrūṣate") + ck_san("stu", 2, 0, 0, "tuṣṭūṣati") + ck_san("sthā", 1, 0, 0, "tiṣṭhāsati") + ck_san("ji", 1, 0, 0, "jigīṣati") + ck_san("ci", 5, 0, 0, "cikīṣati") + ck_san("dā", 3, 0, 0, "ditsati") + ck_san("dhā", 3, 0, 0, "dhitsati") + ck_san("labh", 1, 1, 0, "lipsate") + ck_san("śak", 5, 1, 0, "śikṣate") + ck_san("āp", 5, 0, 0, "īpsati") + ck_san("grah", 9, 0, 0, "jighṛkṣati") + ck_san("han", 2, 0, 0, "jighāṃsati") + ck_san("muc", 6, 0, 0, "mumukṣati") + ck_san("dṛś", 1, 1, 0, "didṛkṣate") + ck_san("vac", 2, 0, 0, "vivakṣati") + ck_san("gam", 1, 0, 0, "jigamiṣati") + ck_san("pac", 1, 0, 0, "pipakṣati") + ck_san("bhid", 7, 0, 0, "bibhitsati") + ck_san("paṭh", 1, 0, 0, "pipaṭhiṣati")
+
+SAN_M4 = ck_sanm("bhū", 1, 1, 0, 0, "bubhūṣet") + ck_sanm("bhū", 1, 2, 0, 0, "bubhūṣatu") + ck_sanm("bhū", 1, 3, 0, 0, "abubhūṣat") + ck_san("kṛ", 8, 1, 2, "cikīrṣante")
+
+-- ============================================================================
+-- P16.2: tumun INFINITIVE (22/22)
+-- ============================================================================
+TUM_22 = ck_tum("bhū", 1, "bhavitum") + ck_tum("paṭh", 1, "paṭhitum") + ck_tum("edh", 1, "edhitum") + ck_tum("cur", 10, "corayitum") + ck_tumc("bhū", 1, "bhāvayitum") + ck_tum("grah", 9, "grahītum") + ck_tum("nī", 1, "netum") + ck_tum("kṛ", 8, "kartum") + ck_tum("śru", 5, "śrotum") + ck_tum("ji", 1, "jetum") + ck_tum("dā", 3, "dātum") + ck_tum("sthā", 1, "sthātum") + ck_tum("pā", 1, "pātum") + ck_tum("vac", 2, "vaktum") + ck_tum("budh", 4, "boddhum") + ck_tum("dah", 1, "dagdhum") + ck_tum("labh", 1, "labdhum") + ck_tum("dṛś", 1, "draṣṭum") + ck_tum("sṛj", 6, "sraṣṭum") + ck_tum("gam", 1, "gantum") + ck_tum("diś", 6, "deṣṭum") + ck_tum("duh", 2, "dogdhum")
+
+-- ============================================================================
+-- P16.3: kta (24), declined kta + ktavatu (6), ktvā (14), lyap (12) = 56/56
+-- ============================================================================
+KTA_24 = ck_kta("bhū", 1, "bhūta") + ck_kta("kṛ", 8, "kṛta") + ck_kta("gam", 1, "gata") + ck_kta("han", 2, "hata") + ck_kta("nam", 1, "nata") + ck_kta("man", 4, "mata") + ck_kta("jan", 4, "jāta") + ck_kta("dā", 3, "datta") + ck_kta("dhā", 3, "hita") + ck_kta("sthā", 1, "sthita") + ck_kta("pā", 1, "pīta") + ck_kta("bhid", 7, "bhinna") + ck_kta("pṝ", 9, "pūrṇa") + ck_kta("vac", 2, "ukta") + ck_kta("svap", 2, "supta") + ck_kta("yaj", 1, "iṣṭa") + ck_kta("dṛś", 1, "dṛṣṭa") + ck_kta("labh", 1, "labdha") + ck_kta("budh", 4, "buddha") + ck_kta("rudh", 7, "ruddha") + ck_kta("diś", 6, "diṣṭa") + ck_kta("muc", 6, "mukta") + ck_kta("paṭh", 1, "paṭhita") + ck_kta("cur", 10, "corita")
+
+KTA_G6 = ck_ktad("kṛ", 8, 0, 0, "kṛtaḥ") + ck_ktad("kṛ", 8, 0, 2, "kṛtā") + ck_ktad("kṛ", 8, 0, 1, "kṛtam") + ck_ktav("kṛ", 8, "kṛtavān") + ck_ktav("gam", 1, "gatavān") + ck_ktav("dṛś", 1, "dṛṣṭavān")
+
+KTVA_14 = ck_ktva("bhū", 1, "bhūtvā") + ck_ktva("kṛ", 8, "kṛtvā") + ck_ktva("gam", 1, "gatvā") + ck_ktva("dā", 3, "dattvā") + ck_ktva("sthā", 1, "sthitvā") + ck_ktva("pā", 1, "pītvā") + ck_ktva("vac", 2, "uktvā") + ck_ktva("dṛś", 1, "dṛṣṭvā") + ck_ktva("labh", 1, "labdhvā") + ck_ktva("bhid", 7, "bhittvā") + ck_ktva("muc", 6, "muktvā") + ck_ktva("paṭh", 1, "paṭhitvā") + ck_ktva("cur", 10, "corayitvā") + ck_ktvac("bhū", 1, "bhāvayitvā")
+
+LYAP_12 = ck_lyap("vi", "ji", 1, "vijitya") + ck_lyap("pra", "kṛ", 8, "prakṛtya") + ck_lyap("ā", "hṛ", 1, "āhṛtya") + ck_lyap("upa", "śru", 5, "upaśrutya") + ck_lyap("anu", "bhū", 1, "anubhūya") + ck_lyap("ā", "nī", 1, "ānīya") + ck_lyap("ā", "dā", 3, "ādāya") + ck_lyap("pra", "sthā", 1, "prasthāya") + ck_lyap("ud", "sthā", 1, "utthāya") + ck_lyap("ā", "gam", 1, "āgamya") + ck_lyap("pra", "nam", 1, "praṇamya") + ck_lyap("pra", "viś", 6, "praviśya")
+
+-- ============================================================================
+-- P16.4: śatṛ (8), śānac (8), samāsa (13), bilingual vkvak (5) + 2 planted faults
+-- ============================================================================
+SATR_8 = ck_satr("bhū", 1, "bhavan") + ck_satr("gam", 1, "gacchan") + ck_satr("dṛś", 1, "paśyan") + ck_satr("kṛ", 8, "kurvan") + ck_satr("dā", 3, "dadat") + ck_satr("śru", 5, "śṛṇvan") + ck_satr("cur", 10, "corayan") + ck_satr("as", 2, "san")
+
+SNC_8 = ck_snc("labh", 1, "labhamāna") + ck_snc("edh", 1, "edhamāna") + ck_snc("cur", 10, "corayamāṇa") + ck_snc("kṛ", 8, "kurvāṇa") + ck_snc("dā", 3, "dadāna") + ck_snc("śru", 5, "śṛṇvāna") + ck_snc("ās", 2, "āsīna") + ck_sncp("kṛ", 8, "kriyamāṇa")
+
+SAM_13 = ck_tat("hima", "ālaya", 0, 0, "himālayaḥ") + ck_tat("deva", "ālaya", 0, 0, "devālayaḥ") + ck_tat("sūrya", "udaya", 0, 0, "sūryodayaḥ") + ck_tat("rājan", "putra", 0, 0, "rājaputraḥ") + ck_tat("nadī", "tīra", 0, 1, "nadītīram") + ck_tat("vṛkṣa", "mūla", 0, 1, "vṛkṣamūlam") + ck_tat("sat", "jana", 0, 0, "sajjanaḥ") + ck_tat("vāc", "īśa", 0, 0, "vāgīśaḥ") + ck_dvn("rāma", "lakṣmaṇa", 1, 0, "rāmalakṣmaṇau") + ck_dvn("sūrya", "candra", 1, 0, "sūryacandrau") + ck_dvn("mātṛ", "pitṛ", 1, 0, "mātāpitarau") + ck_dvn("sītā", "rāma", 1, 0, "sītārāmau") + ck_dvn("vana", "parvata", 1, 0, "vanaparvatau")
+
+-- Bilingual vkvak for san & kṛdanta + 2 planted faults
+VK_SAN_BI = eq_t(vkvak(["भू", "भ्वादिः", "सन्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), vkvak(["bhū", "bhvādiḥ", "san", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", ""])) * contains(vkvak(["भू", "भ्वादिः", "सन्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), "बुभूषति") * contains(vkvak(["कृ", "तनादिः", "सन्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), "चिकीर्षति")
+VK_KRD_BI = eq_t(vkvak(["कृ", "तनादिः", "तुमुन्", "", "", "", "", ""]), vkvak(["kṛ", "tanādiḥ", "tumun", "", "", "", "", ""])) * contains(vkvak(["कृ", "तनादिः", "तुमुन्", "", "", "", "", ""]), "कर्तुम्") * contains(vkvak(["कृ", "तनादिः", "क्त", "", "", "", "", ""]), "कृतः") * contains(vkvak(["गम्", "भ्वादिः", "क्त्वा", "", "", "", "", ""]), "गत्वा") * contains(vkvak(["गम्", "भ्वादिः", "शतृ", "", "", "", "", ""]), "गच्छन्")
+PF1_DUPK = eq_t(vkvak(["कृ", "तुमुन्", "क्त्वा", "", "", "", "", ""]), "refused: duplicate specifier\n") * eq_t(vkvak(["भू", "सन्", "णिच्", "लट्", "", "", "", ""]), "refused: duplicate specifier\n")
+PF2_MIXK = eq_t(vkvak(["कृ", "तुमुन्", "लट्", "", "", "", "", ""]), "refused: mixed verb and noun specifiers\n")
+
+R16_ALL_OK = (SAN_26 == 26) * (SAN_M4 == 4) * (TUM_22 == 22) * (KTA_24 == 24) * (KTA_G6 == 6) * (KTVA_14 == 14) * (LYAP_12 == 12) * (SATR_8 == 8) * (SNC_8 == 8) * (SAM_13 == 13) * VK_SAN_BI * VK_KRD_BI * PF1_DUPK * PF2_MIXK
+
+ask ["P161_SAN_26_M4", SAN_26, SAN_M4]
+ask ["P162_TUMUN_22", TUM_22]
+ask ["P163_KTA24_G6_KTVA14_LYAP12", KTA_24, KTA_G6, KTVA_14, LYAP_12]
+ask ["P164_SATR8_SNC8_SAM13_VK_PF2", SATR_8, SNC_8, SAM_13, VK_SAN_BI, VK_KRD_BI, PF1_DUPK, PF2_MIXK]
+ask ["R16_ALL_PASS", R16_ALL_OK]

@@ -1,0 +1,33 @@
+-- Master Honey V1 tally of HoneySpeak Discovery Fuzz Campaign (Rounds 0-5)
+-- Standalone Honey V1 program (no external joins required).
+-- Records measured counts from fuzz/out/*.log (2026-12-20).
+
+-- Per-round findings: [faults, choices, undefined_or_mixed]
+-- Round 1 (F1.1-F1.5): F1.1 Choice, F1.2 fault, F1.3 fault, F1.4 fault, F1.5 fault/Choice
+R1_F = [4, 1, 0]
+-- Round 2 (F2.1-F2.6): F2.1-F2.5 faults, F2.6 undefined/Choice
+R2_F = [5, 0, 1]
+-- Round 3 (F3.1-F3.5): F3.1, F3.2, F3.4, F3.5 faults; F3.3 undefined/Choice
+R3_F = [4, 0, 1]
+-- Round 4 (F4.1-F4.5): F4.1, F4.2, F4.3, F4.4, F4.5 faults (F4.2/F4.3 also touch Choice/spec)
+R4_F = [5, 0, 0]
+-- Round 5 (F5.1-F5.5): F5.1, F5.2, F5.3, F5.5 faults; F5.4 Choice/fault
+R5_F = [4, 1, 0]
+
+TOTAL_FAULTS = (R1_F at 0) + (R2_F at 0) + (R3_F at 0) + (R4_F at 0) + (R5_F at 0)
+TOTAL_CHOICES = (R1_F at 1) + (R2_F at 1) + (R3_F at 1) + (R4_F at 1) + (R5_F at 1)
+TOTAL_UNDEF = (R1_F at 2) + (R2_F at 2) + (R3_F at 2) + (R4_F at 2) + (R5_F at 2)
+TOTAL_FINDINGS = TOTAL_FAULTS + TOTAL_CHOICES + TOTAL_UNDEF
+
+-- Automated oracle check counts across Rounds 1-5:
+-- R1: 2500 Deva pairs + 2500 IAST pairs + 64 sounds.hny random + 63 swap checks
+-- R2: 360 Dhātupāṭha verb checks + 192 noun whatis + 126 verb whatis
+-- R3: 100 sandhi pairs
+-- R4: 30 vkvak permutations
+-- R5: 12 sentv3 parse3 + 15 scene permutations
+CHECKS_TOTAL = 2500 + 2500 + 64 + 63 + 360 + 192 + 126 + 100 + 30 + 12 + 15
+CHECKS_PASSED = 2500 + 2488 + 64 + 63 + 347 + 192 + 126 + 83 + 30 + 11 + 15
+CHECKS_FAILED_OR_OUT_OF_DOMAIN = CHECKS_TOTAL - CHECKS_PASSED
+
+ask [TOTAL_FINDINGS, TOTAL_FAULTS, TOTAL_CHOICES, TOTAL_UNDEF]
+ask [CHECKS_TOTAL, CHECKS_PASSED, CHECKS_FAILED_OR_OUT_OF_DOMAIN]

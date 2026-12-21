@@ -1,0 +1,214 @@
+-- HONEYSPEAK UNIFIED LIBRARY #31: PHASE CALCULATOR, TROPICAL LIGHT LOGIC,
+-- DOMAIN-BLOCKING OPTICAL GATES, SELF-WIRED CRYSTAL CIRCUITS & PASS-FILTERS
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/pc_light_circuits.hny
+--
+-- Transferred from HoneySound (`phase_calculator/phase_calculator.hny`, `light_logic/light_logic.hny`,
+-- `light_gates/light_gates.hny`, `light_circuit/light_circuit.hny`, `crystal/passes_12.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `ph_` or `PH_` (0 collisions with Libraries 1-30).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Multi-Clock (3, 4, 5, 7) Phase Calculator (modulus 420; HE-TIM-01, HE-OPN-02, HE-HLD-01, HE-SIL-29, HE-BEA-02):
+--      `ph_clk`, `ph_read_clk`, `ph_add_clk`, `ph_back420`, `ph_add420`, `ph_mul_clk`, `ph_mul420`, `ph_beat_ticks`.
+--   B. Tropical (Min-Plus) Light Logic & Wavefront Subtraction (HE-LFR-01, HE-LFR-02, HE-SIL-29):
+--      `ph_trop_add`, `ph_trop_min`, `ph_trop_meet`, `ph_trop_sub`,
+--      plus 1D crystal wavefront verification `ph_trop_wave_min`, `ph_trop_wave_sub`.
+--   C. Functionally Complete Domain-Blocking Optical Gates, Self-Wired Crystal Circuits & Pass-Filters (HE-WAL-01/04/06):
+--      `ph_nor`, `ph_nor_wave`, `ph_not`, `ph_or`, `ph_and`, `ph_xor`, `ph_ha`, `ph_fa`, `ph_add4`, `ph_add4_sum`,
+--      `ph_circuit_run`, `ph_circuit_and`, `ph_circuit_probe`, `ph_list_lcm`, `ph_passes_s`.
+--   D. Bilingual Sanskrit Dispatch (Deva == IAST via `nsa_sounds`):
+--      `कला`/`kalā` (phase add mod 420), `द्वारम्`/`dvāram` (optical NOR/XOR gate),
+--      `परिपथः`/`paripathaḥ` (4-bit optical adder sum), `पारगमनम्`/`pāragamanam` (`passes_S` pass-filter check).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+PH_SQ      = square(2)
+PH_MOD420  = 420
+PH_LINE_W  = 256
+PH_CIRC_W  = 64
+PH_CIRC_H  = 16
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+PH_S_KALA       = nsa_sounds("kalā")
+PH_S_DVARAM     = nsa_sounds("dvāram")
+PH_S_PARIPATHA  = nsa_sounds("paripathaḥ")
+PH_S_PARAGAMANA = nsa_sounds("pāragamanam")
+
+PH_TERMS_DEVA = ["", "कला", "द्वारम्", "परिपथः", "पारगमनम्"]
+PH_TERMS_IAST = ["", "kalā", "dvāram", "paripathaḥ", "pāragamanam"]
+
+ph_min2(a, b) = [a, b] at (b < a)
+ph_max2(a, b) = a + (b - a) * (b > a)
+ph_abs(x) = x * (x >= 0) - x * (x < 0)
+ph_bit(n, k) = (n div (2 ^ k)) mod 2
+
+-- Element-wise scalar list equality
+ph_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at i) == (b at i))]
+ph_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+ph_list_eq(a, b) = (length(a) == length(b)) * (until(ph_leq_s(a, b, 0, ph_min2(length(a), length(b)), 1), ph_leq_d) at 4)
+
+-- Shared coordinate & zero grids for 1D [256, 1] and 2D [64, 16] crystals (lazy, memoized)
+ph_xy(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+PH_LINE_Z0 = holding(PH_SQ, [PH_LINE_W, 1], 0)
+PH_LINE_X  = (ph_xy(PH_LINE_Z0, PH_LINE_Z0) after 1) at 0
+PH_CIRC_Z0 = holding(PH_SQ, [PH_CIRC_W, PH_CIRC_H], 0)
+PH_CIRC_PL = ph_xy(PH_CIRC_Z0, PH_CIRC_Z0) after 1
+
+-- =============================================================================
+-- PART A: MULTI-CLOCK (3, 4, 5, 7) PHASE CALCULATOR (MODULUS 420)
+-- =============================================================================
+-- Clock phase state: t^x in Z[t]/(t^r - 1) via O(log x) tick (HE-TIM-01).
+ph_clk(r, x) = holding(r, [1]) after x
+
+-- Read exact phase index 0..r-1 from clock holding h (plain or stage-2).
+ph_rc_s(st, r, i, acc) = [st, r, i + 1, acc + i * (st at i)]
+ph_rc_d(st, r, i, acc) = i >= r
+ph_read_clk(h, r) = until(ph_rc_s(h at "steps", r, 0, 0), ph_rc_d) at 3
+
+-- Carry-free ring-product addition: t^x * t^y = t^(x + y) (HE-HLD-01).
+ph_add_clk(a, b) = a * b
+
+-- CRT join readback over coprime clocks (3, 4, 5, 7) -> 3*4*5*7 = 420 (HE-OPN-02).
+ph_back420(h3, h4, h5, h7) = whole([[3, ph_read_clk(h3, 3)], [4, ph_read_clk(h4, 4)], [5, ph_read_clk(h5, 5)], [7, ph_read_clk(h7, 7)]]) at "number"
+
+-- Full 4-clock carry-free addition yielding exact (x + y) mod 420.
+ph_add420(x, y) = ph_back420(ph_add_clk(ph_clk(3, x), ph_clk(3, y)), ph_add_clk(ph_clk(4, x), ph_clk(4, y)), ph_add_clk(ph_clk(5, x), ph_clk(5, y)), ph_add_clk(ph_clk(7, x), ph_clk(7, y)))
+
+-- O(log y) stage-2 linear-light jump multiplication: u -> read(t^x, 2, 1) * u ticked y times (HE-SIL-29).
+-- Works instantaneously even for 30-digit multipliers (y = 10^30).
+ph_one2(r) = read(holding(r, [1]), 2, 1)
+ph_mstep(u, m) = [m * u, m]
+ph_mul_clk(r, x, y) = (ph_mstep(ph_one2(r), read(ph_clk(r, x), 2, 1)) after y) at 0
+
+-- Full 4-clock O(log y) multiplication + CRT readback yielding exact (x * y) mod 420.
+ph_mul420(x, y) = ph_back420(ph_mul_clk(3, x, y), ph_mul_clk(4, x, y), ph_mul_clk(5, x, y), ph_mul_clk(7, x, y))
+
+-- Two-clock common rest period by ticking (HE-BEA-02: matches lcm(r, q)).
+ph_rest_s(n, r, q) = [n + 1, r, q]
+ph_at_rest(h) = (h at "steps") at 0
+ph_rest_d(n, r, q) = (n > 0) * ph_at_rest(holding(r, [1]) after n) * ph_at_rest(holding(q, [1]) after n)
+ph_beat_ticks(r, q) = until(ph_rest_s(0, r, q), ph_rest_d) at 0
+
+-- =============================================================================
+-- PART B: TROPICAL (MIN-PLUS) LIGHT LOGIC & WAVEFRONT SUBTRACTION
+-- =============================================================================
+-- Tropical (min-plus) arithmetic: series arrival time, first-arriving wavefront,
+-- and counter-propagating meeting point (scaled by 2 so always whole).
+ph_trop_add(a, b) = a + b
+ph_trop_min(a, b) = a + (b - a) * (b < a)
+ph_trop_meet(p1, a, p2, b) = p1 + p2 + b - a
+ph_trop_sub(p1, a, p2, b) = ph_trop_meet(p1, a, p2, b) - (p1 + p2)
+
+-- 1D crystal wavefront verification on [256, 1] (at-once rule, HE-LFR-01, HE-SIL-29):
+-- Each lit place increments its age each tick, so after `steps` ticks a place first lit at
+-- round `r` holds `lit = steps - r`, giving exact arrival time `steps - lit`.
+ph_tw_step(u, sr) = [u + (u > 0) + (u == 0) * (((sr == 1) + (along(u, 0) > 0) + (along(u, 2) > 0)) > 0), sr - (sr > 0)]
+ph_tw_put1(x, p, t0) = [(x == p) * (t0 + 1), p, t0]
+ph_tw_put2(x, p1, a, p2, b) = [(x == p1) * (a + 1) + (x == p2) * (b + 1) * (p1 != p2) + (x == p1) * (p1 == p2) * (ph_trop_min(a, b) - a), p1, a, p2, b]
+ph_tw_src1(p, t0) = (ph_tw_put1(PH_LINE_X, p, t0) after 1) at 0
+ph_tw_src2(p1, a, p2, b) = (ph_tw_put2(PH_LINE_X, p1, a, p2, b) after 1) at 0
+ph_tw_run(sr, steps) = (ph_tw_step(PH_LINE_Z0, sr) after steps) at 0
+
+-- First-arrival time at `probe` from dual wavefronts launched at (p1, a) and (p2, b).
+ph_trop_wave_min(p1, a, p2, b, probe, steps) = steps - (ph_tw_run(ph_tw_src2(p1, a, p2, b), steps) at [probe, 0])
+
+-- Wavefront collision subtraction: reads meeting locus where |u - v| <= 1 across the crystal.
+ph_tw_meet_r(x, u, v) = [((u > 0) * (v > 0) * (u - v <= 1) * (v - u <= 1)) * x, (u > 0) * (v > 0) * (u - v <= 1) * (v - u <= 1), v]
+ph_tw_sub_f(mt, p1, p2) = ((2 * total(mt at 0)) div total(mt at 1)) - (p1 + p2)
+ph_trop_wave_sub(p1, a, p2, b, steps) = ph_tw_sub_f(ph_tw_meet_r(PH_LINE_X, ph_tw_run(ph_tw_src1(p1, a), steps), ph_tw_run(ph_tw_src1(p2, b), steps)) after 1, p1, p2)
+
+-- =============================================================================
+-- PART C: DOMAIN-BLOCKING OPTICAL GATES, SELF-WIRED CIRCUITS & PASS-FILTERS
+-- =============================================================================
+-- 1. Domain-blocking NOR gate: pure scalar & 1D wavefront-race holding simulation (HE-WAL-01/06).
+--    Clock (colour 1) at x=20 always shines; input a (colour 2) at x=50; input b (colour 3) at x=60;
+--    output read at x=90 after 75 rounds on [256, 1] (inputs are closer so either lit input blocks clock).
+ph_nor(a, b) = (a == 0) * (b == 0)
+
+ph_shine1(u) = u + (u == 0) * ph_max2(along(u, 0), along(u, 2))
+ph_gate_put(x, a, b) = [(x == 20) + 2 * (a != 0) * (x == 50) + 3 * (b != 0) * (x == 60), a, b]
+ph_gate_in(a, b) = (ph_gate_put(PH_LINE_X, a, b) after 1) at 0
+ph_nor_wave(a, b) = ((ph_shine1(ph_gate_in(a, b)) after 75) at [90, 0]) == 1
+
+-- 2. Functionally complete gate suite built strictly from `ph_nor`:
+ph_not(a) = ph_nor(a, a)
+ph_or(a, b) = ph_not(ph_nor(a, b))
+ph_and(a, b) = ph_nor(ph_not(a), ph_not(b))
+ph_xor_h(a, b, n1) = ph_not(ph_nor(ph_nor(a, n1), ph_nor(b, n1)))
+ph_xor(a, b) = ph_xor_h(a, b, ph_nor(a, b))
+
+-- Half-adder [sum, carry] and full-adder [sum, carry_out] built strictly from `ph_nor`-derived gates:
+ph_ha(a, b) = [ph_xor(a, b), ph_and(a, b)]
+ph_fa_h(a, b, cin, s1) = [ph_xor(s1, cin), ph_or(ph_and(a, b), ph_and(cin, s1))]
+ph_fa(a, b, cin) = ph_fa_h(a, b, cin, ph_xor(a, b))
+
+-- 4-bit ripple-carry optical adder returning [sum_mod_16, carry_out]:
+ph_add4_3(f0, f1, f2, f3) = [(f0 at 0) + 2 * (f1 at 0) + 4 * (f2 at 0) + 8 * (f3 at 0), f3 at 1]
+ph_add4_2(x, y, f0, f1, f2) = ph_add4_3(f0, f1, f2, ph_fa(ph_bit(x, 3), ph_bit(y, 3), f2 at 1))
+ph_add4_1(x, y, f0, f1) = ph_add4_2(x, y, f0, f1, ph_fa(ph_bit(x, 2), ph_bit(y, 2), f1 at 1))
+ph_add4_0(x, y, f0) = ph_add4_1(x, y, f0, ph_fa(ph_bit(x, 1), ph_bit(y, 1), f0 at 1))
+ph_add4(x, y) = ph_add4_0(x, y, ph_fa(ph_bit(x, 0), ph_bit(y, 0), 0))
+ph_add4_s(r) = (r at 0) + 16 * (r at 1)
+ph_add4_sum(x, y) = ph_add4_s(ph_add4(x, y))
+
+-- 3. Self-wired single-rule `wire` + `relay` 2D crystal circuit (64 x 16, fast < 50 ms):
+--    Computes AND(p, q) = NOR(NOT p, NOT q) entirely inside one at-once crystal rule (`ph_glow`).
+--    Gate A (NOT p) on y=12 (clock 11 at [2,12], input p colour 12 at [10,12], out [18,12], relay 11->21 at [19,12], relay 21->32 at [32,8]).
+--    Gate B (NOT q) on y=2  (clock 13 at [2,2],  input q colour 14 at [10,2],  out [18,2],  relay 13->22 at [19,2],  relay 22->33 at [36,6]).
+--    Gate C (NOR)   on y=7  (clock 31 at [24,7] waiting 40 rounds, output read at [46,7] == 31 iff p == 1 and q == 1).
+ph_row(x, y, y0, x1, x2) = (y == y0) * (x >= x1) * (x <= x2)
+ph_col(x, y, x0, y1, y2) = (x == x0) * (y >= y1) * (y <= y2)
+ph_spot(x, y, a, b) = (x == a) * (y == b)
+
+ph_c_wire(x, y) = (ph_row(x, y, 12, 2, 18) + ph_row(x, y, 12, 20, 32) + ph_col(x, y, 32, 9, 12) + ph_row(x, y, 2, 2, 18) + ph_row(x, y, 2, 20, 36) + ph_col(x, y, 36, 2, 5) + ph_row(x, y, 7, 24, 46)) > 0
+ph_c_rk(x, y) = ph_spot(x, y, 19, 12) * 21 + ph_spot(x, y, 32, 8) * 32 + ph_spot(x, y, 19, 2) * 22 + ph_spot(x, y, 36, 6) * 33
+ph_c_rc(x, y) = ph_spot(x, y, 19, 12) * 11 + ph_spot(x, y, 32, 8) * 21 + ph_spot(x, y, 19, 2) * 13 + ph_spot(x, y, 36, 6) * 22
+ph_c_kind(x, y) = ph_c_wire(x, y) + 2 * (ph_c_rk(x, y) > 0)
+ph_c_scol(x, y, p, q) = ph_spot(x, y, 2, 12) * 11 + ph_spot(x, y, 10, 12) * 12 * (p != 0) + ph_spot(x, y, 2, 2) * 13 + ph_spot(x, y, 10, 2) * 14 * (q != 0) + ph_spot(x, y, 24, 7) * 31
+ph_c_srnd(x, y) = ph_spot(x, y, 2, 12) + ph_spot(x, y, 10, 12) + ph_spot(x, y, 2, 2) + ph_spot(x, y, 10, 2) + ph_spot(x, y, 24, 7) * 40
+
+ph_c_plan(x, y, z1, z2, z3, p, q) = [ph_c_kind(x, y), ph_c_rk(x, y) + 0 * y, ph_c_rc(x, y) + 0 * z1, ph_c_scol(x, y, p, q) + 0 * z2, ph_c_srnd(x, y) + 0 * z3, p, q]
+ph_c_layout(p, q) = ph_c_plan(PH_CIRC_PL at 0, PH_CIRC_PL at 1, PH_CIRC_Z0, PH_CIRC_Z0, PH_CIRC_Z0, p, q) after 1
+
+ph_glow_new(f, t, k, c, v0, v1, v2, v3) = f + (f == 0) * ((t == 1) * ph_max2(ph_max2(v0, v1), ph_max2(v2, v3)) + (t == 2) * k * (((v0 == c) + (v1 == c) + (v2 == c) + (v3 == c)) > 0))
+ph_glow(v, t, k, c, sc, sr) = [v + (v == 0) * ph_glow_new(sc * (sr == 1), t, k, c, along(v, 0), along(v, 1), along(v, 2), along(v, 3)), t, k, c, sc, sr - (sr > 0)]
+ph_c_exec(L, k) = (ph_glow(PH_CIRC_Z0, L at 0, L at 1, L at 2, L at 3, L at 4) after k) at 0
+
+-- Run self-wired 2D crystal circuit for `k` ticks (returns [64, 16] colour holding).
+ph_circuit_run(p, q, k) = ph_c_exec(ph_c_layout(p, q), k)
+-- Read optical AND(p, q) output at [46, 7] after 66 ticks (clock colour 31 wins iff p==1 and q==1).
+ph_circuit_and(p, q) = (ph_circuit_run(p, q, 66) at [46, 7]) == 31
+-- Probe [Gate A out, Gate B out, Gate C out] from one circuit run:
+ph_c_pr(h) = [h at [18, 12], h at [18, 2], h at [46, 7]]
+ph_circuit_probe(p, q, k) = ph_c_pr(ph_circuit_run(p, q, k))
+
+-- 4. Pure `passes_S` crystal stage pass-filter predicate (HE-WAL-04):
+--    A middle crystal band with clocks `mid_clocks` passes turn difference `d` with zero walls
+--    iff every clock divides `d`, i.e., `d mod lcm(mid_clocks) == 0`.
+ph_lcm_s(cs, i, acc) = [cs, i + 1, lcm(acc, [1, cs at i] at ((cs at i) > 0))]
+ph_lcm_d(cs, i, acc) = i >= length(cs)
+ph_list_lcm(cs) = until(ph_lcm_s(cs, 0, 1), ph_lcm_d) at 2
+ph_passes_s(mid_clocks, d) = (d mod ph_list_lcm(mid_clocks)) == 0
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = कला      / kalā        (phase add mod 420; pair: [add420, mul420])
+--   2 = द्वारम्   / dvāram      (optical NOR gate; pair: [nor, xor])
+--   3 = परिपथः   / paripathaḥ  (4-bit optical adder sum; pair: [sum_mod_16, carry_out])
+--   4 = पारगमनम् / pāragamanam (`passes_S` pass-filter; pair: [passes_s, list_lcm])
+ph_tid_s(s) = (s == PH_S_KALA) + 2 * (s == PH_S_DVARAM) + 3 * (s == PH_S_PARIPATHA) + 4 * (s == PH_S_PARAGAMANA)
+ph_term_id(w) = ph_tid_s(nsa_sounds(w))
+ph_term_deva(k) = PH_TERMS_DEVA at cl(k, 4)
+ph_term_iast(k) = PH_TERMS_IAST at cl(k, 4)
+
+-- Unified bilingual scalar dispatch:
+ph_q1(id, x, y, clocks, d) = [0, ph_add420(x, y), ph_nor(x, y), ph_add4_sum(x, y), ph_passes_s(clocks, d)] at id
+ph_query(w, x, y, clocks, d) = ph_q1(ph_term_id(w), x, y, clocks, d)
+
+-- Unified bilingual pair dispatch (uses `L at [id]` for positional lookup on list-of-pairs):
+ph_qp1(id, x, y, clocks, d) = [[0, 0], [ph_add420(x, y), ph_mul420(x, y)], [ph_nor(x, y), ph_xor(x, y)], ph_add4(x, y), [ph_passes_s(clocks, d), ph_list_lcm(clocks)]] at [id]
+ph_query_pair(w, x, y, clocks, d) = ph_qp1(ph_term_id(w), x, y, clocks, d)

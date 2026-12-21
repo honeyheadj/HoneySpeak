@@ -1,0 +1,15 @@
+-- Round 6 Wall Probe (Stack A, F1.4): >2048-byte message must wall instead of silently truncating
+-- Joins: /home/kingchipo/AGDEV/honeyspeak/src/sounds.hny
+fz_a2 = text(["a", "a"])
+fz_a4 = text([fz_a2, fz_a2])
+fz_a8 = text([fz_a4, fz_a4])
+fz_a16 = text([fz_a8, fz_a8])
+fz_a32 = text([fz_a16, fz_a16])
+fz_a64 = text([fz_a32, fz_a32])
+fz_a128 = text([fz_a64, fz_a64])
+fz_a256 = text([fz_a128, fz_a128])
+fz_a512 = text([fz_a256, fz_a256])
+fz_a1024 = text([fz_a512, fz_a512])
+fz_a2048 = text([fz_a1024, fz_a1024])
+ask length(sounds(fz_a2048))
+ask length(sounds(text([fz_a2048, "k"])))

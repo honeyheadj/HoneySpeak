@@ -1,0 +1,280 @@
+-- HONEYSPEAK UNIFIED LIBRARY #20: PĀṆINI VARṆAMĀLĀ METRIC SPACE, MORA LEDGER, SANDHI AMBIGUITY,
+-- PRECISION-DUALITY, DEVANAGARI MOD-5 ALIGNMENT & 8.2.1 ORDER PROOF
+-- (AGDEV/honeyspeak/src/unified/api_panini_discover.hny)
+--
+-- Joins as Library #20 after Libraries 1-15 (core.hny .. native_physics.hny).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers strictly prefixed `av_` / `AV_` (avoiding `core.hny`'s `av_s`, `av_d`, `av_b`).
+--
+-- CREDIT & MODELING DISCIPLINE:
+--   All phonological coordinates (sthāna, ābhyantara prayatna, bāhya prayatna, mātrā), savarṇa bundling
+--   (1.1.9 tulyāsyaprayatnaṃ savarṇam), vowel length (1.2.27), sandhi rules (6.1, 6.3.111, 8.2, 8.3, 8.4),
+--   the varṇamālā period-5 stop grid, and rule-ordering opacity (8.2.1 pūrvatrāsiddham) belong to Pāṇini's
+--   Aṣṭādhyāyī and the Sanskrit grammatical tradition.
+--   Explicit modeling choices made here:
+--     1. Coordinates of ayogavāhas outside the 5×5 stop grid: ṃ and ḥ inner effort = 2 (īṣadvivṛta), ḥ breath = 1.
+--     2. Precision-duality clock encoding: base clock 5 (varṇamālā stop-row period, coprime to 2) in Honey V1's
+--        native `newcomer(5 * power(2, k), [[5, 1]])`, which yields exact 2^k options (1, 2, 4, 8) matching
+--        `number s; know s = 1 mod 4; ask s mod (4 * 2^k)` without the extra 2-adic walk on even base 4.
+--     3. Placed-holding 8×N toroidal `square(2)` patch and `along` carrier rules for 8.2.1 tick ordering (HE-MOV-06).
+
+-- ============================================================================
+-- PART A: VARṆAMĀLĀ 6-AXIS 1.1.9 COORDINATE SPACE & STEP-DISTANCE METRIC
+-- ============================================================================
+-- 50-sound coordinate tables (indices 0..49 matching `core.hny` IG/DG):
+--   0..13  vowels: a ā i ī u ū ṛ ṝ ḷ ḹ e ai o au
+--   14..38 stops (5 rows × 5 cols): k..ṅ, c..ñ, ṭ..ṇ, t..n, p..m
+--   39..42 semivowels: y r l v
+--   43..46 spirants + h: ś ṣ s h
+--   47..49 ayogavāha + avagraha: ṃ ḥ '
+-- Place bitmask (sthāna): throat=1, palate=2, roof=4, teeth=8, lips=16, nose=32;
+--   e/ai=3 (throat+palate), o/au=17 (throat+lips), v=24 (teeth+lips).
+AV_PLACE  = [1, 1, 2, 2, 16, 16, 4, 4, 8, 8, 3, 3, 17, 17, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4, 8, 8, 8, 8, 8, 16, 16, 16, 16, 16, 2, 4, 8, 24, 2, 4, 8, 1, 32, 1, 1]
+-- Inner effort (ābhyantara prayatna): 0=spṛṣṭa (stops), 1=īṣatspṛṣṭa (y r l v), 2=īṣadvivṛta (ś ṣ s h; +modeling ṃ ḥ), 3=vivṛta (vowels)
+AV_INNER  = [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 3]
+-- Outer effort: voice (ghoṣa, 0/1)
+AV_VOICE  = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1]
+-- Outer effort: aspiration/breath (mahāprāṇa, 0/1; +modeling ḥ=1)
+AV_BREATH = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 1, 0]
+-- Outer effort: nasality (anunāsika, 0/1)
+AV_NASAL  = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0]
+-- Vowel length (mātrā, 1.2.27): short=1, long/diphthong=2, non-vowel=0
+AV_LEN    = [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+av_idx(s) = cl(s, 49)
+av_sound_coords(s) = [AV_PLACE at av_idx(s), AV_INNER at av_idx(s), AV_VOICE at av_idx(s), AV_BREATH at av_idx(s), AV_NASAL at av_idx(s), AV_LEN at av_idx(s)]
+
+-- Raw 6-axis Hamming distance between two sound indices 0..49
+av_dist_raw(s1, s2) = ((AV_PLACE at av_idx(s1)) != (AV_PLACE at av_idx(s2))) + ((AV_INNER at av_idx(s1)) != (AV_INNER at av_idx(s2))) + ((AV_VOICE at av_idx(s1)) != (AV_VOICE at av_idx(s2))) + ((AV_BREATH at av_idx(s1)) != (AV_BREATH at av_idx(s2))) + ((AV_NASAL at av_idx(s1)) != (AV_NASAL at av_idx(s2))) + ((AV_LEN at av_idx(s1)) != (AV_LEN at av_idx(s2)))
+
+-- Pāṇini 1.1.9 savarṇa distance: place + inner effort bundled as ONE axis; length compares vowel-to-vowel only
+av_len_vv(s1, s2) = ((AV_LEN at av_idx(s1)) != (AV_LEN at av_idx(s2))) * (av_idx(s1) < 14) * (av_idx(s2) < 14)
+av_dist_6vv(s1, s2) = ((AV_PLACE at av_idx(s1)) != (AV_PLACE at av_idx(s2))) + ((AV_INNER at av_idx(s1)) != (AV_INNER at av_idx(s2))) + ((AV_VOICE at av_idx(s1)) != (AV_VOICE at av_idx(s2))) + ((AV_BREATH at av_idx(s1)) != (AV_BREATH at av_idx(s2))) + ((AV_NASAL at av_idx(s1)) != (AV_NASAL at av_idx(s2))) + av_len_vv(s1, s2)
+av_dist_119(s1, s2) = ((((AV_PLACE at av_idx(s1)) != (AV_PLACE at av_idx(s2))) + ((AV_INNER at av_idx(s1)) != (AV_INNER at av_idx(s2)))) > 0) + ((AV_VOICE at av_idx(s1)) != (AV_VOICE at av_idx(s2))) + ((AV_BREATH at av_idx(s1)) != (AV_BREATH at av_idx(s2))) + ((AV_NASAL at av_idx(s1)) != (AV_NASAL at av_idx(s2))) + av_len_vv(s1, s2)
+
+-- Rule-by-rule coordinate step range (rules_axes.hny):
+--   0=8.2.39 jaś, 1=8.4.55 car (all stops), 2=8.4.45 nasal (all stops), 3=8.4.40 ścutva, 4=8.4.41 ṣṭutva,
+--   5=8.4.60 tor li (all dental stops), 6=8.4.62 h->voiced aspirate, 7=8.4.63 ś->ch, 8=8.3.34 ḥ->s,
+--   9=8.4.40 s->ś, 10=8.4.41 s->ṣ, 11=8.3.15 r->ḥ, 12=8.3.23 m->ṃ, 13=6.1.77 yaṇ, 14=8.2.30 coḥ kuḥ,
+--   15=8.4.55 car on 8.2.39 output (jaś), 16=8.4.45 nasal on jaś, 17=8.4.60 tor li on jaś (d->l).
+AV_STOPS20 = [14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29, 30, 31, 32, 34, 35, 36, 37]
+AV_RDOMS = [AV_STOPS20, AV_STOPS20, AV_STOPS20, [29, 30, 31, 32, 33], [29, 30, 31, 32, 33], [29, 30, 31, 32], [0, 1, 2, 3, 4], [43], [48], [45], [45], [40], [38], [2, 3, 4, 5, 6, 7, 8, 9], [19, 20, 21, 22], [16, 21, 26, 31, 36], [16, 21, 26, 31, 36], [31]]
+av_rsub(r, s) = [mk(rw(s), 2), mk(rw(s), 0), mk(rw(s), 4), mk(1, cm(s)), mk(2, cm(s)), 41, mk(s, 3), 20, 45, 43, 44, 48, 47, 38 + rw(s), mk(0, cm(s)), mk(rw(s), 0), mk(rw(s), 4), 41] at r
+av_rinp(r, s) = [s, s, s, s, s, s, 46, 43, 48, 45, 45, 40, 38, s, s, s, s, s] at r
+av_ra_step(j, r, D, a6, b6, a9, b9) = av_ra_upd(j, r, D, a6, b6, a9, b9, av_rinp(r, D at j), av_rsub(r, D at j))
+av_ra_upd(j, r, D, a6, b6, a9, b9, s, u) = [j + 1, r, D, a6 + (av_dist_6vv(s, u) - a6) * (av_dist_6vv(s, u) > a6), b6 + (av_dist_6vv(s, u) - b6) * (av_dist_6vv(s, u) < b6), a9 + (av_dist_119(s, u) - a9) * (av_dist_119(s, u) > a9), b9 + (av_dist_119(s, u) - b9) * (av_dist_119(s, u) < b9)]
+av_ra_done(j, r, D, a6, b6, a9, b9) = j >= length(D)
+av_rule_range2(r, X) = [r, length(AV_RDOMS at r), X at 4, X at 3, X at 6, X at 5]
+av_rule_range(r) = av_rule_range2(r, until(av_ra_step(0, r, AV_RDOMS at r, 0, 9, 0, 9), av_ra_done))
+
+-- Bilingual word-level sandhi step metric:
+--   Compares final sound of `a` against its transformed outcome in `jn(a, b, 1)`.
+--   Returns [s_in, s_out, dist_raw, dist_119, kind] where kind: 0=substituted/kept, -1=shortened, 1=expanded, 2=fused.
+av_bd_step(i, t) = [i + 1, t]
+av_bd_done(i, t) = (i >= length(t)) + (by(t, i) == 32) + (by(t, i) == 97)
+av_bd_idx(t) = until(av_bd_step(0, t), av_bd_done) at 0
+av_ws_snd(L, R) = av_ws_s2(L, R, jn(L, R, 1), by(L, cl(length(L) - 1, 63)) - 48)
+av_ws_s2(L, R, O, sin) = av_ws_s3(L, O, sin, av_bd_idx(O))
+av_ws_s3(L, O, sin, bd) = av_ws_s4(L, O, sin, bd, bd == length(O), sl(O, 0, bd))
+av_ws_s4(L, O, sin, bd, fused, A) = av_ws_s5(sin, [by(A, cl(length(A) - 1, 63)) - 48, by(O, cl(length(L) - 1, 63)) - 48] at fused, [((length(A) > length(L)) - (length(A) < length(L))), 2] at fused)
+av_ws_s5(sin, sout, kd) = [av_idx(sin), av_idx(sout), av_dist_raw(sin, sout), av_dist_119(sin, sout), kd]
+av_word_step_info(a, b) = av_ws_snd(fromany(a), fromany(b))
+av_word_step_raw(a, b) = av_word_step_info(a, b) at 2
+av_word_step_119(a, b) = av_word_step_info(a, b) at 3
+av_word_step(a, b) = av_ws_pair(av_word_step_info(a, b))
+av_ws_pair(I) = [I at 2, I at 3]
+
+-- ============================================================================
+-- PART B: MORA (MĀTRĀ) CONSERVATION LEDGER (mora.hny, mora_all.hny)
+-- ============================================================================
+-- Short vowels (a i u ṛ ḷ) = 1 mora; long vowels & diphthongs (ā ī ū ṝ ḹ e ai o au) = 2; all else = 0.
+av_mora_s(s) = (s >= 0) * (s < 14) * (1 + (((s >= 10) + (s < 10) * ((s mod 2) == 1)) > 0))
+av_ms_step(s, i, acc) = [s, i + 1, acc + av_mora_s(by(s, i) - 48)]
+av_ms_done(s, i, acc) = i >= length(s)
+av_mora_str(s) = until(av_ms_step(s, 0, 0), av_ms_done) at 2
+-- Fast 4-byte unrolled mora sum for single-vowel sandhi outcomes (length <= 3)
+av_mora_s4(t) = av_mora_s(by(t, 0) - 48) + av_mora_s(by(t, 1) - 48) + av_mora_s(by(t, 2) - 48) + av_mora_s(by(t, 3) - 48)
+
+av_mora_delta(a, b) = av_mora_str(jn(a, b, 1)) - av_mora_str(a) - av_mora_str(b)
+av_mora_delta_w(w1, w2) = av_mora_delta(fromany(w1), fromany(w2))
+
+-- Sweep all 14×14 = 196 vowel+vowel meetings via `jn(sb(x), sb(y), pd)`
+-- Returns [total_196, kept, lost, gained] (for pd=1: [196, 35, 161, 0], proving gained == 0!)
+av_vma_step(p, pd, nk, nl, ng) = av_vma_u(p, pd, nk, nl, ng, av_mora_s4(jn(sb(p div 14), sb(p mod 14), pd)) - av_mora_s(p div 14) - av_mora_s(p mod 14))
+av_vma_u(p, pd, nk, nl, ng, d) = [p + 1, pd, nk + (d == 0), nl + (d < 0), ng + (d > 0)]
+av_vma_done(p, pd, nk, nl, ng) = p >= 196
+av_vma_pack(X) = [196, X at 2, X at 3, X at 4]
+av_vowel_mora_audit_pd(pd) = av_vma_pack(until(av_vma_step(0, pd, 0, 0, 0), av_vma_done))
+av_vowel_mora_audit = av_vowel_mora_audit_pd(1)
+
+-- ============================================================================
+-- PART C: SANDHI AMBIGUITY & COLLISION-CLASS COUNTER (ambiguity.hny)
+-- ============================================================================
+-- Sweeps all 14×14 = 196 vowel+vowel external sandhi meetings via `jn(..., pd)`.
+-- Exact external counts: [196, 115, 56, 48, 11] (and 0 triples: 56 + 2*48 + 4*11 == 196).
+av_vmt(p, pd) = jn(sb(p div 14), sb(p mod 14), pd)
+av_vob_step(p, pd, o) = [p + 1, pd, text([o, av_vmt(p, pd), "|"])]
+av_vob_done(p, pd, o) = p >= 196
+av_vowel_outs_pd(pd) = until(av_vob_step(0, pd, "|"), av_vob_done) at 2
+AV_VOWEL_OUTS = av_vowel_outs_pd(1)
+
+av_vowel_collision_count(s) = occ(AV_VOWEL_OUTS, text(["|", s, "|"]))
+
+av_vcl_step(p, pd, O, pre, nd, c1, c2, c3, c4) = av_vcl_u2(p, pd, O, text([pre, "|", av_vmt(p, pd), "|"]), nd, c1, c2, c3, c4, occ(O, text(["|", av_vmt(p, pd), "|"])), av_vmt(p, pd))
+av_vcl_u2(p, pd, O, pre, nd, c1, c2, c3, c4, c, m) = av_vcl_u3(p, pd, O, pre, nd, c1, c2, c3, c4, c, occ(pre, text(["|", m, "|"])) == 1)
+av_vcl_u3(p, pd, O, pre, nd, c1, c2, c3, c4, c, f) = [p + 1, pd, O, pre, nd + f, c1 + f * (c == 1), c2 + f * (c == 2), c3 + f * (c == 3), c4 + f * (c >= 4)]
+av_vcl_done(p, pd, O, pre, nd, c1, c2, c3, c4) = p >= 196
+av_vcl_run(pd) = until(av_vcl_step(0, pd, av_vowel_outs_pd(pd), "", 0, 0, 0, 0, 0), av_vcl_done)
+av_vcl_pack5(X) = [196, X at 4, X at 5, X at 6, X at 8]
+av_vcl_pack6(X) = [196, X at 4, X at 5, X at 6, X at 7, X at 8]
+av_vowel_collisions_pd(pd) = av_vcl_pack5(av_vcl_run(pd))
+av_vowel_collisions = av_vcl_pack5(av_vcl_run(1))
+av_vowel_collisions_full = av_vcl_pack6(av_vcl_run(1))
+
+-- ============================================================================
+-- PART D: COMPILER / DECOMPILER PRECISION-DUALITY (engine_synthesis.hny)
+-- ============================================================================
+-- Native Honey V1 `newcomer` on base clock 5 (varṇamālā stop-row period, coprime to 2):
+--   erased_bits = 0 -> decided (1 option)
+--   erased_bits = 1 -> a choice (2 options: ya<-i+a, tad api, rāmo gacchati)
+--   erased_bits = 2 -> a choice (4 options: e<-a+i, tad dhitam)
+--   erased_bits = 3 -> a choice (8 options)
+-- Note: on even base clock 4 (`av_prec_newcomer_base4`), HE-CHO-01 adds one 2-adic walk (0->1, 1->4, 2->8).
+av_prec_newcomer(erased_bits) = newcomer(5 * power(2, erased_bits), [[5, 1]])
+av_prec_options(erased_bits) = av_prec_newcomer(erased_bits) at "options"
+av_prec_newcomer_base4(erased_bits) = newcomer(4 * power(2, erased_bits), [[4, 1]])
+
+-- Bilingual decompiler candidate counts (matching sandhi_tools.hny `decomp` / `av_vowel_collision_count`)
+av_undo_count(w1, w2) = occ(text([decomp(fromany(w1), fromany(w2)), FILL]), "|") - 3
+av_vowel_undo_count(w) = av_vowel_collision_count(fromany(w))
+
+-- ============================================================================
+-- PART E1: DEVANAGARI-TO-VARṆAMĀLĀ MOD-5 STEP ALIGNMENT (in_step.hny)
+-- ============================================================================
+-- Compares Unicode Devanagari codepoints (stored encoding) against Pāṇini's varṇamālā indices 0..49.
+av_utf8_cp(t) = ((by(t, 0) - 224) * 4096 + (by(t, 1) - 128) * 64 + (by(t, 2) - 128)) * (length(t) >= 3)
+av_cp_utf8(c) = text([224, 128 + ((c div 64) mod 64), 128 + (c mod 64)])
+av_deva_offset(s) = av_utf8_cp(DG at av_idx(s)) - av_idx(s)
+av_matra_offset(s) = av_utf8_cp(MS at cl(s, 13)) - av_utf8_cp(DG at cl(s, 13))
+av_stop_row_mod5 = [av_utf8_cp(DG at 14) mod 5, av_utf8_cp(DG at 19) mod 5, av_utf8_cp(DG at 24) mod 5, av_utf8_cp(DG at 29) mod 5, av_utf8_cp(DG at 34) mod 5]
+
+-- Sweep rows 1-4 (s=14..33, offset=2311), row 5 (s=34..38, offset=2312), and 10 standard vowel signs (+56)
+av_ds14_step(s, ok) = [s + 1, ok + (av_deva_offset(s) == 2311)]
+av_ds14_done(s, ok) = s >= 34
+av_ds5_step(s, ok) = [s + 1, ok + (av_deva_offset(s) == 2312)]
+av_ds5_done(s, ok) = s >= 39
+AV_MATRA10 = [1, 2, 3, 4, 5, 6, 10, 11, 12, 13]
+av_dsm_step(i, ok) = [i + 1, ok + (av_matra_offset(AV_MATRA10 at i) == 56)]
+av_dsm_done(i, ok) = i >= 10
+av_dsc_pack(r14, r5, rm, ph, gp) = [r14, r5, rm, ph, gp, (r14 == 20) * (r5 == 5) * (rm == 10) * ph * gp]
+av_phase_ok = ((av_stop_row_mod5 at 0) == 0) * ((av_stop_row_mod5 at 1) == 0) * ((av_stop_row_mod5 at 2) == 0) * ((av_stop_row_mod5 at 3) == 0) * ((av_stop_row_mod5 at 4) == 1)
+av_deva_step_check = av_dsc_pack(until(av_ds14_step(14, 0), av_ds14_done) at 1, until(av_ds5_step(34, 0), av_ds5_done) at 1, until(av_dsm_step(0, 0), av_dsm_done) at 1, av_phase_ok, av_cp_utf8(2345) == "ऩ")
+
+-- Flat integer-list equality helper (Honey `==` on lists is unsupported)
+av_veq_step(A, B, i, ok) = [A, B, i + 1, ok * ((A at i) == (B at i))]
+av_veq_done(A, B, i, ok) = (i >= length(A)) + (ok == 0)
+av_vec_eq(A, B) = [0, until(av_veq_step(A, B, 0, 1), av_veq_done) at 3] at (length(A) == length(B))
+
+-- ============================================================================
+-- PART E2: 8.2.1 (PŪRVATRĀSIDDHAM) ORDER-SENSITIVITY VERIFIER (row_lib/row_order)
+-- ============================================================================
+-- Native Honey V1 `square(2)` placed-holding formulation:
+--   One 8-place row per meeting: [62(edge), xv, x, 60(slot), 61(space), 60(slot), y, 0]
+--   Four Pāṇinian sections as four Honey ticks:
+--     av_tk1 = 6.1 (vowels + visarga o), av_tk2 = 8.2 (jaś + s->ḥ), av_tk3 = 8.3 (m->ṃ, ḥ/r/n), av_tk4 = 8.4 (stops/n).
+AV_QRW  = [0, 0, 1, 1, 4, 4, 2, 2, 3, 3, 1, 1, 4, 4, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 1, 2, 3, 4, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+AV_QCM  = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+AV_QPLI = [0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 7, 10, 8, 11, 48, 39, 35, 29, 22, 44, 41, 33, 26, 20, 45, 42, 36, 30, 23, 46, 43, 37, 31, 24, 49, 40, 34, 27, 21, 14, 16, 18, 15, 51, 52, 53, 13, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99]
+AV_QH2  = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+AV_QOD  = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+AV_QLG  = [1, 1, 3, 3, 5, 5, 7, 7, 9, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]
+AV_QVD  = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 11, 13, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+AV_QAY  = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 39, 39, 42, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+av_qstp(s) = (s >= 14) * (s < 39)
+av_qcls(s, a, b) = (((AV_QPLI at s) >= a) * ((AV_QPLI at s) <= b) + (s == 46) * (55 >= a) * (55 <= b)) > 0
+av_qmk(r, c) = 14 + 5 * r + c
+av_qpal(y) = (av_qstp(y) * ((AV_QRW at y) == 1) + (y == 43)) > 0
+av_qret(y) = (av_qstp(y) * ((AV_QRW at y) == 2) + (y == 44)) > 0
+av_qsib(y) = av_qstp(y) * ((AV_QCM at y) < 2) * ((AV_QRW at y) >= 1) * ((AV_QRW at y) <= 3)
+av_qus(y) = 48 + av_qsib(y) * ((AV_QRW at y) - 6)
+av_qyas(y) = ((y < 14) + av_qcls(y, 13, 38)) > 0
+av_qnvz(y) = ((av_qstp(y) * ((AV_QCM at y) >= 2) * ((AV_QCM at y) < 4) * (((AV_QRW at y) == 1) + ((AV_QRW at y) == 2) > 0)) + (y == 43)) > 0
+
+av_f1(u) = along(u, 0)
+av_f2(u) = along(along(u, 0), 0)
+av_f3(u) = along(along(along(u, 0), 0), 0)
+av_f4(u) = along(along(along(along(u, 0), 0), 0), 0)
+av_f5(u) = along(along(along(along(along(u, 0), 0), 0), 0), 0)
+av_g1(u) = along(u, 2)
+av_g2(u) = along(along(u, 2), 2)
+av_g3(u) = along(along(along(u, 2), 2), 2)
+av_g4(u) = along(along(along(along(u, 2), 2), 2), 2)
+av_g5(u) = along(along(along(along(along(u, 2), 2), 2), 2), 2)
+av_cxv(u, r) = (r == 1) * u + (r == 2) * av_g1(u) + (r == 3) * av_g2(u) + (r == 4) * av_g3(u) + (r == 6) * av_g5(u)
+av_cx(u, r)  = (r == 1) * av_f1(u) + (r == 2) * u + (r == 3) * av_g1(u) + (r == 4) * av_g2(u) + (r == 6) * av_g4(u)
+av_cy(u, r)  = (r == 1) * av_f5(u) + (r == 2) * av_f4(u) + (r == 3) * av_f3(u) + (r == 4) * av_f2(u) + (r == 6) * u
+av_c132(u, r) = (r == 1) * (u == 0) * ((av_g1(u) == 45) * (av_g2(u) >= 60) + (av_g1(u) == 44) * (av_g2(u) == 10) * (av_g3(u) >= 60)) + (r == 2) * (av_g1(u) == 0) * ((av_g2(u) == 45) * (av_g3(u) >= 60) + (av_g2(u) == 44) * (av_g3(u) == 10) * (av_g4(u) >= 60))
+
+-- Tick 1 (Pāṇini 6.1)
+av_tk1(u, r) = av_t1a(u, r, av_cxv(u, r), av_cx(u, r), av_cy(u, r), av_c132(u, r))
+av_t1a(u, r, xv, x, y, s) = av_t1b(u, r, xv, x, y, s, (x < 14) * (y < 14), av_qcls(x, 0, 6) * av_qcls(y, 0, 12) * ((AV_QH2 at x) == (AV_QH2 at y)) * (x < 10) * (y < 10), (x < 2) * av_qcls(y, 7, 12), (x < 2) * av_qcls(y, 1, 6), av_qcls(x, 1, 6) * av_qcls(y, 0, 12), av_qcls(x, 7, 9) * (y == 0), av_qcls(x, 7, 12) * av_qcls(y, 0, 12), ((x == 48) + (x == 45)) > 0)
+av_t1b(u, r, xv, x, y, s, iv, d, v, g, w, p, ay, hx) = av_t1c(u, r, xv, x, y, iv * d, iv * v * (1 - d), iv * g * (1 - d) * (1 - v), iv * w * (1 - d) * (1 - v) * (1 - g), iv * p * (1 - d) * (1 - v) * (1 - g) * (1 - w), iv * ay * (1 - d) * (1 - v) * (1 - g) * (1 - w) * (1 - p), hx * s * (y >= 14) * (y < 47), hx * (xv == 0) * (y == 0), hx * (1 - s * (y >= 14) * (y < 47)) * (xv == 0) * av_qcls(y, 13, 38))
+av_t1c(u, r, xv, x, y, c1, c2, c3, c4, c5, c6, h1, ha, hb) = [u + (r == 1) * (ha + hb) * (12 - u) + (r == 2) * (c1 * ((AV_QLG at x) - u) + c2 * ((AV_QVD at y) - u) + c3 * (((AV_QRW at y) == 1) * 10 + ((AV_QRW at y) == 4) * 12 - u) + c4 * (38 + (AV_QRW at x) - u) + c6 * ((AV_QOD at x) - u) + (h1 + hb) * (60 - u) + ha * (49 - u)) + (r == 3) * (c3 * (((AV_QRW at y) == 2) + ((AV_QRW at y) == 3)) * (38 + (AV_QRW at y) - u) + c6 * (x >= 12) * ((AV_QAY at x) - u)) + (r == 4) * (c1 + c2 + c3 + c4 + c5 + c6 * (x >= 12) + ha) * (60 - u) + (r == 6) * ((c1 + c2 + c3 + ha) * (60 - u) + c5 * (49 - u)), r]
+
+-- Tick 2 (Pāṇini 8.2)
+av_tk2(u, r) = [u + (r == 2) * (av_qstp(u) * ((AV_QCM at u) < 4) * (av_qmk((AV_QRW at u) - ((AV_QRW at u) == 1), 2) - u) + (u == 45) * (48 - u)), r]
+
+-- Tick 3 (Pāṇini 8.3)
+av_tk3(u, r) = av_t3a(u, r, av_cxv(u, r), av_cx(u, r), av_cy(u, r))
+av_t3a(u, r, xv, x, y) = av_t3b(u, r, xv, x, y, (x == 38) * (y >= 14) * (y < 47), (x == 48) * (y == 40) * (xv >= 2), (x == 48) * (xv < 2) * av_qyas(y), (x == 48) * (xv >= 2) * (y != 40) * av_qyas(y), (x == 33) * (y < 14) * (xv < 10) * ((AV_QOD at xv) == 0), (x == 33) * av_qsib(y), (x == 40) * (y == 40), (x == 40) * (y != 40) * av_qcls(y, 39, 54))
+av_t3b(u, r, xv, x, y, m3, vr, vd, vy, nd, nh, rr, rk) = [u + (r == 1) * (vr + rr) * ((AV_QLG at u) - u) + (r == 2) * (m3 * (47 - u) + (vr + vd + rr) * (60 - u) + vy * (40 - u) + ((x == 48) * (1 - vr) * (1 - vd) * (1 - vy) + rk) * (av_qus(y) - u) + nh * (47 - u)) + (r == 3) * (nd * (33 - u) + nh * (42 + (AV_QRW at y) - u)), r]
+
+-- Tick 4 (Pāṇini 8.4)
+av_tk4(u, r) = av_t4a(u, r, av_cx(u, r), av_cy(u, r))
+av_t4a(u, r, x, y) = av_t4b(u, r, x, y, av_qstp(x) * ((AV_QCM at x) == 2), AV_QRW at x, av_qstp(y) * ((AV_QCM at y) == 4), av_qcls(y, 39, 54))
+av_t4b(u, r, x, y, s4, rx, nas, hard) = av_t4c(u, r, x, y, s4, rx, av_qmk(rx + (rx == 3) * (av_qpal(y) * (1 - rx) + av_qret(y) * (2 - rx)), 4 * nas + 2 * (1 - nas) * (1 - hard)))
+av_t4c(u, r, x, y, s4, rx, z) = [u + (r == 2) * (s4 * (1 - (y == 46)) * (z + (rx == 3) * (y == 41) * (41 - z) - u) + (x == 33) * av_qnvz(y) * (av_qmk(AV_QRW at y, 4) - u) + (x == 33) * (y == 41) * (47 - u)) + (r == 3) * (x == 33) * (y == 41) * (41 - u) + (r == 6) * s4 * ((y == 43) * (20 - u) + (y == 46) * (av_qmk(rx, 3) - u)), r]
+
+-- Single-tick state-pair steppers and 6 section permutations
+av_t1(p) = av_tk1(p at 0, p at 1) after 1
+av_t2(p) = av_tk2(p at 0, p at 1) after 1
+av_t3(p) = av_tk3(p at 0, p at 1) after 1
+av_t4(p) = av_tk4(p at 0, p at 1) after 1
+
+av_ord_1234(L, R) = av_t4(av_t3(av_t2(av_t1([L, R])))) at 0
+av_ord_2134(L, R) = av_t4(av_t3(av_t1(av_t2([L, R])))) at 0
+av_ord_1243(L, R) = av_t3(av_t4(av_t2(av_t1([L, R])))) at 0
+av_ord_1324(L, R) = av_t4(av_t2(av_t3(av_t1([L, R])))) at 0
+av_ord_1432(L, R) = av_t2(av_t3(av_t4(av_t1([L, R])))) at 0
+av_ord_2341(L, R) = av_t1(av_t4(av_t3(av_t2([L, R])))) at 0
+
+-- Bilingual single-pair runner on an 8×1 `square(2)` holding:
+--   ord: 0=1234 (Pāṇini), 1=2134, 2=1243, 3=1324, 4=1432, 5=2341.
+--   Returns [xv_out, x_out, s3_out, sp_out, y_out].
+AV_ROLE1 = holding(square(2), [8, 1], [0, 1, 2, 3, 4, 5, 6, 0])
+av_pair_run(H, ord) = [av_ord_1234(H, AV_ROLE1), av_ord_2134(H, AV_ROLE1), av_ord_1243(H, AV_ROLE1), av_ord_1324(H, AV_ROLE1), av_ord_1432(H, AV_ROLE1), av_ord_2341(H, AV_ROLE1)] at cl(ord, 5)
+av_pair_read(G) = [G at [1, 0], G at [2, 0], G at [3, 0], G at [4, 0], G at [6, 0]]
+av_pair_snd(L, R, ord) = av_pair_read(av_pair_run(holding(square(2), [8, 1], [62, [0, by(L, cl(length(L) - 2, 63)) - 48] at (length(L) >= 2), by(L, cl(length(L) - 1, 63)) - 48, 60, 61, 60, by(R, 0) - 48, 0]), ord))
+av_order_pair(w1, w2, ord) = av_pair_snd(fromany(w1), fromany(w2), ord)
+
+-- 6 concrete minimal witnesses packed into one 8×6 `square(2)` holding:
+--   Row 0: ap + na   (p->b->m before nasal; 8.4.45 must NOT feed 8.3.23 m->ṃ)     [breaks 1243]
+--   Row 1: aḥ + ta   (ḥ->s before t; 8.3.34 must NOT feed 8.2.66 s->ḥ)            [breaks 1324, 1432]
+--   Row 2: is + ga   (s->ḥ->r before voiced; 8.2.66 MUST feed 8.3 rhotacism)      [breaks 1324, 1432]
+--   Row 3: aḥ + ga   (aḥ->o before voiced; 6.1.114 MUST precede 8.3 deletion)     [breaks 2341]
+--   Row 4: at + hi   (t->d, h->dh; 8.2.39 MUST feed 8.4.62)                       [breaks 1432]
+--   Row 5: as + ga   (s->ḥ->o; 6.1 & 8.2 commute: 2134 == 1234, but 2341 breaks)  [breaks 2341; passes 2134]
+AV_WROWS = [62, 0, 34, 60, 61, 60, 33, 0,  62, 0, 48, 60, 61, 60, 29, 0,  62, 2, 45, 60, 61, 60, 16, 0,  62, 0, 48, 60, 61, 60, 16, 0,  62, 0, 29, 60, 61, 60, 46, 0,  62, 0, 45, 60, 61, 60, 16, 0]
+AV_WROLES = [0, 1, 2, 3, 4, 5, 6, 0,  0, 1, 2, 3, 4, 5, 6, 0,  0, 1, 2, 3, 4, 5, 6, 0,  0, 1, 2, 3, 4, 5, 6, 0,  0, 1, 2, 3, 4, 5, 6, 0,  0, 1, 2, 3, 4, 5, 6, 0]
+AV_WL = holding(square(2), [8, 6], AV_WROWS)
+AV_WR = holding(square(2), [8, 6], AV_WROLES)
+
+av_row_same(A, B, r) = ((A at [1, r]) == (B at [1, r])) * ((A at [2, r]) == (B at [2, r])) * ((A at [3, r]) == (B at [3, r])) * ((A at [4, r]) == (B at [4, r])) * ((A at [6, r]) == (B at [6, r]))
+av_w6_diffs(A, B) = (1 - av_row_same(A, B, 0)) + (1 - av_row_same(A, B, 1)) + (1 - av_row_same(A, B, 2)) + (1 - av_row_same(A, B, 3)) + (1 - av_row_same(A, B, 4)) + (1 - av_row_same(A, B, 5))
+
+av_o821_eval(W0, W2134, W1243, W1324, W1432, W2341) = [av_w6_diffs(W0, W2134), av_w6_diffs(W0, W1243), av_w6_diffs(W0, W1324), av_w6_diffs(W0, W1432), av_w6_diffs(W0, W2341), (W0 at [2, 0] == 38) * (W1243 at [2, 0] == 47) * (W0 at [2, 1] == 45) * (W1324 at [2, 1] == 48) * (W0 at [2, 2] == 40) * (W1324 at [2, 2] == 48) * (W0 at [1, 3] == 12) * (W2341 at [1, 3] == 0) * (W0 at [6, 4] == 32) * (W1432 at [6, 4] == 46) * (W0 at [1, 5] == 12) * (W2134 at [1, 5] == 12) * (W2341 at [1, 5] == 0)]
+
+-- Returns [diff_2134, diff_1243, diff_1324, diff_1432, diff_2341, all_witnesses_verified]
+-- Expected: [0, 1, 2, 4, 2, 1] (1432 breaks rows 0, 1, 2, 4: ap+na, aḥ+ta, is+ga, at+hi)
+av_order_821_check = av_o821_eval(av_ord_1234(AV_WL, AV_WR), av_ord_2134(AV_WL, AV_WR), av_ord_1243(AV_WL, AV_WR), av_ord_1324(AV_WL, AV_WR), av_ord_1432(AV_WL, AV_WR), av_ord_2341(AV_WL, AV_WR))

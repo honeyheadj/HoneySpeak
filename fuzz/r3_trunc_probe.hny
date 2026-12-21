@@ -1,0 +1,28 @@
+-- Round 3 follow-up: test wl 64-sound truncation in undo(a, b) with multi-candidate long words
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+fz_tA = sw("mahārājakumārā")
+fz_tB = sw("iti")
+fz_tDC = decomp(fz_tA, fz_tB)
+ask length(fz_tDC)
+ask bytes(undo("mahārājakumārā", "iti"))
+ask occ(fz_tDC, text(["|", sw("mahārājakumārai"), " ", sw("iti"), "|"])) > 0
+ask occ(text([undo("mahārājakumārā", "iti"), FILL]), "mahārājakumārai iti") > 0
+
+-- Also check all 9 failing cases from r3_sandhi_undo by printing which final sound failed
+fz_nx(z) = (z * 75 + 74) mod 65537
+FZ_FIN = [0, 1, 2, 4, 10, 11, 12, 13, 14, 16, 19, 24, 26, 29, 31, 34, 36, 38, 33, 40, 48]
+FZ_INI = [0, 1, 2, 4, 10, 14, 15, 16, 18, 19, 20, 21, 24, 26, 29, 30, 31, 33, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46]
+fz_mkL(z) = text([sb(14), sb([0, 1, 2, 4] at (fz_nx(z) mod 4)), sb(FZ_FIN at (fz_nx(fz_nx(z)) mod length(FZ_FIN)))])
+fz_mkR(z) = text([sb(FZ_INI at (z mod length(FZ_INI))), sb(0)])
+fz_sp_s(J, i, fd) = [J, i + 1, [fd, i] at ((fd < 0) * (((by(J, i) == 32) + (by(J, i) == 97)) > 0))]
+fz_sp_d(J, i, fd) = (i >= length(J)) + (fd >= 0)
+fz_split(J) = until(fz_sp_s(J, 0, -1), fz_sp_d) at 2
+fz_A(J, p) = sl(J, 0, p)
+fz_B(J, p) = [sl(J, p + 1, length(J)), sl(J, p, length(J))] at (by(J, p) == 97)
+fz_list_s(i, n, out) = fz_list_b(i, n, out, fz_mkL(5003 + i * 71), fz_mkR(fz_nx(7001 + i * 53)))
+fz_list_b(i, n, out, L, R) = fz_list_c(i, n, out, L, R, jn(L, R, 1))
+fz_list_c(i, n, out, L, R, J) = fz_list_d(i, n, out, L, R, J, fz_split(J))
+fz_list_d(i, n, out, L, R, J, p) = [i + 1, n, [out, text([out, wl(L), "+", wl(R), "=>", wl(J), "; "])] at ((p >= 0) * (occ(decomp(fz_A(J, p), fz_B(J, p)), text(["|", L, " ", R, "|"])) == 0))]
+fz_list_dn(i, n, out) = i >= n
+ask bytes(until(fz_list_s(0, 100, ""), fz_list_dn) at 2)

@@ -1,0 +1,3 @@
+ask ["EDH_DS", DS at 1, length(DS at 1), cd(codes(DS at 1), 0), cd(codes(DS at 1), 1), cd(codes(DS at 1), 2), cd(codes(DS at 1), 3), cd(codes(DS at 1), 4), cd(codes(DS at 1), 5)]
+ask bytes(text(["CJ_NIJ: ", toiast(pause(cjoin(fromiast("nij"), fromiast("nenej"), TIN at 0))), " | ", toiast(pause(cjoin(fromiast("nij"), fromiast("nenij"), TIN at 1))), " | ", toiast(pause(cjoin(fromiast("nij"), fromiast("nenij"), DHI)))]))
+ask bytes(text(["CJ_VIS: ", toiast(pause(cjoin(fromiast("viṣ"), fromiast("veveṣ"), TIN at 0))), " | ", toiast(pause(cjoin(fromiast("viṣ"), fromiast("veveṣ"), TIN at 3))), " | ", toiast(pause(cjoin(fromiast("viṣ"), fromiast("veviṣ"), DHI)))]))

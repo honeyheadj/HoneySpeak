@@ -1,0 +1,195 @@
+-- HoneySpeak Round 24, Track 1: Native Honey V1 Engine Standings, Crystals & SVG Draw
+-- Run on ALL 11 unified libraries:
+--   core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d, native_crystal.
+
+-- ============================================================================
+-- 1. SANSKRIT TEST CORPUS (DEVA + IAST PAIRS ACROSS CLEAN, WALL, AND SYNCRETIC)
+-- ============================================================================
+-- Clean Scene (decided): "The sun goes from the mountain to the sky."
+T1_S_CLN_D = ["सूर्यः", "पर्वतात्", "आकाशम्", "गच्छति", "", "", "", ""]
+T1_S_CLN_I = ["sūryaḥ", "parvatāt", "ākāśam", "gacchati", "", "", "", ""]
+
+-- Clean Tour (decided): "I see the village temple."
+T1_T_CLN_D = ["अहम्", "ग्रामदेवालयम्", "पश्यामि", "", "", "", "", ""]
+T1_T_CLN_I = ["aham", "grāmadevālayam", "paśyāmi", "", "", "", "", ""]
+
+-- Conflicting Scene #1 (wall: duplicate kāraka kartṛ)
+T1_S_DUP_D = ["सूर्यः", "चन्द्रः", "गच्छति", "", "", "", "", ""]
+T1_S_DUP_I = ["sūryaḥ", "candraḥ", "gacchati", "", "", "", "", ""]
+
+-- Conflicting Scene #2 (wall: 1.4.21-22 subject-verb number disagreement)
+T1_S_AGR_D = ["सूर्याः", "गच्छति", "", "", "", "", "", ""]
+T1_S_AGR_I = ["sūryāḥ", "gacchati", "", "", "", "", "", ""]
+
+-- Conflicting Scene #3 (wall: 1.4.21-22 numeral-subject gender mismatch: fem. tisraḥ + masc. munayaḥ)
+T1_S_NUM_D = ["तिस्रः", "मुनयः", "गच्छन्ति", "", "", "", "", ""]
+T1_S_NUM_I = ["tisraḥ", "munayaḥ", "gacchanti", "", "", "", "", ""]
+
+-- Conflicting Tour #4 (wall: 1.4.105-107 pronoun-verb person mismatch: aham + 3rd sg gacchati)
+T1_T_PRO_D = ["अहम्", "पर्वतम्", "गच्छति", "", "", "", "", ""]
+T1_T_PRO_I = ["aham", "parvatam", "gacchati", "", "", "", "", ""]
+
+-- Syncretic Scene #1 (a choice: 2 readings of vane = acc dual vs loc sg)
+T1_S_SYN1_D = ["रामः", "वने", "गच्छति", "", "", "", "", ""]
+T1_S_SYN1_I = ["rāmaḥ", "vane", "gacchati", "", "", "", "", ""]
+
+-- Syncretic Scene #2 (a choice: 2 readings of compound parvatavane = acc dual vs loc sg)
+T1_S_SYN2_D = ["वननदी", "पर्वतवने", "चरति", "", "", "", "", ""]
+T1_S_SYN2_I = ["vananadī", "parvatavane", "carati", "", "", "", "", ""]
+
+-- Syncretic Tour #3 (a choice: 2 readings of vane gacchāmi)
+T1_T_SYN_D = ["वने", "गच्छामि", "", "", "", "", "", ""]
+T1_T_SYN_I = ["vane", "gacchāmi", "", "", "", "", "", ""]
+
+-- Single-pass [turn, status] pairs (each sentence parsed once for fast --orders 12)
+P_S_CLN_D = nc_sc_pair(T1_S_CLN_D)
+P_S_CLN_I = nc_sc_pair(T1_S_CLN_I)
+P_T_CLN_D = nc_tu_pair(T1_T_CLN_D)
+P_T_CLN_I = nc_tu_pair(T1_T_CLN_I)
+P_S_DUP_D = nc_sc_pair(T1_S_DUP_D)
+P_S_DUP_I = nc_sc_pair(T1_S_DUP_I)
+P_S_AGR_D = nc_sc_pair(T1_S_AGR_D)
+P_S_AGR_I = nc_sc_pair(T1_S_AGR_I)
+P_S_NUM_D = nc_sc_pair(T1_S_NUM_D)
+P_S_NUM_I = nc_sc_pair(T1_S_NUM_I)
+P_T_PRO_D = nc_tu_pair(T1_T_PRO_D)
+P_T_PRO_I = nc_tu_pair(T1_T_PRO_I)
+P_S_SYN1_D = nc_sc_pair(T1_S_SYN1_D)
+P_S_SYN1_I = nc_sc_pair(T1_S_SYN1_I)
+P_S_SYN2_D = nc_sc_pair(T1_S_SYN2_D)
+P_S_SYN2_I = nc_sc_pair(T1_S_SYN2_I)
+P_T_SYN_D = nc_tu_pair(T1_T_SYN_D)
+P_T_SYN_I = nc_tu_pair(T1_T_SYN_I)
+
+-- ============================================================================
+-- 2. REAL HONEY V1 CRYSTALS PLANTED FROM SANSKRIT GRAMMAR (FOR GROW/WALLS/DOMAINS & SVG DRAW)
+-- ============================================================================
+-- Clean Deva & IAST crystals (decided, count=1, 0 walls, place-by-place identical)
+crystal t1_c_clean_d on NC_SQ size 9 stage 32
+plant t1_c_clean_d at nc_p_pos_l(P_S_CLN_D) = nc_p_left(P_S_CLN_D)
+plant t1_c_clean_d at nc_p_pos_r(P_S_CLN_D) = nc_p_right(P_S_CLN_D)
+
+crystal t1_c_clean_i on NC_SQ size 9 stage 32
+plant t1_c_clean_i at nc_p_pos_l(P_S_CLN_I) = nc_p_left(P_S_CLN_I)
+plant t1_c_clean_i at nc_p_pos_r(P_S_CLN_I) = nc_p_right(P_S_CLN_I)
+
+-- Conflicting crystals: duplicate kāraka, numeral mismatch, and 1.4.105-107 pronoun mismatch (a wall, count=0, walls > 0)
+crystal t1_c_wall_dup on NC_SQ size 9 stage 32
+plant t1_c_wall_dup at nc_p_pos_l(P_S_DUP_D) = nc_p_left(P_S_DUP_D)
+plant t1_c_wall_dup at nc_p_pos_r(P_S_DUP_D) = nc_p_right(P_S_DUP_D)
+
+crystal t1_c_wall_dup_i on NC_SQ size 9 stage 32
+plant t1_c_wall_dup_i at nc_p_pos_l(P_S_DUP_I) = nc_p_left(P_S_DUP_I)
+plant t1_c_wall_dup_i at nc_p_pos_r(P_S_DUP_I) = nc_p_right(P_S_DUP_I)
+
+crystal t1_c_wall_num on NC_SQ size 9 stage 32
+plant t1_c_wall_num at nc_p_pos_l(P_S_NUM_D) = nc_p_left(P_S_NUM_D)
+plant t1_c_wall_num at nc_p_pos_r(P_S_NUM_D) = nc_p_right(P_S_NUM_D)
+
+crystal t1_c_wall_pro on NC_SQ size 9 stage 32
+plant t1_c_wall_pro at nc_p_pos_l(P_T_PRO_D) = nc_p_left(P_T_PRO_D)
+plant t1_c_wall_pro at nc_p_pos_r(P_T_PRO_D) = nc_p_right(P_T_PRO_D)
+
+-- Syncretic Deva & IAST crystals (a choice, count=2 exact syncretic wholes, 0 walls)
+crystal t1_c_syn_d on NC_SQ size 9 stage 32
+plant t1_c_syn_d at nc_p_pos_l(P_S_SYN1_D) = nc_p_left(P_S_SYN1_D)
+plant t1_c_syn_d at nc_p_pos_r(P_S_SYN1_D) = nc_p_right(P_S_SYN1_D)
+
+crystal t1_c_syn_i on NC_SQ size 9 stage 32
+plant t1_c_syn_i at nc_p_pos_l(P_S_SYN1_I) = nc_p_left(P_S_SYN1_I)
+plant t1_c_syn_i at nc_p_pos_r(P_S_SYN1_I) = nc_p_right(P_S_SYN1_I)
+
+-- Single-place stack crystals (planted via nc_crystal_stack on [1, 2, 4, 8])
+crystal t1_c_stack_ok on NC_SQ size 5 stage 32
+plant t1_c_stack_ok at [1, 0] = nc_crystal_stack(T1_S_CLN_D)
+
+crystal t1_c_stack_wall on NC_SQ size 5 stage 32
+plant t1_c_stack_wall at [1, 0] = nc_crystal_stack(T1_S_DUP_D)
+
+-- Real Honey V1 clock `state` driven by syncretic Sanskrit sentence (exact 2 options on order 6)
+state t1_s_syn on [1, 2, 3, 6]
+know t1_s_syn at 3 = nc_p_mod3(P_S_SYN1_D)
+
+-- ============================================================================
+-- 3. BOOLEAN VERIFICATION CHECKS (ENGINE PRIMITIVES + DEVA == IAST INVARIANCE)
+-- ============================================================================
+-- 3A. Clean Sanskrit (Scene & Tour, Deva & IAST) — also exercises direct nc_scene_* / nc_tour_* APIs
+T1_CLN_S_OK = (nc_scene_decided(T1_S_CLN_D) == 1) * (decided(nc_p_judge(P_S_CLN_I)) == 1) * ((nc_p_judge(P_S_CLN_D) at "options") == 1) * ((nc_p_judge(P_S_CLN_I) at "options") == 1) * (decided(nc_p_whole(P_S_CLN_D)) == 1) * (decided(nc_p_whole(P_S_CLN_I)) == 1) * ((nc_p_whole(P_S_CLN_D) at "order") == 12) * ((nc_p_whole(P_S_CLN_D) at "number") == (nc_p_whole(P_S_CLN_I) at "number")) * ((nc_p_cert(P_S_CLN_D) at "refused") == 0) * (nc_p_off(P_S_CLN_D) == 0)
+
+T1_CLN_T_OK = (nc_tour_decided(T1_T_CLN_D) == 1) * (decided(nc_p_judge(P_T_CLN_I)) == 1) * ((nc_p_judge(P_T_CLN_D) at "options") == 1) * (decided(nc_p_whole(P_T_CLN_D)) == 1) * ((nc_p_whole(P_T_CLN_D) at "order") == 12) * ((nc_p_whole(P_T_CLN_D) at "number") == (nc_p_whole(P_T_CLN_I) at "number")) * ((nc_p_cert(P_T_CLN_D) at "refused") == 0) * (nc_p_off(P_T_CLN_D) == 0)
+
+T1_CLN_CRYST_OK = ((t1_c_clean_d at "count") == 1) * ((t1_c_clean_i at "count") == 1) * (total(domains(t1_c_clean_d) at "wall") == 0) * (total(domains(t1_c_clean_i) at "wall") == 0) * (total(1 - ((domains(t1_c_clean_d) at "state") == (domains(t1_c_clean_i) at "state"))) == 0) * ((t1_c_stack_ok at "count") == 1) * (total(domains(t1_c_stack_ok) at "wall") == 0)
+
+T1_CLN_OK = T1_CLN_S_OK * T1_CLN_T_OK * T1_CLN_CRYST_OK
+
+-- 3B. Conflicting Sanskrit (Duplicate Kāraka, 1.4.21-22 Agr, Numeral Mismatch, 1.4.105-107 Pronoun)
+T1_WL_DUP_OK = (decided(nc_p_judge(P_S_DUP_D)) == 0) * (decided(nc_p_judge(P_S_DUP_I)) == 0) * ((nc_p_judge(P_S_DUP_D) at "options") == 0) * ((nc_p_judge(P_S_DUP_I) at "options") == 0) * (decided(nc_p_whole(P_S_DUP_D)) == 0) * ((nc_p_cert(P_S_DUP_D) at "refused") == 1) * ((nc_p_cert(P_S_DUP_I) at "refused") == 1) * (nc_p_off(P_S_DUP_D) == 1) * (length(nc_p_cert(P_S_DUP_D) at "certificate") == 2) * ((P_S_DUP_D at 0) == (P_S_DUP_I at 0))
+
+T1_WL_AGR_OK = (decided(nc_p_judge(P_S_AGR_D)) == 0) * (decided(nc_p_judge(P_S_AGR_I)) == 0) * ((nc_p_judge(P_S_AGR_D) at "options") == 0) * (decided(nc_p_whole(P_S_AGR_D)) == 0) * ((nc_p_cert(P_S_AGR_D) at "refused") == 1) * (nc_p_off(P_S_AGR_D) == 1) * ((P_S_AGR_D at 0) == (P_S_AGR_I at 0))
+
+T1_WL_NUM_OK = (decided(nc_p_judge(P_S_NUM_D)) == 0) * (decided(nc_p_judge(P_S_NUM_I)) == 0) * ((nc_p_judge(P_S_NUM_D) at "options") == 0) * (decided(nc_p_whole(P_S_NUM_D)) == 0) * ((nc_p_cert(P_S_NUM_D) at "refused") == 1) * ((nc_p_cert(P_S_NUM_I) at "refused") == 1) * (nc_p_off(P_S_NUM_D) == 1) * ((P_S_NUM_D at 0) == (P_S_NUM_I at 0))
+
+T1_WL_PRO_OK = (decided(nc_p_judge(P_T_PRO_D)) == 0) * (decided(nc_p_judge(P_T_PRO_I)) == 0) * ((nc_p_judge(P_T_PRO_D) at "options") == 0) * (decided(nc_p_whole(P_T_PRO_D)) == 0) * ((nc_p_cert(P_T_PRO_D) at "refused") == 1) * ((nc_p_cert(P_T_PRO_I) at "refused") == 1) * (nc_p_off(P_T_PRO_D) == 1) * ((P_T_PRO_D at 0) == (P_T_PRO_I at 0))
+
+T1_WL_CRYST_OK = ((t1_c_wall_dup at "count") == 0) * ((t1_c_wall_dup_i at "count") == 0) * (total(domains(t1_c_wall_dup) at "wall") > 0) * (total(domains(t1_c_wall_dup) at "wall") == total(domains(t1_c_wall_dup_i) at "wall")) * ((t1_c_wall_num at "count") == 0) * (total(domains(t1_c_wall_num) at "wall") > 0) * ((t1_c_wall_pro at "count") == 0) * (total(domains(t1_c_wall_pro) at "wall") > 0) * ((t1_c_stack_wall at "count") == 0) * (total(domains(t1_c_stack_wall) at "wall") > 0)
+
+T1_WALL_OK = T1_WL_DUP_OK * T1_WL_AGR_OK * T1_WL_NUM_OK * T1_WL_PRO_OK * T1_WL_CRYST_OK
+
+-- 3C. Syncretic Sanskrit (Simple Scene, Compound Scene, Tour — Deva == IAST, exact 2 choices)
+T1_SYN1_OK = (decided(nc_p_judge(P_S_SYN1_D)) == 0) * (decided(nc_p_judge(P_S_SYN1_I)) == 0) * ((nc_p_judge(P_S_SYN1_D) at "options") == 2) * ((nc_p_judge(P_S_SYN1_I) at "options") == 2) * ((nc_p_cert(P_S_SYN1_D) at "refused") == 0) * (nc_p_off(P_S_SYN1_D) == 0) * ((P_S_SYN1_D at 0) == (P_S_SYN1_I at 0))
+
+T1_SYN2_OK = (decided(nc_p_judge(P_S_SYN2_D)) == 0) * (decided(nc_p_judge(P_S_SYN2_I)) == 0) * ((nc_p_judge(P_S_SYN2_D) at "options") == 2) * ((nc_p_judge(P_S_SYN2_I) at "options") == 2) * ((nc_p_cert(P_S_SYN2_D) at "refused") == 0) * ((P_S_SYN2_D at 0) == (P_S_SYN2_I at 0))
+
+T1_SYNT_OK = (decided(nc_p_judge(P_T_SYN_D)) == 0) * (decided(nc_p_judge(P_T_SYN_I)) == 0) * ((nc_p_judge(P_T_SYN_D) at "options") == 2) * ((nc_p_judge(P_T_SYN_I) at "options") == 2) * ((nc_p_cert(P_T_SYN_D) at "refused") == 0) * ((P_T_SYN_D at 0) == (P_T_SYN_I at 0))
+
+T1_SYN_CRYST_OK = ((t1_c_syn_d at "count") == 2) * ((t1_c_syn_i at "count") == 2) * (((t1_c_syn_d at [1, 0]) at "count") == 2) * (total(domains(t1_c_syn_d) at "wall") == 0) * (total(domains(t1_c_syn_i) at "wall") == 0) * (total(1 - ((domains(t1_c_syn_d) at "state") == (domains(t1_c_syn_i) at "state"))) == 0)
+
+T1_SYN_OK = T1_SYN1_OK * T1_SYN2_OK * T1_SYNT_OK * T1_SYN_CRYST_OK
+
+T1_ALL_OK = T1_CLN_OK * T1_WALL_OK * T1_SYN_OK
+
+-- ============================================================================
+-- 4. NATIVE HONEY V1 STANDING, CRYSTAL, GROW, WALLS, CERTIFICATE & CHOOSES OUTPUTS
+-- ============================================================================
+-- Direct high-level nc_scene_* / nc_tour_* API verification + single-pass engine outputs
+ask nc_scene_standing(T1_S_CLN_D)
+ask standing(nc_p_judge(P_S_DUP_D))
+ask standing(nc_p_judge(P_S_NUM_D))
+ask nc_tour_standing(T1_T_PRO_D)
+ask nc_scene_standing(T1_S_SYN1_D)
+ask standing(nc_p_judge(P_S_SYN2_D))
+ask standing(nc_p_judge(P_T_SYN_D))
+
+-- Native Honey V1 whole / certificate / chooses / holding
+ask nc_scene_whole(T1_S_CLN_D)
+ask nc_p_whole(P_S_DUP_D)
+ask nc_p_whole(P_S_NUM_D)
+ask nc_p_whole(P_T_PRO_D)
+ask nc_p_cert(P_S_DUP_D)
+ask nc_p_cert(P_S_AGR_D)
+ask nc_p_cert(P_T_PRO_D)
+ask nc_p_choice(P_S_SYN1_D)
+ask nc_p_holding(P_S_CLN_D)
+
+-- Native Honey V1 crystal standings, grow, walls, domains, and clock state
+ask t1_c_clean_d at "standing"
+ask grow(t1_c_clean_d)
+ask t1_c_wall_dup at "standing"
+ask walls(t1_c_wall_dup)
+ask total(domains(t1_c_wall_dup) at "wall")
+ask t1_c_wall_num at "standing"
+ask total(domains(t1_c_wall_num) at "wall")
+ask t1_c_wall_pro at "standing"
+ask total(domains(t1_c_wall_pro) at "wall")
+ask t1_c_syn_d at "standing"
+ask t1_c_syn_d at "count"
+ask grow(t1_c_syn_d)
+ask t1_s_syn at 6
+ask t1_c_stack_ok at "standing"
+ask t1_c_stack_wall at "standing"
+
+-- Summary boolean report
+ask ["T1_CLEAN", T1_CLN_S_OK, T1_CLN_T_OK, T1_CLN_CRYST_OK]
+ask ["T1_WALLS", T1_WL_DUP_OK, T1_WL_AGR_OK, T1_WL_NUM_OK, T1_WL_PRO_OK, T1_WL_CRYST_OK]
+ask ["T1_SYNCRETIC", T1_SYN1_OK, T1_SYN2_OK, T1_SYNT_OK, T1_SYN_CRYST_OK]
+ask ["T1_ALL_PASS", T1_ALL_OK]

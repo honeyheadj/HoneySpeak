@@ -1,0 +1,8 @@
+sq = square(2)
+crystal nsa_c on sq size 3 stage 8
+plant nsa_c at [0, 0] = nsa_dominant_sthana("धर्मः")
+ask nsa_sthana(14)
+ask nsa_matra(1)
+ask nsa_orders("कण्ठः")
+ask nsa_msg_agree("धर्मः", "dharmaḥ")
+ask nsa_c at [0, 0]

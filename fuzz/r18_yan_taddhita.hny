@@ -1,0 +1,66 @@
+-- Round 18 Verification Suite: yaṅ Intensive Secondary Conjugation & taddhita Secondary Nominal Derivation
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_yan(r, k, ex) = eq_t(yan_form(fromiast(r), k), fromiast(ex))
+ck_yanm(r, m, k, ex) = eq_t(yan_mform(fromiast(r), m, k), fromiast(ex))
+ck_tva(s, ex) = eq_t(nn(tad_tva(fromiast(s)), 0, 1), fromiast(ex))
+ck_ta(s, ex) = eq_t(nn(tad_ta(fromiast(s)), 0, 2), fromiast(ex))
+ck_mat(s, ex) = eq_t(tad_matup_m(fromiast(s)), fromiast(ex))
+ck_an(s, ex) = eq_t(nn(tad_an(fromiast(s)), 0, 0), fromiast(ex))
+ck_in(s, ex) = eq_t(nn(tad_in(fromiast(s)), 0, 0), fromiast(ex))
+ck_dhk(s, ex) = eq_t(nn(tad_dhak(fromiast(s)), 0, 0), fromiast(ex))
+ck_cha(s, ex) = eq_t(nn(tad_cha(fromiast(s)), 0, 0), fromiast(ex))
+
+-- ============================================================================
+-- P18.1: yaṅ INTENSIVE (36/36: 14 e/o + 7 ā + 5 nuk + 6 rīk/svap + 4 mood/num)
+-- ============================================================================
+YN_EO14 = ck_yan("bhū", 0, "bobhūyate") + ck_yan("nī", 0, "nenīyate") + ck_yan("ji", 0, "jejīyate") + ck_yan("śru", 0, "śośrūyate") + ck_yan("stu", 0, "toṣṭūyate") + ck_yan("dhū", 0, "dodhūyate") + ck_yan("rud", 0, "rorudyate") + ck_yan("vid", 0, "vevidyate") + ck_yan("bhid", 0, "bebhidyate") + ck_yan("budh", 0, "bobudhyate") + ck_yan("diś", 0, "dediśyate") + ck_yan("lī", 0, "lelīyate") + ck_yan("dā", 0, "dedīyate") + ck_yan("sthā", 0, "teṣṭhīyate")
+
+YN_AA7 = ck_yan("pac", 0, "pāpacyate") + ck_yan("paṭh", 0, "pāpaṭhyate") + ck_yan("pat", 0, "pāpatyate") + ck_yan("yā", 0, "yāyāyate") + ck_yan("jñā", 0, "jājñāyate") + ck_yan("labh", 0, "lālabhyate") + ck_yan("vac", 0, "vāvacyate")
+
+YN_NK5 = ck_yan("gam", 0, "jaṅgamyate") + ck_yan("han", 0, "jaṅghanyate") + ck_yan("nam", 0, "nannamyate") + ck_yan("jan", 0, "jañjanyate") + ck_yan("bhram", 0, "bambhramyate")
+
+YN_RK6 = ck_yan("kṛ", 0, "cekrīyate") + ck_yan("hṛ", 0, "jehrīyate") + ck_yan("bhṛ", 0, "bebhrīyate") + ck_yan("smṛ", 0, "sāsmaryate") + ck_yan("dṛś", 0, "darīdṛśyate") + ck_yan("svap", 0, "soṣupyate")
+
+YN_M4 = ck_yanm("bhū", 1, 0, "bobhūyeta") + ck_yanm("bhū", 2, 0, "bobhūyatām") + ck_yanm("bhū", 3, 0, "abobhūyata") + ck_yan("kṛ", 2, "cekrīyante")
+
+-- ============================================================================
+-- P18.2: taddhita ABSTRACT (-tva 5, -tā 5) & POSSESSIVE matup (14) = 24/24
+-- ============================================================================
+TD_TVA5 = ck_tva("deva", "devatvam") + ck_tva("muni", "munitvam") + ck_tva("guru", "gurutvam") + ck_tva("rājan", "rājatvam") + ck_tva("ātman", "ātmatvam")
+TD_TA5 = ck_ta("deva", "devatā") + ck_ta("muni", "munitā") + ck_ta("guru", "gurutā") + ck_ta("rājan", "rājatā") + ck_ta("mitra", "mitratā")
+TD_MAT14 = ck_mat("dhana", "dhanavān") + ck_mat("bala", "balavān") + ck_mat("vidyā", "vidyāvān") + ck_mat("bhaga", "bhagavān") + ck_mat("yaśas", "yaśasvān") + ck_mat("tejas", "tejasvān") + ck_mat("guṇa", "guṇavān") + ck_mat("buddhi", "buddhimān") + ck_mat("śrī", "śrīmān") + ck_mat("dhī", "dhīmān") + ck_mat("hanu", "hanumān") + ck_mat("bhānu", "bhānumān") + ck_mat("āyus", "āyuṣmān") + ck_mat("jyotis", "jyotiṣmān")
+
+-- ============================================================================
+-- P18.3: taddhita ĀDI-VṚDDHI (aṇ 11, iñ 5, ḍhak 5, cha 4) = 25/25
+-- ============================================================================
+TD_AN11 = ck_an("vasudeva", "vāsudevaḥ") + ck_an("śiva", "śaivaḥ") + ck_an("buddha", "bauddhaḥ") + ck_an("pṛthā", "pārthaḥ") + ck_an("deva", "daivaḥ") + ck_an("kuru", "kauravaḥ") + ck_an("raghu", "rāghavaḥ") + ck_an("manu", "mānavaḥ") + ck_an("viṣṇu", "vaiṣṇavaḥ") + ck_an("yadu", "yādavaḥ") + ck_an("pāṇḍu", "pāṇḍavaḥ")
+
+TD_IN5 = ck_in("daśaratha", "dāśarathiḥ") + ck_in("dakṣa", "dākṣiḥ") + ck_in("sumitra", "saumitriḥ") + ck_in("janaka", "jānakiḥ") + ck_in("valmīka", "vālmīkiḥ")
+
+TD_DHK5 = ck_dhk("kunti", "kaunteyaḥ") + ck_dhk("gaṅgā", "gāṅgeyaḥ") + ck_dhk("rādhā", "rādheyaḥ") + ck_dhk("vinatā", "vainateyaḥ") + ck_dhk("atri", "ātreyaḥ")
+
+TD_CHA4 = ck_cha("pāṇini", "pāṇinīyaḥ") + ck_cha("bhārata", "bhāratīyaḥ") + ck_cha("rāṣṭra", "rāṣṭrīyaḥ") + ck_cha("śāstra", "śāstrīyaḥ")
+
+-- ============================================================================
+-- P18.4: BILINGUAL vkvak "यङ्" & taddhita + 2 PLANTED FAULTS
+-- ============================================================================
+VK_YN_BI = eq_t(vkvak(["भू", "भ्वादिः", "यङ्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), vkvak(["bhū", "bhvādiḥ", "yaṅ", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", ""])) * contains(vkvak(["भू", "भ्वादिः", "यङ्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), "बोभूयते") * contains(vkvak(["कृ", "तनादिः", "यङ्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]), "चेक्रीयते")
+
+VK_TD_BI = eq_t(vkvak(["देव", "त्व", "", "", "", "", "", ""]), vkvak(["deva", "tva", "", "", "", "", "", ""])) * contains(vkvak(["देव", "त्व", "", "", "", "", "", ""]), "देवत्वम्") * contains(vkvak(["धन", "मतुप्", "", "", "", "", "", ""]), "धनवान्") * contains(vkvak(["श्री", "मतुप्", "", "", "", "", "", ""]), "श्रीमान्") * contains(vkvak(["रघु", "अण्", "", "", "", "", "", ""]), "राघवः") * contains(vkvak(["दशरथ", "इञ्", "", "", "", "", "", ""]), "दाशरथिः") * contains(vkvak(["कुन्ति", "ढक्", "", "", "", "", "", ""]), "कौन्तेयः")
+
+PF1_DUP18 = eq_t(vkvak(["भू", "यङ्", "सन्", "लट्", "", "", "", ""]), "refused: duplicate specifier\n") * eq_t(vkvak(["भू", "यङ्", "णिच्", "लट्", "", "", "", ""]), "refused: duplicate specifier\n") * eq_t(vkvak(["देव", "त्व", "ता", "", "", "", "", ""]), "refused: duplicate specifier\n")
+PF2_MIX18 = eq_t(vkvak(["धन", "मतुप्", "लट्", "", "", "", "", ""]), "refused: mixed verb and noun specifiers\n")
+
+R18_ALL_OK = (YN_EO14 == 14) * (YN_AA7 == 7) * (YN_NK5 == 5) * (YN_RK6 == 6) * (YN_M4 == 4) * (TD_TVA5 == 5) * (TD_TA5 == 5) * (TD_MAT14 == 14) * (TD_AN11 == 11) * (TD_IN5 == 5) * (TD_DHK5 == 5) * (TD_CHA4 == 4) * VK_YN_BI * VK_TD_BI * PF1_DUP18 * PF2_MIX18
+
+ask ["P181_YAN_EO14_AA7_NK5_RK6_M4", YN_EO14, YN_AA7, YN_NK5, YN_RK6, YN_M4]
+ask ["P182_TAD_TVA5_TA5_MAT14", TD_TVA5, TD_TA5, TD_MAT14]
+ask ["P183_TAD_AN11_IN5_DHK5_CHA4", TD_AN11, TD_IN5, TD_DHK5, TD_CHA4]
+ask ["P184_VKV_YN_TD_PF2", VK_YN_BI, VK_TD_BI, PF1_DUP18, PF2_MIX18]
+ask ["R18_ALL_PASS", R18_ALL_OK]

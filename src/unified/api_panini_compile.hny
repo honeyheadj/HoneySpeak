@@ -1,0 +1,241 @@
+-- HONEYSPEAK UNIFIED LIBRARY #21: PĀṆINIAN COMPILE-REACH, 294-PRATYĀHĀRA ALGEBRA, ROW-ESCAPE & VOWEL-FUSION MAXIMALITY
+-- (AGDEV/honeyspeak/src/unified/api_panini_compile.hny).
+-- Joins as a pure library after Libraries 1-15 (core.hny .. native_physics.hny).
+-- Pure library: ZERO top-level ask, flow on, state, crystal, number, know, plant, or file.
+-- Strict symbol prefix: ALL top-level identifiers prefixed `ac_` / `AC_` (avoiding `ac_s`/`ac_d` in sandhi_tools.hny).
+--
+-- Credit discipline: Every rule verified here is Pāṇini's own (Aṣṭādhyāyī 1.1.71, 6.1.77, 6.1.87, 6.1.88, 6.1.101,
+-- 6.1.109, 8.2.30, 8.2.39, 8.4.40, 8.4.41, 8.4.55, 8.4.60) or follows directly from pairs of his rules
+-- (e.g. `cavaḥ gaś aci` follows from Pāṇini's 8.2.30 + 8.2.39; `jhañaḥ kay khayi` follows from Pāṇini's 8.2.30 + 8.4.55).
+--
+-- Four parts transferred from HoneyDev/honeyapi/runs/sanskrit/compile/:
+--   Part A — Complete Śiva Sūtra 1.1.71 Pratyāhāra Class Algebra (`classes.hny`): 294 distinct non-empty classes
+--   Part B — Pāṇinian Rule-Reach & Agreement Verifier against `jn` (`proof2.hny`, bilingual Devanagari + IAST via `vkr`)
+--   Part C — Row-Escaping Classifier & 1,645-Meeting Audit (`noclass.hny`, 8.2.30 / 8.4.60 / 8.4.40 / 8.4.41)
+--   Part D — 196-Pair Vowel-Fusion Audit & 38-Set Maximality Verifier (`fusion.hny`, `fusion_search.hny`)
+
+-- Element-wise list-equality helpers (Honey V1 `==` on lists walls with HE-HLD-01)
+ac_eq2(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1))
+ac_eq3(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+ac_eq8(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6)) * ((a at 7) == (b at 7))
+
+-- =============================================================================
+-- PART A: COMPLETE ŚIVA SŪTRA 1.1.71 PRATYĀHĀRA CLASS ALGEBRA (294 CLASSES)
+-- =============================================================================
+-- Pāṇini 1.1.71 (ādir antyena sahetā): any non-marker sound at `a` paired with any later marker at `b` in `SUTRA`
+-- names a sound class. Across the 14 Śiva Sūtras there are 305 valid `(a, b)` pairs producing exactly 294 distinct
+-- non-empty sets of sounds in 0..46 (the 11 duplicates arise because `h` [46] stands twice, at positions 13 and 55).
+
+AC_MKP = [3, 6, 9, 12, 17, 19, 25, 28, 32, 38, 47, 50, 54, 56]
+
+ac_in_praty(s, a, b) = cls(s, a, b)
+ac_praty_valid(a, b) = (a >= 0) * (a < 56) * ((SUTRA at cl(a, 56)) != M) * (b > a) * (b <= 56)
+
+-- Direct bitmask over sounds 0..46 using `cls(s, a, b)` (exact `classes.hny` definition)
+ac_mkc_s(a, b, s, m) = [a, b, s + 1, m + cls(s, a, b) * (2 ^ s)]
+ac_mkc_d(a, b, s, m) = s == 47
+ac_praty_mask_cls(a, b) = until(ac_mkc_s(a, b, 0, 0), ac_mkc_d) at 3
+
+-- Fast exact bitmask walking `SUTRA` positions `a..b` (accounting for savarṇa short+long pairs and double `h` at 13/55)
+ac_sbit2(s, p, a) = [[2 ^ s, 3 * (2 ^ s)] at (s < 10), 0] at (((s == M) + ((p == 55) * (a <= 13))) > 0)
+ac_sbit(p, a) = ac_sbit2(SUTRA at cl(p, 56), p, a)
+ac_pm_s(p, b, a, m) = [p + 1, b, a, m + ac_sbit(p, a)]
+ac_pm_d(p, b, a, m) = p > b
+ac_praty_mask(a, b) = [0, until(ac_pm_s(a, b, a, 0), ac_pm_d) at 3] at ((a >= 0) * (b <= 56) * (a <= b))
+
+-- Exact number of sounds in 0..46 belonging to pratyāhāra `(a, b)`
+ac_scnt2(s, p, a) = [[1, 2] at (s < 10), 0] at (((s == M) + ((p == 55) * (a <= 13))) > 0)
+ac_scnt(p, a) = ac_scnt2(SUTRA at cl(p, 56), p, a)
+ac_ps_s(p, b, a, c) = [p + 1, b, a, c + ac_scnt(p, a)]
+ac_ps_d(p, b, a, c) = p > b
+ac_praty_size(a, b) = [0, until(ac_ps_s(a, b, a, 0), ac_ps_d) at 3] at ((a >= 0) * (b <= 56) * (a <= b))
+
+-- Encode any 47-bit mask `m < 2^47 < 255^6` into 6 nonzero bytes (1..255) for fast deduplication
+ac_mask6(m) = text([1 + (m mod 255), 1 + ((m div 255) mod 255), 1 + ((m div 65025) mod 255), 1 + ((m div 16581375) mod 255), 1 + ((m div 4228250625) mod 255), 1 + ((m div 1078203909375) mod 255)])
+ac_sn6_s(m6, K, j, n, f) = [m6, K, j + 1, n, f + (sl(K, 6 * j, 6 * j + 6) == m6)]
+ac_sn6_d(m6, K, j, n, f) = (j >= n) + (f > 0)
+ac_seen6(m6, K, n) = (until(ac_sn6_s(m6, K, 0, n, 0), ac_sn6_d) at 4) > 0
+
+-- Sweep all 56 x 14 `(start, marker)` pairs in `SUTRA`; lazy-guard deduplication so invalid pairs skip work
+ac_add_s(a, b, K, n, dup, d) = ac_add2(ac_mask6(ac_praty_mask(a, b)), K, n, dup)
+ac_add2(m6, K, n, dup) = ac_add3(m6, K, n, dup, ac_seen6(m6, K, n))
+ac_add3(m6, K, n, dup, isd) = [0, 0, [text([K, m6]), K] at isd, n + (1 - isd), dup + isd, 1]
+ac_add_d(a, b, K, n, dup, d) = d
+ac_step_pair(a, b, K, n, dup) = until(ac_add_s(a, b, K, n, dup, 1 - ac_praty_valid(a, b)), ac_add_d)
+
+ac_cls_s(i, K, n, vld, dup) = ac_cls2(i, vld, ac_praty_valid(i div 14, AC_MKP at (i mod 14)), ac_step_pair(i div 14, AC_MKP at (i mod 14), K, n, dup))
+ac_cls2(i, vld, ok, u) = [i + 1, (u at 2), (u at 3), vld + ok, (u at 4)]
+ac_cls_d(i, K, n, vld, dup) = i == 784
+ac_cls_run = until(ac_cls_s(0, "", 0, 0, 0), ac_cls_d)
+ac_cls_sum(u) = [(u at 2), (u at 3), (u at 4)]
+
+-- Returns [distinct_classes=294, valid_pairs=305, duplicate_pairs=11] in one pass
+ac_praty_summary = ac_cls_sum(ac_cls_run)
+-- Exact count of distinct non-empty sound classes definable by Pāṇini's 14 Śiva Sūtras (1.1.71): 294
+ac_count_294_classes = ac_cls_run at 2
+
+-- =============================================================================
+-- PART B: PĀṆINIAN RULE-REACH & AGREEMENT VERIFIER AGAINST `jn` (`proof2.hny`)
+-- =============================================================================
+-- Canonical 35 word-finals (14 vowels + 20 non-nasal stops + m) x 47 word-initials (0..46) = 1,645 meetings.
+-- Compiles any Sanskrit sūtra `W` (Devanagari or IAST) via `vkr(W)` in `speak.hny` and checks every firing meeting
+-- against Pāṇini's full external sandhi grammar `jn(..., 1)`.
+
+AC_XS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29, 30, 31, 32, 34, 35, 36, 37, 38]
+
+ac_cw1(x) = [text([sb(14), sb(0), sb(x)]), text([sb(14), sb(x)])] at (x < 14)
+ac_cw2(y) = [text([sb(y), sb(0)]), text([sb(y), sb(14)])] at (y < 14)
+
+-- Single-sound output `z` of `jn(ac_cw1(x), ac_cw2(y), 1)`, or 99 if more than final `x` changed
+ac_obs(x, y) = ac_obs2(jn(ac_cw1(x), ac_cw2(y), 1), sl(ac_cw1(x), 0, length(ac_cw1(x)) - 1), ac_cw2(y))
+ac_obs2(J, ra, b) = ac_obs3(J, ra, b, by(J, length(ra)) - 48)
+ac_obs3(J, ra, b, z) = [99, z] at (((J == text([ra, sb(z), " ", b])) + (J == text([ra, sb(z), b]))) > 0)
+
+-- Lazy-dispatched pratyāhāra substitute (avoids evaluating `vlq`/`fromany` on pratyāhāra rules, and guards `vmem`)
+ac_psub_ord_s(R, x, s, d) = [R, x, sb(vmem((R at 8), vix(x, (R at 1)))), 1]
+ac_psub_ord_d(R, x, s, d) = d
+ac_psub_nr_s(R, x, s, d) = [R, x, sb(vnear(x, (R at 8), (R at 9))), 1]
+ac_psub_nr_d(R, x, s, d) = d
+ac_praty_sub2(R, x, eqsz) = [until(ac_psub_nr_s(R, x, "", eqsz), ac_psub_nr_d) at 2, until(ac_psub_ord_s(R, x, "", 1 - eqsz), ac_psub_ord_d) at 2] at eqsz
+ac_praty_sub(R, x) = ac_praty_sub2(R, x, vcsz((R at 8), (R at 9)) == vcsz((R at 1), (R at 2)))
+
+-- Rule agreement against `J = jn(A, B, 1)` across all rule kinds in `speak.hny`:
+--   kind 1: pratyāhāra substitute; kind 2: word-list substitute; kind 3..6: ekādeśa; kind >=7: consonant operator
+ac_eq_sub(ra, s, B, J) = ((J == text([ra, s, B])) + (J == text([ra, s, " ", B]))) > 0
+ac_ag_k1_s(R, A, B, J, ok, d) = [R, A, B, J, ac_eq_sub(sl(A, 0, length(A) - 1), ac_praty_sub(R, vlst(A)), B, J), 1]
+ac_ag_k1_d(R, A, B, J, ok, d) = d
+ac_ag_k2_s(R, A, B, J, ok, d) = [R, A, B, J, ac_eq_sub(sl(A, 0, length(A) - 1), vlq(R, vix(vlst(A), (R at 1))), B, J), 1]
+ac_ag_k2_d(R, A, B, J, ok, d) = d
+ac_ag_ek_s(R, A, B, J, ok, d) = [R, A, B, J, J == vout_ek((R at 7), A, B, vlst(A), vfs(B), sl(A, 0, length(A) - 1), sl(B, 1, length(B))), 1]
+ac_ag_ek_d(R, A, B, J, ok, d) = d
+ac_ag_cop_s(R, A, B, J, ok, d) = [R, A, B, J, ac_eq_sub(sl(A, 0, length(A) - 1), vsub_c((R at 7), vlst(A)), B, J), 1]
+ac_ag_cop_d(R, A, B, J, ok, d) = d
+ac_agrees(R, A, B, J) = (until(ac_ag_k1_s(R, A, B, J, 0, (R at 7) != 1), ac_ag_k1_d) at 4) + (until(ac_ag_k2_s(R, A, B, J, 0, (R at 7) != 2), ac_ag_k2_d) at 4) + (until(ac_ag_ek_s(R, A, B, J, 0, (((R at 7) < 3) + ((R at 7) > 6)) > 0), ac_ag_ek_d) at 4) + (until(ac_ag_cop_s(R, A, B, J, 0, (R at 7) < 7), ac_ag_cop_d) at 4)
+
+-- Lazy-guarded agreement check: `ac_cw1`/`ac_cw2` and `jn(A, B, 1)` are evaluated ONLY when `fl == 1`
+ac_chk_s2(R, A, B) = [R, 0, 0, ac_agrees(R, A, B, jn(A, B, 1)), 1]
+ac_chk_s(R, x, y, ok, d) = ac_chk_s2(R, ac_cw1(x), ac_cw2(y))
+ac_chk_d(R, x, y, ok, d) = d
+ac_chk_fire(R, x, y, fl) = until(ac_chk_s(R, x, y, 0, 1 - fl), ac_chk_d) at 3
+
+-- Sweep all 35 x 47 = 1,645 canonical meetings for compiled rule `R` -> [fired, agreed].
+-- Skips whole 47-initial rows when `vlmatch` is 0 on `x = AC_XS at (i div 47)` (exact over all 1,645 meetings).
+ac_vr_rm(R, x, y) = [1, vrmatch((R at 4), (R at 5), x, y)] at (R at 3)
+ac_vr_row2(R, i, f, ok, x, y, lm, fl) = [R, i + ([47, 1] at lm), f + fl, ok + ac_chk_fire(R, x, y, fl)]
+ac_vr_row(R, i, f, ok, x, y, lm) = ac_vr_row2(R, i, f, ok, x, y, lm, lm * ac_vr_rm(R, x, y))
+ac_vr_s(R, i, f, ok) = ac_vr_row(R, i, f, ok, AC_XS at (i div 47), i mod 47, vlmatch((R at 1), (R at 2), AC_XS at (i div 47)))
+ac_vr_d(R, i, f, ok) = (i >= 1645) + ((R at 13) > 0) + (1 - (R at 0)) + (1 - (R at 6))
+ac_sl23(u) = [(u at 2), (u at 3)]
+ac_verify_rule_reach_r(R) = ac_sl23(until(ac_vr_s(R, 0, 0, 0), ac_vr_d))
+ac_verify_rule_reach(W) = ac_verify_rule_reach_r(vkr(W))
+
+-- Canonical Pāṇinian sūtras (Devanagari & IAST):
+-- 1. Pāṇini 6.1.77 cut down before `ec` (where 6.1.101 does not override): 32/32
+AC_R_6177_EC      = ["इकः", "यण्", "एचि", "", "", "", "", ""]
+AC_R_6177_EC_IAST = ["ikaḥ", "yaṇ", "eci", "", "", "", "", ""]
+-- 2. Pāṇini 8.2.39 cut down to `bhaṣ` before `ac`: 56/56
+AC_R_8239_BHAS      = ["भषः", "बश्", "अचि", "", "", "", "", ""]
+AC_R_8239_BHAS_IAST = ["bhaṣaḥ", "baś", "aci", "", "", "", "", ""]
+-- 3. Pāṇini 6.1.77 as written before `ac` (112 fire; 16 savarṇa overridden by 6.1.101 -> 96 agree): 112/96
+AC_R_6177_AC      = ["इकः", "यण्", "अचि", "", "", "", "", ""]
+AC_R_6177_AC_IAST = ["ikaḥ", "yaṇ", "aci", "", "", "", "", ""]
+-- 4. Follows from Pāṇini's 8.2.30 (coḥ kuḥ) + 8.2.39 (jhalāṃ jaśo 'nte): c ṭ t -> g ḍ d before `ac` (42/42)
+AC_R_8230_8239      = ["चवः", "गश्", "अचि", "", "", "", "", ""]
+AC_R_8230_8239_IAST = ["cavaḥ", "gaś", "aci", "", "", "", "", ""]
+-- 5. Follows from Pāṇini's 8.2.30 (coḥ kuḥ) + 8.4.55 (khari ca): jh bh -> k p before `khay` (20/20)
+AC_R_8230_8455      = ["झञः", "कय्", "खयि", "", "", "", "", ""]
+AC_R_8230_8455_IAST = ["jhañaḥ", "kay", "khayi", "", "", "", "", ""]
+
+-- =============================================================================
+-- PART C: ROW-ESCAPING CLASSIFIER & 1,645-MEETING AUDIT (`noclass.hny`)
+-- =============================================================================
+-- Classifies whether `jn`'s single-sound stop output escapes its Pāṇinian 1.1.9 stop row:
+--   0 = stays in its own stop row (or not a single-sound non-nasal stop change)
+--   1 = Pāṇini 8.2.30 (`coḥ kuḥ`: palatal stop -> velar stop)
+--   2 = Pāṇini 8.4.60 (`tor li`: dental stop before `l` -> `l`, escaping stops)
+--   3 = Pāṇini 8.4.40 (`stoḥ ścunā ścuḥ`: dental stop before palatal -> palatal stop)
+--   4 = Pāṇini 8.4.41 (`ṣṭunā ṣṭuḥ`: dental stop before retroflex -> retroflex stop)
+--   5 = unexplained escape (proven 0 across all 1,645 meetings)
+
+ac_esc_cls(x, y, z) = ac_esc_cls2(x, y, z, ((rw(z) != rw(x)) + (1 - stop(z))) > 0)
+ac_esc_cls2(x, y, z, esc) = [0, [[[[5, 4] at ((rw(x) == 3) * ret(y) * (rw(z) == 2)), 3] at ((rw(x) == 3) * pal(y) * (rw(z) == 1)), 2] at ((rw(x) == 3) * (y == 41) * (z == 41)), 1] at ((rw(x) == 1) * (rw(z) == 0))] at esc
+
+ac_esc_obs_s(x, y, c, z, d) = ac_esc_obs2(x, y, ac_obs(x, y))
+ac_esc_obs2(x, y, z) = [x, y, [0, ac_esc_cls(x, y, z)] at (z < 99), z, 1]
+ac_esc_obs_d(x, y, c, z, d) = d
+ac_esc_eval(x, y) = until(ac_esc_obs_s(x, y, 0, 99, 1 - (stop(x) * (cm(x) < 4))), ac_esc_obs_d)
+
+ac_escapes_row(final_s, init_s) = ac_esc_eval(final_s, init_s) at 2
+
+-- Sweep all 35 x 47 = 1,645 meetings (skipping 47-initial rows for non-stops where no stop change occurs):
+-- Returns [total=1645, stop_single=900, escaped=228, c8230=180, c8460=4, c8440=20, c8441=24, unexplained=0]
+ac_re_step(i, ss, es, c1, c2, c3, c4, c5, x, y) = ac_re2(i, ss, es, c1, c2, c3, c4, c5, stop(x) * (cm(x) < 4), ac_esc_eval(x, y))
+ac_re2(i, ss, es, c1, c2, c3, c4, c5, ist, u) = [i + ([47, 1] at ist), ss + ((u at 3) < 99), es + ((u at 2) > 0), c1 + ((u at 2) == 1), c2 + ((u at 2) == 2), c3 + ((u at 2) == 3), c4 + ((u at 2) == 4), c5 + ((u at 2) == 5)]
+ac_re_s(i, ss, es, c1, c2, c3, c4, c5) = ac_re_step(i, ss, es, c1, c2, c3, c4, c5, AC_XS at (i div 47), i mod 47)
+ac_re_d(i, ss, es, c1, c2, c3, c4, c5) = i >= 1645
+ac_row_escape_audit = until(ac_re_s(0, 0, 0, 0, 0, 0, 0, 0), ac_re_d)
+
+-- Class-level row-escape detector (`noclass.hny`):
+--   P = replaced class (ga, gb) holds a palatal stop (8.2.30 `coḥ kuḥ`)
+--   T = replaced class (ga, gb) holds a dental stop AND following class (la, lb) holds `l` (8.4.60 `tor li`)
+ac_hr_s(a, b, r, xi, n) = [a, b, r, xi + 1, n + cls(AC_XS at xi, a, b) * stop(AC_XS at xi) * (rw(AC_XS at xi) == r)]
+ac_hr_d(a, b, r, xi, n) = (xi == 35) + (n > 0)
+ac_class_has_row(a, b, r) = (until(ac_hr_s(a, b, r, 0, 0), ac_hr_d) at 4) > 0
+ac_noclass_cause(ga, gb, la, lb) = [ac_class_has_row(ga, gb, 1), ac_class_has_row(ga, gb, 3) * cls(41, la, lb)]
+
+-- =============================================================================
+-- PART D: 196-PAIR VOWEL-FUSION AUDIT & 38-SET MAXIMALITY (`fusion.hny`, `fusion_search.hny`)
+-- =============================================================================
+-- Sweeps all 14 x 14 = 196 vowel+vowel meetings (`ka`+x meeting y+`k`) against Pāṇini's 4 single-vowel fusion rules:
+--   1. 6.1.101 `akaḥ savarṇe dīrghaḥ` (20 meetings)
+--   2. 6.1.87  `ād guṇaḥ` before i/ī/u/ū (8 meetings; before ṛ/ḷ brings r/l via 1.1.51 -> 2 sounds)
+--   3. 6.1.88  `vṛddhir eci` (8 meetings)
+--   4. 6.1.109 `eṅaḥ padāntād ati` (2 meetings, e/o + short a -> e'/o')
+-- Total = 38 single-vowel fusion meetings out of 196, 100% agreement, 0 mismatches.
+
+ac_fv1(x) = text([sb(14), sb(0), sb(x)])
+ac_fv2(y) = text([sb(y), sb(14)])
+ac_vf_mid2(J) = sl(J, 2, length(J) - 1)
+ac_vf_mid(x, y) = ac_vf_mid2(jn(ac_fv1(x), ac_fv2(y), 1))
+
+-- Single-vowel sound code (0..13) or 99 if not a single-vowel fusion (avagraha byte 97 after e/o still one vowel)
+ac_vf_code_m(m) = [99, by(m, 0) - 48] at (((length(m) == 1) + (length(m) == 2) * (by(m, 1) == 97)) > 0)
+ac_vf_code(x, y) = ac_vf_code_m(ac_vf_mid(x, y))
+
+-- Prediction of Pāṇini's 4 single-vowel fusion rules: returns [rule_id (0..4), out_sound (0..13 or 99)]
+ac_vf_rid(x, y) = [[[[0, 4] at (((x == 10) + (x == 12) > 0) * (y == 0)), 3] at ((x < 2) * (y >= 10) * (y <= 13)), 2] at ((x < 2) * (y >= 2) * (y <= 5)), 1] at ((x < 10) * (y < 10) * ((x div 2) == (y div 2)))
+ac_vf_pout(rid, x, y) = [99, 2 * (x div 2) + 1, 10 + 2 * (y >= 4), 11 + 2 * (y >= 12), x] at rid
+ac_vf_panini2(rid, x, y) = [rid, ac_vf_pout(rid, x, y)]
+ac_vf_panini(x, y) = ac_vf_panini2(ac_vf_rid(x, y), x, y)
+
+-- Full 196-pair audit:
+-- Returns [total=196, fusions=38, agreed=38, r101=20, r87=8, r88=8, r109=2, mismatches=0]
+ac_vfa_step(k, fus, agr, r1, r2, r3, r4, mis, got, pred) = [k + 1, fus + (got < 99), agr + ((got < 99) * (got == (pred at 1))), r1 + ((pred at 0) == 1), r2 + ((pred at 0) == 2), r3 + ((pred at 0) == 3), r4 + ((pred at 0) == 4), mis + (got != (pred at 1))]
+ac_vfa_s(k, fus, agr, r1, r2, r3, r4, mis) = ac_vfa_step(k, fus, agr, r1, r2, r3, r4, mis, ac_vf_code(k div 14, k mod 14), ac_vf_panini(k div 14, k mod 14))
+ac_vfa_d(k, fus, agr, r1, r2, r3, r4, mis) = k == 196
+ac_vowel_fusion_audit = until(ac_vfa_s(0, 0, 0, 0, 0, 0, 0, 0), ac_vfa_d)
+
+-- 38 Pāṇinian vowel sets (24 Śiva Sūtra classes + 9 savarṇa vowel sets 1.1.69 + 5 tapara short vowels 1.1.70)
+-- & 5 ekādeśa operations (0 long, 1 guṇa 1.1.2, 2 vṛddhi 1.1.1, 3 first pūrvarūpa, 4 second pararūpa)
+AC_VCA = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 5, 5, 5, 7, 7, 8, 8, 10, 11]
+AC_VCB = [3, 6, 9, 12, 3, 6, 9, 12, 3, 6, 9, 12, 6, 9, 12, 6, 9, 12, 9, 12, 9, 12, 12, 12]
+AC_VM  = [3, 12, 48, 192, 768, 1024, 2048, 4096, 8192, 1, 4, 16, 64, 256]
+AC_GUN = [0, 0, 10, 10, 12, 12, 0, 0, 0, 0, 10, 10, 12, 12]
+AC_VRD = [1, 1, 11, 11, 13, 13, 1, 1, 1, 1, 11, 11, 13, 13]
+
+ac_vset_mask(i) = [ac_praty_mask(AC_VCA at cl(i, 23), AC_VCB at cl(i, 23)), AC_VM at cl(i - 24, 13)] at (i >= 24)
+ac_inm14(s, m) = (m div (2 ^ s)) mod 2
+ac_vf_op(op, x, y) = [[x, x + 1 - (x mod 2)] at (x < 10), (AC_GUN at y), (AC_VRD at y), x, y] at op
+
+-- Precomputed 196-entry fusion table (2 digits per meeting)
+ac_vft_c(c) = text([48 + (c div 10), 48 + (c mod 10)])
+ac_vft_s(k, t) = [k + 1, text([t, ac_vft_c(ac_vf_code(k div 14, k mod 14))])]
+ac_vft_d(k, t) = k == 196
+ac_vf_table = until(ac_vft_s(0, ""), ac_vft_d) at 1
+ac_vf_at(ft, x, y) = 10 * (by(ft, 2 * (14 * x + y)) - 48) + (by(ft, 2 * (14 * x + y) + 1) - 48)
+
+-- Does vowel-fusion rule (set `gi` + set `li` -> `op`) hold at every one of the 196 meetings?
+ac_vfh_s(ft, gm, lm, op, k, bad) = [ft, gm, lm, op, k + 1, bad + ac_inm14(k div 14, gm) * ac_inm14(k mod 14, lm) * (ac_vf_at(ft, k div 14, k mod 14) != ac_vf_op(op, k div 14, k mod 14))]
+ac_vfh_d(ft, gm, lm, op, k, bad) = (k == 196) + (bad > 0)
+ac_vf_holds_ft(ft, gi, li, op) = (until(ac_vfh_s(ft, ac_vset_mask(gi), ac_vset_mask(li), op, 0, 0), ac_vfh_d) at 5) == 0
+ac_vf_holds(gi, li, op) = ac_vf_holds_ft(ac_vf_table, gi, li, op)

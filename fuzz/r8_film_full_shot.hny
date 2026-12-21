@@ -1,0 +1,5 @@
+-- Round 8 (Layer 5b, P8.4): unmodified film_lib on fully populated shots (all roles > 0, laṭ vs laṅ)
+SHOTS = [[8, 0, 5, 4, 3, 1, 0], [8, 0, 5, 4, 3, 1, 1]]
+NSHOT = 2
+FRAME = 72
+ask [SHOT, TAU, PX, PY, SUNX, SUNY, DL, WM]

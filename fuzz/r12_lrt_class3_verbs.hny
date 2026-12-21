@@ -1,0 +1,56 @@
+-- ROUND 12 VERIFICATION: lṛṭ SIMPLE FUTURE & CLASS-3 CONSONANT-FINAL ROOTS
+-- Runs on top of all 10 unified HoneySpeak libraries.
+-- Verifies P12.1 (18 class-3 consonant forms + paricaya reverse analysis),
+-- P12.2 (37 lṛṭ forms across seṭ/aniṭ/special rules + 18 full paradigm endings),
+-- and P12.3 (bilingual vkvak lṛṭ + 2 planted faults).
+
+-- ---- P12.1: Class-3 Consonant-Final Roots (18/18 forms + paricaya reverse round-trip)
+r12_p(r, g, v, k) = toiast(pform(fromiast(r), g, v, k))
+r12_m(r, g, m, v, k) = toiast(mform(fromiast(r), g, m, v, k))
+
+C3_NIJ = (r12_p("nij", 3, 0, 0) == "nenekti") + (r12_p("nij", 3, 0, 1) == "neniktaḥ") + (r12_p("nij", 3, 0, 2) == "nenijati") + (r12_p("nij", 3, 0, 3) == "nenekṣi") + (r12_p("nij", 3, 0, 6) == "nenejmi") + (r12_p("nij", 3, 1, 0) == "nenikte") + (r12_m("nij", 3, 2, 0, 3) == "nenigdhi") + (r12_m("nij", 3, 3, 0, 0) == "anenek")
+C3_VIJ = (r12_p("vij", 3, 0, 0) == "vevekti") + (r12_p("vij", 3, 0, 1) == "veviktaḥ") + (r12_p("vij", 3, 0, 2) == "vevijati") + (r12_m("vij", 3, 3, 0, 0) == "avevek")
+C3_VIS = (r12_p("viṣ", 3, 0, 0) == "veveṣṭi") + (r12_p("viṣ", 3, 0, 1) == "veviṣṭaḥ") + (r12_p("viṣ", 3, 0, 2) == "veviṣati") + (r12_p("viṣ", 3, 0, 3) == "vevekṣi") + (r12_m("viṣ", 3, 2, 0, 3) == "veviḍḍhi") + (r12_m("viṣ", 3, 3, 0, 0) == "aveveṭ")
+
+-- paricaya reverse analysis check: returns non-zero readings (not "readings 0\n")
+P_NIJ = sl(paricaya("नेनेक्ति"), 0, 10) != "readings 0"
+P_VIJ = sl(paricaya("वेवेक्ति"), 0, 10) != "readings 0"
+P_VIS = sl(paricaya("वेवेष्टि"), 0, 10) != "readings 0"
+P121_OK = (C3_NIJ == 8) * (C3_VIJ == 4) * (C3_VIS == 6) * P_NIJ * P_VIJ * P_VIS
+
+-- ---- P12.2: Pāṇinian lṛṭ Simple Future (37 forms + 18 full paradigm endings)
+r12_f(r, g, v, k) = toiast(lrt(fromiast(r), g, v, k))
+r12_fc(r, g, v, k) = toiast(lrt_caus(fromiast(r), g, v, k))
+
+LRT_SET = (r12_f("bhū", 1, 0, 0) == "bhaviṣyati") + (r12_f("paṭh", 1, 0, 0) == "paṭhiṣyati") + (r12_f("likh", 6, 0, 0) == "lekhiṣyati") + (r12_f("vad", 1, 0, 0) == "vadiṣyati") + (r12_f("car", 1, 0, 0) == "cariṣyati") + (r12_f("pat", 1, 0, 0) == "patiṣyati") + (r12_f("edh", 1, 1, 0) == "edhiṣyate") + (r12_f("cur", 10, 0, 0) == "corayiṣyati") + (r12_fc("bhū", 1, 0, 0) == "bhāvayiṣyati")
+
+LRT_SP = (r12_f("gam", 1, 0, 0) == "gamiṣyati") + (r12_f("kṛ", 8, 0, 0) == "kariṣyati") + (r12_f("bhṛ", 3, 0, 0) == "bhariṣyati") + (r12_f("han", 2, 0, 0) == "haniṣyati") + (r12_f("as", 2, 0, 0) == "bhaviṣyati")
+
+LRT_ANV = (r12_f("nī", 1, 0, 0) == "neṣyati") + (r12_f("ji", 1, 0, 0) == "jeṣyati") + (r12_f("śru", 5, 0, 0) == "śroṣyati") + (r12_f("pā", 1, 0, 0) == "pāsyati") + (r12_f("sthā", 1, 0, 0) == "sthāsyati") + (r12_f("dā", 3, 0, 0) == "dāsyati") + (r12_f("dhā", 3, 0, 0) == "dhāsyati") + (r12_f("jñā", 9, 0, 0) == "jñāsyati")
+
+LRT_ANC = (r12_f("vac", 2, 0, 0) == "vakṣyati") + (r12_f("pac", 1, 0, 0) == "pakṣyati") + (r12_f("tyaj", 1, 0, 0) == "tyakṣyati") + (r12_f("muc", 6, 0, 0) == "mokṣyati") + (r12_f("yuj", 7, 0, 0) == "yokṣyati") + (r12_f("bhid", 7, 0, 0) == "bhetsyati") + (r12_f("chid", 7, 0, 0) == "chetsyati") + (r12_f("rudh", 7, 0, 0) == "rotsyati") + (r12_f("budh", 4, 1, 0) == "bhotsyate") + (r12_f("dah", 1, 0, 0) == "dhakṣyati") + (r12_f("labh", 1, 1, 0) == "lapsyate") + (r12_f("dṛś", 1, 0, 0) == "drakṣyati") + (r12_f("sṛj", 6, 0, 0) == "srakṣyati") + (r12_f("vas", 1, 0, 0) == "vatsyati") + (r12_f("nam", 1, 0, 0) == "naṃsyati")
+
+-- Full 9-ending active bhū & 9-ending middle labh paradigms (18/18)
+EXP_BHU = ["bhaviṣyati", "bhaviṣyataḥ", "bhaviṣyanti", "bhaviṣyasi", "bhaviṣyathaḥ", "bhaviṣyatha", "bhaviṣyāmi", "bhaviṣyāvaḥ", "bhaviṣyāmaḥ"]
+EXP_LAB = ["lapsyate", "lapsyete", "lapsyante", "lapsyase", "lapsyethe", "lapsyadhve", "lapsye", "lapsyāvahe", "lapsyāmahe"]
+r12_9_s(r, g, v, exp, k, ok) = [r, g, v, exp, k + 1, ok + (toiast(lrt(r, g, v, k)) == (exp at k))]
+r12_9_d(r, g, v, exp, k, ok) = k >= 9
+LRT_BHU9 = until(r12_9_s(fromiast("bhū"), 1, 0, EXP_BHU, 0, 0), r12_9_d) at 5
+LRT_LAB9 = until(r12_9_s(fromiast("labh"), 1, 1, EXP_LAB, 0, 0), r12_9_d) at 5
+
+P122_OK = (LRT_SET == 9) * (LRT_SP == 5) * (LRT_ANV == 8) * (LRT_ANC == 15) * (LRT_BHU9 == 9) * (LRT_LAB9 == 9)
+
+-- ---- P12.3: Bilingual vkvak lṛṭ + 2 Planted Faults
+VK_BHU = (vkvak(["भू", "भ्वादिः", "लृट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["bhū", "bhvādiḥ", "lṛṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("भू"), 1, 4, 0, 0, 0) == "भविष्यति")
+VK_DRS = (vkvak(["दृश्", "भ्वादिः", "लृट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["dṛś", "bhvādiḥ", "lṛṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("दृश्"), 1, 4, 0, 0, 0) == "द्रक्ष्यति")
+VK_KR  = (vkvak(["कृ", "तनादिः", "लृट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["kṛ", "tanādiḥ", "lṛṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * (vkf(fromany("कृ"), 8, 4, 0, 0, 0) == "करिष्यति")
+PF_DUPL = vkvak(["भू", "लट्", "लृट्", "", "", "", "", ""]) == "refused: duplicate specifier\n"
+PF_NIJ  = pform(fromiast("nij"), 3, 0, 0) != fromiast("ninejti")
+P123_OK = VK_BHU * VK_DRS * VK_KR * PF_DUPL * PF_NIJ
+
+R12_ALL_OK = P121_OK * P122_OK * P123_OK
+
+ask ["P121_C3_NIJ_VIJ_VIS_PAR", C3_NIJ, C3_VIJ, C3_VIS, P_NIJ, P_VIJ, P_VIS]
+ask ["P122_LRT_SET_SP_ANV_ANC_9_9", LRT_SET, LRT_SP, LRT_ANV, LRT_ANC, LRT_BHU9, LRT_LAB9]
+ask ["P123_VKV_LRT_PF", VK_BHU, VK_DRS, VK_KR, PF_DUPL, PF_NIJ]
+ask ["R12_ALL_PASS", R12_ALL_OK]

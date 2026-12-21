@@ -1,0 +1,145 @@
+-- ROUND 25 FULL-STACK VERIFICATION: NEXT NATIVE HONEY V1 FRONTIER (14-Library Unified Stack).
+-- Merged after Libraries 1-14 (core .. native_sound_agent + native_frontier).
+-- Verifies P25.1 (flow/next Sanskrit sound-space learning with explicit learned/new standings),
+--          P25.2 (multi-block Sanskrit geometry, composite carpets, icosahedral cut/zoom, golden tilings, five_fold_world),
+--          P25.3 (Full 1080p 1920x1080 2D & 3D binary P6 PPM, Deva==IAST digests, multi-frame lat vs lan aspect).
+
+flow on
+
+-- ============================================================================
+-- P25.1: FLOW/NEXT SANSKRIT SOUND-SPACE LEARNING (EXPLICIT `learned` / `new`)
+-- ============================================================================
+R25_CORP_DEVA = "रामः वनम् गच्छति । रामः वनम् गच्छति । रामः वनम् गच्छति ।"
+R25_CORP_IAST = "rāmaḥ vanam gacchati | rāmaḥ vanam gacchati | rāmaḥ vanam gacchati |"
+R25_PR_DEVA   = "रामः वनम् गच्छ"
+R25_PR_IAST   = "rāmaḥ vanam gaccha"
+R25_UNSEEN    = "कखगघ्"
+
+r25_nx_dd = nf_next_snd(R25_PR_DEVA, R25_CORP_DEVA, 4)
+r25_nx_ii = nf_next_snd(R25_PR_IAST, R25_CORP_IAST, 4)
+r25_nx_di = nf_next_snd(R25_PR_DEVA, R25_CORP_IAST, 4)
+r25_nx_id = nf_next_snd(R25_PR_IAST, R25_CORP_DEVA, 4)
+r25_nx_un = nf_next_snd(R25_UNSEEN,  R25_CORP_DEVA, 4)
+
+-- Emit raw learned & new answers so their native Honey V1 standings (`learned` / `new`) appear in stdout
+ask r25_nx_dd
+ask r25_nx_ii
+ask r25_nx_un
+
+R25_P1_DD_BYTE  = (nf_next_byte(R25_PR_DEVA, R25_CORP_DEVA, 4) == 77)
+R25_P1_II_BYTE  = (nf_next_byte(R25_PR_IAST, R25_CORP_IAST, 4) == 77)
+R25_P1_DI_BYTE  = (nf_next_byte(R25_PR_DEVA, R25_CORP_IAST, 4) == 77)
+R25_P1_ID_BYTE  = (nf_next_byte(R25_PR_IAST, R25_CORP_DEVA, 4) == 77)
+R25_P1_IAST_T   = (nf_next_iast(R25_PR_DEVA, R25_CORP_DEVA, 4) == "t") * (nf_next_iast(R25_PR_IAST, R25_CORP_IAST, 4) == "t")
+R25_P1_COUNTS   = (nf_next_count(R25_PR_DEVA, R25_CORP_DEVA, 4) == 3) * (nf_next_total(R25_PR_DEVA, R25_CORP_DEVA, 4) == 3) * (nf_next_count(R25_PR_IAST, R25_CORP_IAST, 4) == 3) * (nf_next_total(R25_PR_IAST, R25_CORP_IAST, 4) == 3)
+-- Crucial epistemological invariant (HE-NLM-01/02): learned and new answers are NEVER `decided`!
+R25_P1_NOT_DEC  = (decided(r25_nx_dd) == 0) * (decided(r25_nx_ii) == 0) * (decided(r25_nx_di) == 0) * (decided(r25_nx_id) == 0) * (decided(r25_nx_un) == 0)
+
+R25_P1_PASS = R25_P1_DD_BYTE * R25_P1_II_BYTE * R25_P1_DI_BYTE * R25_P1_ID_BYTE * R25_P1_IAST_T * R25_P1_COUNTS * R25_P1_NOT_DEC
+ask R25_P1_PASS
+
+-- ============================================================================
+-- P25.2: MULTI-BLOCK SANSKRIT GEOMETRY & QUASICRYSTALS (12/12 BILINGUAL CHECKS)
+-- ============================================================================
+r25_eq3(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+r25_eq4(a, b) = r25_eq3(a, b) * ((a at 3) == (b at 3))
+
+-- 6 Sanskrit symmetry blocks (Devanagari == IAST, exact ranks [2, 4, 2, 4, 4, 4])
+R25_G01 = (nf_blk_rank("चतुरस्र") == 2) * (nf_blk_rank("caturasra") == 2) * (nf_blk_index("चतुरस्र") == 5)
+R25_G02 = (nf_blk_rank("पञ्चकोण") == 4) * (nf_blk_rank("pañcakoṇa") == 4)
+R25_G03 = (nf_blk_rank("षट्कोण") == 2) * (nf_blk_rank("ṣaṭkoṇa") == 2) * (nf_blk_index("षट्कोण") == 7)
+R25_G04 = (nf_blk_rank("अष्टकोण") == 4) * (nf_blk_rank("aṣṭakoṇa") == 4)
+R25_G05 = (nf_blk_rank("दशकोण") == 4) * (nf_blk_rank("daśakoṇa") == 4)
+R25_G06 = (nf_blk_rank("द्वादशकोण") == 4) * (nf_blk_rank("dvādaśakoṇa") == 4) * (nf_twelve_rank == 4)
+
+-- Exact rotation orders for square & hexagonal (Deva == IAST)
+R25_G07 = r25_eq3(nf_blk_rotations("चतुरस्र"), [1, 2, 4]) * r25_eq3(nf_blk_rotations("caturasra"), [1, 2, 4]) * r25_eq4(nf_blk_rotations("षट्कोण"), [1, 2, 3, 6]) * r25_eq4(nf_blk_rotations("ṣaṭkoṇa"), [1, 2, 3, 6])
+
+-- Composite carpets (`lay`, HE-CRP-02..05): Deva == IAST
+r25_lcc_d = nf_lay_words("षट्कोण", "षट्कोण", 1, [1, 0])
+r25_lcc_i = nf_lay_words("ṣaṭkoṇa", "ṣaṭkoṇa", 1, [1, 0])
+r25_lwc_d = nf_lay_words("चतुरस्र", "षट्कोण", 0, [1, 1])
+r25_lwc_i = nf_lay_words("caturasra", "ṣaṭkoṇa", 0, [1, 1])
+R25_G08 = ((r25_lcc_d at "order") == 12) * ((r25_lcc_i at "order") == 12) * ((nf_lay_cc at "order") == 12) * ((nf_lay_ww at "order") == 4)
+R25_G09 = ((r25_lwc_d at "rank") == 4) * ((r25_lwc_d at "order") == 2) * ((r25_lwc_i at "rank") == 4) * ((r25_lwc_i at "order") == 2) * ((nf_lay_wc(0, [1, 1]) at "rank") == 4)
+
+-- Icosahedral cut, zoom, golden tilings, and five_fold_world (HE-ICO-01..07, HE-ICT-07)
+r25_ico_c = nf_ico_cut(2, 3)
+r25_ico_z = nf_ico_point(nf_ico_zoom([2, 1, 0, 0, 0 - 1, 0]), ratio(3, 2))
+r25_gtils = nf_golden_tiles(ratio(17, 5))
+r25_gtil1 = nf_golden_tile([0, 0, 0, 0, 0, 0], [1, 2, 3])
+r25_fw2   = nf_five_world(2)
+
+R25_G10 = ((r25_ico_c at "points") > 0) * ((r25_ico_z at "inside") == 1)
+R25_G11 = ((r25_gtils at "prolate") == 446) * ((r25_gtils at "oblate") == 240) * ((r25_gtil1 at "tile") == 1)
+R25_G12 = ((r25_fw2 at "count") == 6)
+
+-- Inspect Choice isolation directly: square(2) stays Choice-free of HE-LDG-07 while nf_twelve_rank carries it
+ask nf_blk_rank("चतुरस्र")
+ask nf_twelve_rank
+
+R25_P2_SCORE = R25_G01 + R25_G02 + R25_G03 + R25_G04 + R25_G05 + R25_G06 + R25_G07 + R25_G08 + R25_G09 + R25_G10 + R25_G11 + R25_G12
+R25_P2_PASS  = (R25_P2_SCORE == 12)
+ask R25_P2_SCORE
+ask R25_P2_PASS
+
+-- ============================================================================
+-- P25.3: FULL 1080p (1920x1080) BINARY P6 PPM + MULTI-FRAME `laṭ` vs `laṅ`
+-- ============================================================================
+-- 3a. Full 1080p 2D Film (Devanagari vs IAST, exact 6,220,817 bytes, identical SHA-256)
+r25_sh2_d = [scene(["चत्वारः", "रामाः", "पर्वतात्", "ग्रामम्", "गच्छन्ति", "", "", ""]), scene(["सूर्यः", "अस्ति", "", "", "", "", "", ""])]
+r25_sh2_i = [scene(["catvāraḥ", "rāmāḥ", "parvatāt", "grāmam", "gacchanti", "", "", ""]), scene(["sūryaḥ", "asti", "", "", "", "", "", ""])]
+r25_st2_d = film_state(r25_sh2_d, 2, 24)
+r25_st2_i = film_state(r25_sh2_i, 2, 24)
+r25_ppm2_d = nf_film_ppm_1080p(r25_st2_d, 24)
+r25_ppm2_i = nf_film_ppm_1080p(r25_st2_i, 24)
+r25_dig2_d = digest(r25_ppm2_d)
+r25_dig2_i = digest(r25_ppm2_i)
+
+R25_FHD2_LEN = (length(r25_ppm2_d) == 6220817) * (length(r25_ppm2_i) == 6220817)
+R25_FHD2_EQ  = (r25_dig2_d == r25_dig2_i)
+R25_FHD2_HEX = nm_digest_hex(r25_dig2_d)
+ask R25_FHD2_HEX
+
+-- 3b. Full 1080p 3D Ray-Marched Island Tour (Devanagari vs IAST, exact 6,220,817 bytes, identical SHA-256)
+r25_w3_d = [tour(["द्वीपः", "अस्ति", "", "", "", "", "", ""]), tour(["पर्वतः", "अस्ति", "", "", "", "", "", ""]), tour(["हिमम्", "अस्ति", "", "", "", "", "", ""]), tour(["चत्वारि", "गृहाणि", "सन्ति", "", "", "", "", ""]), tour(["पञ्च", "वृक्षाः", "सन्ति", "", "", "", "", ""]), tour(["देवालयः", "अस्ति", "", "", "", "", "", ""]), tour(["नदी", "अस्ति", "", "", "", "", "", ""]), tour(["तडागः", "अस्ति", "", "", "", "", "", ""])]
+r25_w3_i = [tour(["dvīpaḥ", "asti", "", "", "", "", "", ""]), tour(["parvataḥ", "asti", "", "", "", "", "", ""]), tour(["himam", "asti", "", "", "", "", "", ""]), tour(["catvāri", "gṛhāṇi", "santi", "", "", "", "", ""]), tour(["pañca", "vṛkṣāḥ", "santi", "", "", "", "", ""]), tour(["devālayaḥ", "asti", "", "", "", "", "", ""]), tour(["nadī", "asti", "", "", "", "", "", ""]), tour(["taḍāgaḥ", "asti", "", "", "", "", "", ""])]
+r25_s3_d = [tour(["अहम्", "समुद्रात्", "द्वीपम्", "गच्छामि", "", "", "", ""])]
+r25_s3_i = [tour(["aham", "samudrāt", "dvīpam", "gacchāmi", "", "", "", ""])]
+r25_st3_d = tour3d_state(r25_w3_d, 8, r25_s3_d, 1, 36)
+r25_st3_i = tour3d_state(r25_w3_i, 8, r25_s3_i, 1, 36)
+r25_ppm3_d = nf_tour3d_ppm_1080p(r25_st3_d)
+r25_ppm3_i = nf_tour3d_ppm_1080p(r25_st3_i)
+r25_dig3_d = digest(r25_ppm3_d)
+r25_dig3_i = digest(r25_ppm3_i)
+
+R25_FHD3_LEN = (length(r25_ppm3_d) == 6220817) * (length(r25_ppm3_i) == 6220817)
+R25_FHD3_EQ  = (r25_dig3_d == r25_dig3_i)
+R25_FHD3_HEX = nm_digest_hex(r25_dig3_d)
+ask R25_FHD3_HEX
+
+-- 3c. Multi-frame `laṭ` (ongoing present) vs `laṅ` (completed past) aspect verification (fr = 0, 36, 71)
+r25_sh_lat = [scene(["हंसः", "वनम्", "गच्छति", "", "", "", "", ""])]
+r25_sh_lan = [scene(["हंसः", "वनम्", "अगच्छत्", "", "", "", "", ""])]
+r25_lat_0  = film_state(r25_sh_lat, 1, 0)
+r25_lat_36 = film_state(r25_sh_lat, 1, 36)
+r25_lat_71 = film_state(r25_sh_lat, 1, 71)
+r25_lan_0  = film_state(r25_sh_lan, 1, 0)
+r25_lan_36 = film_state(r25_sh_lan, 1, 36)
+r25_lan_71 = film_state(r25_sh_lan, 1, 71)
+
+r25_dlat_0  = nm_film_digest(r25_lat_0, 0)
+r25_dlat_36 = nm_film_digest(r25_lat_36, 36)
+r25_dlat_71 = nm_film_digest(r25_lat_71, 71)
+r25_dlan_0  = nm_film_digest(r25_lan_0, 0)
+r25_dlan_36 = nm_film_digest(r25_lan_36, 36)
+r25_dlan_71 = nm_film_digest(r25_lan_71, 71)
+
+R25_ASP_LAT = (r25_dlat_0 != r25_dlat_36) * (r25_dlat_36 != r25_dlat_71) * (r25_dlat_0 != r25_dlat_71) * ((r25_lat_0 at 1) == 0) * ((r25_lat_71 at 1) == 256)
+R25_ASP_LAN = (r25_dlan_0 == r25_dlan_36) * (r25_dlan_36 == r25_dlan_71) * ((r25_lan_0 at 1) == 256) * ((r25_lan_36 at 1) == 256) * ((r25_lan_71 at 1) == 256)
+
+R25_P3_PASS = R25_FHD2_LEN * R25_FHD2_EQ * R25_FHD3_LEN * R25_FHD3_EQ * R25_ASP_LAT * R25_ASP_LAN
+ask R25_P3_PASS
+
+R25_ALL_PASS = R25_P1_PASS * R25_P2_PASS * R25_P3_PASS
+ask R25_ALL_PASS

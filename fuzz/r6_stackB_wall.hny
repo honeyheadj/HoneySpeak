@@ -1,0 +1,5 @@
+-- Round 6 Wall Probe (Stack B, F1.5): unknown glyph 'z' and >64-byte input must wall
+-- Joins: /home/kingchipo/AGDEV/honeyspeak/src/rupa.hny
+ask bytes(toiast(fromiast("z")))
+ask bytes(toiast(fromany("z")))
+ask bytes(toiast(fromdeva("।")))

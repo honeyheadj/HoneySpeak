@@ -1,0 +1,119 @@
+-- ROUND 31 AGENT 6 STANDALONE TEST SUITE: Library #38 (`src/unified/im_memory_near.hny`)
+-- Verifies:
+--   Part A: `MEM3` clock-2 firewall crystal layout (`in_firewall_cols`, `in_firewall_col_at`,
+--           `in_firewall_isolated`, live crystal wall isolation) & `MEM2` `HE-TIM-02` tick-as-time
+--           coordinates (`in_tick_encode`, `in_tick_read`, `in_tick_diff` invariant across T = 10^9).
+--   Part B: `parts/near` circular modular proximity `samīpe` (`in_mod_dist(2, 99, 100) == 3`,
+--           `in_samipe_mask`, `in_samipe_count`, `in_samipe_ring`, `in_nearest_idx` + tie-breaking).
+--   Part C: 7-bit Pāṇinian phonetic kinship (`in_phon_sig`, `in_phon_kin`, `in_phon_shared`,
+--           `in_phon_near`, Deva == IAST, cognates recognized & unrelated rejected) & zero-walk
+--           foreign-to-Sanskrit stemmer (`in_skt_stem` on "Isaac", "Noah", "Honey", "David", etc.
+--           + vibhakti inflection via `core.hny`).
+--   Part D: Bilingual Sanskrit dispatch (`समीपे`/`samīpe`, `बन्धुत्वम्`/`bandhutvam`,
+--           `प्रातिपदिकम्`/`prātipadikam`, exact `Deva == IAST` parity).
+
+-- =============================================================================
+-- PART A: MEM3 CLOCK-2 FIREWALL CRYSTAL LAYOUT & MEM2 HE-TIM-02 TICK-AS-TIME
+-- =============================================================================
+T_IN_COLS0 = in_firewall_cols(0, 8192)
+T_IN_COLS1 = in_firewall_cols(1, 8192)
+T_IN_COLS2 = in_firewall_cols(2, 8192)
+T_IN_COLS31 = in_firewall_cols(31, 8192)
+
+t_in_fw_layout = in_list_eq(T_IN_COLS0, [2, 2]) * in_list_eq(T_IN_COLS1, [2, 2, 8192, 8192, 8192, 2, 2]) * in_list_eq(T_IN_COLS2, [2, 2, 8192, 8192, 8192, 2, 2, 8192, 8192, 8192, 2, 2]) * (length(T_IN_COLS31) == 157) * ((T_IN_COLS31 at [0]) == 2) * ((T_IN_COLS31 at [1]) == 2) * ((T_IN_COLS31 at [2]) == 8192) * ((T_IN_COLS31 at [3]) == 8192) * ((T_IN_COLS31 at [4]) == 8192) * ((T_IN_COLS31 at [5]) == 2) * ((T_IN_COLS31 at [6]) == 2) * ((T_IN_COLS31 at [153]) == 8192) * ((T_IN_COLS31 at [155]) == 2) * ((T_IN_COLS31 at [156]) == 2)
+
+t_in_fw_colat = (in_firewall_col_at(0, 8192) == 2) * (in_firewall_col_at(1, 8192) == 2) * (in_firewall_col_at(2, 8192) == 8192) * (in_firewall_col_at(3, 8192) == 8192) * (in_firewall_col_at(4, 8192) == 8192) * (in_firewall_col_at(5, 8192) == 2) * (in_firewall_col_at(6, 8192) == 2) * (in_firewall_col_at(7, 4096) == 4096) * (in_firewall_center_to_idx(-75, 31) == 3) * (in_firewall_center_to_idx(-70, 31) == 8) * (in_firewall_center_to_idx(0, 31) == 78) * (in_firewall_center_to_idx(75, 31) == 153)
+
+-- Isolation predicate: same block -> 0, distinct blocks -> 1, any firewall col -> 0
+t_in_fw_iso = (in_firewall_isolated(2, 4) == 0) * (in_firewall_isolated(3, 3) == 0) * (in_firewall_isolated(4, 7) == 1) * (in_firewall_isolated(3, 8) == 1) * (in_firewall_isolated(3, 153) == 1) * (in_firewall_isolated(8, 13) == 1) * (in_firewall_isolated(0, 3) == 0) * (in_firewall_isolated(5, 6) == 0) * (in_firewall_isolated(5, 7) == 0) * (in_firewall_isolated(2, 10) == 0)
+
+-- Live MEM3 firewall crystal verification: plant a contradiction in block 0 (x=-5),
+-- clean values in block 1 (x=0) and block 2 (x=+5) on size-17 firewall layout (`n_blocks = 3`):
+-- (center idx 8: block 0 is idx 2..4 -> x=-6..-4; firewall idx 5..6 -> x=-3..-2;
+--  block 1 is idx 7..9 -> x=-1..+1; firewall idx 10..11 -> x=+2..+3; block 2 is idx 12..14 -> x=+4..+6).
+-- Block 1 (`[1, 0]`, odd parity, clock 2048) and Block 2 (`[5, 0]`, odd parity, clock 2048)
+-- remain cleanly `decided +t^777` and `decided +t^930` behind the double clock-2 firewall!
+crystal t_in_fw_c on square(2) size 17 columns in_firewall_cols(3, 8192)
+plant t_in_fw_c at [-5, -1] = 100
+plant t_in_fw_c at [-5, 1] = 200
+plant t_in_fw_c at [0, -1] = 777
+plant t_in_fw_c at [0, 1] = 777
+plant t_in_fw_c at [5, -1] = 930
+plant t_in_fw_c at [5, 1] = 930
+ask t_in_fw_c at [1, 0]
+ask t_in_fw_c at [5, 0]
+ask walls(t_in_fw_c)
+
+-- MEM2 tick-as-time coordinates & HE-TIM-02 time-shift invariance (including T = 10^9!)
+T_IN_BIG_T = 1000000000
+T_IN_P     = 1000003
+t_in_tick_rt = (in_tick_read(in_tick_encode(130, 930, 8192), 930, 8192) == 130) * (in_tick_read(in_tick_encode(0, 130, 8192), 130, 8192) == 0) * (in_tick_read(in_tick_encode(807, T_IN_BIG_T, T_IN_P), T_IN_BIG_T, T_IN_P) == 807) * (in_tick_read(in_tick_encode(999999, T_IN_BIG_T, T_IN_P), T_IN_BIG_T, T_IN_P) == 999999) * (in_tick_encode(130, 930, 8192) == 7392)
+
+t_in_tick_inv = in_tick_invariant(930, 130, 0, 8192) * in_tick_invariant(930, 130, 42, 8192) * in_tick_invariant(930, 130, T_IN_BIG_T, 8192) * in_tick_invariant(130, 930, T_IN_BIG_T, 8192) * in_tick_invariant(123456, 987654, T_IN_BIG_T, T_IN_P) * in_tick_invariant(123456, 987654, -777777777, T_IN_P) * (in_tick_diff(930, 130, T_IN_BIG_T, 8192) == 800) * (in_tick_diff(130, 930, T_IN_BIG_T, 8192) == 7392)
+
+T_IN_PART_A = t_in_fw_layout * t_in_fw_colat * t_in_fw_iso * t_in_tick_rt * t_in_tick_inv
+ask T_IN_PART_A
+
+-- =============================================================================
+-- PART B: MODULAR CIRCULAR PROXIMITY `samīpe` / `समीपे`
+-- =============================================================================
+t_in_dist = (in_mod_dist(2, 99, 100) == 3) * (in_mod_dist(99, 2, 100) == 3) * (in_mod_dist(5, 5, 100) == 0) * (in_mod_dist(0, 50, 100) == 50) * (in_mod_dist(1, 1000002, IN_NEAR_PRIME) == 2) * (in_mod_dist(1000002, 1, IN_NEAR_PRIME) == 2) * (in_mod_dist(-2, 3, 100) == 5)
+
+T_IN_VALS = [2, 99, 50, 0, 97, 4, 3]
+-- Distances from target=0 mod 100: [2, 1, 50, 0, 3, 4, 3]
+t_in_mask = in_list_eq(in_samipe_mask(T_IN_VALS, 0, 3, 100), [1, 1, 0, 1, 1, 0, 1]) * in_list_eq(in_samipe_mask(T_IN_VALS, 0, 1, 100), [0, 1, 0, 1, 0, 0, 0]) * in_list_eq(in_samipe_mask([], 0, 3, 100), []) * in_list_eq(in_samipe_mask([99], 0, 1, 100), [1]) * in_list_eq(in_samipe_mask([50], 0, 1, 100), [0])
+
+t_in_cnt = (in_samipe_count(T_IN_VALS, 0, 3, 100) == 5) * (in_samipe_count(T_IN_VALS, 0, 1, 100) == 2) * (in_samipe_count(T_IN_VALS, 0, 0, 100) == 1) * (in_samipe_count([], 0, 3, 100) == 0)
+
+-- Concentric ring counts d=0,1,2,3 around 0 mod 100: d=0:{0}(1), d=1:{99}(1), d=2:{2}(1), d=3:{97,3}(2)
+t_in_ring = in_list_eq(in_samipe_ring(T_IN_VALS, 0, 3, 100), [1, 1, 1, 2]) * in_list_eq(in_samipe_ring(T_IN_VALS, 0, 0, 100), [1]) * in_list_eq(in_samipe_ring_mask(T_IN_VALS, 0, 3, 100), [0, 0, 0, 0, 1, 0, 1])
+
+-- Nearest index with wrap-around & lowest-index tie-breaking
+t_in_nearest = (in_nearest_idx(T_IN_VALS, 0, 100) == 3) * (in_nearest_idx([2, 99, 50], 0, 100) == 1) * (in_nearest_idx([98, 2, 50], 0, 100) == 0) * (in_nearest_idx([2, 98, 50], 0, 100) == 0) * (in_nearest_idx([10, 999999, 500], 1, IN_NEAR_PRIME) == 1) * (in_nearest_idx([], 0, 100) == -1)
+
+T_IN_PART_B = t_in_dist * t_in_mask * t_in_cnt * t_in_ring * t_in_nearest
+ask T_IN_PART_B
+
+-- =============================================================================
+-- PART C: 7-BIT PĀṆINIAN PHONETIC KINSHIP & ZERO-WALK FOREIGN-TO-SANSKRIT STEMMER
+-- =============================================================================
+-- Exact articulation-class signatures & Deva == IAST invariance
+t_in_psig = (in_phon_sig("धर्म") == "354") * (in_phon_sig("dharma") == "354") * (in_phon_sig("कर्म") == "054") * (in_phon_sig("karma") == "054") * (in_phon_sig("पितृ") == "43") * (in_phon_sig("mātṛ") == "43") * (in_phon_sig("भ्रातृ") == "453") * (in_phon_sig("गजः") == "01") * (in_phon_sig("फलम्") == "454") * (in_phon_sig("सूर्यः") == "655") * (in_phon_sig("अ") == "")
+
+-- 7-bit kinship bitmasks & Deva == IAST
+t_in_pkin = (in_phon_kin("धर्म") == 56) * (in_phon_kin("dharma") == 56) * (in_phon_kin("कर्म") == 49) * (in_phon_kin("karma") == 49) * (in_phon_kin_shared(in_phon_kin("धर्म"), in_phon_kin("कर्म")) == 2) * (in_phon_kin_near(in_phon_kin("धर्म"), in_phon_kin("कर्म")) == 1) * (in_phon_kin_near(in_phon_kin("गजः"), in_phon_kin("फलम्")) == 0)
+
+-- Close cognates recognized (both Deva and IAST, and cross-script Deva vs IAST!)
+t_in_pnear_yes = (in_phon_shared("धर्म", "कर्म") == 2) * (in_phon_shared("dharma", "karma") == 2) * (in_phon_near("धर्म", "कर्म") == 1) * (in_phon_near("dharma", "karma") == 1) * (in_phon_near("धर्म", "karma") == 1) * (in_phon_near("पितृ", "मातृ") == 1) * (in_phon_near("pitṛ", "bhrātṛ") == 1) * (in_phon_near("गच्छति", "गतः") == 1) * (in_phon_near("bhavati", "bhūtaḥ") == 1) * (in_phon_near("धर्म", "धार्मिक") == 1)
+
+-- Unrelated words & empty/vowel-only words rejected
+t_in_pnear_no = (in_phon_near("गजः", "फलम्") == 0) * (in_phon_near("gajaḥ", "phalam") == 0) * (in_phon_near("सूर्यः", "चन्द्रः") == 0) * (in_phon_near("sūryaḥ", "candraḥ") == 0) * (in_phon_near("अग्निः", "जलम्") == 0) * (in_phon_near("काकः", "नदी") == 0) * (in_phon_near("अ", "धर्म") == 0) * (in_phon_near("", "dharma") == 0)
+
+-- Zero-walk foreign-name-to-Sanskrit stemmer (`parts/speak/stem.hny`)
+t_in_stem_core = (in_skt_stem("Isaac") == "isāka") * (in_skt_stem("Noah") == "noha") * (in_skt_stem("Honey") == "honeya") * (in_skt_stem("David") == "davida") * (in_skt_stem("") == "")
+t_in_stem_more = (in_skt_stem("Leah") == "leha") * (in_skt_stem("Sarah") == "sara") * (in_skt_stem("Shem") == "śema") * (in_skt_stem("Felix") == "pheliksa") * (in_skt_stem("Joseph") == "yosepha") * (in_skt_stem("Leo") == "leova") * (in_skt_stem("Eli") == "eliya") * (in_skt_stem("Aaron") == "ārona") * (in_skt_stem("Matthew") == "matheva")
+
+-- Verify generated stems are 100% valid Sanskrit IAST prātipadikas ready for vibhakti inflection (`core.hny` `noun`)!
+t_in_stem_inflect = (todeva(noun(fromiast(in_skt_stem("Isaac")), 0)) == "इसाकः") * (todeva(noun(fromiast(in_skt_stem("Noah")), 0)) == "नोहः") * (todeva(noun(fromiast(in_skt_stem("Honey")), 0)) == "होनेयः") * (todeva(noun(fromiast(in_skt_stem("David")), 0)) == "दविदः") * (toiast(noun(fromiast(in_skt_stem("David")), 15)) == "davidasya")
+
+T_IN_PART_C = t_in_psig * t_in_pkin * t_in_pnear_yes * t_in_pnear_no * t_in_stem_core * t_in_stem_more * t_in_stem_inflect
+ask T_IN_PART_C
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` via `nsa_sounds`)
+-- =============================================================================
+t_in_ids = (in_term_id("समीपे") == 1) * (in_term_id("samīpe") == 1) * (in_term_id("बन्धुत्वम्") == 2) * (in_term_id("bandhutvam") == 2) * (in_term_id("प्रातिपदिकम्") == 3) * (in_term_id("prātipadikam") == 3) * (in_term_id("अन्यत्") == 0) * (nsa_sounds(in_term_deva(1)) == nsa_sounds(in_term_iast(1))) * (nsa_sounds(in_term_deva(2)) == nsa_sounds(in_term_iast(2))) * (nsa_sounds(in_term_deva(3)) == nsa_sounds(in_term_iast(3)))
+
+t_in_disp1 = (in_dispatch("समीपे", 2, 99, 100, "धर्म", "कर्म", "Isaac") == 3) * (in_dispatch("samīpe", 2, 99, 100, "धर्म", "कर्म", "Isaac") == 3) * (in_dispatch_count("समीपे", T_IN_VALS, 0, 3, 100, "धर्म", "कर्म", "Isaac") == 5) * (in_dispatch_count("samīpe", T_IN_VALS, 0, 3, 100, "धर्म", "कर्म", "Isaac") == 5)
+
+t_in_disp2 = (in_dispatch("बन्धुत्वम्", 2, 99, 100, "धर्म", "कर्म", "Isaac") == 1) * (in_dispatch("bandhutvam", 2, 99, 100, "dharma", "karma", "Isaac") == 1) * (in_dispatch("बन्धुत्वम्", 2, 99, 100, "गजः", "फलम्", "Isaac") == 0) * (in_dispatch("bandhutvam", 2, 99, 100, "gajaḥ", "phalam", "Isaac") == 0)
+
+t_in_disp3 = (in_dispatch("प्रातिपदिकम्", 2, 99, 100, "धर्म", "कर्म", "Isaac") == "isāka") * (in_dispatch("prātipadikam", 2, 99, 100, "धर्म", "कर्म", "Isaac") == "isāka") * (in_dispatch("प्रातिपदिकम्", 2, 99, 100, "धर्म", "कर्म", "Honey") == "honeya") * (in_dispatch("prātipadikam", 2, 99, 100, "धर्म", "कर्म", "David") == "davida")
+
+t_in_qnum = (in_query_num("समीपे", 2, 99, 100, "धर्म", "कर्म", "Noah") == in_query_num("samīpe", 2, 99, 100, "धर्म", "कर्म", "Noah")) * (in_query_num("बन्धुत्वम्", 2, 99, 100, "धर्म", "कर्म", "Noah") == in_query_num("bandhutvam", 2, 99, 100, "dharma", "karma", "Noah")) * (in_query_num("प्रातिपदिकम्", 2, 99, 100, "धर्म", "कर्म", "Noah") == 4) * (in_query_num("prātipadikam", 2, 99, 100, "धर्म", "कर्म", "Noah") == 4)
+
+T_IN_PART_D = t_in_ids * t_in_disp1 * t_in_disp2 * t_in_disp3 * t_in_qnum
+ask T_IN_PART_D
+
+A6_IN_PASS = T_IN_PART_A * T_IN_PART_B * T_IN_PART_C * T_IN_PART_D
+ask A6_IN_PASS

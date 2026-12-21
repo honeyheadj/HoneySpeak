@@ -1,0 +1,82 @@
+-- Round 3: Sandhi compile/decompile fuzz (jn vs decomp/undo) for post/sounds.hny
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+
+-- Word-final sounds to probe (vowels, stops incl b/ḍ, m, n, r, ḥ)
+FZ_FIN = [0, 1, 2, 4, 10, 11, 12, 13, 14, 16, 19, 24, 26, 29, 31, 34, 36, 38, 33, 40, 48]
+-- Word-initial sounds to probe (vowels, stops all rows/cols, y r l v, ś ṣ s, h)
+FZ_INI = [0, 1, 2, 4, 10, 14, 15, 16, 18, 19, 20, 21, 24, 26, 29, 30, 31, 33, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46]
+
+-- Build a well-formed 3-sound L = [k, vowel, fin] (obeying 8.2.23 pada) and 2-sound R = [ini, a]
+fz_mkL(z) = fz_mkL2(fz_nx(z), fz_nx(fz_nx(z)))
+fz_mkL2(z1, z2) = text([sb(14), sb([0, 1, 2, 4] at (z1 mod 4)), sb(FZ_FIN at (z2 mod length(FZ_FIN)))])
+fz_mkR(z) = text([sb(FZ_INI at (z mod length(FZ_INI))), sb(0)])
+
+-- Find index of first space (32) or avagraha (97) in joined sound text J; -1 if fused (neither)
+fz_sp_s(J, i, fd) = [J, i + 1, [fd, i] at ((fd < 0) * (((by(J, i) == 32) + (by(J, i) == 97)) > 0))]
+fz_sp_d(J, i, fd) = (i >= length(J)) + (fd >= 0)
+fz_split(J) = until(fz_sp_s(J, 0, -1), fz_sp_d) at 2
+
+fz_A(J, p) = sl(J, 0, p)
+fz_B(J, p) = [sl(J, p + 1, length(J)), sl(J, p, length(J))] at (by(J, p) == 97)
+
+-- Tally over 100 seeded (L, R) pairs:
+-- [i, total, fused, split_ok, decomp_ok, first_fail_idx]
+fz_s3_s(i, n, fus, spl, dok, ff) = fz_s3_b(i, n, fus, spl, dok, ff, fz_mkL(5003 + i * 71), fz_mkR(fz_nx(7001 + i * 53)))
+fz_s3_b(i, n, fus, spl, dok, ff, L, R) = fz_s3_c(i, n, fus, spl, dok, ff, L, R, jn(L, R, 1))
+fz_s3_c(i, n, fus, spl, dok, ff, L, R, J) = fz_s3_d(i, n, fus, spl, dok, ff, L, R, J, fz_split(J))
+fz_s3_d(i, n, fus, spl, dok, ff, L, R, J, p) = fz_s3_e(i, n, fus, spl, dok, ff, L, R, p >= 0, [0, occ(decomp(fz_A(J, p), fz_B(J, p)), text(["|", L, " ", R, "|"])) > 0] at (p >= 0))
+fz_s3_e(i, n, fus, spl, dok, ff, L, R, sp, ok) = [i + 1, n, fus + (1 - sp), spl + sp, dok + sp * ok, [ff, i] at ((ff < 0) * sp * (ok == 0))]
+fz_s3_dn(i, n, fus, spl, dok, ff) = i >= n
+
+fz_r3 = until(fz_s3_s(0, 100, 0, 0, 0, -1), fz_s3_dn)
+ask fz_r3
+
+-- Inspect first failing split pair (if any)
+fz_fi = [0, fz_r3 at 5] at ((fz_r3 at 5) >= 0)
+fz_fL = fz_mkL(5003 + fz_fi * 71)
+fz_fR = fz_mkR(fz_nx(7001 + fz_fi * 53))
+fz_fJ = jn(fz_fL, fz_fR, 1)
+ask [bytes(wl(fz_fL)), bytes(wl(fz_fR)), bytes(wl(fz_fJ))]
+
+-- Targeted P3.2: Fused vowel joins (no space/avagraha -> outside undo(a, b))
+ask bytes(joiniast("rāma", "aśvaḥ"))
+ask bytes(joiniast("rāma", "iti"))
+ask bytes(joiniast("dadhi", "atra"))
+ask bytes(joiniast("nau", "iti"))
+ask bytes(joiniast("te", "iti"))
+ask bytes(joiniast("te", "api"))
+
+-- Targeted P3.3: undo 64-sound wl truncation vs full decomp
+fz_longA = sw("mahārājakumāra")
+fz_longB = sw("gacchati")
+fz_longDC = decomp(fz_longA, fz_longB)
+ask length(fz_longDC)
+ask bytes(undo("mahārājakumāra", "gacchati"))
+-- Check if a valid candidate present in decomp is truncated out of undo!
+ask occ(fz_longDC, text(["|", sw("mahārājakumāraḥ"), " ", sw("gacchati"), "|"])) > 0
+ask occ(text([undo("mahārājakumāra", "gacchati"), FILL]), "mahārājakumāraḥ gacchati") > 0
+
+-- Targeted P3.4: Missing b / ḍ in dlv
+ask bytes(joiniast("ab", "kaḥ"))
+ask occ(decomp(sw("ap"), sw("kaḥ")), text(["|", sw("ab"), " ", sw("kaḥ"), "|"])) > 0
+ask bytes(undo("ap", "kaḥ"))
+ask bytes(joiniast("ṣaḍ", "kaḥ"))
+ask occ(decomp(sw("ṣaṭ"), sw("kaḥ")), text(["|", sw("ṣaḍ"), " ", sw("kaḥ"), "|"])) > 0
+ask bytes(undo("ṣaṭ", "kaḥ"))
+
+-- Targeted P3.5: 8.3.32 ṅ / ṇ omission vs n doubling
+ask bytes(joiniast("prāṅ", "iti"))
+ask bytes(joiniast("tasmin", "iti"))
+
+-- Targeted P3.6: 8.4.63 missing aṭ guard
+ask bytes(joiniast("tat", "śma"))
+ask bytes(joiniast("tat", "śivam"))
+
+-- Targeted P3.7: 1-sound L edge case
+ask bytes(joiniast("ḥ", "kaḥ"))
+ask bytes(joiniast("r", "kaḥ"))
+ask bytes(joiniast("n", "a"))
+ask bytes(joiniast("saḥ", "gacchati"))
+ask bytes(undo("sa", "gacchati"))

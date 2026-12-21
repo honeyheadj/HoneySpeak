@@ -1,0 +1,17 @@
+SD_77  = vkr(["इकः", "यण्", "अचि", "", "", "", "", ""])
+SD_78  = vkr(["एचः", "अय्", "अव्", "आय्", "आव्", "अचि", "", ""])
+SD_87  = vkr(["आत्", "गुणः", "अचि", "", "", "", "", ""])
+SD_88  = vkcy(vkr(["वृद्धिः", "एचि", "", "", "", "", "", ""]), SD_87)
+SD_101 = vkr(["अकः", "सवर्णे", "दीर्घः", "", "", "", "", ""])
+SD_109 = vkr(["एङः", "पूर्वरूपम्", "अति", "", "", "", "", ""])
+ask ["SD_77", SD_77 at 0, SD_77 at 1, SD_77 at 2, SD_77 at 3, SD_77 at 4, SD_77 at 5, SD_77 at 6, SD_77 at 7, SD_77 at 13]
+ask ["SD_78", SD_78 at 0, SD_78 at 1, SD_78 at 2, SD_78 at 3, SD_78 at 4, SD_78 at 5, SD_78 at 6, SD_78 at 7, SD_78 at 13]
+ask ["SD_87", SD_87 at 0, SD_87 at 1, SD_87 at 2, SD_87 at 3, SD_87 at 4, SD_87 at 5, SD_87 at 6, SD_87 at 7, SD_87 at 13]
+ask ["SD_88", SD_88 at 0, SD_88 at 1, SD_88 at 2, SD_88 at 3, SD_88 at 4, SD_88 at 5, SD_88 at 6, SD_88 at 7, SD_88 at 13]
+ask ["SD_101", SD_101 at 0, SD_101 at 1, SD_101 at 2, SD_101 at 3, SD_101 at 4, SD_101 at 5, SD_101 at 6, SD_101 at 7, SD_101 at 13]
+ask ["SD_109", SD_109 at 0, SD_109 at 1, SD_109 at 2, SD_109 at 3, SD_109 at 4, SD_109 at 5, SD_109 at 6, SD_109 at 7, SD_109 at 13]
+ask ["TEST_77", toiast(vout(SD_77, fromiast("ki"), fromiast("at")))]
+ask ["TEST_87", toiast(vout(SD_87, fromiast("ka"), fromiast("it")))]
+ask ["TEST_88", toiast(vout(SD_88, fromiast("ka"), fromiast("et")))]
+ask ["TEST_101", toiast(vout(SD_101, fromiast("ka"), fromiast("at")))]
+ask ["TEST_109", toiast(vout(SD_109, fromiast("ke"), fromiast("at")))]

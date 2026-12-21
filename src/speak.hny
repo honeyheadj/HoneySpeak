@@ -1,0 +1,220 @@
+-- HONEY SPEAK PROGRAMS (patched reference in AGDEV/honeyspeak/src/speak.hny, 20 Dec 2026).
+-- Joined after AGDEV/honeyspeak/src/rupa.hny.
+-- Fixes F4.1-F4.5:
+--   - Sound-space matching via fromany (both Devanagari and IAST accepted identically, HE-1 / HE-HGA-04)
+--   - Explicit refusal on duplicate specifiers, mixed verb+noun specifiers, and unknown specifiers (no silent index addition)
+--   - Causative (णिच्/णिजन्तम्) decoupled from pada (परस्मैपदम्/आत्मनेपदम्/कर्मणि)
+--   - built(r, g) guard before generating present-system forms
+--   - vkr case-parser handles a-stem locatives (-e) and distinguishes a-stem nominatives (दीर्घः) from pratyāhāra genitives (अकः)
+--   - vkr rejects duplicate genitives/locatives and non-contiguous nominative lists
+
+-- ---- 1. say what you want built (vkvak)
+vkeq(a, b) = [0, zero(a - b)] at (length(a) == length(b))
+vksq(w, t) = (length(w) > 0) * vkeq(fromany(w), fromdeva(t))
+VKG = ["भ्वादिः", "अदादिः", "जुहोत्यादिः", "दिवादिः", "स्वादिः", "तुदादिः", "रुधादिः", "तनादिः", "क्र्यादिः", "चुरादिः"]
+VKL = ["लट्", "लिङ्", "लोट्", "लङ्", "विधिलिङ्", "लृट्", "लिट्", "लुट्", "लुङ्", "आशीर्लिङ्", "लृङ्"]
+VKP = ["प्रथमपुरुषः", "मध्यमपुरुषः", "उत्तमपुरुषः"]
+VKN = ["एकवचनम्", "द्विवचनम्", "बहुवचनम्"]
+-- Pada (0 active, 1 middle, 2 passive) decoupled from causative (णिच्), desiderative (सन्), intensive (यङ्), kṛdanta (VKK), taddhita (VKT), upasarga (VKU), samāsa (VKSAM), and saṃkhyā (VKNUM)
+VKDP = ["परस्मैपदम्", "आत्मनेपदम्", "कर्मणि"]
+VKDC = ["णिच्", "णिजन्तम्"]
+VKDS = ["सन्", "सन्नन्तम्"]
+VKDY = ["यङ्", "यङन्तम्"]
+VKK = ["तुमुन्", "क्त", "क्तवतु", "क्त्वा", "शतृ", "शानच्", "तव्य", "अनीयर्", "यत्"]
+VKT = ["त्व", "ता", "मतुप्", "अण्", "इञ्", "ढक्"]
+VKU = ["आ", "प्र", "उप", "उद्", "अव", "अनु", "सम्", "परि", "अधि", "नि"]
+VKSAM = ["तत्पुरुषः", "द्वन्द्वः"]
+VKNUM = "संख्या"
+VKB = ["प्रथमा", "द्वितीया", "तृतीया", "चतुर्थी", "पञ्चमी", "षष्ठी", "सप्तमी", "सम्बोधनम्"]
+VKX = ["पुंलिङ्गम्", "नपुंसकलिङ्गम्", "स्त्रीलिङ्गम्"]
+VKLN = ["लट्", "विधिलिङ्", "लोट्", "लङ्", "लृट्", "लिट्", "लुट्", "लुङ्", "आशीर्लिङ्", "लृङ्"]
+VKDN = ["परस्मैपदम्", "आत्मनेपदम्", "कर्मणि", "णिजन्तम्"]
+VKN_ST = [fromiast("dvi"), fromiast("tri"), fromiast("catur"), fromiast("pañcan"), fromiast("pañca"), fromiast("ṣaṣ"), fromiast("ṣaṭ"), fromiast("saptan"), fromiast("sapta"), fromiast("aṣṭan"), fromiast("aṣṭa"), fromiast("navan"), fromiast("nava"), fromiast("daśan"), fromiast("daśa")]
+vp2(w, L) = vksq(w, (L at 0)) + 2 * vksq(w, (L at 1))
+vp3(w, L) = vp2(w, L) + 3 * vksq(w, (L at 2))
+vp5(w, L) = vp3(w, L) + 4 * vksq(w, (L at 3)) + 5 * vksq(w, (L at 4))
+vp6(w, L) = vp5(w, L) + 6 * vksq(w, (L at 5))
+vp7(w, L) = vp6(w, L) + 7 * vksq(w, (L at 6))
+vp8(w, L) = vp7(w, L) + 8 * vksq(w, (L at 7))
+vp9(w, L) = vp8(w, L) + 9 * vksq(w, (L at 8))
+vp10(w, L) = vp9(w, L) + 10 * vksq(w, (L at 9))
+vp11(w, L) = vp10(w, L) + 11 * vksq(w, (L at 10))
+-- Samāsa detection on slots 2..7 (when present, W at 1 is the posterior compound stem, not a specifier)
+vcsm_raw(W) = (vp2((W at 2), VKSAM) > 0) + (vp2((W at 3), VKSAM) > 0) + (vp2((W at 4), VKSAM) > 0) + (vp2((W at 5), VKSAM) > 0) + (vp2((W at 6), VKSAM) > 0) + (vp2((W at 7), VKSAM) > 0)
+vkw_eff(W) = [W, [W at 0, "", W at 2, W at 3, W at 4, W at 5, W at 6, W at 7]] at (vcsm_raw(W) > 0)
+-- Per-slot match counts (0 or 1) and sums over slots 1..7
+vsg(W) = vp10((W at 1), VKG) + vp10((W at 2), VKG) + vp10((W at 3), VKG) + vp10((W at 4), VKG) + vp10((W at 5), VKG) + vp10((W at 6), VKG) + vp10((W at 7), VKG)
+vcg(W) = (vp10((W at 1), VKG) > 0) + (vp10((W at 2), VKG) > 0) + (vp10((W at 3), VKG) > 0) + (vp10((W at 4), VKG) > 0) + (vp10((W at 5), VKG) > 0) + (vp10((W at 6), VKG) > 0) + (vp10((W at 7), VKG) > 0)
+vsl(W) = vp11((W at 1), VKL) + vp11((W at 2), VKL) + vp11((W at 3), VKL) + vp11((W at 4), VKL) + vp11((W at 5), VKL) + vp11((W at 6), VKL) + vp11((W at 7), VKL)
+vcl(W) = (vp11((W at 1), VKL) > 0) + (vp11((W at 2), VKL) > 0) + (vp11((W at 3), VKL) > 0) + (vp11((W at 4), VKL) > 0) + (vp11((W at 5), VKL) > 0) + (vp11((W at 6), VKL) > 0) + (vp11((W at 7), VKL) > 0)
+vsp(W) = vp3((W at 1), VKP) + vp3((W at 2), VKP) + vp3((W at 3), VKP) + vp3((W at 4), VKP) + vp3((W at 5), VKP) + vp3((W at 6), VKP) + vp3((W at 7), VKP)
+vcp(W) = (vp3((W at 1), VKP) > 0) + (vp3((W at 2), VKP) > 0) + (vp3((W at 3), VKP) > 0) + (vp3((W at 4), VKP) > 0) + (vp3((W at 5), VKP) > 0) + (vp3((W at 6), VKP) > 0) + (vp3((W at 7), VKP) > 0)
+vsn(W) = vp3((W at 1), VKN) + vp3((W at 2), VKN) + vp3((W at 3), VKN) + vp3((W at 4), VKN) + vp3((W at 5), VKN) + vp3((W at 6), VKN) + vp3((W at 7), VKN)
+vcn(W) = (vp3((W at 1), VKN) > 0) + (vp3((W at 2), VKN) > 0) + (vp3((W at 3), VKN) > 0) + (vp3((W at 4), VKN) > 0) + (vp3((W at 5), VKN) > 0) + (vp3((W at 6), VKN) > 0) + (vp3((W at 7), VKN) > 0)
+vsdp(W) = vp3((W at 1), VKDP) + vp3((W at 2), VKDP) + vp3((W at 3), VKDP) + vp3((W at 4), VKDP) + vp3((W at 5), VKDP) + vp3((W at 6), VKDP) + vp3((W at 7), VKDP)
+vcdp(W) = (vp3((W at 1), VKDP) > 0) + (vp3((W at 2), VKDP) > 0) + (vp3((W at 3), VKDP) > 0) + (vp3((W at 4), VKDP) > 0) + (vp3((W at 5), VKDP) > 0) + (vp3((W at 6), VKDP) > 0) + (vp3((W at 7), VKDP) > 0)
+vcdc(W) = (vp2((W at 1), VKDC) > 0) + (vp2((W at 2), VKDC) > 0) + (vp2((W at 3), VKDC) > 0) + (vp2((W at 4), VKDC) > 0) + (vp2((W at 5), VKDC) > 0) + (vp2((W at 6), VKDC) > 0) + (vp2((W at 7), VKDC) > 0)
+vcds(W) = (vp2((W at 1), VKDS) > 0) + (vp2((W at 2), VKDS) > 0) + (vp2((W at 3), VKDS) > 0) + (vp2((W at 4), VKDS) > 0) + (vp2((W at 5), VKDS) > 0) + (vp2((W at 6), VKDS) > 0) + (vp2((W at 7), VKDS) > 0)
+vcdy(W) = (vp2((W at 1), VKDY) > 0) + (vp2((W at 2), VKDY) > 0) + (vp2((W at 3), VKDY) > 0) + (vp2((W at 4), VKDY) > 0) + (vp2((W at 5), VKDY) > 0) + (vp2((W at 6), VKDY) > 0) + (vp2((W at 7), VKDY) > 0)
+vsk(W) = vp9((W at 1), VKK) + vp9((W at 2), VKK) + vp9((W at 3), VKK) + vp9((W at 4), VKK) + vp9((W at 5), VKK) + vp9((W at 6), VKK) + vp9((W at 7), VKK)
+vck(W) = (vp9((W at 1), VKK) > 0) + (vp9((W at 2), VKK) > 0) + (vp9((W at 3), VKK) > 0) + (vp9((W at 4), VKK) > 0) + (vp9((W at 5), VKK) > 0) + (vp9((W at 6), VKK) > 0) + (vp9((W at 7), VKK) > 0)
+vstd(W) = vp6((W at 1), VKT) + vp6((W at 2), VKT) + vp6((W at 3), VKT) + vp6((W at 4), VKT) + vp6((W at 5), VKT) + vp6((W at 6), VKT) + vp6((W at 7), VKT)
+vct(W) = (vp6((W at 1), VKT) > 0) + (vp6((W at 2), VKT) > 0) + (vp6((W at 3), VKT) > 0) + (vp6((W at 4), VKT) > 0) + (vp6((W at 5), VKT) > 0) + (vp6((W at 6), VKT) > 0) + (vp6((W at 7), VKT) > 0)
+vsu(W) = vp10((W at 1), VKU) + vp10((W at 2), VKU) + vp10((W at 3), VKU) + vp10((W at 4), VKU) + vp10((W at 5), VKU) + vp10((W at 6), VKU) + vp10((W at 7), VKU)
+vcu(W) = (vp10((W at 1), VKU) > 0) + (vp10((W at 2), VKU) > 0) + (vp10((W at 3), VKU) > 0) + (vp10((W at 4), VKU) > 0) + (vp10((W at 5), VKU) > 0) + (vp10((W at 6), VKU) > 0) + (vp10((W at 7), VKU) > 0)
+vssm(W) = vp2((W at 2), VKSAM) + vp2((W at 3), VKSAM) + vp2((W at 4), VKSAM) + vp2((W at 5), VKSAM) + vp2((W at 6), VKSAM) + vp2((W at 7), VKSAM)
+vcsm(W) = vcsm_raw(W)
+vcnm(W) = vksq((W at 1), VKNUM) + vksq((W at 2), VKNUM) + vksq((W at 3), VKNUM) + vksq((W at 4), VKNUM) + vksq((W at 5), VKNUM) + vksq((W at 6), VKNUM) + vksq((W at 7), VKNUM)
+vsb(W) = vp8((W at 1), VKB) + vp8((W at 2), VKB) + vp8((W at 3), VKB) + vp8((W at 4), VKB) + vp8((W at 5), VKB) + vp8((W at 6), VKB) + vp8((W at 7), VKB)
+vcb(W) = (vp8((W at 1), VKB) > 0) + (vp8((W at 2), VKB) > 0) + (vp8((W at 3), VKB) > 0) + (vp8((W at 4), VKB) > 0) + (vp8((W at 5), VKB) > 0) + (vp8((W at 6), VKB) > 0) + (vp8((W at 7), VKB) > 0)
+vsx(W) = vp3((W at 1), VKX) + vp3((W at 2), VKX) + vp3((W at 3), VKX) + vp3((W at 4), VKX) + vp3((W at 5), VKX) + vp3((W at 6), VKX) + vp3((W at 7), VKX)
+vcx(W) = (vp3((W at 1), VKX) > 0) + (vp3((W at 2), VKX) > 0) + (vp3((W at 3), VKX) > 0) + (vp3((W at 4), VKX) > 0) + (vp3((W at 5), VKX) > 0) + (vp3((W at 6), VKX) > 0) + (vp3((W at 7), VKX) > 0)
+-- Validation checks
+vknonemp(W) = (length(W at 1) > 0) + (length(W at 2) > 0) + (length(W at 3) > 0) + (length(W at 4) > 0) + (length(W at 5) > 0) + (length(W at 6) > 0) + (length(W at 7) > 0)
+vktot(W) = vcg(W) + vcl(W) + vcp(W) + vcn(W) + vcdp(W) + vcdc(W) + vcds(W) + vcdy(W) + vck(W) + vct(W) + vcu(W) + vcsm(W) + vcnm(W) + vcb(W) + vcx(W)
+vkunk(W) = vknonemp(W) > vktot(W)
+vkdup(W) = ((vcg(W) > 1) + (vcl(W) > 1) + (vcp(W) > 1) + (vcn(W) > 1) + (vcdp(W) > 1) + (vcdc(W) > 1) + (vcds(W) > 1) + (vcdy(W) > 1) + (vck(W) > 1) + (vct(W) > 1) + (vcu(W) > 1) + (vcsm(W) > 1) + (vcnm(W) > 1) + (((vcdc(W) > 0) + (vcds(W) > 0) + (vcdy(W) > 0)) > 1) + (((vct(W) > 0) + (vcsm(W) > 0) + (vcnm(W) > 0)) > 1) + (vcb(W) > 1) + (vcx(W) > 1)) > 0
+vkmix(W) = (((vcg(W) + vcl(W) + vcp(W) + vcdp(W) + vcdc(W) + vcds(W) + vcdy(W) + vcu(W)) > 0) * ((vcb(W) + vcx(W) + vct(W) + vcsm(W) + vcnm(W)) > 0) * (vck(W) == 0) + (vck(W) > 0) * ((vcl(W) + vcp(W) + vct(W) + vcsm(W) + vcnm(W)) > 0)) > 0
+-- Safe clamped accessors (only used when vkerr == 0)
+vkg(W) = cl([1, vsg(W)] at (vcg(W) == 1), 10)
+vkm(W) = [10, [[[[[[[cl(vsl(W) - 1, 3), 1] at (vsl(W) == 5), 4] at (vsl(W) == 6), 5] at (vsl(W) == 7), 6] at (vsl(W) == 8), 7] at (vsl(W) == 9), 8] at (vsl(W) == 10), 9] at (vsl(W) == 11)] at (vcl(W) == 1)
+vkvp(W) = [0, cl(vsdp(W) - 1, 2)] at (vcdp(W) == 1)
+vkca(W) = (vcdc(W) == 1) + 2 * (vcds(W) == 1) + 3 * (vcdy(W) == 1)
+vkpp(W) = [3, cl(vsp(W) - 1, 2)] at (vcp(W) == 1)
+vknn(W) = [3, cl(vsn(W) - 1, 2)] at (vcn(W) == 1)
+vku_s(W) = ["", fromdeva(VKU at cl(vsu(W) - 1, 9))] at (vcu(W) == 1)
+-- One form: mood m (0..9), pada vp (0 active, 1 middle, 2 passive), ca (0 base, 1 causative, 2 san, 3 yaṅ), ending k
+vkone_s(R, g, m, vp, k) = [san_form(R, g, (vp == 1), k), san_mform(R, g, cl(m, 3), (vp == 1), k)] at (m > 0)
+vkone_y(R, m, k) = [yan_form(R, k), yan_mform(R, cl(m, 3), k)] at (m > 0)
+vkone(R, g, m, vp, ca, k) = [vkone_p(R, g, m, vp, k), vkone_c(R, g, m, vp, k), vkone_s(R, g, m, vp, k), vkone_y(R, m, k)] at cl(ca, 3)
+vkone_p(R, g, m, vp, k) = [[[[[[[[pform(R, g, (vp == 1), k), mform(R, g, m + (m == 0), (vp == 1), k)] at (m > 0), [pasg(R, g, 0, k), mpasg(R, g, 0, m + (m == 0), k)] at (m > 0)] at (vp == 2), [lrt(R, g, (vp == 1), k), lrt_pas(R, g, k)] at (vp == 2)] at (m == 4), [lit(R, g, (vp == 1), k), lit_pas(R, g, k)] at (vp == 2)] at (m == 5), [lut(R, g, (vp == 1), k), lut_pas(R, g, k)] at (vp == 2)] at (m == 6), [lun(R, g, (vp == 1), k), lun_pas(R, g, k)] at (vp == 2)] at (m == 7), [asl(R, g, (vp == 1), k), asl_pas(R, g, k)] at (vp == 2)] at (m == 8), [lrn(R, g, (vp == 1), k), lrn_pas(R, g, k)] at (vp == 2)] at (m == 9)
+vkone_c(R, g, m, vp, k) = [[[[[[[[cform(R, g, (vp == 1), k), mcaus(R, g, m + (m == 0), (vp == 1), k)] at (m > 0), [cpass(R, g, k), mcpass(R, g, m + (m == 0), k)] at (m > 0)] at (vp == 2), lrt_caus(R, g, (vp == 1), k)] at (m == 4), lit_caus(R, g, (vp == 1), k)] at (m == 5), lut_caus(R, g, (vp == 1), k)] at (m == 6), lun_caus(R, g, (vp == 1), k)] at (m == 7), asl_caus(R, g, (vp == 1), k)] at (m == 8), lrn_caus(R, g, (vp == 1), k)] at (m == 9)
+vkf(R, g, m, vp, ca, k) = todeva(vkone(R, g, m, vp, ca, k))
+vkfu(U, R, g, m, vp, ca, k) = todeva(upaj(U, vkone(R, g, m, vp, ca, k)))
+vkrow(U, R, g, m, vp, ca, p, n) = text(["  ", (VKP at p), "  ", [text([vkfu(U, R, g, m, vp, ca, 3 * p), "  ", vkfu(U, R, g, m, vp, ca, 3 * p + 1), "  ", vkfu(U, R, g, m, vp, ca, 3 * p + 2)]), vkfu(U, R, g, m, vp, ca, 3 * p + (n mod 3))] at (n < 3), "\n"])
+vkblk(U, R, g, m, vp, ca, p, n) = text([" ", (VKLN at m), "\n", [text([vkrow(U, R, g, m, vp, ca, 0, n), vkrow(U, R, g, m, vp, ca, 1, n), vkrow(U, R, g, m, vp, ca, 2, n)]), vkrow(U, R, g, m, vp, ca, (p mod 3), n)] at (p < 3)])
+vkall(U, R, g, l, vp, ca, p, n) = [text([vkblk(U, R, g, 0, vp, ca, p, n), vkblk(U, R, g, 1, vp, ca, p, n), vkblk(U, R, g, 2, vp, ca, p, n), vkblk(U, R, g, 3, vp, ca, p, n)]), vkblk(U, R, g, (l mod 10), vp, ca, p, n)] at (l < 10)
+vkplbl(W) = [text([(VKDN at vkvp(W)), ["*", ""] at (vcdp(W) > 0)]), text(["णिजन्तम्", ["", text([" · ", (VKDN at vkvp(W))])] at (vcdp(W) > 0)]), text(["सन्नन्तम्", ["", text([" · ", (VKDN at vkvp(W))])] at (vcdp(W) > 0)]), "यङन्तम् · आत्मनेपदम्"] at cl(vkca(W), 3)
+vkvok(R, g, vp, ca) = (built(R, g) + (vp == 2) + (ca > 0)) > 0
+vkverb(W) = vkverb2(W, vku_s(W), fromany(W at 0), vkg(W), vkvp(W), vkca(W))
+vkverb2(W, U, R, g, vp, ca) = text(["धातुः ", ["", text([todeva(U), "+"])] at (length(U) > 0), todeva(R), " · ", (VKG at (g - 1)), ["*", ""] at (vcg(W) > 0), " · ", vkplbl(W), "\n", [" (एतस्य गणस्य रूपाणि न निर्मितानि)\n", vkall(U, R, g, vkm(W), vp, ca, vkpp(W), vknn(W))] at vkvok(R, g, vp, ca)])
+-- Kṛdanta & kṛtya non-finite verbal form builder (तुमुन्, क्त, क्तवतु, क्त्वा/ल्यप् 7.1.37, शतृ, शानच्, तव्य, अनीयर्, यत्)
+vkkf(U, R, g, ki, x, c, n) = todeva([upaj(U, tumun(R, g)), upaj(U, kta(R, g, 3 * ([0, c] at (c < 8)) + ([0, n] at (n < 3)), x)), upaj(U, ktavatu_m(R, g)), [ktva(R, g), lyap(U, R, g)] at (length(U) > 0), upaj(U, satr_m(R, g)), upaj(U, sanac(R, g)), upaj(U, nn(tavya(R, g), 3 * ([0, c] at (c < 8)) + ([0, n] at (n < 3)), x)), upaj(U, nn(aniyar(R, g), 3 * ([0, c] at (c < 8)) + ([0, n] at (n < 3)), x)), upaj(U, nn(krtya_y(R, g), 3 * ([0, c] at (c < 8)) + ([0, n] at (n < 3)), x))] at cl(ki, 8))
+vkkrd(W) = vkkrd2(W, vku_s(W), fromany(W at 0), vkg(W), cl(vsk(W) - 1, 8))
+vkkrd2(W, U, R, g, ki) = text(["धातुः ", ["", text([todeva(U), "+"])] at (length(U) > 0), todeva(R), " · ", (VKG at (g - 1)), ["*", ""] at (vcg(W) > 0), " · ", [(VKK at ki), "ल्यप्"] at ((ki == 3) * (length(U) > 0)), "\n  ", vkkf(U, R, g, ki, vkx(W), vkc(W), vknn(W)), "\n"])
+-- A noun: case (0 to 7; 8 all), gender 0 masculine, 1 neuter, 2 feminine
+vkc(W) = [8, cl(vsb(W) - 1, 7)] at (vcb(W) == 1)
+vkx(W) = [0, cl(vsx(W) - 1, 2)] at (vcx(W) == 1)
+vknf(S, k, x) = todeva(nn(S, k, x))
+vknrow(S, c, x, n) = text(["  ", (VKB at c), "  ", [text([vknf(S, 3 * c, x), "  ", vknf(S, 3 * c + 1, x), "  ", vknf(S, 3 * c + 2, x)]), vknf(S, 3 * c + (n mod 3), x)] at (n < 3), "\n"])
+vknall(S, c, x, n) = [text([vknrow(S, 0, x, n), vknrow(S, 1, x, n), vknrow(S, 2, x, n), vknrow(S, 3, x, n), vknrow(S, 4, x, n), vknrow(S, 5, x, n), vknrow(S, 6, x, n), vknrow(S, 7, x, n)]), vknrow(S, (c mod 8), x, n)] at (c < 8)
+vknoun(W) = text(["प्रातिपदिकम् ", todeva(fromany(W at 0)), " · ", (VKX at vkx(W)), ["*", ""] at (vcx(W) > 0), "\n", vknall(fromany(W at 0), vkc(W), vkx(W), vknn(W))])
+-- Taddhita secondary nominal builder (त्व, ता, मतुप्, अण्, इञ्, ढक्)
+vktf(S, ti, x, k) = todeva([nn(tad_tva(S), k, 1), nn(tad_ta(S), k, 2), tad_matup_m(S), nn(tad_an(S), k, x), nn(tad_in(S), k, x), nn(tad_dhak(S), k, x)] at cl(ti, 5))
+vktad(W) = vktad2(W, fromany(W at 0), cl(vstd(W) - 1, 5), vkx(W), 3 * ([0, vkc(W)] at (vkc(W) < 8)) + ([0, vknn(W)] at (vknn(W) < 3)))
+vktad2(W, S, ti, x, k) = text(["प्रातिपदिकम् ", todeva(S), " · ", (VKT at ti), "\n  ", vktf(S, ti, x, k), "\n"])
+-- Samāsa compound builder (तत्पुरुषः 2.1.22/8.2.7, द्वन्द्वः 2.2.29/6.3.25)
+vksf(S1, S2, smk, k, x) = todeva([tatpurusa(S1, S2, k, x), dvandva(S1, S2, k, x)] at smk)
+vksrow(S1, S2, smk, c, x, n) = text(["  ", (VKB at c), "  ", [text([vksf(S1, S2, smk, 3 * c, x), "  ", vksf(S1, S2, smk, 3 * c + 1, x), "  ", vksf(S1, S2, smk, 3 * c + 2, x)]), vksf(S1, S2, smk, 3 * c + (n mod 3), x)] at (n < 3), "\n"])
+vksall(S1, S2, smk, c, x, n) = [text([vksrow(S1, S2, smk, 0, x, n), vksrow(S1, S2, smk, 1, x, n), vksrow(S1, S2, smk, 2, x, n), vksrow(S1, S2, smk, 3, x, n), vksrow(S1, S2, smk, 4, x, n), vksrow(S1, S2, smk, 5, x, n), vksrow(S1, S2, smk, 6, x, n), vksrow(S1, S2, smk, 7, x, n)]), vksrow(S1, S2, smk, (c mod 8), x, n)] at (c < 8)
+vksam(W, E) = vksam2(fromany(W at 0), fromany(W at 1), cl(vssm(E) - 1, 1), vkc(E), vkx(E), vknn(E), vcx(E))
+vksam2(S1, S2, smk, c, x, n, cx) = text(["समासः ", todeva(S1), "+", todeva(S2), " · ", (VKSAM at smk), " · ", (VKX at x), ["*", ""] at (cx > 0), "\n", vksall(S1, S2, smk, c, x, n)])
+-- Saṃkhyā cardinal numeral decliner (संख्या: 1..10 across cases & genders)
+vknum_id(s) = (s == P_EKA) + 2 * (s == (VKN_ST at 0)) + 3 * (s == (VKN_ST at 1)) + 4 * (s == (VKN_ST at 2)) + 5 * (((s == (VKN_ST at 3)) + (s == (VKN_ST at 4))) > 0) + 6 * (((s == (VKN_ST at 5)) + (s == (VKN_ST at 6))) > 0) + 7 * (((s == (VKN_ST at 7)) + (s == (VKN_ST at 8))) > 0) + 8 * (((s == (VKN_ST at 9)) + (s == (VKN_ST at 10))) > 0) + 9 * (((s == (VKN_ST at 11)) + (s == (VKN_ST at 12))) > 0) + 10 * (((s == (VKN_ST at 13)) + (s == (VKN_ST at 14))) > 0)
+vknmrow(nv, c, x) = text(["  ", (VKB at c), "  ", todeva(numeral(nv, c, x)), "\n"])
+vknmall(nv, c, x) = [text([vknmrow(nv, 0, x), vknmrow(nv, 1, x), vknmrow(nv, 2, x), vknmrow(nv, 3, x), vknmrow(nv, 4, x), vknmrow(nv, 5, x), vknmrow(nv, 6, x)]), vknmrow(nv, cl(c, 6), x)] at (c < 7)
+vknum(W, E) = vknum2(vknum_id(fromany(W at 0)), vkc(E), vkx(E), vcx(E))
+vknum2(nv, c, x, cx) = ["refused: unknown numeral stem\n", text(["संख्या ", text(nv, 10), " · ", (VKX at x), ["*", ""] at (cx > 0), "\n", vknmall(nv, c, x)])] at (nv > 0)
+vkerrcode(W) = [0, [[1, 2] at vkdup(W), 3] at vkmix(W)] at ((vkunk(W) + vkdup(W) + vkmix(W)) > 0)
+vkvak(W) = vkvak2(W, vkw_eff(W))
+vkvak2(W, E) = [[[[[[vkverb(E), vknoun(E)] at ((vcb(E) + vcx(E)) > 0), vkkrd(E)] at (vck(E) == 1), vktad(E)] at (vct(E) == 1), vksam(W, E)] at (vcsm(E) == 1), vknum(W, E)] at (vcnm(E) == 1), "refused: unknown specifier\n", "refused: duplicate specifier\n", "refused: mixed verb and noun specifiers\n"] at vkerrcode(E)
+--
+-- ---- 2. write the rule itself (vkr, vkcy, vklw, vkread)
+MKP = [3, 6, 9, 12, 17, 19, 25, 28, 32, 38, 47, 50, 54, 56]
+MKL = [28, 14, 18, 19, 24, 28, 38, 23, 44, 43, 42, 39, 40, 41]
+inmkl(z) = ((z == 28) + (z == 14) + (z == 18) + (z == 19) + (z == 24) + (z == 38) + (z == 23) + (z == 44) + (z == 43) + (z == 42) + (z == 39) + (z == 40) + (z == 41)) > 0
+mk1(a, p, j) = ((MKP at j) > a) * ((MKP at j) < p)
+mkb(a, p) = mk1(a, p, 0) + mk1(a, p, 1) + mk1(a, p, 2) + mk1(a, p, 3) + mk1(a, p, 4) + mk1(a, p, 5) + mk1(a, p, 6) + mk1(a, p, 7) + mk1(a, p, 8) + mk1(a, p, 9) + mk1(a, p, 10) + mk1(a, p, 11) + mk1(a, p, 12) + mk1(a, p, 13)
+mb1(a, z, j) = (MKP at j) * ((MKL at j) == z) * ((MKP at j) > a)
+mb0(a, z) = mb1(a, z, 0) + mb1(a, z, 1) + mb1(a, z, 2) + mb1(a, z, 3) + mb1(a, z, 4) + mb1(a, z, 5) + mb1(a, z, 6) + mb1(a, z, 7) + mb1(a, z, 8) + mb1(a, z, 9) + mb1(a, z, 10) + mb1(a, z, 11) + mb1(a, z, 12) + mb1(a, z, 13)
+vpa(t) = [0, PLI at cl(by(t, 0) - 48, 49)] at (length(t) > 0)
+vpb(t) = [0, vpb2(vpa(t), by(t, length(t) - 1) - 48)] at (length(t) >= 2)
+vpb2(a, z) = [mb0(a, z), ([3, 19] at (a == 1))] at ((z == 28) * (a < 3))
+vcsz(a, b) = b - a - mkb(a, b)
+vix(x, a) = (PLI at x) - a - mkb(a, (PLI at x))
+vm_s(j, p, c) = [j, p + 1, c + ((SUTRA at p) != M)]
+vm_d(j, p, c) = ((SUTRA at p) != M) * (c == j)
+vmem(a, j) = SUTRA at (until(vm_s(j, a, 0), vm_d) at 1)
+vn_s(x, b, p) = [x, b, p + 1]
+vn_d(x, b, p) = (((SUTRA at p) != M) * (rw(SUTRA at p) == rw(x)) + (p >= b)) > 0
+vnear(x, a, b) = vnr2(a, b, until(vn_s(x, b, a), vn_d) at 2)
+vnr2(a, b, p) = [SUTRA at p, vmem(a, 0)] at (p >= b)
+-- Word case detection for sūtras:
+--   Genitive / Left-context: -ām (झलाम्), -aḥ pratyāhāra (इकः, अकः, एचः, एङः, यरः), ablative आत् (a/ā), OR udit genitive चोः / तोः / स्तोः
+--   Locative / Right-context: -i after consonant (अचि, एचि, अति, खरि, झशि, लि), -e (सवर्णे, अनुनासिके), OR instrumental श्चुना / ष्टुना
+--   Nominative / Substitute: pratyāhāra (1), word list (2), vowel ekādeśa (3..6), or consonant operator कुः (7), श्चुः (8), ष्टुः (9), अनुनासिकः (10), लः (11)
+vlst(w) = by(w, length(w) - 1) - 48
+vprv(w) = by(w, length(w) - 2) - 48
+vprat(s) = (length(s) >= 2) * (length(s) <= 3) * inmkl(by(s, length(s) - 1) - 48) * (vpb(s) > vpa(s))
+visaat(w) = (length(w) == 2) * (by(w, 0) == 49) * (by(w, 1) == 77)
+visco(w) = (length(w) == 3) * (by(w, 0) == 67) * (by(w, 1) == 60) * (by(w, 2) == 96)
+visto(w) = (length(w) == 3) * (by(w, 0) == 77) * (by(w, 1) == 60) * (by(w, 2) == 96)
+vissto(w) = (length(w) == 4) * (by(w, 0) == 93) * (by(w, 1) == 77) * (by(w, 2) == 60) * (by(w, 3) == 96)
+visg_sp(w) = (visaat(w) + visco(w) + visto(w) + vissto(w)) > 0
+visg(w) = [visaat(w), (vg2(w) + visco(w) + visto(w) + vissto(w)) > 0] at (length(w) > 2)
+vg2(w) = (((vlst(w) == 48) * (vprv(w) == 0) * vprat(sl(w, 0, length(w) - 2))) + ((vlst(w) == 38) * (vprv(w) == 1))) > 0
+visli(w) = (length(w) == 2) * (by(w, 0) == 89) * (by(w, 1) == 50)
+visscuna(w) = w == fromiast("ścunā")
+visstuna(w) = w == fromiast("ṣṭunā")
+visl(w) = [visli(w), (vl2(w) + visscuna(w) + visstuna(w)) > 0] at (length(w) > 2)
+vl2(w) = ((vlst(w) == 2) * (vprv(w) >= 14) * (vprv(w) < 47) + (vlst(w) == 10)) > 0
+visn(w) = (length(w) > 0) * (1 - visg(w)) * (1 - visl(w))
+vstm(w) = [[w, [sl(w, 0, length(w) - 2), w] at visg_sp(w)] at visg(w), [sl(w, 0, length(w) - 1), w] at ((visli(w) + visscuna(w) + visstuna(w)) > 0)] at visl(w)
+vw(W, j) = ["", fromany((W at cl(j, 7)))] at (length((W at cl(j, 7))) > 0)
+vgc(W) = visg(vw(W, 0)) + visg(vw(W, 1)) + visg(vw(W, 2)) + visg(vw(W, 3)) + visg(vw(W, 4)) + visg(vw(W, 5)) + visg(vw(W, 6)) + visg(vw(W, 7))
+vlc(W) = visl(vw(W, 0)) + visl(vw(W, 1)) + visl(vw(W, 2)) + visl(vw(W, 3)) + visl(vw(W, 4)) + visl(vw(W, 5)) + visl(vw(W, 6)) + visl(vw(W, 7))
+vgi(W) = visg(vw(W, 0)) + 2 * visg(vw(W, 1)) + 3 * visg(vw(W, 2)) + 4 * visg(vw(W, 3)) + 5 * visg(vw(W, 4)) + 6 * visg(vw(W, 5)) + 7 * visg(vw(W, 6)) + 8 * visg(vw(W, 7))
+vli(W) = visl(vw(W, 0)) + 2 * visl(vw(W, 1)) + 3 * visl(vw(W, 2)) + 4 * visl(vw(W, 3)) + 5 * visl(vw(W, 4)) + 6 * visl(vw(W, 5)) + 7 * visl(vw(W, 6)) + 8 * visl(vw(W, 7))
+vnc(W) = visn(vw(W, 0)) + visn(vw(W, 1)) + visn(vw(W, 2)) + visn(vw(W, 3)) + visn(vw(W, 4)) + visn(vw(W, 5)) + visn(vw(W, 6)) + visn(vw(W, 7))
+vnf(W) = [[[[[[[[8, 7] at visn(vw(W, 7)), 6] at visn(vw(W, 6)), 5] at visn(vw(W, 5)), 4] at visn(vw(W, 4)), 3] at visn(vw(W, 3)), 2] at visn(vw(W, 2)), 1] at visn(vw(W, 1)), 0] at visn(vw(W, 0))
+vnl(W) = [[[[[[[[0, 0] at visn(vw(W, 0)), 1] at visn(vw(W, 1)), 2] at visn(vw(W, 2)), 3] at visn(vw(W, 3)), 4] at visn(vw(W, 4)), 5] at visn(vw(W, 5)), 6] at visn(vw(W, 6)), 7] at visn(vw(W, 7))
+-- Contiguous nominative list check: span == count
+vncontig(W) = (vnc(W) <= 1) + ((vnl(W) - vnf(W) + 1) == vnc(W)) > 0
+vrerr(W) = ((vgc(W) > 1) + 2 * (vlc(W) > 1) + 4 * (1 - vncontig(W)))
+vgs(W) = ["", vstm(vw(W, cl(vgi(W) - 1, 7)))] at (vgc(W) == 1)
+vls(W) = ["", vstm(vw(W, cl(vli(W) - 1, 7)))] at (vlc(W) == 1)
+vns(W) = ["", vw(W, (vnf(W) mod 8))] at (vnc(W) > 0)
+vgs_sp(t) = 91 * visco(t) + 92 * visto(t) + 93 * vissto(t)
+vgs_a(t) = [vpa(t), vgs_sp(t)] at visg_sp(t)
+vgs_b(t) = [vpb(t), vgs_sp(t)] at visg_sp(t)
+vls_sp(t) = 94 * visli(t) + 95 * visscuna(t) + 96 * visstuna(t) + 97 * (t == fromiast("anunāsik")) + 98 * (t == fromiast("at")) + 99 * (t == fromiast("savarṇ"))
+vls_a(t) = [vpa(t), vls_sp(t)] at (vls_sp(t) > 0)
+vls_b(t) = [vpb(t), vls_sp(t)] at (vls_sp(t) > 0)
+vn_ek(s) = 1 + 2 * (s == fromdeva("दीर्घः")) + 3 * (s == fromdeva("गुणः")) + 4 * (s == fromdeva("वृद्धिः")) + 5 * (s == fromdeva("पूर्वरूपम्")) + 6 * (s == fromdeva("कुः")) + 7 * (s == fromdeva("श्चुः")) + 8 * (s == fromdeva("ष्टुः")) + 9 * (s == fromdeva("अनुनासिकः")) + 10 * (s == fromdeva("लः"))
+vn_sk(W) = [vn_ek(vns(W)), 2] at (vnc(W) > 1)
+-- Rule tuple: indices 0..12 match original speak.hny; index 13 carries vrerr (0 valid, >0 refused)
+vkr(W) = [vgc(W) == 1, vgs_a(vgs(W)), vgs_b(vgs(W)), vlc(W) == 1, vls_a(vls(W)), vls_b(vls(W)), (vnc(W) > 0) * vncontig(W), vn_sk(W), vpa(vns(W)), vpb(vns(W)), vnf(W), vnc(W), W, vrerr(W)]
+vkf2(R, P, f, s) = [(P at f), (R at f)] at (R at s)
+vkcy(R, P) = [vkf2(R, P, 0, 0), vkf2(R, P, 1, 0), vkf2(R, P, 2, 0), vkf2(R, P, 3, 3), vkf2(R, P, 4, 3), vkf2(R, P, 5, 3), vkf2(R, P, 6, 6), vkf2(R, P, 7, 6), vkf2(R, P, 8, 6), vkf2(R, P, 9, 6), vkf2(R, P, 10, 6), vkf2(R, P, 11, 6), vkf2(R, P, 12, 6), (R at 13) + (P at 13)]
+vfs(t) = by(t, 0) - 48
+vlmatch(a, b, x) = [cls(x, a, b), [stop(x) * (rw(x) == 1), stop(x) * (rw(x) == 3), ((x == 45) + (stop(x) * (rw(x) == 3))) > 0] at cl(a - 91, 2)] at (a >= 91)
+vrmatch(a, b, x, y) = [cls(y, a, b), [(y == 41), pal(y), ret(y), stop(y) * (cm(y) == 4), (y == 0), (x < 10) * (y < 10) * ((x div 2) == (y div 2))] at cl(a - 94, 5)] at (a >= 94)
+vfires(R, A, B) = ((R at 13) == 0) * (R at 0) * (R at 6) * vlmatch((R at 1), (R at 2), vlst(A)) * ([1, vrmatch((R at 4), (R at 5), vlst(A), vfs(B))] at (R at 3))
+vlq(R, q) = fromany(((R at 12) at cl((R at 10) + ([q, (R at 11) - 1] at (q >= (R at 11))), 7)))
+vsub(R, x) = [[sb(vnear(x, (R at 8), (R at 9))), sb(vmem((R at 8), vix(x, (R at 1))))] at (vcsz((R at 8), (R at 9)) == vcsz((R at 1), (R at 2))), vlq(R, vix(x, (R at 1)))] at ((R at 7) == 2)
+vsub_c(k, x) = [sb(mk(0, cm(x))), [sb(mk(1, cm(x))), sb(43)] at (x == 45), [sb(mk(2, cm(x))), sb(44)] at (x == 45), [sb(x), sb(mk(rw(x), 4))] at stop(x), sb(41)] at cl(k - 7, 4)
+vr_vidx(y) = (((y == 2) + (y == 3) + (y == 10) + (y == 11)) > 0) + 2 * (((y == 4) + (y == 5) + (y == 12) + (y == 13)) > 0) + 3 * (((y == 6) + (y == 7)) > 0) + 4 * (((y == 8) + (y == 9)) > 0)
+vout_ek(k, A, B, x, y, ra, rb) = [text([ra, sb(2 * (x div 2) + 1), rb]), text([ra, [sb(0), gp(rw(y))] at (y >= 2), rb]), text([ra, [sb(1), sb(11), sb(13), text([sb(1), sb(40)]), text([sb(1), sb(41)])] at vr_vidx(y), rb]), text([A, sb(49), rb])] at cl(k - 3, 3)
+vout(R, A, B) = [[text([sl(A, 0, length(A) - 1), vsub(R, vlst(A)), B]), vout_ek((R at 7), A, B, vlst(A), vfs(B), sl(A, 0, length(A) - 1), sl(B, 1, length(B)))] at ((R at 7) >= 3), text([sl(A, 0, length(A) - 1), vsub_c((R at 7), vlst(A)), B])] at ((R at 7) >= 7)
+vstep(R, A, B) = [A, text([sl(A, 0, length(A) - 1), [vsub(R, vlst(A)), vsub_c((R at 7), vlst(A))] at ((R at 7) >= 7)])] at (vfires(R, A, B) * ((((R at 7) <= 2) + ((R at 7) >= 7)) > 0))
+vklw(R, lab, A, B, prev) = [[prev, text([lab, "|", todeva(vout(R, A, B)), "|", toiast(vout(R, A, B))])] at vfires(R, A, B), "refused: malformed sūtra"] at ((R at 13) > 0)
+vknone(A, B) = text(["0|", todeva(A), " ", todeva(B), "|", toiast(A), " ", toiast(B)])
+vrc(w) = [[["", "n"] at (length(w) > 0), "g"] at visg(w), "l"] at visl(w)
+vkroles(W) = text([vrc(vw(W, 0)), vrc(vw(W, 1)), vrc(vw(W, 2)), vrc(vw(W, 3)), vrc(vw(W, 4)), vrc(vw(W, 5)), vrc(vw(W, 6)), vrc(vw(W, 7))])
+vc_s(b, p, t) = [b, p + 1, text([t, [text([sb(SUTRA at p), " "]), ""] at ((SUTRA at p) == M)])]
+vc_d(b, p, t) = p >= b
+vkmembers(a, b) = [toiast(until(vc_s(b, a, ""), vc_d) at 2), ""] at (b <= a)
+vkread_l(a, b) = [[vkmembers(a, b), "a "] at ((a == 0) * (b == 0)), ["cu", "tu", "s tu"] at cl(a - 91, 2)] at (a >= 91)
+vkread_s(R) = ["-", vkmembers((R at 8), (R at 9)), "list", "dīrgha", "guṇa", "vṛddhi", "pūrvarūpa", "ku", "ścu", "ṣṭu", "anunāsika", "l"] at cl(R at 7, 11)
+vkread_r(a, b) = [vkmembers(a, b), ["l", "ścu", "ṣṭu", "anunāsika", "a ", "savarṇa"] at cl(a - 94, 5)] at (a >= 94)
+vkread(R) = [text([["-", vkread_l((R at 1), (R at 2))] at (R at 0), "|", ["-", vkread_s(R)] at (R at 6), "|", ["-", vkread_r((R at 4), (R at 5))] at (R at 3)]), "refused: malformed sūtra (duplicate genitive/locative or non-contiguous list)"] at ((R at 13) > 0)

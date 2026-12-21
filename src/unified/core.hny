@@ -1,0 +1,335 @@
+-- HONEYSPEAK UNIFIED CORE (AGDEV/honeyspeak/src/unified/core.hny, 20 Dec 2026).
+-- Single shared foundation for ALL HoneySpeak layers (lifting the two-stack sounds.hny / rupa.hny split).
+-- Grounded in HE-1 / HE-HGA-04 (proved), HE-SCT-03 (proved), HE-AUD-01 (definition), HE-RTR-01 (definition),
+-- and the founder's Choice of 20 Dec 2026 (explicit IAST separator '·', U+00B7).
+--
+-- Layers provided here:
+--   1. Varṇamālā (50 sounds 0..49 as bytes 48..97) & Śiva Sūtras (SUTRA, PLI, cls)
+--   2. Patched external sandhi engine (vjn, mjn, sjn/sj2 [8.4.63 aṭ], hjn, njn/nj2 [8.3.32 ṅ/ṇ/n + xv>=0], rjn, jn/jnp, pause)
+--   3. Class-1 verb & a-stem noun core (TIN, TINA, lat, latm, vb, noun, neut, nn)
+--   4. Unified script layer:
+--      - Word-level (<=64 bytes/sounds, strict Sanskrit-only, walls on unknown glyphs / >64):
+--          fromiast(t), fromdeva(t), fromany(t), toiast(s), todeva(s), ji(a, b), jd(a, b)
+--      - Message-level (<=2048 bytes, RULE.md digits/danda/pipe-parity/backticks/curly-quotes/'·', walls on >2048):
+--          sounds(t), iast(s), devanagari(s), msg_to_iast(t), todevanagari(t), onemessage(a, b), sw(t), wl(s)
+
+SP = " "
+
+-- ---- 1. VARṆAMĀLĀ & ŚIVA SŪTRAS
+VR = [0, 1, 4, 2, 3]
+rw(s) = (s < 10) * (VR at ((s div 2) * (s < 10))) + ((s >= 10) * (s < 14)) * (1 + 3 * (s >= 12)) + ((s >= 14) * (s < 39)) * ((s - 14) div 5) + ((s >= 39) * (s < 43)) * (s - 38) + ((s >= 43) * (s < 46)) * (s - 42)
+stop(s) = (s >= 14) * (s < 39)
+cm(s) = (s + 36) mod 5
+mk(r, c) = 14 + 5 * r + c
+sb(s) = text([48 + s])
+
+M = 100
+SUTRA = [0, 2, 4, M, 6, 8, M, 10, 12, M, 11, 13, M, 46, 39, 42, 40, M, 41, M, 23, 38, 18, 28, 33, M, 22, 37, M, 17, 27, 32, M, 21, 36, 16, 26, 31, M, 15, 35, 20, 25, 30, 19, 24, 29, M, 14, 34, M, 43, 44, 45, M, 46, M]
+PLI = [0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 7, 10, 8, 11, 48, 39, 35, 29, 22, 44, 41, 33, 26, 20, 45, 42, 36, 30, 23, 46, 43, 37, 31, 24, 49, 40, 34, 27, 21, 14, 16, 18, 15, 51, 52, 53, 13, 99, 99, 99]
+sv(s) = s - (s < 10) * (s mod 2)
+cls(s, a, b) = (((PLI at s) >= a) * ((PLI at s) <= b) + (s == 46) * (55 >= a) * (55 <= b)) > 0
+
+-- ---- 2. TEXT PRIMITIVES (0-byte safe)
+cl(v, n) = v * (v >= 0) * (v <= n) + n * (v > n)
+sl(t, i, j) = t at [cl(i, cl(j, length(t))), cl(j, length(t))]
+by2(t, i, n) = (t at cl(i, (n - 1) * (n > 0))) * (i >= 0) * (i < n)
+by(t, i) = by2(["0", t] at (length(t) > 0), i, length(t))
+lwd(b) = [[2, 3] at (b >= 224), 1] at (b < 128)
+lead(t, i) = (i < length(t)) * ((by(t, i) < 128) + (by(t, i) >= 192) > 0)
+chk64(t) = [0] at (length(t) > 64)
+chk2048(t) = [0] at (length(t) > 2048)
+
+-- ---- 3. PATCHED EXTERNAL SANDHI ENGINE
+vrule(x, y, pd) = vr1(cls(x, 0, 6) * cls(y, 0, 12) * ((x div 2) == (y div 2)) * (x < 10) * (y < 10), (x < 2) * cls(y, 7, 12), (x < 2) * cls(y, 1, 6), cls(x, 1, 6) * cls(y, 0, 12), cls(x, 7, 9) * (y == 0) * pd, cls(x, 7, 12) * cls(y, 0, 12))
+vr1(d, v, g, w, p, ay) = [[[[[[0, 6] at ay, 5] at p, 4] at w, 3] at g, 2] at v, 1] at d
+gp(r) = [text([sb(0), sb(38 + r)]), sb(10), sb(12)] at ((r == 1) + 2 * (r == 4))
+vjn(a, b, x, y, ra, rb, pd) = [text([a, SP, b]), text([ra, sb(2 * (x div 2) + 1), rb]), text([ra, sb(11 + 2 * ((y - 10) div 2)), rb]), text([ra, gp(rw(y)), rb]), text([ra, sb(38 + rw(x)), b]), text([a, sb(49), rb]), [text([ra, sb((x + 10) mod 2), sb(39 + 3 * ((x - 10) div 2)), b]), text([ra, sb((x + 10) mod 2), SP, b])] at (pd * (x < 12))] at vrule(x, y, pd)
+
+pal(y) = (stop(y) * (rw(y) == 1) + (y == 43)) > 0
+ret(y) = (stop(y) * (rw(y) == 2) + (y == 44)) > 0
+nrow(r, y) = r + (r == 3) * (pal(y) * (1 - r) + ret(y) * (2 - r))
+ncol(y) = [[2, 0] at cls(y, 39, 54), 4] at (stop(y) * (cm(y) == 4))
+mjn(a, b, x, y, ra, rb) = [text([a, SP, b]), text([ra, sb(47), SP, b])] at ((y >= 14) * (y < 47))
+k30(r) = r * (r != 1)
+sjn(a, b, x, y, ra, rb) = sj2(a, b, x, y, ra, rb, k30((x - 14) div 5), [mk(nrow(k30((x - 14) div 5), y), ncol(y)), 41] at ((k30((x - 14) div 5) == 3) * (y == 41)))
+sj2(a, b, x, y, ra, rb, r, z) = [[text([ra, sb(z), SP, b]), text([ra, sb(z), SP, sb(20), rb])] at ((y == 43) * (length(b) >= 2) * cls(cl(by(b, 1) - 48, 49), 0, 17)), text([ra, sb(mk(r, 2)), SP, sb(mk(r, 3)), rb])] at (y == 46)
+
+jn(a, b, pd) = jnp(a, b, pd, a)
+jnp(a, b, pd, p) = jn2(a, b, (a at (length(a) - 1)) - 48, (b at 0) - 48, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), pd, p)
+jn2(a, b, x, y, ra, rb, pd, p) = [text([a, SP, b]), vjn(a, b, x, y, ra, rb, pd), mjn(a, b, x, y, ra, rb), sjn(a, b, x, y, ra, rb), hjn(a, b, y, ra, rb, p), njn(a, b, x, y, ra), rjn(a, b, y, ra)] at ((x < 14) * (y < 14) + 2 * (x == 38) + 3 * stop(x) * (cm(x) < 4) + 4 * ((x == 48) + (x == 45) > 0) + 5 * (((x == 33) + (x == 18) + (x == 28)) > 0) + 6 * (x == 40))
+
+lg(v) = v + (v < 10) * (1 - (v mod 2))
+us(y) = [48, 42 + rw(y)] at (stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3))
+yas(y) = ((y < 14) + cls(y, 13, 38)) > 0
+s132(p) = ((p == text([sb(45), sb(0), sb(48)])) + (p == text([sb(45), sb(0), sb(45)])) + (p == text([sb(10), sb(44), sb(0), sb(48)])) + (p == text([sb(10), sb(44), sb(0), sb(45)]))) > 0
+hjn(a, b, y, ra, rb, p) = hj2(a, b, y, ra, sl(a, 0, length(a) - 2), rb, by(a, length(a) - 2) - 48, p)
+hj2(a, b, y, ra, ra2, rb, xv, p) = [[[[[[text([ra, sb(us(y)), SP, b]), text([ra, sb(40), SP, b])] at yas(y), text([ra2, sb(lg(xv)), SP, b])] at ((y == 40) * (xv >= 2)), text([ra, SP, b])] at ((xv < 2) * yas(y)), text([ra2, sb(12), SP, b])] at ((xv == 0) * cls(y, 13, 38)), text([ra2, sb(12), sb(49), rb])] at ((xv == 0) * (y == 0)), text([ra, SP, b])] at (s132(p) * (y >= 14) * (y < 47))
+
+nhz(y) = stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3)
+nvz(y) = ((stop(y) * (cm(y) >= 2) * (cm(y) < 4) * ((rw(y) == 1) + (rw(y) == 2) > 0)) + (y == 43)) > 0
+njn(a, b, x, y, ra) = nj2(a, b, x, y, ra, by(a, length(a) - 2) - 48)
+nj2(a, b, x, y, ra, xv) = [[[[text([a, SP, b]), text([ra, sb(47), sb(41), SP, b])] at ((x == 33) * (y == 41)), text([ra, sb(mk(rw(y), 4)), SP, b])] at ((x == 33) * nvz(y)), text([ra, sb(47), sb(42 + rw(y)), SP, b])] at ((x == 33) * nhz(y)), [text([a, SP, b]), text([a, sb(x), SP, b])] at ((length(a) >= 2) * (xv >= 0) * (xv < 10) * ((xv mod 2) == 0))] at (y < 14)
+
+rjn(a, b, y, ra) = rj2(a, b, y, ra, sl(a, 0, length(a) - 2), by(a, length(a) - 2) - 48)
+rj2(a, b, y, ra, ra2, xv) = [[text([a, SP, b]), text([ra2, sb(lg(xv)), SP, b])] at (y == 40), text([ra, sb(us(y)), SP, b])] at cls(y, 39, 54)
+pause(s) = [s, text([sl(s, 0, length(s) - 1), sb(48)])] at ((length(s) > 1) * (((by(s, length(s) - 1) == 88) + (by(s, length(s) - 1) == 93)) > 0))
+
+-- ---- 4. UNIFIED SCRIPT LAYER (WORD-LEVEL & MESSAGE-LEVEL, WITH '·' SEPARATOR)
+IG = ["a", "ā", "i", "ī", "u", "ū", "ṛ", "ṝ", "ḷ", "ḹ", "e", "ai", "o", "au", "k", "kh", "g", "gh", "ṅ", "c", "ch", "j", "jh", "ñ", "ṭ", "ṭh", "ḍ", "ḍh", "ṇ", "t", "th", "d", "dh", "n", "p", "ph", "b", "bh", "m", "y", "r", "l", "v", "ś", "ṣ", "s", "h", "ṃ", "ḥ", "'"]
+DG = ["अ", "आ", "इ", "ई", "उ", "ऊ", "ऋ", "ॠ", "ऌ", "ॡ", "ए", "ऐ", "ओ", "औ", "क", "ख", "ग", "घ", "ङ", "च", "छ", "ज", "झ", "ञ", "ट", "ठ", "ड", "ढ", "ण", "त", "थ", "द", "ध", "न", "प", "फ", "ब", "भ", "म", "य", "र", "ल", "व", "श", "ष", "स", "ह", "ं", "ः", "ऽ"]
+MS = ["", "ा", "ि", "ी", "ु", "ू", "ृ", "ॄ", "ॢ", "ॣ", "े", "ै", "ो", "ौ"]
+DD = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"]
+asp(ch) = ((ch == "k") + (ch == "g") + (ch == "c") + (ch == "j") + (ch == "ṭ") + (ch == "ḍ") + (ch == "t") + (ch == "d") + (ch == "p") + (ch == "b")) > 0
+ipv(t, i) = [sl(t, i - ([[3, 2] at (by(t, i - 2) >= 192), 1] at (by(t, i - 1) < 128)), i), "|0"] at (i == 0)
+sx(s, i) = (by(s, i) - 48) * (by(s, i) >= 48) * (by(s, i) < 98)
+isv(s, i) = (by(s, i) >= 48) * (by(s, i) < 62)
+isc(s, i) = (by(s, i) >= 62) * (by(s, i) < 95)
+needsep(s, i) = ((i + 1) < length(s)) * (((by(s, i) == 48) * (((by(s, i + 1) == 50) + (by(s, i + 1) == 52)) > 0)) + (stop(sx(s, i)) * (((cm(sx(s, i)) == 0) + (cm(sx(s, i)) == 2)) > 0) * (by(s, i + 1) == 94))) > 0
+
+-- 4a. Word-level strict Sanskrit codec (<=64 bytes/sounds; walls on unknown glyphs / >64)
+IX = [["a", 0], ["ā", 1], ["i", 2], ["ī", 3], ["u", 4], ["ū", 5], ["ṛ", 6], ["ṝ", 7], ["ḷ", 8], ["ḹ", 9], ["e", 10], ["ai", 11], ["o", 12], ["au", 13], ["k", 14], ["kh", 15], ["g", 16], ["gh", 17], ["ṅ", 18], ["c", 19], ["ch", 20], ["j", 21], ["jh", 22], ["ñ", 23], ["ṭ", 24], ["ṭh", 25], ["ḍ", 26], ["ḍh", 27], ["ṇ", 28], ["t", 29], ["th", 30], ["d", 31], ["dh", 32], ["n", 33], ["p", 34], ["ph", 35], ["b", 36], ["bh", 37], ["m", 38], ["y", 39], ["r", 40], ["l", 41], ["v", 42], ["ś", 43], ["ṣ", 44], ["s", 45], ["h", 46], ["ṃ", 47], ["ṁ", 47], ["ḥ", 48], ["'", 49], [" ", 0], ["·", 0]]
+ixt(c) = IX at c
+itk(t, i, w) = [sl(t, i, i + w), sl(t, i, i + w + 1)] at ((asp(sl(t, i, i + w)) * (by(t, i + w) == 104) + (sl(t, i, i + w) == "a") * ((by(t, i + w) == 105) + (by(t, i + w) == 117))) > 0)
+ri(t, i) = ri2(t, i, lead(t, i))
+ri2(t, i, ok) = ["", ri3(["a", t] at ok, i * ok)] at ok
+ri3(t, i) = ri4(by(t, i), itk(t, i, lwd(by(t, i))), ipv(t, i))
+ri4(b, tk, p) = [[sb(ixt(tk)), " "] at (b == 32), ""] at (((b == 104) * asp(p) + ((b == 105) + (b == 117)) * (p == "a") + (tk == "·")) > 0)
+ri16(t, o) = text([ri(t, o), ri(t, o + 1), ri(t, o + 2), ri(t, o + 3), ri(t, o + 4), ri(t, o + 5), ri(t, o + 6), ri(t, o + 7), ri(t, o + 8), ri(t, o + 9), ri(t, o + 10), ri(t, o + 11), ri(t, o + 12), ri(t, o + 13), ri(t, o + 14), ri(t, o + 15)])
+fromiast(t) = [text([ri16(t, 0), ri16(t, 16), ri16(t, 32), ri16(t, 48)])] at chk64(t)
+wx(b) = [IG at ((b - 48) * (b >= 48) * (b < 98)), text([b])] at (((b < 48) + (b >= 98)) > 0)
+wi(s, i) = [[text([wx(by(s, i)), ["", "·"] at needsep(s, i)]), " "] at (by(s, i) == 32), ""] at (i >= length(s))
+wi16(s, o) = text([wi(s, o), wi(s, o + 1), wi(s, o + 2), wi(s, o + 3), wi(s, o + 4), wi(s, o + 5), wi(s, o + 6), wi(s, o + 7), wi(s, o + 8), wi(s, o + 9), wi(s, o + 10), wi(s, o + 11), wi(s, o + 12), wi(s, o + 13), wi(s, o + 14), wi(s, o + 15)])
+toiast(s) = [text([wi16(s, 0), wi16(s, 16), wi16(s, 32), wi16(s, 48)])] at chk64(s)
+
+DXI = [["अ", 0], ["आ", 1], ["इ", 2], ["ई", 3], ["उ", 4], ["ऊ", 5], ["ऋ", 6], ["ॠ", 7], ["ऌ", 8], ["ॡ", 9], ["ए", 10], ["ऐ", 11], ["ओ", 12], ["औ", 13], ["ा", 1], ["ि", 2], ["ी", 3], ["ु", 4], ["ू", 5], ["ृ", 6], ["ॄ", 7], ["ॢ", 8], ["ॣ", 9], ["े", 10], ["ै", 11], ["ो", 12], ["ौ", 13], ["क", 14], ["ख", 15], ["ग", 16], ["घ", 17], ["ङ", 18], ["च", 19], ["छ", 20], ["ज", 21], ["झ", 22], ["ञ", 23], ["ट", 24], ["ठ", 25], ["ड", 26], ["ढ", 27], ["ण", 28], ["त", 29], ["थ", 30], ["द", 31], ["ध", 32], ["न", 33], ["प", 34], ["फ", 35], ["ब", 36], ["भ", 37], ["म", 38], ["य", 39], ["र", 40], ["ल", 41], ["व", 42], ["श", 43], ["ष", 44], ["स", 45], ["ह", 46], ["ं", 47], ["ः", 48], ["ऽ", 49], ["्", 0], [" ", 0], ["|", 0]]
+DXK = [["अ", 1], ["आ", 1], ["इ", 1], ["ई", 1], ["उ", 1], ["ऊ", 1], ["ऋ", 1], ["ॠ", 1], ["ऌ", 1], ["ॡ", 1], ["ए", 1], ["ऐ", 1], ["ओ", 1], ["औ", 1], ["ा", 5], ["ि", 5], ["ी", 5], ["ु", 5], ["ू", 5], ["ृ", 5], ["ॄ", 5], ["ॢ", 5], ["ॣ", 5], ["े", 5], ["ै", 5], ["ो", 5], ["ौ", 5], ["क", 2], ["ख", 2], ["ग", 2], ["घ", 2], ["ङ", 2], ["च", 2], ["छ", 2], ["ज", 2], ["झ", 2], ["ञ", 2], ["ट", 2], ["ठ", 2], ["ड", 2], ["ढ", 2], ["ण", 2], ["त", 2], ["थ", 2], ["द", 2], ["ध", 2], ["न", 2], ["प", 2], ["फ", 2], ["ब", 2], ["भ", 2], ["म", 2], ["य", 2], ["र", 2], ["ल", 2], ["व", 2], ["श", 2], ["ष", 2], ["स", 2], ["ह", 2], ["ं", 3], ["ः", 3], ["ऽ", 3], ["्", 6], [" ", 7], ["|", 4]]
+rd(t, i) = rd2(t, i, lead(t, i))
+rd2(t, i, ok) = ["", rd3(["अ", t] at ok, i * ok, lwd(by(["अ", t] at ok, i * ok)))] at ok
+rd3(t, i, w) = rd4(sl(t, i, i + w), [sl(t, i + w, i + w + lwd(by(t, i + w))), "|"] at (i + w >= length(t)))
+rd4(c, n) = ["", sb(DXI at c), text([sb(DXI at c), ["0", ""] at (((DXK at n) == 5) + ((DXK at n) == 6) > 0)]), sb(DXI at c), "", sb(DXI at c), "", " "] at (DXK at c)
+rd16(t, o) = text([rd(t, o), rd(t, o + 1), rd(t, o + 2), rd(t, o + 3), rd(t, o + 4), rd(t, o + 5), rd(t, o + 6), rd(t, o + 7), rd(t, o + 8), rd(t, o + 9), rd(t, o + 10), rd(t, o + 11), rd(t, o + 12), rd(t, o + 13), rd(t, o + 14), rd(t, o + 15)])
+fromdeva(t) = [text([rd16(t, 0), rd16(t, 16), rd16(t, 32), rd16(t, 48)])] at chk64(t)
+isdeva(t) = (length(t) > 0) * (by(t, 0) == 224)
+fromany(t) = ["", [fromiast(["a", t] at ((length(t) > 0) * (1 - isdeva(t)))), fromdeva(["अ", t] at isdeva(t))] at isdeva(t)] at (length(t) > 0)
+wdv(s, i) = [[[[DG at sx(s, i), ""] at isc(s, i - 1), text([DG at sx(s, i), ["्", MS at (sx(s, i + 1) * isv(s, i + 1))] at isv(s, i + 1)]), DG at sx(s, i)] at ((sx(s, i) >= 14) + (sx(s, i) >= 47)), " "] at (by(s, i) == 32), ""] at (i >= length(s))
+wd16(s, o) = text([wdv(s, o), wdv(s, o + 1), wdv(s, o + 2), wdv(s, o + 3), wdv(s, o + 4), wdv(s, o + 5), wdv(s, o + 6), wdv(s, o + 7), wdv(s, o + 8), wdv(s, o + 9), wdv(s, o + 10), wdv(s, o + 11), wdv(s, o + 12), wdv(s, o + 13), wdv(s, o + 14), wdv(s, o + 15)])
+todeva(s) = [text([wd16(s, 0), wd16(s, 16), wd16(s, 32), wd16(s, 48)])] at chk64(s)
+ji(a, b) = toiast(jn(fromiast(a), fromiast(b), 1))
+jd(a, b) = todeva(jn(fromdeva(a), fromdeva(b), 1))
+
+-- 4b. Message-level codec (<=2048 bytes; digits, danda/pipe parity, backticks, curly quotes “ ”, '·' separator)
+kv(c) = [["अ", [1, 0]], ["आ", [1, 1]], ["इ", [1, 2]], ["ई", [1, 3]], ["उ", [1, 4]], ["ऊ", [1, 5]], ["ऋ", [1, 6]], ["ॠ", [1, 7]], ["ऌ", [1, 8]], ["ॡ", [1, 9]], ["ए", [1, 10]], ["ऐ", [1, 11]], ["ओ", [1, 12]], ["औ", [1, 13]], ["ा", [5, 1]], ["ि", [5, 2]], ["ी", [5, 3]], ["ु", [5, 4]], ["ू", [5, 5]], ["ृ", [5, 6]], ["ॄ", [5, 7]], ["ॢ", [5, 8]], ["ॣ", [5, 9]], ["े", [5, 10]], ["ै", [5, 11]], ["ो", [5, 12]], ["ौ", [5, 13]], ["क", [2, 14]], ["ख", [2, 15]], ["ग", [2, 16]], ["घ", [2, 17]], ["ङ", [2, 18]], ["च", [2, 19]], ["छ", [2, 20]], ["ज", [2, 21]], ["झ", [2, 22]], ["ञ", [2, 23]], ["ट", [2, 24]], ["ठ", [2, 25]], ["ड", [2, 26]], ["ढ", [2, 27]], ["ण", [2, 28]], ["त", [2, 29]], ["थ", [2, 30]], ["द", [2, 31]], ["ध", [2, 32]], ["न", [2, 33]], ["प", [2, 34]], ["फ", [2, 35]], ["ब", [2, 36]], ["भ", [2, 37]], ["म", [2, 38]], ["य", [2, 39]], ["र", [2, 40]], ["ल", [2, 41]], ["व", [2, 42]], ["श", [2, 43]], ["ष", [2, 44]], ["स", [2, 45]], ["ह", [2, 46]], ["ं", [3, 47]], ["ः", [3, 48]], ["ऽ", [3, 49]], ["्", [6, 0]], ["०", [9, 0]], ["१", [9, 1]], ["२", [9, 2]], ["३", [9, 3]], ["४", [9, 4]], ["५", [9, 5]], ["६", [9, 6]], ["७", [9, 7]], ["८", [9, 8]], ["९", [9, 9]], ["।", [10, 0]], ["॥", [11, 0]], [" ", [7, 0]], ["a", [8, 0]], ["ā", [8, 1]], ["i", [8, 2]], ["ī", [8, 3]], ["u", [8, 4]], ["ū", [8, 5]], ["ṛ", [8, 6]], ["ṝ", [8, 7]], ["ḷ", [8, 8]], ["ḹ", [8, 9]], ["e", [8, 10]], ["ai", [8, 11]], ["o", [8, 12]], ["au", [8, 13]], ["k", [8, 14]], ["kh", [8, 15]], ["g", [8, 16]], ["gh", [8, 17]], ["ṅ", [8, 18]], ["c", [8, 19]], ["ch", [8, 20]], ["j", [8, 21]], ["jh", [8, 22]], ["ñ", [8, 23]], ["ṭ", [8, 24]], ["ṭh", [8, 25]], ["ḍ", [8, 26]], ["ḍh", [8, 27]], ["ṇ", [8, 28]], ["t", [8, 29]], ["th", [8, 30]], ["d", [8, 31]], ["dh", [8, 32]], ["n", [8, 33]], ["p", [8, 34]], ["ph", [8, 35]], ["b", [8, 36]], ["bh", [8, 37]], ["m", [8, 38]], ["y", [8, 39]], ["r", [8, 40]], ["l", [8, 41]], ["v", [8, 42]], ["ś", [8, 43]], ["ṣ", [8, 44]], ["s", [8, 45]], ["h", [8, 46]], ["ṃ", [8, 47]], ["ṁ", [8, 47]], ["ḥ", [8, 48]], ["'", [8, 49]], ["0", [9, 0]], ["1", [9, 1]], ["2", [9, 2]], ["3", [9, 3]], ["4", [9, 4]], ["5", [9, 5]], ["6", [9, 6]], ["7", [9, 7]], ["8", [9, 8]], ["9", [9, 9]], ["|", [10, 0]], ["||", [11, 0]], ["·", [12, 0]], [c, [0, 0]]] at c
+pip_s(t, j, c, fl) = [t, j - 1, c + 1, fl]
+pip_d(t, j, c, fl) = (fl == 0) + (j < 0) + (by(t, j) != 124)
+pipodd(t, i) = ((until(pip_s(t, i - 1, 0, by(t, i) == 124), pip_d) at 2) mod 2) == 1
+tok(t, i, w) = [sl(t, i, i + w), sl(t, i, i + w + 1)] at ((asp(sl(t, i, i + w)) * (by(t, i + w) == 104) + (sl(t, i, i + w) == "a") * ((by(t, i + w) == 105) + (by(t, i + w) == 117)) + (sl(t, i, i + w) == "|") * (1 - pipodd(t, i)) * (by(t, i + w) == 124)) > 0)
+isqopen(t, i) = (by(t, i) == 226) * (by(t, i + 1) == 128) * (by(t, i + 2) == 156)
+isqclose(t, i) = (by(t, i) == 226) * (by(t, i + 1) == 128) * (by(t, i + 2) == 157)
+cn_s(t, i, nb, nq) = [t, i + 1, nb + zero((t at i) - 96), nq + isqopen(t, i) - isqclose(t, i)]
+cn_d(t, i, nb, nq) = zero(i - length(t))
+lit_u(t, i) = until(cn_s(sl(t, 0, i), 0, 0, 0), cn_d)
+inlit(t, i) = ((((lit_u(t, i) at 2) mod 2) == 1) + ((lit_u(t, i) at 3) > 0)) > 0
+pr(t, i) = pr2(t, i, lead(t, i))
+pr2(t, i, ok) = ["", [pr3(["a", t] at ok, i * ok, lwd(by(["a", t] at ok, i * ok))), text([7, sl(t, i, i + lwd(by(t, i)))])] at (inlit(t, i) * (by(t, i) != 96) * (1 - isqopen(t, i)) * (1 - isqclose(t, i)))] at ok
+pr3(t, i, w) = pr4(sl(t, i, i + w), tok(t, i, w), ipv(t, i), (kv(sl(t, i + w, i + w + lwd(by(t, i + w))))) at 0, by(t, i), pipodd(t, i))
+pr4(c, tk, p, nk, b, po) = [pr5(c, (kv(tk)) at 0, (kv(tk)) at 1, nk), ""] at (((b == 104) * asp(p) + ((b == 105) + (b == 117)) * (p == "a") + (b == 124) * po) > 0)
+pr5(c, k, v, nk) = [text([7, c]), sb(v), text([sb(v), ["0", ""] at (((nk == 5) + (nk == 6)) > 0)]), sb(v), "", sb(v), "", " ", sb(v), text([150 + v]), text([140]), text([141]), ""] at k
+pr16(t, o) = text([pr(t, o), pr(t, o + 1), pr(t, o + 2), pr(t, o + 3), pr(t, o + 4), pr(t, o + 5), pr(t, o + 6), pr(t, o + 7), pr(t, o + 8), pr(t, o + 9), pr(t, o + 10), pr(t, o + 11), pr(t, o + 12), pr(t, o + 13), pr(t, o + 14), pr(t, o + 15)])
+pr256(t, o) = text([pr16(t, o), pr16(t, o + 16), pr16(t, o + 32), pr16(t, o + 48), pr16(t, o + 64), pr16(t, o + 80), pr16(t, o + 96), pr16(t, o + 112), pr16(t, o + 128), pr16(t, o + 144), pr16(t, o + 160), pr16(t, o + 176), pr16(t, o + 192), pr16(t, o + 208), pr16(t, o + 224), pr16(t, o + 240)])
+sounds(t) = [text([pr256(t, 0), pr256(t, 256), pr256(t, 512), pr256(t, 768), pr256(t, 1024), pr256(t, 1280), pr256(t, 1536), pr256(t, 1792)])] at chk2048(t)
+sw(t) = text([pr16(t, 0), pr16(t, 16), pr16(t, 32), pr16(t, 48)])
+
+inr(s, i) = ((by(s, i - 1) == 7) + (by(s, i - 2) == 7) * (lwd(by(s, i - 1)) >= 2) + (by(s, i - 3) == 7) * (lwd(by(s, i - 2)) == 3)) > 0
+sk(b) = ((b >= 48) * (b < 98)) + 2 * (b == 32) + 3 * ((b >= 150) * (b < 160)) + 4 * (b == 140) + 5 * (b == 141) + 6 * (b == 7) + 7 * (b == 124)
+dg(s, i) = (by(s, i) - 150) * (by(s, i) >= 150) * (by(s, i) < 160)
+car(s, i) = sl(s, i + 1, i + 1 + lwd(by(s, i + 1)))
+mwi(s, i) = [["", text([IG at sx(s, i), ["", "·"] at needsep(s, i)]), " ", text([48 + dg(s, i)]), "|", "||", car(s, i), "; "] at sk(by(s, i)), ""] at ((inr(s, i) + (i >= length(s))) > 0)
+wv(s, i) = [["", [[DG at sx(s, i), ""] at (isc(s, i - 1) * (1 - (by(s, i - 2) == 7))), text([DG at sx(s, i), ["्", MS at (sx(s, i + 1) * isv(s, i + 1))] at isv(s, i + 1)]), DG at sx(s, i)] at ((sx(s, i) >= 14) + (sx(s, i) >= 47)), " ", DD at dg(s, i), "।", "॥", car(s, i), "; "] at sk(by(s, i)), ""] at ((inr(s, i) + (i >= length(s))) > 0)
+mwi16(s, o) = text([mwi(s, o), mwi(s, o + 1), mwi(s, o + 2), mwi(s, o + 3), mwi(s, o + 4), mwi(s, o + 5), mwi(s, o + 6), mwi(s, o + 7), mwi(s, o + 8), mwi(s, o + 9), mwi(s, o + 10), mwi(s, o + 11), mwi(s, o + 12), mwi(s, o + 13), mwi(s, o + 14), mwi(s, o + 15)])
+mwi256(s, o) = text([mwi16(s, o), mwi16(s, o + 16), mwi16(s, o + 32), mwi16(s, o + 48), mwi16(s, o + 64), mwi16(s, o + 80), mwi16(s, o + 96), mwi16(s, o + 112), mwi16(s, o + 128), mwi16(s, o + 144), mwi16(s, o + 160), mwi16(s, o + 176), mwi16(s, o + 192), mwi16(s, o + 208), mwi16(s, o + 224), mwi16(s, o + 240)])
+iast(s) = text([mwi256(s, 0), mwi256(s, 256), mwi256(s, 512), mwi256(s, 768), mwi256(s, 1024), mwi256(s, 1280), mwi256(s, 1536), mwi256(s, 1792)])
+wl(s) = text([mwi16(s, 0), mwi16(s, 16), mwi16(s, 32), mwi16(s, 48)])
+wv16(s, o) = text([wv(s, o), wv(s, o + 1), wv(s, o + 2), wv(s, o + 3), wv(s, o + 4), wv(s, o + 5), wv(s, o + 6), wv(s, o + 7), wv(s, o + 8), wv(s, o + 9), wv(s, o + 10), wv(s, o + 11), wv(s, o + 12), wv(s, o + 13), wv(s, o + 14), wv(s, o + 15)])
+wv256(s, o) = text([wv16(s, o), wv16(s, o + 16), wv16(s, o + 32), wv16(s, o + 48), wv16(s, o + 64), wv16(s, o + 80), wv16(s, o + 96), wv16(s, o + 112), wv16(s, o + 128), wv16(s, o + 144), wv16(s, o + 160), wv16(s, o + 176), wv16(s, o + 192), wv16(s, o + 208), wv16(s, o + 224), wv16(s, o + 240)])
+devanagari(s) = text([wv256(s, 0), wv256(s, 256), wv256(s, 512), wv256(s, 768), wv256(s, 1024), wv256(s, 1280), wv256(s, 1536), wv256(s, 1792)])
+msg_to_iast(t) = iast(sounds(t))
+msg_to_deva(t) = devanagari(sounds(t))
+todevanagari(t) = devanagari(sounds(t))
+onemessage(a, b) = sounds(a) == sounds(b)
+
+-- ---- 5. CLASS-1 VERB & A-STEM NOUN CORE
+TIN = [text([sb(29), sb(2)]), text([sb(29), sb(0), sb(45)]), text([sb(0), sb(33), sb(29), sb(2)]), text([sb(45), sb(2)]), text([sb(30), sb(0), sb(45)]), text([sb(30), sb(0)]), text([sb(38), sb(2)]), text([sb(42), sb(0), sb(45)]), text([sb(38), sb(0), sb(45)])]
+TINA = [text([sb(29), sb(10)]), text([sb(2), sb(29), sb(10)]), text([sb(0), sb(33), sb(29), sb(10)]), text([sb(45), sb(10)]), text([sb(2), sb(30), sb(10)]), text([sb(32), sb(42), sb(10)]), text([sb(2)]), text([sb(42), sb(0), sb(46), sb(10)]), text([sb(38), sb(0), sb(46), sb(10)])]
+gr(r) = gr2(r, by(r, length(r) - 1) - 48, by(r, length(r) - 2) - 48)
+gr2(r, z, p) = [[r, text([sl(r, 0, length(r) - 2), gp(rw(p)), sl(r, length(r) - 1, length(r))])] at ((z >= 14) * (z < 47) * (p >= 2) * (p < 10) * ((p mod 2) == 0)), text([sl(r, 0, length(r) - 1), gp(rw(z))])] at ((z >= 2) * (z < 10))
+ij(a, b) = ij2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+ij2(a, b, x, y) = [text([a, b]), [vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0), text([sl(a, 0, length(a) - 1), b])] at ((x == 0) * ((y == 0) + (y == 10) + (y == 12) > 0))] at ((x < 14) * (y < 14))
+chs(r) = [r, text([sl(r, 0, length(r) - 1), sb(mk(nrow(3, 20), 0)), sb(20)])] at (((r == text([sb(16), sb(0), sb(38)])) + (r == text([sb(39), sb(0), sb(38)])) + (r == text([sb(2), sb(44)]))) > 0)
+stem1(r) = ij(gr(chs(r)), sb(0))
+la2(s, e) = pause(ij([s, text([sl(s, 0, length(s) - 1), sb(1)])] at cls(by(e, 0) - 48, 14, 28), e))
+lat(r, k) = la2(stem1(r), TIN at k)
+latm(r, k) = la2(stem1(r), TINA at k)
+vb(r, n, v) = [lat(r, n), latm(r, n)] at v
+
+END = [sb(45), text([sb(13)]), text([sb(0), sb(45)]), text([sb(0), sb(38)]), text([sb(13)]), text([sb(0), sb(33)]), text([sb(2), sb(33), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(11), sb(45)]), text([sb(39), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(1), sb(29)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(45), sb(39), sb(0)]), text([sb(12), sb(45)]), text([sb(33), sb(1), sb(38)]), text([sb(2)]), text([sb(12), sb(45)]), text([sb(45), sb(4)]), "", text([sb(13)]), text([sb(0), sb(45)])]
+SOP = [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 2, 0, 2, 1, 0, 2, 2, 0, 0, 0]
+sop(s, c) = [s, text([sl(s, 0, length(s) - 1), sb(1)]), text([sl(s, 0, length(s) - 1), sb(10)])] at c
+nounjoin(a, b) = nn2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+nn2(a, b, x, y) = [text([a, b]), vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0)] at ((x < 14) * (y < 14))
+sat(s, e) = [e, text([sb(44), sl(e, 1, length(e))])] at ((by(e, 0) == 93) * cls(by(s, length(s) - 1) - 48, 1, 19))
+trg(z) = ((z == 6) + (z == 7) + (z == 40) + (z == 44)) > 0
+oth(z) = ((z < 14) + (z == 46) + (z == 39) + (z == 42) + (z >= 14) * (z <= 18) + (z >= 34) * (z <= 38) + (z == 47)) > 0
+nt_s(i, s) = [i - 1, s]
+nt_d(i, s) = (i < 0) + (trg(by(s, i) - 48) + (1 - oth(by(s, i) - 48)) > 0)
+natva(s) = nt2(s, until(nt_s(length(s) - 1, s), nt_d) at 0)
+nt2(s, i) = (i >= 0) * trg(by(s, i) - 48)
+mpre(s, k) = [[nounjoin(sop(s, SOP at k), sat(sop(s, SOP at k), END at k)), s] at (k == 21), text([s, sb(38)])] at (k == 3)
+NK = [1, 2, 3, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 3]
+npre(s, k) = [mpre(s, k), text([s, sb(38)]), nounjoin(s, sb(3)), text([sl(s, 0, length(s) - 1), sb(1), sb(33), sb(2)]), s] at (NK at k)
+na2(k, g) = (k == 6) + g * (((k == 2) + (k == 5) + (k == 23)) > 0)
+nat(w, s, k, g) = [w, [text([sl(w, 0, length(w) - 3), sb(28), sl(w, length(w) - 2, length(w))]), text([sl(w, 0, length(w) - 2), sb(28), sl(w, length(w) - 1, length(w))])] at na2(k, g)] at (natva(s) * ((na2(k, g) + (k == 17)) > 0))
+noun(s, k) = pause(nat(mpre(s, k), s, k, 0))
+neut(s, k) = pause(nat(npre(s, k), s, k, 1))
+-- Extended Pāṇinian declensions: fem ā/ī/i/u/ṛ, neut as, masc i/u/ṛ (with 8.4.2 natva & 8.3.59 ṣatva)
+ENDA = [sb(1), sb(10), text([sb(1), sb(48)]), text([sb(1), sb(38)]), sb(10), text([sb(1), sb(48)]), text([sb(0), sb(39), sb(1)]), text([sb(1), sb(37), sb(39), sb(1), sb(38)]), text([sb(1), sb(37), sb(2), sb(48)]), text([sb(1), sb(39), sb(11)]), text([sb(1), sb(37), sb(39), sb(1), sb(38)]), text([sb(1), sb(37), sb(39), sb(0), sb(48)]), text([sb(1), sb(39), sb(1), sb(48)]), text([sb(1), sb(37), sb(39), sb(1), sb(38)]), text([sb(1), sb(37), sb(39), sb(0), sb(48)]), text([sb(1), sb(39), sb(1), sb(48)]), text([sb(0), sb(39), sb(12), sb(48)]), text([sb(1), sb(33), sb(1), sb(38)]), text([sb(1), sb(39), sb(1), sb(38)]), text([sb(0), sb(39), sb(12), sb(48)]), text([sb(1), sb(45), sb(4)]), sb(10), sb(10), text([sb(1), sb(48)])]
+ENDI = [sb(3), text([sb(39), sb(13)]), text([sb(39), sb(0), sb(48)]), text([sb(3), sb(38)]), text([sb(39), sb(13)]), text([sb(3), sb(48)]), text([sb(39), sb(1)]), text([sb(3), sb(37), sb(39), sb(1), sb(38)]), text([sb(3), sb(37), sb(2), sb(48)]), text([sb(39), sb(11)]), text([sb(3), sb(37), sb(39), sb(1), sb(38)]), text([sb(3), sb(37), sb(39), sb(0), sb(48)]), text([sb(39), sb(1), sb(48)]), text([sb(3), sb(37), sb(39), sb(1), sb(38)]), text([sb(3), sb(37), sb(39), sb(0), sb(48)]), text([sb(39), sb(1), sb(48)]), text([sb(39), sb(12), sb(48)]), text([sb(3), sb(33), sb(1), sb(38)]), text([sb(39), sb(1), sb(38)]), text([sb(39), sb(12), sb(48)]), text([sb(3), sb(44), sb(4)]), sb(2), text([sb(39), sb(13)]), text([sb(39), sb(0), sb(48)])]
+ENDS = [text([sb(0), sb(48)]), text([sb(0), sb(45), sb(3)]), text([sb(1), sb(47), sb(45), sb(2)]), text([sb(0), sb(48)]), text([sb(0), sb(45), sb(3)]), text([sb(1), sb(47), sb(45), sb(2)]), text([sb(0), sb(45), sb(1)]), text([sb(12), sb(37), sb(39), sb(1), sb(38)]), text([sb(12), sb(37), sb(2), sb(48)]), text([sb(0), sb(45), sb(10)]), text([sb(12), sb(37), sb(39), sb(1), sb(38)]), text([sb(12), sb(37), sb(39), sb(0), sb(48)]), text([sb(0), sb(45), sb(0), sb(48)]), text([sb(12), sb(37), sb(39), sb(1), sb(38)]), text([sb(12), sb(37), sb(39), sb(0), sb(48)]), text([sb(0), sb(45), sb(0), sb(48)]), text([sb(0), sb(45), sb(12), sb(48)]), text([sb(0), sb(45), sb(1), sb(38)]), text([sb(0), sb(45), sb(2)]), text([sb(0), sb(45), sb(12), sb(48)]), text([sb(0), sb(45), sb(45), sb(4)]), text([sb(0), sb(48)]), text([sb(0), sb(45), sb(3)]), text([sb(1), sb(47), sb(45), sb(2)])]
+ENDMI = [text([sb(2), sb(48)]), sb(3), text([sb(0), sb(39), sb(0), sb(48)]), text([sb(2), sb(38)]), sb(3), text([sb(3), sb(33)]), text([sb(2), sb(33), sb(1)]), text([sb(2), sb(37), sb(39), sb(1), sb(38)]), text([sb(2), sb(37), sb(2), sb(48)]), text([sb(0), sb(39), sb(10)]), text([sb(2), sb(37), sb(39), sb(1), sb(38)]), text([sb(2), sb(37), sb(39), sb(0), sb(48)]), text([sb(10), sb(48)]), text([sb(2), sb(37), sb(39), sb(1), sb(38)]), text([sb(2), sb(37), sb(39), sb(0), sb(48)]), text([sb(10), sb(48)]), text([sb(39), sb(12), sb(48)]), text([sb(3), sb(33), sb(1), sb(38)]), sb(13), text([sb(39), sb(12), sb(48)]), text([sb(2), sb(44), sb(4)]), sb(10), sb(3), text([sb(0), sb(39), sb(0), sb(48)])]
+ENDMU = [text([sb(4), sb(48)]), sb(5), text([sb(0), sb(42), sb(0), sb(48)]), text([sb(4), sb(38)]), sb(5), text([sb(5), sb(33)]), text([sb(4), sb(33), sb(1)]), text([sb(4), sb(37), sb(39), sb(1), sb(38)]), text([sb(4), sb(37), sb(2), sb(48)]), text([sb(0), sb(42), sb(10)]), text([sb(4), sb(37), sb(39), sb(1), sb(38)]), text([sb(4), sb(37), sb(39), sb(0), sb(48)]), text([sb(12), sb(48)]), text([sb(4), sb(37), sb(39), sb(1), sb(38)]), text([sb(4), sb(37), sb(39), sb(0), sb(48)]), text([sb(12), sb(48)]), text([sb(42), sb(12), sb(48)]), text([sb(5), sb(33), sb(1), sb(38)]), sb(13), text([sb(42), sb(12), sb(48)]), text([sb(4), sb(44), sb(4)]), sb(12), sb(5), text([sb(0), sb(42), sb(0), sb(48)])]
+ENDMR = [sb(1), text([sb(0), sb(40), sb(13)]), text([sb(0), sb(40), sb(0), sb(48)]), text([sb(0), sb(40), sb(0), sb(38)]), text([sb(0), sb(40), sb(13)]), text([sb(7), sb(33)]), text([sb(40), sb(1)]), text([sb(6), sb(37), sb(39), sb(1), sb(38)]), text([sb(6), sb(37), sb(2), sb(48)]), text([sb(40), sb(10)]), text([sb(6), sb(37), sb(39), sb(1), sb(38)]), text([sb(6), sb(37), sb(39), sb(0), sb(48)]), text([sb(4), sb(48)]), text([sb(6), sb(37), sb(39), sb(1), sb(38)]), text([sb(6), sb(37), sb(39), sb(0), sb(48)]), text([sb(4), sb(48)]), text([sb(40), sb(12), sb(48)]), text([sb(7), sb(28), sb(1), sb(38)]), text([sb(0), sb(40), sb(2)]), text([sb(40), sb(12), sb(48)]), text([sb(6), sb(44), sb(4)]), text([sb(0), sb(48)]), text([sb(0), sb(40), sb(13)]), text([sb(0), sb(40), sb(0), sb(48)])]
+natf(w, s, k) = [w, text([sl(w, 0, length(w) - 3), sb(28), sl(w, length(w) - 2, length(w))])] at (natva(s) * (k == 17))
+nat617(w, s, k) = [w, [text([sl(w, 0, length(w) - 3), sb(28), sl(w, length(w) - 2, length(w))]), text([sl(w, 0, length(w) - 2), sb(28), sl(w, length(w) - 1, length(w))])] at (k == 6)] at (natva(s) * (((k == 6) + (k == 17)) > 0))
+fema(s, k) = natf(text([sl(s, 0, length(s) - 1), (ENDA at k)]), s, k)
+femi(s, k) = natf(text([sl(s, 0, length(s) - 1), (ENDI at k)]), s, k)
+masci(s, k) = nat617(text([sl(s, 0, length(s) - 1), (ENDMI at k)]), s, k)
+mascu(s, k) = nat617(text([sl(s, 0, length(s) - 1), (ENDMU at k)]), s, k)
+mascr(s, k) = text([sl(s, 0, length(s) - 1), (ENDMR at k)])
+femis(s, k) = natf(text([sl(s, 0, length(s) - 1), [[(ENDMI at k), text([sb(3), sb(48)])] at (k == 5), text([sb(39), sb(1)])] at (k == 6)]), s, k)
+femus(s, k) = natf(text([sl(s, 0, length(s) - 1), [[(ENDMU at k), text([sb(5), sb(48)])] at (k == 5), text([sb(42), sb(1)])] at (k == 6)]), s, k)
+femrs(s, k) = text([sl(s, 0, length(s) - 1), [(ENDMR at k), text([sb(7), sb(48)])] at (k == 5)])
+-- Consonant-stem declensions (-an rājan/ātman/karman/nāman, -vat/-mat/-at bhagavat/jagat, -t/-d marut/suhṛd) -> 16 total noun classes
+ENDC = ["", fromiast("au"), fromiast("aḥ"), fromiast("am"), fromiast("au"), fromiast("aḥ"), fromiast("ā"), fromiast("bhyām"), fromiast("bhiḥ"), fromiast("e"), fromiast("bhyām"), fromiast("bhyaḥ"), fromiast("aḥ"), fromiast("bhyām"), fromiast("bhyaḥ"), fromiast("aḥ"), fromiast("oḥ"), fromiast("ām"), fromiast("i"), fromiast("oḥ"), fromiast("su"), "", fromiast("au"), fromiast("aḥ")]
+CS_STR = [0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1]
+CS_BH = [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+isanstem(s) = (length(s) >= 3) * (by(s, length(s) - 1) == 81) * (by(s, length(s) - 2) == 48)
+isatstem(s) = (length(s) >= 3) * (by(s, length(s) - 1) == 77) * (by(s, length(s) - 2) == 48)
+an_nosync(b) = (length(b) >= 2) * (((by(b, length(b) - 1) - 48) == 38) + ((by(b, length(b) - 1) - 48) == 42) > 0) * ((by(b, length(b) - 2) - 48) >= 14)
+an_pal(b) = (length(b) >= 1) * (((by(b, length(b) - 1) - 48) == 19) + ((by(b, length(b) - 1) - 48) == 21) > 0)
+an_n(b) = [[sb(33), sb(28)] at natva(b), sb(23)] at ((1 - an_nosync(b)) * an_pal(b))
+an_wk(b) = [text([b, an_n(b)]), text([b, sb(0), an_n(b)])] at an_nosync(b)
+an_st(b) = text([b, sb(1), [sb(33), sb(28)] at natva(b)])
+mascan2(b, k) = [[[[text([an_wk(b), ENDC at k]), text([b, sb(0), ENDC at k])] at ((CS_BH at k) + (k == 20) > 0), text([an_st(b), ENDC at k])] at (CS_STR at k), text([b, sb(0), sb(33)])] at (k == 21), text([b, sb(1)])] at (k == 0)
+mascan(s, k) = mascan2(sl(s, 0, length(s) - 2), k)
+neutan2(b, k) = [[[[mascan2(b, k), text([an_st(b), sb(2)])] at ((k == 2) + (k == 5) + (k == 23) > 0), text([an_wk(b), sb(3)])] at ((k == 1) + (k == 4) + (k == 22) > 0), text([b, sb(0)])] at ((k == 0) + (k == 3) + (k == 21) > 0)] at 0
+neutan(s, k) = neutan2(sl(s, 0, length(s) - 2), k)
+at_long(b) = (length(b) >= 1) * (((by(b, length(b) - 1) - 48) == 42) + ((by(b, length(b) - 1) - 48) == 38) > 0)
+mascat2(s, b, k) = [[[[text([s, ENDC at k]), text([b, sb(0), sb(31), ENDC at k])] at (CS_BH at k), text([b, sb(0), sb(33), sb(29), ENDC at k])] at (CS_STR at k), text([b, sb(0), sb(33)])] at (k == 21), text([b, sb([0, 1] at at_long(b)), sb(33)])] at (k == 0)
+mascat(s, k) = mascat2(s, sl(s, 0, length(s) - 2), k)
+neutat2(s, b, k) = [[[[mascat2(s, b, k), text([b, sb(0), sb(33), sb(29), sb(2)])] at ((k == 2) + (k == 5) + (k == 23) > 0), text([s, sb(3)])] at ((k == 1) + (k == 4) + (k == 22) > 0), s] at ((k == 0) + (k == 3) + (k == 21) > 0)] at 0
+neutat(s, k) = neutat2(s, sl(s, 0, length(s) - 2), k)
+masct2(s, b, k) = [[text([s, ENDC at k]), text([b, sb(31), ENDC at k])] at (CS_BH at k), text([b, sb(29), ENDC at k])] at ((k == 0) + (k == 20) + (k == 21) > 0)
+masct(s, k) = masct2(s, sl(s, 0, length(s) - 1), k)
+nlast(s) = [0, by(s, length(s) - 1) - 48] at (length(s) > 0)
+mcls(s) = [[[[(nlast(s) == 2) + 2 * (nlast(s) == 4) + 3 * (nlast(s) == 6), 6] at (((nlast(s) == 29) + (nlast(s) == 31)) > 0), 5] at isatstem(s), 4] at isanstem(s)] at 0
+masc(s, k) = [noun(s, k), masci(s, k), mascu(s, k), mascr(s, k), mascan(s, k), mascat(s, k), masct(s, k)] at mcls(s)
+fem(s, k) = [fema(s, k), femi(s, k), femis(s, k), femus(s, k), femrs(s, k)] at ((nlast(s) == 3) + 2 * (nlast(s) == 2) + 3 * (nlast(s) == 4) + 4 * (nlast(s) == 6))
+isastem(s) = (length(s) >= 2) * (by(s, length(s) - 1) == 93) * (by(s, length(s) - 2) == 48)
+neuts(s, k) = text([sl(s, 0, length(s) - 2), (ENDS at k)])
+ncls(s) = [[[isastem(s), 2] at isanstem(s), 3] at isatstem(s)] at 0
+neut2(s, k) = [neut(s, k), neuts(s, k), neutan(s, k), neutat(s, k)] at ncls(s)
+
+-- Sarvanāman pronouns (1.1.27, 7.1.14-17, 7.1.52, 7.2.86-113, 7.3.114): asmad, yuṣmad, tad, yad, kim, sarva, eka, idam
+PR_ASM = [fromiast("aham"), fromiast("āvām"), fromiast("vayam"), fromiast("mām"), fromiast("āvām"), fromiast("asmān"), fromiast("mayā"), fromiast("āvābhyām"), fromiast("asmābhiḥ"), fromiast("mahyam"), fromiast("āvābhyām"), fromiast("asmabhyam"), fromiast("mat"), fromiast("āvābhyām"), fromiast("asmat"), fromiast("mama"), fromiast("āvayoḥ"), fromiast("asmākam"), fromiast("mayi"), fromiast("āvayoḥ"), fromiast("asmāsu")]
+PR_YUS = [fromiast("tvam"), fromiast("yuvām"), fromiast("yūyam"), fromiast("tvām"), fromiast("yuvām"), fromiast("yuṣmān"), fromiast("tvayā"), fromiast("yuvābhyām"), fromiast("yuṣmābhiḥ"), fromiast("tubhyam"), fromiast("yuvābhyām"), fromiast("yuṣmabhyam"), fromiast("tvat"), fromiast("yuvābhyām"), fromiast("yuṣmat"), fromiast("tava"), fromiast("yuvayoḥ"), fromiast("yuṣmākam"), fromiast("tvayi"), fromiast("yuvayoḥ"), fromiast("yuṣmāsu")]
+PR_IDM = [fromiast("ayam"), fromiast("imau"), fromiast("ime"), fromiast("imam"), fromiast("imau"), fromiast("imān"), fromiast("anena"), fromiast("ābhyām"), fromiast("ebhiḥ"), fromiast("asmai"), fromiast("ābhyām"), fromiast("ebhyaḥ"), fromiast("asmāt"), fromiast("ābhyām"), fromiast("ebhyaḥ"), fromiast("asya"), fromiast("anayoḥ"), fromiast("eṣām"), fromiast("asmin"), fromiast("anayoḥ"), fromiast("eṣu")]
+PR_IDF = [fromiast("iyam"), fromiast("ime"), fromiast("imāḥ"), fromiast("imām"), fromiast("ime"), fromiast("imāḥ"), fromiast("anayā"), fromiast("ābhyām"), fromiast("ābhiḥ"), fromiast("asyai"), fromiast("ābhyām"), fromiast("ābhyaḥ"), fromiast("asyāḥ"), fromiast("ābhyām"), fromiast("ābhyaḥ"), fromiast("asyāḥ"), fromiast("anayoḥ"), fromiast("āsām"), fromiast("asyām"), fromiast("anayoḥ"), fromiast("āsu")]
+PR_IDN = [fromiast("idam"), fromiast("ime"), fromiast("imāni"), fromiast("idam"), fromiast("ime"), fromiast("imāni")]
+SRVM_E = [fromiast("aḥ"), fromiast("au"), fromiast("e"), fromiast("am"), fromiast("au"), fromiast("ān"), fromiast("ena"), fromiast("ābhyām"), fromiast("aiḥ"), fromiast("asmai"), fromiast("ābhyām"), fromiast("ebhyaḥ"), fromiast("asmāt"), fromiast("ābhyām"), fromiast("ebhyaḥ"), fromiast("asya"), fromiast("ayoḥ"), fromiast("eṣām"), fromiast("asmin"), fromiast("ayoḥ"), fromiast("eṣu")]
+SRVF_E = [fromiast("ā"), fromiast("e"), fromiast("āḥ"), fromiast("ām"), fromiast("e"), fromiast("āḥ"), fromiast("ayā"), fromiast("ābhyām"), fromiast("ābhiḥ"), fromiast("asyai"), fromiast("ābhyām"), fromiast("ābhyaḥ"), fromiast("asyāḥ"), fromiast("ābhyām"), fromiast("ābhyaḥ"), fromiast("asyāḥ"), fromiast("ayoḥ"), fromiast("āsām"), fromiast("asyām"), fromiast("ayoḥ"), fromiast("āsu")]
+P_ASM = fromiast("asmad")
+P_YUS = fromiast("yuṣmad")
+P_TAD = fromiast("tad")
+P_YAD = fromiast("yad")
+P_KIM = fromiast("kim")
+P_SRV = fromiast("sarva")
+P_EKA = fromiast("eka")
+P_IDM = fromiast("idam")
+P_ENA = fromiast("eṇa")
+P_SAH = fromiast("saḥ")
+P_SAA = fromiast("sā")
+P_ANI = fromiast("āni")
+P_AANI = fromiast("āṇi")
+P_TAT = fromiast("tat")
+P_YAT = fromiast("yat")
+P_SRVB = fromiast("sarv")
+P_SRVM = fromiast("sarvam")
+P_EKB = fromiast("ek")
+P_EKM = fromiast("ekam")
+PR_B = [sb(29), sb(39), sb(14), P_SRVB, P_EKB]
+PR_N0 = [P_TAT, P_YAT, P_KIM, P_SRVM, P_EKM]
+pr_k(k) = [k, k - 21] at (k >= 21)
+pr_srv_m(b, k, istad) = [text([b, [SRVM_E at k, P_ENA] at ((k == 6) * natva(b))]), P_SAH] at ((k == 0) * istad)
+pr_srv_n(b, k, nt0) = [pr_srv_m(b, k, 0), [[text([b, sb(10)]), nt0] at ((k == 0) + (k == 3) > 0), text([b, [P_ANI, P_AANI] at natva(b)])] at ((k == 2) + (k == 5) > 0)] at (k < 6)
+pr_srv_f(b, k, istad) = [text([b, SRVF_E at k]), P_SAA] at ((k == 0) * istad)
+pr_srv(b, k, g, istad, nt0) = [pr_srv_m(b, k, istad), pr_srv_n(b, k, nt0), pr_srv_f(b, k, istad)] at cl(g, 2)
+pr_idam(k, g) = [PR_IDM at k, [PR_IDM at k, PR_IDN at cl(k, 5)] at (k < 6), PR_IDF at k] at cl(g, 2)
+pr_id(s) = (s == P_ASM) + 2 * (s == P_YUS) + 3 * (s == P_TAD) + 4 * (s == P_YAD) + 5 * (s == P_KIM) + 6 * (s == P_SRV) + 7 * (s == P_EKA) + 8 * (s == P_IDM)
+pron2(pi, k, g) = ["", PR_ASM at k, PR_YUS at k, pr_srv(PR_B at cl(pi - 3, 4), k, g, pi == 3, PR_N0 at cl(pi - 3, 4)), pr_idam(k, g)] at ([[0, pi] at (pi <= 2), [3, 4] at (pi == 8)] at (pi >= 3))
+pron(s, k, g) = pron2(pr_id(s), pr_k(k), g)
+nn(s, k, g) = [[masc(s, k), neut2(s, k), fem(s, k)] at cl(g, 2), pron(s, k, g)] at (pr_id(s) > 0)
+
+-- Cardinal numerals (saṃkhyā 1..10: case c=0..6, gender g=0..2; 7.1.22, 7.1.98, 7.2.99, 7.2.102, 8.2.39/8.4.41/55)
+NM_DVI = [fromiast("dvau"), fromiast("dvau"), fromiast("dvābhyām"), fromiast("dvābhyām"), fromiast("dvābhyām"), fromiast("dvayoḥ"), fromiast("dvayoḥ")]
+NM_TRI_M = [fromiast("trayaḥ"), fromiast("trīn"), fromiast("tribhiḥ"), fromiast("tribhyaḥ"), fromiast("tribhyaḥ"), fromiast("trayāṇām"), fromiast("triṣu")]
+NM_TRI_F = [fromiast("tisraḥ"), fromiast("tisraḥ"), fromiast("tisṛbhiḥ"), fromiast("tisṛbhyaḥ"), fromiast("tisṛbhyaḥ"), fromiast("tisṛṇām"), fromiast("tisṛṣu")]
+NM_CAT_M = [fromiast("catvāraḥ"), fromiast("caturaḥ"), fromiast("caturbhiḥ"), fromiast("caturbhyaḥ"), fromiast("caturbhyaḥ"), fromiast("caturṇām"), fromiast("caturṣu")]
+NM_CAT_F = [fromiast("catasraḥ"), fromiast("catasraḥ"), fromiast("catasṛbhiḥ"), fromiast("catasṛbhyaḥ"), fromiast("catasṛbhyaḥ"), fromiast("catasṛṇām"), fromiast("catasṛṣu")]
+NM_SAT = [fromiast("ṣaṭ"), fromiast("ṣaṭ"), fromiast("ṣaḍbhiḥ"), fromiast("ṣaḍbhyaḥ"), fromiast("ṣaḍbhyaḥ"), fromiast("ṣaṇṇām"), fromiast("ṣaṭsu")]
+NM_AST = [fromiast("aṣṭau"), fromiast("aṣṭau"), fromiast("aṣṭābhiḥ"), fromiast("aṣṭābhyaḥ"), fromiast("aṣṭābhyaḥ"), fromiast("aṣṭānām"), fromiast("aṣṭāsu")]
+NM_PL_E = [fromiast("a"), fromiast("a"), fromiast("abhiḥ"), fromiast("abhyaḥ"), fromiast("abhyaḥ"), fromiast("ānām"), fromiast("asu")]
+NM_DVE = fromiast("dve")
+NM_TRIN = fromiast("trīṇi")
+NM_CATN = fromiast("catvāri")
+NM_PANC = fromiast("pañc")
+NM_SAPT = fromiast("sapt")
+NM_NAV = fromiast("nav")
+NM_DAS = fromiast("daś")
+num_dvi(c, g) = [NM_DVI at c, NM_DVE] at ((g > 0) * (c < 2))
+num_tri(c, g) = [NM_TRI_M at c, [NM_TRI_M at c, NM_TRIN] at (c < 2), NM_TRI_F at c] at cl(g, 2)
+num_cat(c, g) = [NM_CAT_M at c, [NM_CAT_M at c, NM_CATN] at (c < 2), NM_CAT_F at c] at cl(g, 2)
+num_an5(b, c) = text([b, NM_PL_E at c])
+numeral(n, c, g) = ["", pr_srv(P_EKB, 3 * cl(c, 6), g, 0, P_EKM), num_dvi(cl(c, 6), g), num_tri(cl(c, 6), g), num_cat(cl(c, 6), g), num_an5(NM_PANC, cl(c, 6)), NM_SAT at cl(c, 6), num_an5(NM_SAPT, cl(c, 6)), NM_AST at cl(c, 6), num_an5(NM_NAV, cl(c, 6)), num_an5(NM_DAS, cl(c, 6))] at cl(n, 10)
+
+-- Upasarga + conjugated verb sandhi join (1.4.80 prāg dhātoḥ; tight fuse without space)
+rmsp_s(t, i, o) = [t, i + 1, text([o, [sl(t, i, i + 1), ""] at (by(t, i) == 32)])]
+rmsp_d(t, i, o) = i >= length(t)
+rmsp(t) = until(rmsp_s(t, 0, ""), rmsp_d) at 2
+upaj(p, v) = [v, rmsp(jn(p, v, 0))] at (length(p) > 0)
+
+-- Samāsa nominal compounding (2.1.22 tatpuruṣa, 2.2.29 dvandva, 2.4.26 posterior gender, 8.2.7 n-drop, 6.3.25 ānaṅ ṛto dvandve)
+sam_n(a) = [a, sl(a, 0, length(a) - 1)] at ((length(a) >= 2) * ((by(a, length(a) - 1) - 48) == 33))
+sam_join(a, b) = rmsp(jn(sam_n(a), b, 0))
+tatpurusa(a, b, k, g) = nn(sam_join(a, b), k, g)
+dv_a(a, b) = [sam_n(a), text([sl(a, 0, length(a) - 1), sb(1)])] at ((length(a) >= 2) * (length(b) >= 2) * ((by(a, length(a) - 1) - 48) == 6) * ((by(b, length(b) - 1) - 48) == 6))
+dvandva(a, b, k, g) = nn(rmsp(jn(dv_a(a, b), b, 0)), k, g)
+
+-- Taddhita secondary nominal derivation (5.1.119 tva/tā, 5.2.94+8.2.9 matup, 7.2.117 ādi-vṛddhi, 4.1.92 aṇ, 4.1.95 iñ, 4.1.120 ḍhak, 4.2.114 cha)
+tad_tva(s) = text([sam_n(s), sb(29), sb(42), sb(0)])
+tad_ta(s) = text([sam_n(s), sb(29), sb(1)])
+td_z(s) = by(s, length(s) - 1) - 48
+td_p(s) = [99, by(s, cl(length(s) - 2, length(s) - 1)) - 48] at (length(s) >= 2)
+td_mv(s) = ((td_z(s) == 0) + (td_z(s) == 1) + (td_z(s) == 38) + (td_p(s) == 0) + (td_p(s) == 1) + (td_p(s) == 38)) > 0
+td_ms(s) = [s, text([sl(s, 0, length(s) - 1), sb(44)])] at ((td_z(s) == 45) * (td_p(s) >= 2) * (td_p(s) < 14))
+tad_matup(s) = text([td_ms(s), sb([38, 42] at td_mv(s)), sb(0), sb(29)])
+tad_matup_m(s) = text([td_ms(s), sb([38, 42] at td_mv(s)), sb(1), sb(33)])
+td_vrv(a) = [[[sb(1), sb(11)] at (((a >= 2) * (a <= 3) + (a == 10) + (a == 11)) > 0), sb(13)] at (((a >= 4) * (a <= 5) + (a == 12) + (a == 13)) > 0), text([sb(1), sb(40)])] at ((a == 6) + (a == 7) > 0)
+av_s(i, s) = [i + 1, s]
+av_d(i, s) = (i >= length(s)) + ((by(s, cl(i, length(s) - 1)) - 48) < 14) > 0
+av_b(s, i) = [s, text([sl(s, 0, i), td_vrv(by(s, i) - 48), sl(s, i + 1, length(s))])] at (i < length(s))
+adivrd(s) = av_b(s, until(av_s(0, s), av_d) at 0)
+td_trimv(s) = [s, sl(s, 0, length(s) - 1)] at (td_z(s) < 14)
+tad_an2(av) = [text([td_trimv(av), sb(0)]), text([sl(av, 0, length(av) - 1), sb(0), sb(42), sb(0)])] at ((td_z(av) == 4) + (td_z(av) == 5) > 0)
+tad_an(s) = tad_an2(adivrd(s))
+tad_in(s) = text([td_trimv(adivrd(s)), sb(2)])
+tad_dhak(s) = text([td_trimv(adivrd(s)), sb(10), sb(39), sb(0)])
+tad_cha(s) = text([td_trimv(s), sb(3), sb(39), sb(0)])

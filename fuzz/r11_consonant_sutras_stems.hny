@@ -1,0 +1,93 @@
+-- ROUND 11 VERIFICATION: CONSONANT-SANDHI SUTRA COMPILER & i/u/r NOUN STEMS
+-- Runs on top of all 10 unified HoneySpeak libraries.
+-- Verifies P11.1 (120 exact i/u/r noun forms + natva + vkvak), P11.2 (920x2=1,840 exhaustive
+-- compiled Panini consonant-sandhi sutra chain vs sjn + 7 classical witnesses + 2 planted faults),
+-- and P11.3 (expanded scene + Layer 5 480x270 RGB script invariance with muni/guru/pitr).
+
+-- ---- P11.1: 5 New Pāṇinian Noun Paradigms (120/120 exact forms + mātṛ + natva + vkvak)
+R11_MUNI = ["muniḥ", "munī", "munayaḥ", "munim", "munī", "munīn", "muninā", "munibhyām", "munibhiḥ", "munaye", "munibhyām", "munibhyaḥ", "muneḥ", "munibhyām", "munibhyaḥ", "muneḥ", "munyoḥ", "munīnām", "munau", "munyoḥ", "muniṣu", "mune", "munī", "munayaḥ"]
+R11_MATI = ["matiḥ", "matī", "matayaḥ", "matim", "matī", "matīḥ", "matyā", "matibhyām", "matibhiḥ", "mataye", "matibhyām", "matibhyaḥ", "mateḥ", "matibhyām", "matibhyaḥ", "mateḥ", "matyoḥ", "matīnām", "matau", "matyoḥ", "matiṣu", "mate", "matī", "matayaḥ"]
+R11_GURU = ["guruḥ", "gurū", "guravaḥ", "gurum", "gurū", "gurūn", "guruṇā", "gurubhyām", "gurubhiḥ", "gurave", "gurubhyām", "gurubhyaḥ", "guroḥ", "gurubhyām", "gurubhyaḥ", "guroḥ", "gurvoḥ", "gurūṇām", "gurau", "gurvoḥ", "guruṣu", "guro", "gurū", "guravaḥ"]
+R11_DHEN = ["dhenuḥ", "dhenū", "dhenavaḥ", "dhenum", "dhenū", "dhenūḥ", "dhenvā", "dhenubhyām", "dhenubhiḥ", "dhenave", "dhenubhyām", "dhenubhyaḥ", "dhenoḥ", "dhenubhyām", "dhenubhyaḥ", "dhenoḥ", "dhenvoḥ", "dhenūnām", "dhenau", "dhenvoḥ", "dhenuṣu", "dheno", "dhenū", "dhenavaḥ"]
+R11_PITR = ["pitā", "pitarau", "pitaraḥ", "pitaram", "pitarau", "pitṝn", "pitrā", "pitṛbhyām", "pitṛbhiḥ", "pitre", "pitṛbhyām", "pitṛbhyaḥ", "pituḥ", "pitṛbhyām", "pitṛbhyaḥ", "pituḥ", "pitroḥ", "pitṝṇām", "pitari", "pitroḥ", "pitṛṣu", "pitaḥ", "pitarau", "pitaraḥ"]
+
+r11_n_s(st, g, exp, i, ok) = [st, g, exp, i + 1, ok + (toiast(nn(st, i, g)) == (exp at i))]
+r11_n_d(st, g, exp, i, ok) = i >= 24
+C_MUNI = until(r11_n_s(fromiast("muni"), 0, R11_MUNI, 0, 0), r11_n_d) at 4
+C_MATI = until(r11_n_s(fromiast("mati"), 2, R11_MATI, 0, 0), r11_n_d) at 4
+C_GURU = until(r11_n_s(fromiast("guru"), 0, R11_GURU, 0, 0), r11_n_d) at 4
+C_DHEN = until(r11_n_s(fromiast("dhenu"), 2, R11_DHEN, 0, 0), r11_n_d) at 4
+C_PITR = until(r11_n_s(fromiast("pitṛ"), 0, R11_PITR, 0, 0), r11_n_d) at 4
+C_MATR = (toiast(nn(fromiast("mātṛ"), 0, 2)) == "mātā") * (toiast(nn(fromiast("mātṛ"), 5, 2)) == "mātṝḥ") * (toiast(nn(fromiast("mātṛ"), 17, 2)) == "mātṝṇām")
+
+R11_NATVA = (toiast(nn(fromiast("hari"), 6, 0)) == "hariṇā") * (toiast(nn(fromiast("hari"), 17, 0)) == "harīṇām") * (toiast(nn(fromiast("muni"), 6, 0)) == "muninā") * (toiast(nn(fromiast("muni"), 17, 0)) == "munīnām") * (toiast(nn(fromiast("guru"), 6, 0)) == "guruṇā") * (toiast(nn(fromiast("guru"), 17, 0)) == "gurūṇām") * (toiast(nn(fromiast("bhānu"), 6, 0)) == "bhānunā") * (toiast(nn(fromiast("bhānu"), 17, 0)) == "bhānūnām")
+
+R11_VKV = (vkvak(["मुनि", "पुंलिङ्गम्", "सप्तमी", "एकवचनम्", "", "", "", ""]) == vkvak(["muni", "puṃliṅgam", "saptamī", "ekavacanam", "", "", "", ""])) * (vkvak(["गुरु", "पुंलिङ्गम्", "तृतीया", "एकवचनम्", "", "", "", ""]) == vkvak(["guru", "puṃliṅgam", "tṛtīyā", "ekavacanam", "", "", "", ""])) * (vkvak(["पितृ", "पुंलिङ्गम्", "प्रथमा", "एकवचनम्", "", "", "", ""]) == vkvak(["pitṛ", "puṃliṅgam", "prathamā", "ekavacanam", "", "", "", ""])) * (vkvak(["मति", "स्त्रीलिङ्गम्", "तृतीया", "एकवचनम्", "", "", "", ""]) == vkvak(["mati", "strīliṅgam", "tṛtīyā", "ekavacanam", "", "", "", ""])) * (vkvak(["धेनु", "स्त्रीलिङ्गम्", "द्वितीया", "बहुवचनम्", "", "", "", ""]) == vkvak(["dhenu", "strīliṅgam", "dvitīyā", "bahuvacanam", "", "", "", ""]))
+
+P111_OK = (C_MUNI == 24) * (C_MATI == 24) * (C_GURU == 24) * (C_DHEN == 24) * (C_PITR == 24) * C_MATR * R11_NATVA * R11_VKV
+
+-- ---- P11.2: Exhaustive 920 x 2 = 1,840 Compiled Pāṇini Consonant-Sandhi Sūtra Chain vs sjn
+-- 7 tripādī consonant sūtras compiled from Devanagari
+CD_30 = vkr(["चोः", "कुः", "", "", "", "", "", ""])
+CD_39 = vkr(["झलाम्", "जश्", "", "", "", "", "", ""])
+CD_40 = vkr(["स्तोः", "श्चुना", "श्चुः", "", "", "", "", ""])
+CD_41 = vkcy(vkr(["ष्टुना", "ष्टुः", "", "", "", "", "", ""]), CD_40)
+CD_55 = vkcy(vkr(["चर्", "खरि", "", "", "", "", "", ""]), CD_39)
+CD_45 = vkr(["यरः", "अनुनासिके", "अनुनासिकः", "", "", "", "", ""])
+CD_60 = vkr(["तोः", "लि", "लः", "", "", "", "", ""])
+
+-- Identical 7 tripādī consonant sūtras compiled from IAST
+CI_30 = vkr(["coḥ", "kuḥ", "", "", "", "", "", ""])
+CI_39 = vkr(["jhalām", "jaś", "", "", "", "", "", ""])
+CI_40 = vkr(["stoḥ", "ścunā", "ścuḥ", "", "", "", "", ""])
+CI_41 = vkcy(vkr(["ṣṭunā", "ṣṭuḥ", "", "", "", "", "", ""]), CI_40)
+CI_55 = vkcy(vkr(["car", "khari", "", "", "", "", "", ""]), CI_39)
+CI_45 = vkr(["yaraḥ", "anunāsike", "anunāsikaḥ", "", "", "", "", ""])
+CI_60 = vkr(["toḥ", "li", "laḥ", "", "", "", "", ""])
+
+-- Run 7-sūtra tripādī chain sequentially via vstep
+r11_c7(R30, R39, R40, R41, R55, R45, R60, A, B) = text([vstep(R60, vstep(R45, vstep(R55, vstep(R41, vstep(R40, vstep(R39, vstep(R30, A, B), B), B), B), B), B), B), SP, B])
+
+-- 20 non-nasal stops x 46 following sounds (y in 0..45) = 920 pairs
+R11_STOPS = [14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29, 30, 31, 32, 34, 35, 36, 37]
+r11_sjn(x, y) = sjn(text([sb(0), sb(x)]), sb(y), x, y, sb(0), "")
+r11_cs_s(q, md, mi) = r11_cs_b(q, md, mi, R11_STOPS at (q div 46), q mod 46)
+r11_cs_b(q, md, mi, x, y) = [q + 1, md + (r11_c7(CD_30, CD_39, CD_40, CD_41, CD_55, CD_45, CD_60, text([sb(0), sb(x)]), sb(y)) == r11_sjn(x, y)), mi + (r11_c7(CI_30, CI_39, CI_40, CI_41, CI_55, CI_45, CI_60, text([sb(0), sb(x)]), sb(y)) == r11_sjn(x, y))]
+r11_cs_d(q, md, mi) = q >= 920
+R11_CS_RES = until(r11_cs_s(0, 0, 0), r11_cs_d)
+C_CS_DEVA = R11_CS_RES at 1
+C_CS_IAST = R11_CS_RES at 2
+
+-- 7 Named classical witnesses (including 8.4.40 s -> ś on manas + calati)
+r11_wd(a, b) = toiast(r11_c7(CD_30, CD_39, CD_40, CD_41, CD_55, CD_45, CD_60, fromiast(a), fromiast(b)))
+R11_WIT = (r11_wd("vāc", "īśa") == "vāg īśa") + (r11_wd("sat", "cit") == "sac cit") + (r11_wd("tat", "ṭīkā") == "taṭ ṭīkā") + (r11_wd("vāk", "maya") == "vāṅ maya") + (r11_wd("tat", "laya") == "tal laya") + (r11_wd("sat", "jana") == "saj jana") + (toiast(vstep(CD_40, fromiast("manas"), fromiast("calati"))) == "manaś")
+
+-- 2 Planted sūtra faults: omitting 8.2.30 breaks vāc+īśa; omitting 8.4.40 breaks sat+cit
+PF_NO30 = toiast(text([vstep(CD_39, fromiast("vāc"), fromiast("īśa")), SP, fromiast("īśa")])) != "vāg īśa"
+PF_NO40 = toiast(text([vstep(CD_55, vstep(CD_39, fromiast("sat"), fromiast("cit")), fromiast("cit")), SP, fromiast("cit")])) != "sac cit"
+P112_OK = (C_CS_DEVA == 920) * (C_CS_IAST == 920) * (R11_WIT == 7) * PF_NO30 * PF_NO40
+
+-- ---- P11.3: Layer 4 scene + Layer 5 480x270 RGB script invariance with muni/guru/pitṛ
+r11_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+r11_rgb_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+
+S11_1D = scene(["मुनिः", "वनात्", "ग्रामम्", "आगच्छति", "", "", "", ""])
+S11_1I = scene(["muniḥ", "vanāt", "grāmam", "āgacchati", "", "", "", ""])
+S11_2D = scene(["गुरुः", "पर्वतात्", "तडागम्", "अवरोहति", "", "", "", ""])
+S11_2I = scene(["guruḥ", "parvatāt", "taḍāgam", "avarohati", "", "", "", ""])
+S11_3D = scene(["पिता", "ग्रामम्", "गच्छति", "", "", "", "", ""])
+S11_3I = scene(["pitā", "grāmam", "gacchati", "", "", "", "", ""])
+S11_AGR = scene_check(["पिता", "ग्रामम्", "गच्छन्ति", "", "", "", "", ""]) == "a wall: subject-verb number disagreement (1.4.21-22)"
+
+F11_D = [S11_1D, S11_2D]
+F11_I = [S11_1I, S11_2I]
+F11_RGB_EQ = r11_rgb_eq(film_rgb_hex(film_state(F11_D, 2, 40), 40), film_rgb_hex(film_state(F11_I, 2, 40), 40))
+
+P113_OK = r11_eq7(S11_1D, [18, 0, 5, 4, 0, 8, 0]) * r11_eq7(S11_1D, S11_1I) * r11_eq7(S11_2D, [19, 0, 6, 3, 0, 9, 0]) * r11_eq7(S11_2D, S11_2I) * r11_eq7(S11_3D, [20, 0, 5, 0, 0, 1, 0]) * r11_eq7(S11_3D, S11_3I) * S11_AGR * F11_RGB_EQ
+
+R11_ALL_OK = P111_OK * P112_OK * P113_OK
+
+ask ["P111_IUR_120_MATR_NATVA_VKV", C_MUNI, C_MATI, C_GURU, C_DHEN, C_PITR, C_MATR, R11_NATVA, R11_VKV]
+ask ["P112_CSUTRA_920_DEVA_IAST_WIT_PF", C_CS_DEVA, C_CS_IAST, R11_WIT, PF_NO30, PF_NO40]
+ask ["P113_SCENE_AGR_FILM", P113_OK]
+ask ["R11_ALL_PASS", R11_ALL_OK]

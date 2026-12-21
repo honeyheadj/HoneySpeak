@@ -1,0 +1,4 @@
+-- Round 8 (Layer 5b, P8.3): unmodified film_lib on canonical shot [8,0,5,4,0,1,0] (empty adhikaraṇa s at 4 == 0)
+SHOTS = [[8, 0, 5, 4, 0, 1, 0]]
+NSHOT = 1
+FRAME = 0

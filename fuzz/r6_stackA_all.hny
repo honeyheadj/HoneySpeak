@@ -1,0 +1,52 @@
+-- Round 6 Regression (Stack A): verifies F1.1-F1.3, F2.6, F3.1-F3.5, F5.1, and planted faults on src/sounds.hny
+-- Joins: /home/kingchipo/AGDEV/honeyspeak/src/sounds.hny
+
+-- F1.1: Explicit IAST separator '·' (founder's Choice, 20 Dec 2026)
+ask bytes(toiast("अइ"))
+ask bytes(toiast("अउ"))
+ask bytes(toiast("क्ह"))
+ask onemessage("अइ", toiast("अइ"))
+ask onemessage("अउ", toiast("अउ"))
+ask onemessage("क्ह", toiast("क्ह"))
+ask bytes(todevanagari("k·ha"))
+
+-- F1.2: Repeated pipe parity
+ask sounds("|||") == sounds("॥।")
+ask sounds("||||") == sounds("॥॥")
+
+-- F1.3: Curly-quoted founder English (Rule 5)
+ask bytes(todevanagari("“speak”"))
+ask onemessage("“speak”", "“speak”")
+
+-- F2.6: Silence with reason on out-of-lexicon word
+ask bytes(whatis("gajaḥ"))
+
+-- F3.1 + F3.2 + F3.3: b/ḍ decomp, full-length undo, single-token undo1
+ask occ(decomp(sw("ap"), sw("kaḥ")), text(["|", sw("ab"), " ", sw("kaḥ"), "|"])) > 0
+ask occ(decomp(sw("ṣaṭ"), sw("kaḥ")), text(["|", sw("ṣaḍ"), " ", sw("kaḥ"), "|"])) > 0
+ask occ(text([undo("mahārājakumāradakṣiṇad", "dhāvatīti"), FILL]), "mahārājakumāradakṣiṇat hāvatīti") > 0
+ask occ(text([undo1("dadhyatra"), FILL]), "dadhi atra") > 0
+ask occ(text([undo1("rāmeti"), FILL]), "rāma iti") > 0
+ask occ(text([undo1("rāmāśvaḥ"), FILL]), "rāma aśvaḥ") > 0
+ask occ(text([undo1("nāviti"), FILL]), "nau iti") > 0
+ask occ(text([undo1("te'pi"), FILL]), "te api") > 0
+ask occ(text([undo1("rāmo'śvaḥ"), FILL]), "rāmaḥ aśvaḥ") > 0
+
+-- F3.4 + F3.5: standalone n, 8.3.32 ṅ doubling after short vowel, 8.4.63 aṭ guard
+ask bytes(joiniast("n", "a"))
+ask bytes(joiniast("pratyaṅ", "iti"))
+ask bytes(joiniast("prāṅ", "iti"))
+ask bytes(joiniast("tat", "śma"))
+ask bytes(joiniast("tat", "śivam"))
+
+-- F5.1: parse3 on Rule-2 unjoined padapāṭha + all 6 permutations of ("नरः", "फलम्", "लभते")
+ask length(parse3("रामः", "ग्रामम्", "गच्छति")) > 0
+ask length(parse3("नरः", "फलम्", "लभते")) > 0
+ask parse3("नरः", "फलम्", "लभते") == parse3("फलम्", "नरः", "लभते")
+ask parse3("नरः", "फलम्", "लभते") == parse3("लभते", "नरः", "फलम्")
+ask parse3("नरः", "फलम्", "लभते") == parse3("नरः", "लभते", "फलम्")
+ask parse3("नरः", "फलम्", "लभते") == parse3("फलम्", "लभते", "नरः")
+ask parse3("नरः", "फलम्", "लभते") == parse3("लभते", "फलम्", "नरः")
+
+-- Planted fault (must stay 0)
+ask onemessage("रामः", "māraḥ")

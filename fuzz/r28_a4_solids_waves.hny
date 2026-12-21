@@ -1,0 +1,98 @@
+-- ROUND 28 AGENT 4: STANDALONE VERIFICATION SUITE FOR `src/unified/hx_solids_waves.hny` (Library #25)
+-- Tests:
+--   Part A: Exact whole-number 3D CSG primitives, boolean combinators, Pythagorean-triple rotations,
+--           240x180 binary P6 PPM (129,615 bytes), row-major pixel verification, SHA-256 digests, rotation distinctness.
+--   Part B: Clock-turn ocean waves (`light_sea.hny` pattern) — O(1) at tick 10^9, exact period 420.
+--   Part C: Bilingual Sanskrit dispatcher (`Deva == IAST` via `nsa_sounds`) for all 4 words.
+--   Part D: Self-generated 25-library HoneySpeak API reference printer (`cell_reference.hny` pattern).
+
+a4_px_ok(ppm, x, y, k) = ((ppm at (15 + 3 * (y * HS_W + x))) == g_red(k)) * ((ppm at (16 + 3 * (y * HS_W + x))) == g_green(k)) * ((ppm at (17 + 3 * (y * HS_W + x))) == g_blue(k))
+
+-- ---- PART A: CSG PREDICATES & COMBINATORS
+A4_T_BALL = (hs_ball(0, 0, 0, 0, 0, 0, 10) == 1) * (hs_ball(6, 8, 0, 0, 0, 0, 10) == 1) * (hs_ball(7, 8, 0, 0, 0, 0, 10) == 0)
+A4_T_BLOCK = (hs_block(0, 0, 0, 0 - 10, 0 - 10, 0 - 10, 10, 10, 10) == 1) * (hs_block(11, 0, 0, 0 - 10, 0 - 10, 0 - 10, 10, 10, 10) == 0)
+A4_T_CYL = (hs_cyl_y(3, 5, 4, 0, 0, 0, 10, 5) == 1) * (hs_cyl_y(4, 5, 4, 0, 0, 0, 10, 5) == 0) * (hs_cyl_y(0, 11, 0, 0, 0, 0, 10, 5) == 0)
+A4_T_RC = (hs_round_cube(38, 0, 0, 0, 0, 0, 38, 10) == 1) * (hs_round_cube(38, 38, 38, 0, 0, 0, 38, 10) == 0) * (hs_round_cube(34, 34, 0, 0, 0, 0, 38, 10) == 1)
+A4_T_BOOL = (hs_union(0, 1) == 1) * (hs_union(0, 0) == 0) * (hs_inter(1, 1) == 1) * (hs_inter(1, 0) == 0) * (hs_diff(1, 0) == 1) * (hs_diff(1, 1) == 0)
+A4_T_ROT = (hs_rot_x(5, 0, 4, 3, 5) == 4) * (hs_rot_z(5, 0, 4, 3, 5) == 3) * (hs_rot_x(13, 0, 5, 12, 13) == 5) * (hs_rot_z(13, 0, 5, 12, 13) == 12)
+A4_T_CSG_HOLE = (hs_hit2(0, 0, 0) == 0) * (hs_hit2(28, 0, 0) == 1) * (hs_hit3(0, 0 - 34, 0) == 1) * (hs_hit3(0, 0, 0) == 1) * (hs_hit3(0, 30, 0) == 1)
+
+-- ---- PART A + C: 240x180 BINARY P6 PPM SOLIDS (DEVA == IAST, DISTINCT SOLIDS & ROTATIONS)
+A4_PPM_GHANA_D = hs_render_word_ppm("घनाकृतिः", 0)
+A4_PPM_GHANA_I = hs_render_word_ppm("ghanākṛtiḥ", 0)
+A4_PPM_CSG_REF = hs_solid_ppm(2, 4, 3, 5)
+A4_PPM_CSG_ROT0 = hs_solid_ppm(2, 5, 0, 5)
+A4_PPM_GOLA_D = hs_render_word_ppm("गोलः", 0)
+A4_PPM_GOLA_I = hs_render_word_ppm("golaḥ", 0)
+A4_PPM_STAMBHA_D = hs_render_word_ppm("स्तम्भः", 0)
+A4_PPM_STAMBHA_I = hs_render_word_ppm("stambhaḥ", 0)
+
+A4_D_GHANA_D = digest(A4_PPM_GHANA_D)
+A4_D_GHANA_I = digest(A4_PPM_GHANA_I)
+A4_D_CSG_REF = digest(A4_PPM_CSG_REF)
+A4_D_CSG_ROT0 = digest(A4_PPM_CSG_ROT0)
+A4_D_GOLA_D = digest(A4_PPM_GOLA_D)
+A4_D_GOLA_I = digest(A4_PPM_GOLA_I)
+A4_D_STAMBHA_D = digest(A4_PPM_STAMBHA_D)
+A4_D_STAMBHA_I = digest(A4_PPM_STAMBHA_I)
+
+HS_CSG_HEX = nm_digest_hex(A4_D_CSG_REF)
+ask bytes(text(["HS_CSG_HEX: ", HS_CSG_HEX]))
+
+A4_T_CSG_LEN = (length(A4_PPM_GHANA_D) == 129615) * (length(A4_PPM_GHANA_I) == 129615) * (length(A4_PPM_GOLA_D) == 129615) * (length(A4_PPM_STAMBHA_D) == 129615) * ((A4_PPM_CSG_REF at [0, 15]) == HS_HDR)
+A4_T_CSG_PX = a4_px_ok(A4_PPM_CSG_REF, 0, 0, hs_csg_pixel(2, 4, 3, 5, 0, 0)) * a4_px_ok(A4_PPM_CSG_REF, 120, 90, hs_csg_pixel(2, 4, 3, 5, 120, 90)) * a4_px_ok(A4_PPM_CSG_REF, 120, 62, hs_csg_pixel(2, 4, 3, 5, 120, 62)) * (hs_csg_pixel(2, 4, 3, 5, 120, 90) != hs_csg_pixel(2, 4, 3, 5, 0, 0))
+A4_T_CSG_EQ = (A4_D_GHANA_D == A4_D_GHANA_I) * (A4_D_GHANA_D == A4_D_CSG_REF) * (A4_D_CSG_REF == hs_solid_digest(2, 4, 3, 5)) * (A4_D_GHANA_D == hs_render_word_digest("ghanākṛtiḥ", 0)) * (A4_D_GOLA_D == A4_D_GOLA_I) * (A4_D_STAMBHA_D == A4_D_STAMBHA_I)
+A4_T_CSG_DIFF = (A4_D_GHANA_D != A4_D_GOLA_D) * (A4_D_GHANA_D != A4_D_STAMBHA_D) * (A4_D_GOLA_D != A4_D_STAMBHA_D) * (A4_D_CSG_REF != A4_D_CSG_ROT0)
+A4_T_HEX_LEN = (length(HS_CSG_HEX) == 64)
+
+-- ---- PART B + C: CLOCK-TURN OCEAN WAVES (O(1) AT t=10^9, EXACT PERIOD 420)
+A4_PPM_W0_D = hs_render_word_ppm("तरङ्गः", 0)
+A4_PPM_W0_I = hs_render_word_ppm("taraṅgaḥ", 0)
+A4_PPM_W37 = hs_wave_ppm(37)
+A4_PPM_W420 = hs_wave_ppm(420)
+A4_PPM_W1B_D = hs_render_word_ppm("तरङ्गः", 1000000000)
+A4_PPM_W1B_I = hs_render_word_ppm("taraṅgaḥ", 1000000000)
+
+A4_D_W0_D = digest(A4_PPM_W0_D)
+A4_D_W0_I = digest(A4_PPM_W0_I)
+A4_D_W37 = digest(A4_PPM_W37)
+A4_D_W420 = digest(A4_PPM_W420)
+A4_D_W1B_D = digest(A4_PPM_W1B_D)
+A4_D_W1B_I = digest(A4_PPM_W1B_I)
+
+HS_WAVE0_HEX = nm_digest_hex(A4_D_W0_D)
+HS_WAVE1B_HEX = nm_digest_hex(A4_D_W1B_D)
+ask bytes(text(["HS_WAVE0_HEX: ", HS_WAVE0_HEX]))
+ask bytes(text(["HS_WAVE1B_HEX: ", HS_WAVE1B_HEX]))
+
+A4_T_WAVE_LEN = (length(A4_PPM_W0_D) == 129615) * (length(A4_PPM_W1B_D) == 129615) * a4_px_ok(A4_PPM_W0_D, 120, 20, hs_wave_pixel(0, 120, 20)) * a4_px_ok(A4_PPM_W0_D, 120, 140, hs_wave_pixel(0, 120, 140)) * (hs_wave_pixel(0, 120, 20) != hs_wave_pixel(0, 120, 140))
+A4_T_WAVE_BILING = (A4_D_W0_D == A4_D_W0_I) * (A4_D_W0_D == hs_wave_digest(0)) * (A4_D_W1B_D == A4_D_W1B_I) * (A4_D_W1B_D == hs_wave_digest(1000000000))
+A4_T_WAVE_CLK = (A4_D_W0_D != A4_D_W37) * (A4_D_W0_D == A4_D_W420) * (A4_D_W0_D != A4_D_W1B_D) * (hs_wave_h(17, 43, 0) == hs_wave_h(17, 43, 420)) * (hs_wave_h(17, 43, 1000000000) == hs_wave_h(17, 43, 1000000000 mod 420))
+
+-- ---- PART C: SHAPE ID DISPATCH VERIFICATION
+A4_T_IDS = (hs_shape_id("गोलः") == 1) * (hs_shape_id("golaḥ") == 1) * (hs_shape_id("घनाकृतिः") == 2) * (hs_shape_id("ghanākṛtiḥ") == 2) * (hs_shape_id("स्तम्भः") == 3) * (hs_shape_id("stambhaḥ") == 3) * (hs_shape_id("तरङ्गः") == 4) * (hs_shape_id("taraṅgaḥ") == 4) * (hs_shape_id("अज्ञातम्") == 0)
+
+-- ---- PART D: SELF-GENERATED 25-LIBRARY API REFERENCE PRINTER
+A4_REF_LEN = length(hs_reference_table)
+A4_T_REF = (hs_ref_count == 25) * (length(HS_REF_ROWS at 0) == 25) * (length(HS_REF_ROWS at 1) == 25) * (length(HS_REF_ROWS at 2) == 25) * (A4_REF_LEN > 500)
+ask A4_REF_LEN
+
+-- ---- AGGREGATE VERDICT
+A4_HS_PASS = A4_T_BALL * A4_T_BLOCK * A4_T_CYL * A4_T_RC * A4_T_BOOL * A4_T_ROT * A4_T_CSG_HOLE * A4_T_CSG_LEN * A4_T_CSG_PX * A4_T_CSG_EQ * A4_T_CSG_DIFF * A4_T_HEX_LEN * A4_T_WAVE_LEN * A4_T_WAVE_BILING * A4_T_WAVE_CLK * A4_T_IDS * A4_T_REF
+ask A4_T_BALL
+ask A4_T_BLOCK
+ask A4_T_CYL
+ask A4_T_RC
+ask A4_T_BOOL
+ask A4_T_ROT
+ask A4_T_CSG_HOLE
+ask A4_T_CSG_LEN
+ask A4_T_CSG_PX
+ask A4_T_CSG_EQ
+ask A4_T_CSG_DIFF
+ask A4_T_WAVE_LEN
+ask A4_T_WAVE_BILING
+ask A4_T_WAVE_CLK
+ask A4_T_IDS
+ask A4_T_REF
+ask A4_HS_PASS

@@ -1,0 +1,110 @@
+-- ROUND 24 TRACK 2 VERIFICATION SUITE: NATIVE BINARY MEDIA (PPM P6), IN-LANGUAGE SHA-256 DIGEST, & HD 640x360 SCALING
+-- Runs on all 11 libraries: core + sandhi_tools + rupa_engine + vcheck + speak + scene + tour + gfx + film + tour3d + native_media.
+-- Verifies:
+--   T2.1: Exact PPM P6 headers & byte counts (2D 480x270=388,815; 3D 320x180=172,815; 2D HD 640x360=691,215; 3D HD 640x360=691,215)
+--   T2.2: Exact row-major pixel RGB byte layout vs scalar film_pixel / tour3d_pixel / nm_film_pixel_hd / nm_tour3d_pixel_hd
+--   T2.3: Base-256 leading-zero byte preservation (nm_join_raw) & 64-char zero-padded SHA-256 hex formatting (FIPS 180-4 "abc" vector)
+--   T2.4: In-language HE-1/HE-HGA-04 script invariance: digest(deva_ppm) == digest(iast_ppm) across 2D, 3D, 2D HD, and 3D HD
+--   T2.5: 4 Planted semantic faults (changing Sanskrit changes native digest(...) in 2D, 3D, 2D HD, and 3D HD)
+--   T2.6: Prints 64-char hex SHA-256 digests for the emitted 2D, 3D, and 3D HD frames for external sha256sum bit-for-bit cross-check.
+
+r24_eqt(a, b) = (length(a) == length(b)) * zero(a - b)
+r24_px_at(ppm, w, x, y, k) = ((ppm at (15 + 3 * (y * w + x))) == g_red(k)) * ((ppm at (16 + 3 * (y * w + x))) == g_green(k)) * ((ppm at (17 + 3 * (y * w + x))) == g_blue(k))
+
+-- ---- 2D Sanskrit Scene (Devanagari vs IAST + Planted Fault)
+R24_S2D_D = scene_seq(["वनम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""])
+R24_S2D_I = scene_seq(["vanam", "gatvā", "muniḥ", "grāmam", "āgacchati", "", "", ""])
+R24_S2D_F = scene_seq(["तडागम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""])
+
+R24_ST2_D = film_state(R24_S2D_D, 2, 36)
+R24_ST2_I = film_state(R24_S2D_I, 2, 36)
+R24_ST2_F = film_state(R24_S2D_F, 2, 36)
+
+-- ---- 3D Sanskrit Lesson 14 Tour (Devanagari vs IAST + Planted Fault: omit mountains)
+R24_WD0 = tour(["समुद्रे", "द्वीपः", "अस्ति", "", "", "", "", ""])
+R24_WD1 = tour(["द्वीपे", "पर्वताः", "सन्ति", "", "", "", "", ""])
+R24_WD2 = tour(["पर्वते", "हिमम्", "अस्ति", "", "", "", "", ""])
+R24_WD3 = tour(["वने", "वृक्षाः", "सन्ति", "", "", "", "", ""])
+R24_WD4 = tour(["ग्रामे", "गृहाणि", "सन्ति", "", "", "", "", ""])
+R24_WD5 = tour(["ग्रामे", "देवालयः", "अस्ति", "", "", "", "", ""])
+R24_WD6 = tour(["द्वीपे", "तडागः", "अस्ति", "", "", "", "", ""])
+R24_W_D = [R24_WD0, R24_WD1, R24_WD2, R24_WD3, R24_WD4, R24_WD5, R24_WD6]
+R24_W_F = [R24_WD0, R24_WD2, R24_WD3, R24_WD4, R24_WD5, R24_WD6]
+
+R24_WI0 = tour(["samudre", "dvīpaḥ", "asti", "", "", "", "", ""])
+R24_WI1 = tour(["dvīpe", "parvatāḥ", "santi", "", "", "", "", ""])
+R24_WI2 = tour(["parvate", "himam", "asti", "", "", "", "", ""])
+R24_WI3 = tour(["vane", "vṛkṣāḥ", "santi", "", "", "", "", ""])
+R24_WI4 = tour(["grāme", "gṛhāṇi", "santi", "", "", "", "", ""])
+R24_WI5 = tour(["grāme", "devālayaḥ", "asti", "", "", "", "", ""])
+R24_WI6 = tour(["dvīpe", "taḍāgaḥ", "asti", "", "", "", "", ""])
+R24_W_I = [R24_WI0, R24_WI1, R24_WI2, R24_WI3, R24_WI4, R24_WI5, R24_WI6]
+
+R24_S3_D = [tour(["समुद्रात्", "द्वीपं", "गच्छामः", "", "", "", "", ""]), tour(["वनं", "पश्यामः", "", "", "", "", "", ""]), tour(["ग्रामं", "गच्छामः", "", "", "", "", "", ""]), tour(["देवालयं", "पश्यामः", "", "", "", "", "", ""]), tour(["पर्वतं", "रोहामः", "", "", "", "", "", ""]), tour(["सूर्यः", "अस्तं", "गच्छति", "", "", "", "", ""])]
+R24_S3_I = [tour(["samudrāt", "dvīpaṃ", "gacchāmaḥ", "", "", "", "", ""]), tour(["vanaṃ", "paśyāmaḥ", "", "", "", "", "", ""]), tour(["grāmaṃ", "gacchāmaḥ", "", "", "", "", "", ""]), tour(["devālayaṃ", "paśyāmaḥ", "", "", "", "", "", ""]), tour(["parvataṃ", "rohāmaḥ", "", "", "", "", "", ""]), tour(["sūryaḥ", "astaṃ", "gacchati", "", "", "", "", ""])]
+
+R24_ST3_D = tour3d_state(R24_W_D, 7, R24_S3_D, 6, 36)
+R24_ST3_I = tour3d_state(R24_W_I, 7, R24_S3_I, 6, 36)
+R24_ST3_F = tour3d_state(R24_W_F, 6, R24_S3_D, 6, 36)
+
+-- ---- Render binary P6 PPMs (Deva)
+PPM_2D_D = nm_film_ppm(R24_ST2_D, 36)
+PPM_3D_D = nm_tour3d_ppm(R24_ST3_D)
+PPM_2D_HD_D = nm_film_ppm_hd(R24_ST2_D, 36)
+PPM_3D_HD_D = nm_tour3d_ppm_hd(R24_ST3_D)
+
+-- ---- T2.1: Exact PPM P6 Headers & Byte Counts
+T21_2D = (length(PPM_2D_D) == 388815) * r24_eqt(PPM_2D_D at [0, 15], NM2_HDR_2D)
+T21_3D = (length(PPM_3D_D) == 172815) * r24_eqt(PPM_3D_D at [0, 15], NM2_HDR_3D)
+T21_2D_HD = (length(PPM_2D_HD_D) == 691215) * r24_eqt(PPM_2D_HD_D at [0, 15], NM2_HDR_HD)
+T21_3D_HD = (length(PPM_3D_HD_D) == 691215) * r24_eqt(PPM_3D_HD_D at [0, 15], NM2_HDR_HD)
+T21_HDR_GEN = r24_eqt(nm_ppm_header(480, 270), NM2_HDR_2D) * r24_eqt(nm_ppm_header(320, 180), NM2_HDR_3D) * r24_eqt(nm_ppm_header(640, 360), NM2_HDR_HD)
+T21_OK = T21_2D * T21_3D * T21_2D_HD * T21_3D_HD * T21_HDR_GEN
+
+-- ---- T2.2: Exact Row-Major RGB Byte Layout vs Scalar Pixel Rules
+T22_2D = r24_px_at(PPM_2D_D, 480, 0, 0, film_pixel(R24_ST2_D, 36, 0, 0)) * r24_px_at(PPM_2D_D, 480, 240, 135, film_pixel(R24_ST2_D, 36, 240, 135)) * r24_px_at(PPM_2D_D, 480, 479, 269, film_pixel(R24_ST2_D, 36, 479, 269))
+T22_3D = r24_px_at(PPM_3D_D, 320, 0, 0, tour3d_pixel(R24_ST3_D, 0, 0)) * r24_px_at(PPM_3D_D, 320, 160, 90, tour3d_pixel(R24_ST3_D, 160, 90)) * r24_px_at(PPM_3D_D, 320, 319, 179, tour3d_pixel(R24_ST3_D, 319, 179))
+T22_2D_HD = r24_px_at(PPM_2D_HD_D, 640, 0, 0, nm_film_pixel_hd(R24_ST2_D, 36, 0, 0)) * r24_px_at(PPM_2D_HD_D, 640, 320, 180, nm_film_pixel_hd(R24_ST2_D, 36, 320, 180)) * r24_px_at(PPM_2D_HD_D, 640, 639, 359, nm_film_pixel_hd(R24_ST2_D, 36, 639, 359))
+T22_3D_HD = r24_px_at(PPM_3D_HD_D, 640, 0, 0, nm_tour3d_pixel_hd(R24_ST3_D, 0, 0)) * r24_px_at(PPM_3D_HD_D, 640, 320, 180, nm_tour3d_pixel_hd(R24_ST3_D, 320, 180)) * r24_px_at(PPM_3D_HD_D, 640, 639, 359, nm_tour3d_pixel_hd(R24_ST3_D, 639, 359))
+-- Verify HD 3D aspect-preserving projection: (2*x, 2*y) in 640x360 casts the EXACT same ray as (x, y) in 320x180!
+T22_HD_PROJ = (nm_tour3d_pixel_hd(R24_ST3_D, 320, 180) == tour3d_pixel(R24_ST3_D, 160, 90)) * (nm_tour3d_pixel_hd(R24_ST3_D, 200, 120) == tour3d_pixel(R24_ST3_D, 100, 60)) * (nm_tour3d_pixel_hd(R24_ST3_D, 480, 240) == tour3d_pixel(R24_ST3_D, 240, 120))
+T22_OK = T22_2D * T22_3D * T22_2D_HD * T22_3D_HD * T22_HD_PROJ
+
+-- ---- T2.3: Leading-Zero Byte Preservation & Zero-Padded 64-Char SHA-256 Hex Formatting
+T23_Z1 = nm_join_raw(nm_ppm_header(2, 1), text([42]), 6)
+T23_Z0 = nm_join_raw(nm_ppm_header(2, 1), "", 6)
+T23_JOIN_OK = (length(T23_Z1) == 17) * ((T23_Z1 at 11) == 0) * ((T23_Z1 at 15) == 0) * ((T23_Z1 at 16) == 42) * (length(T23_Z0) == 17) * ((T23_Z0 at 11) == 0) * ((T23_Z0 at 16) == 0)
+T23_HEX_OK = r24_eqt(nm_sha256_hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") * r24_eqt(nm_digest_hex(15), "000000000000000000000000000000000000000000000000000000000000000f") * r24_eqt(nm_digest_hex(0), "0000000000000000000000000000000000000000000000000000000000000000")
+T23_OK = T23_JOIN_OK * T23_HEX_OK
+
+-- ---- T2.4: In-Language HE-1 / HE-HGA-04 Script-to-Digest Invariance (Deva PPM digest == IAST nm_*_digest)
+DIG_2D_D = digest(PPM_2D_D)
+DIG_3D_D = digest(PPM_3D_D)
+DIG_2D_HD_D = digest(PPM_2D_HD_D)
+DIG_3D_HD_D = digest(PPM_3D_HD_D)
+
+T24_2D = (DIG_2D_D == nm_film_digest(R24_ST2_I, 36))
+T24_3D = (DIG_3D_D == nm_tour3d_digest(R24_ST3_I))
+T24_2D_HD = (DIG_2D_HD_D == nm_film_digest_hd(R24_ST2_I, 36))
+T24_3D_HD = (DIG_3D_HD_D == nm_tour3d_digest_hd(R24_ST3_I))
+T24_OK = T24_2D * T24_3D * T24_2D_HD * T24_3D_HD
+
+-- ---- T2.5: 4 Planted Semantic Faults (changing Sanskrit changes native digest(...))
+PF_2D = DIG_2D_D != nm_film_digest(R24_ST2_F, 36)
+PF_3D = DIG_3D_D != nm_tour3d_digest(R24_ST3_F)
+PF_2D_HD = DIG_2D_HD_D != nm_film_digest_hd(R24_ST2_F, 36)
+PF_3D_HD = DIG_3D_HD_D != nm_tour3d_digest_hd(R24_ST3_F)
+T25_OK = PF_2D * PF_3D * PF_2D_HD * PF_3D_HD
+
+R24_T2_ALL_PASS = T21_OK * T22_OK * T23_OK * T24_OK * T25_OK
+
+ask ["T21_HEADERS_AND_LENGTHS", T21_OK, T21_2D, T21_3D, T21_2D_HD, T21_3D_HD, T21_HDR_GEN]
+ask ["T22_ROWMAJOR_PIXELS_HD_PROJ", T22_OK, T22_2D, T22_3D, T22_2D_HD, T22_3D_HD, T22_HD_PROJ]
+ask ["T23_ZPAD_AND_SHA256_HEX", T23_OK, T23_JOIN_OK, T23_HEX_OK]
+ask ["T24_SCRIPT_INVARIANT_DIGESTS", T24_OK, T24_2D, T24_3D, T24_2D_HD, T24_3D_HD]
+ask ["T25_4_PLANTED_FAULTS", T25_OK, PF_2D, PF_3D, PF_2D_HD, PF_3D_HD]
+ask ["R24_T2_ALL_PASS", R24_T2_ALL_PASS]
+ask bytes(text(["SHA256_2D_480x270: ", nm_digest_hex(DIG_2D_D)]))
+ask bytes(text(["SHA256_3D_320x180: ", nm_digest_hex(DIG_3D_D)]))
+ask bytes(text(["SHA256_2D_HD_640x360: ", nm_digest_hex(DIG_2D_HD_D)]))
+ask bytes(text(["SHA256_3D_HD_640x360: ", nm_digest_hex(DIG_3D_HD_D)]))

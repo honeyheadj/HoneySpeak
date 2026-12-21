@@ -1,0 +1,26 @@
+-- Round 2 (Stack A Exhaustive Morphology Round-Trip): sounds.hny nn/vb -> whatis + silence checks
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/sounds.hny
+
+-- Check all 8 lexicon stems x 24 forms = 192 noun forms through whatis (both Devanagari and IAST)
+fz_nm_s(i, ok_d, ok_i, ok_l, fd) = fz_nm_b(i, ok_d, ok_i, ok_l, fd, i div 24, i mod 24)
+fz_nm_b(i, ok_d, ok_i, ok_l, fd, ni, k) = fz_nm_c(i, ok_d, ok_i, ok_l, fd, ni, k, nn(LXS at ni, k, LXG at ni))
+fz_nm_c(i, ok_d, ok_i, ok_l, fd, ni, k, w) = fz_nm_d(i, ok_d, ok_i, ok_l, fd, ni, whatis(devanagari(w)), whatis(iast(w)), LXN at ni)
+fz_nm_d(i, ok_d, ok_i, ok_l, fd, ni, rd, ri, lab) = [i + 1, ok_d + (length(rd) > 0), ok_i + (length(ri) > 0), ok_l + (occ(text([rd, FILL]), text([lab, ": "])) > 0), [fd, i] at ((fd < 0) * ((length(rd) == 0) + (rd != ri) > 0))]
+fz_nm_dn(i, ok_d, ok_i, ok_l, fd) = i >= 192
+
+-- Check all 7 lexicon roots x 18 verb forms = 126 verb forms through whatis (both Devanagari and IAST)
+fz_vm_s(i, ok_d, ok_i, ok_l, fd) = fz_vm_b(i, ok_d, ok_i, ok_l, fd, i div 18, i mod 18)
+fz_vm_b(i, ok_d, ok_i, ok_l, fd, ri, kk) = fz_vm_c(i, ok_d, ok_i, ok_l, fd, ri, kk, vb(LXR at ri, kk mod 9, kk div 9))
+fz_vm_c(i, ok_d, ok_i, ok_l, fd, ri, kk, w) = fz_vm_d(i, ok_d, ok_i, ok_l, fd, ri, whatis(devanagari(w)), whatis(iast(w)), LXRN at ri)
+fz_vm_d(i, ok_d, ok_i, ok_l, fd, ri, rd, riw, lab) = [i + 1, ok_d + (length(rd) > 0), ok_i + (length(riw) > 0), ok_l + (occ(text([rd, FILL]), text([lab, ": "])) > 0), [fd, i] at ((fd < 0) * ((length(rd) == 0) + (rd != riw) > 0))]
+fz_vm_dn(i, ok_d, ok_i, ok_l, fd) = i >= 126
+
+ask until(fz_nm_s(0, 0, 0, 0, -1), fz_nm_dn)
+ask until(fz_vm_s(0, 0, 0, 0, -1), fz_vm_dn)
+
+-- Silence with reason (Property 6): out-of-lexicon words in whatis
+ask bytes(whatis("gajaḥ"))
+ask bytes(whatis("paṭhati"))
+ask length(whatis("gajaḥ"))
+ask bytes(whatis("वने"))
+ask bytes(whatis("रामौ"))

@@ -1,0 +1,3 @@
+-- ROUND 28 AGENT 4: EMIT BINARY 240x180 P6 PPM OF CSG SOLID `घनाकृतिः` (bevelled cube minus vertical cylinder)
+-- Rotated by exact Pythagorean triple (4, 3, 5) = 37 degrees. Output: 15 + 129,600 = 129,615 bytes.
+ask bytes(hs_solid_ppm(2, 4, 3, 5))

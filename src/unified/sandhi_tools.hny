@@ -1,0 +1,134 @@
+-- HONEYSPEAK UNIFIED SANDHI, LEXICON & SENTENCE TOOLS (AGDEV/honeyspeak/src/unified/sandhi_tools.hny, 20 Dec 2026).
+-- Joins after AGDEV/honeyspeak/src/unified/core.hny.
+-- Collision-free with rupa_engine.hny, vcheck.hny, speak.hny, scene.hny, tour.hny.
+
+-- ---- 1. SENTENCE BUILDERS & CONVENIENCE WRAPPERS
+sent2(sub, root, n) = jnp(noun(sub, n), lat(root, n), 1, noun(sub, n))
+sent3(sub, obj, root, n) = jnp(jnp(noun(sub, n), noun(obj, 3), 1, noun(sub, n)), lat(root, n), 1, noun(obj, 3))
+sentv2(sub, gs, root, n, v) = jnp(nn(sub, n, gs), vb(root, n, v), 1, nn(sub, n, gs))
+sentv3(sub, gs, obj, go, root, n, v) = jnp(jnp(nn(sub, n, gs), nn(obj, 3, go), 1, nn(sub, n, gs)), vb(root, n, v), 1, nn(obj, 3, go))
+
+joiniast(a, b) = iast(jn(sounds(a), sounds(b), 1))
+joindevanagari(a, b) = devanagari(jn(sounds(a), sounds(b), 1))
+presentiast(t) = text([iast(lat(sounds(t), 0)), " ", iast(lat(sounds(t), 1)), " ", iast(lat(sounds(t), 2)), " | ", iast(lat(sounds(t), 3)), " ", iast(lat(sounds(t), 4)), " ", iast(lat(sounds(t), 5)), " | ", iast(lat(sounds(t), 6)), " ", iast(lat(sounds(t), 7)), " ", iast(lat(sounds(t), 8)), " |"])
+presentdevanagari(t) = text([devanagari(lat(sounds(t), 0)), " ", devanagari(lat(sounds(t), 1)), " ", devanagari(lat(sounds(t), 2)), " । ", devanagari(lat(sounds(t), 3)), " ", devanagari(lat(sounds(t), 4)), " ", devanagari(lat(sounds(t), 5)), " । ", devanagari(lat(sounds(t), 6)), " ", devanagari(lat(sounds(t), 7)), " ", devanagari(lat(sounds(t), 8)), " ।"])
+dc(t, k) = iast(noun(sounds(t), k))
+declineiast(t) = text([dc(t, 0), " ", dc(t, 1), " ", dc(t, 2), " | ", dc(t, 3), " ", dc(t, 4), " ", dc(t, 5), " | ", dc(t, 6), " ", dc(t, 7), " ", dc(t, 8), " | ", dc(t, 9), " ", dc(t, 10), " ", dc(t, 11), " | ", dc(t, 12), " ", dc(t, 13), " ", dc(t, 14), " | ", dc(t, 15), " ", dc(t, 16), " ", dc(t, 17), " | ", dc(t, 18), " ", dc(t, 19), " ", dc(t, 20), " | ", dc(t, 21), " ", dc(t, 22), " ", dc(t, 23), " |"])
+dd(t, k) = devanagari(noun(sounds(t), k))
+declinedevanagari(t) = text([dd(t, 0), " ", dd(t, 1), " ", dd(t, 2), " । ", dd(t, 3), " ", dd(t, 4), " ", dd(t, 5), " । ", dd(t, 6), " ", dd(t, 7), " ", dd(t, 8), " । ", dd(t, 9), " ", dd(t, 10), " ", dd(t, 11), " । ", dd(t, 12), " ", dd(t, 13), " ", dd(t, 14), " । ", dd(t, 15), " ", dd(t, 16), " ", dd(t, 17), " । ", dd(t, 18), " ", dd(t, 19), " ", dd(t, 20), " । ", dd(t, 21), " ", dd(t, 22), " ", dd(t, 23), " ।"])
+sx3(s, o, r, n) = [sent3(sounds(s), sounds([o, "a"] at (o == "-")), sounds(r), n), sent2(sounds(s), sounds(r), n)] at (o == "-")
+sentenceiast(s, o, r, n) = iast(sx3(s, o, r, n))
+sentencedevanagari(s, o, r, n) = devanagari(sx3(s, o, r, n))
+dcn(t, k) = iast(neut(sounds(t), k))
+ddn(t, k) = devanagari(neut(sounds(t), k))
+declineneuteriast(t) = text([dcn(t, 0), " ", dcn(t, 1), " ", dcn(t, 2), " | ", dcn(t, 3), " ", dcn(t, 4), " ", dcn(t, 5), " | ", dcn(t, 6), " ", dcn(t, 7), " ", dcn(t, 8), " | ", dcn(t, 9), " ", dcn(t, 10), " ", dcn(t, 11), " | ", dcn(t, 12), " ", dcn(t, 13), " ", dcn(t, 14), " | ", dcn(t, 15), " ", dcn(t, 16), " ", dcn(t, 17), " | ", dcn(t, 18), " ", dcn(t, 19), " ", dcn(t, 20), " | ", dcn(t, 21), " ", dcn(t, 22), " ", dcn(t, 23), " |"])
+declineneuterdevanagari(t) = text([ddn(t, 0), " ", ddn(t, 1), " ", ddn(t, 2), " । ", ddn(t, 3), " ", ddn(t, 4), " ", ddn(t, 5), " । ", ddn(t, 6), " ", ddn(t, 7), " ", ddn(t, 8), " । ", ddn(t, 9), " ", ddn(t, 10), " ", ddn(t, 11), " । ", ddn(t, 12), " ", ddn(t, 13), " ", ddn(t, 14), " । ", ddn(t, 15), " ", ddn(t, 16), " ", ddn(t, 17), " । ", ddn(t, 18), " ", ddn(t, 19), " ", ddn(t, 20), " । ", ddn(t, 21), " ", ddn(t, 22), " ", ddn(t, 23), " ।"])
+presentmiddleiast(t) = text([iast(latm(sounds(t), 0)), " ", iast(latm(sounds(t), 1)), " ", iast(latm(sounds(t), 2)), " | ", iast(latm(sounds(t), 3)), " ", iast(latm(sounds(t), 4)), " ", iast(latm(sounds(t), 5)), " | ", iast(latm(sounds(t), 6)), " ", iast(latm(sounds(t), 7)), " ", iast(latm(sounds(t), 8)), " |"])
+presentmiddledevanagari(t) = text([devanagari(latm(sounds(t), 0)), " ", devanagari(latm(sounds(t), 1)), " ", devanagari(latm(sounds(t), 2)), " । ", devanagari(latm(sounds(t), 3)), " ", devanagari(latm(sounds(t), 4)), " ", devanagari(latm(sounds(t), 5)), " । ", devanagari(latm(sounds(t), 6)), " ", devanagari(latm(sounds(t), 7)), " ", devanagari(latm(sounds(t), 8)), " ।"])
+sxv(s, gs, o, go, r, n, v) = [sentv3(sounds(s), gs, sounds([o, "a"] at (o == "-")), go, sounds(r), n, v), sentv2(sounds(s), gs, sounds(r), n, v)] at (o == "-")
+sentencefulliast(s, gs, o, go, r, n, v) = iast(sxv(s, gs, o, go, r, n, v))
+sentencefulldevanagari(s, gs, o, go, r, n, v) = devanagari(sxv(s, gs, o, go, r, n, v))
+
+-- ---- 2. REVERSE LEXICON ANALYZER (analyze / whatis)
+VIB = ["prathamā", "dvitīyā", "tṛtīyā", "caturthī", "pañcamī", "ṣaṣṭhī", "saptamī", "sambodhanam"]
+VAC = ["ekavacanam", "dvivacanam", "bahuvacanam"]
+PUR = ["prathamapuruṣaḥ", "madhyamapuruṣaḥ", "uttamapuruṣaḥ"]
+PADA = ["parasmaipadam", "ātmanepadam"]
+ana_s(i, f, out, NS, NG, NLAB, RS, RLAB) = an2(i, f, out, NS, NG, NLAB, RS, RLAB, 24 * length(NS), i < 24 * length(NS))
+an2(i, f, out, NS, NG, NLAB, RS, RLAB, T, nv) = an3(i, f, out, NS, NG, NLAB, RS, RLAB, nv, (i div 24) * nv, i mod 24, ((i - T) * (1 - nv)) div 18, ((i - T) * (1 - nv)) mod 18)
+an3(i, f, out, NS, NG, NLAB, RS, RLAB, nv, ni, k, ri, kk) = [i + 1, f, text([out, ["", text([NLAB at ni, ": ", VIB at (k div 3), " ", VAC at (k mod 3), "; "])] at (nv * (nn(NS at ni, k, NG at ni) == f)), ["", text([RLAB at ri, ": ", PUR at ((kk mod 9) div 3), " ", VAC at ((kk mod 9) mod 3), " ", PADA at (kk div 9), "; "])] at ((1 - nv) * (vb(RS at ri, kk mod 9, kk div 9) == f))]), NS, NG, NLAB, RS, RLAB]
+ana_d(i, f, out, NS, NG, NLAB, RS, RLAB) = i >= 24 * length(NS) + 18 * length(RS)
+analyze(f, NS, NG, NLAB, RS, RLAB) = until(ana_s(0, f, "", NS, NG, NLAB, RS, RLAB), ana_d) at 2
+
+LXS = [sounds("rāma"), sounds("deva"), sounds("nara"), sounds("putra"), sounds("grāma"), sounds("aśva"), sounds("vana"), sounds("phala")]
+LXG = [0, 0, 0, 0, 0, 0, 1, 1]
+LXN = ["rāma", "deva", "nara", "putra", "grāma", "aśva", "vana", "phala"]
+LXR = [sounds("bhū"), sounds("gam"), sounds("nī"), sounds("labh"), sounds("smṛ"), sounds("vṛt"), sounds("iṣ")]
+LXRN = ["bhū", "gam", "nī", "labh", "smṛ", "vṛt", "iṣ"]
+wi_res(r) = [r, "not in lexicon"] at (length(r) == 0)
+whatis(t) = wi_res(analyze(sounds(t), LXS, LXG, LXN, LXR, LXRN))
+
+-- ---- 3. SANDHI DECOMPILERS (decomp/undo 2-token + decomp1/undo1 single-token fused vowel sandhi)
+dlv(A, A0, A00, z) = [A, text([A, sb(48)]), text([A, sb(40)]), text([A0, sb(0), sb(48)]), text([A0, sb(10)]), text([A0, sb(11)]), text([A0, sb((z - 1) * (z >= 1)), sb(48)]), text([A0, sb((z - 1) * (z >= 1)), sb(40)]), text([A0, sb(48)]), text([A0, sb(40)]), text([A0, sb(38)]), text([A00, sb(33)]), text([A0, sb(29)]), text([A0, sb(14)]), text([A0, sb(24)]), text([A0, sb(34)]), text([A0, sb(31)]), text([A0, sb(16)]), text([A0, sb(19)]), text([A0, sb(33)]), [A0, A] at (length(A0) == 0), text([A0, sb(36)]), text([A0, sb(26)])]
+lv(A, i) = dlv(A, sl(A, 0, length(A) - 1), sl(A, 0, length(A) - 2), by(A, length(A) - 1) - 48) at i
+drv(B, i) = [B, text([sb(0), sl(B, 1, length(B))]), text([sb(43), sl(B, 1, length(B))]), text([sb(46), sl(B, 1, length(B))])] at i
+seen(A, B) = [text([A, SP, B]), text([A, B])] at (by(B, 0) == 97)
+oc_s(t, q, i, n) = [t, q, i + 1, n + zero((t at [i, i + length(q)]) - q)]
+oc_d(t, q, i, n) = zero(i - (length(t) - length(q) + 1))
+occ(t, q) = until(oc_s(t, q, 0, 0), oc_d) at 3
+pada(L) = 1 - (by(L, length(L) - 1) >= 62) * (by(L, length(L) - 2) >= 62) * (by(L, length(L) - 2) != 88)
+dc_s(i, A, B, ks) = dc2(i, A, B, ks, lv(A, i div 4), drv(B, i mod 4))
+dc2(i, A, B, ks, L, R) = [i + 1, A, B, [ks, text([ks, L, SP, R, "|"])] at ((jnp(L, R, 1, L) == seen(A, B)) * pada(L) * (occ(ks, text(["|", L, SP, R, "|"])) == 0))]
+dc_d(i, A, B, ks) = i >= 92
+FILL = "|~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~|"
+decomp(A, B) = sl(until(dc_s(0, A, B, FILL), dc_d) at 3, length(FILL) - 1, 100000)
+undo(a, b) = iast(decomp(sw(a), sw(b)))
+
+U1A = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1]
+U1B = [0, 1, 0, 1, 2, 3, 2, 3, 4, 5, 4, 5, 6, 7, 6, 7, 2, 3, 2, 3, 4, 5, 4, 5, 10, 11, 10, 11, 12, 13, 12, 13]
+u1_pl(W, p, k) = [text([sl(W, 0, p), sb(U1A at (k * (k < 32)))]), text([sl(W, 0, p), sb([2, 3, 4, 5, 6, 7, 8, 9] at ((k - 32) * (k >= 32) * (k < 40)))]), text([sl(W, 0, p), sb([0, 1, 0, 1, 10, 11, 12, 13] at ((k - 40) * (k >= 40) * (k < 48)))]), text([sl(W, 0, p), sb(0), sb(48)]), sl(W, 0, p + 1)] at ((k >= 32) + (k >= 40) + (k >= 48) + (k >= 49))
+u1_pr(W, p, k) = [text([sb(U1B at (k * (k < 32))), sl(W, p + 1, length(W))]), sl(W, p + 1, length(W)), [text([sb([6, 7, 8, 9] at ((k - 40) * (k >= 40) * (k < 44))), sl(W, p + 2, length(W))]), sl(W, p + 2, length(W))] at (k >= 44), text([sb(0), sl(W, p + 2, length(W))]), text([sb(0), sl(W, p + 2, length(W))])] at ((k >= 32) + (k >= 40) + (k >= 48) + (k >= 49))
+u1_ok(W, L, R) = u1_ok2(W, [sb(0), L] at (length(L) >= 2), [sb(0), R] at (length(R) >= 1), (length(L) >= 2) * (length(R) >= 1))
+u1_ok2(W, L, R, ok) = ok * pada(L) * (jnp(L, R, 1, L) == W)
+u1_s(t, W, ks) = u1_b(t, W, ks, 1 + (t div 50), t mod 50)
+u1_b(t, W, ks, p, k) = u1_c(t, W, ks, u1_pl(W, p, k), u1_pr(W, p, k))
+u1_c(t, W, ks, L, R) = [t + 1, W, [ks, text([ks, L, SP, R, "|"])] at (u1_ok(W, L, R) * (occ(ks, text(["|", L, SP, R, "|"])) == 0))]
+u1_d(t, W, ks) = t >= (length(W) - 1) * 50
+decomp1(W) = sl(until(u1_s(0, W, FILL), u1_d) at 2, length(FILL) - 1, 100000)
+undo1(w) = iast(decomp1(sw(w)))
+
+-- ---- 4. PADAPĀṬHA & 3-WORD GRAMMAR PARSER (words2/3/4, parse3)
+PNS = LXS
+PNG = LXG
+PNL = LXN
+PRS = LXR
+PRL = LXRN
+so_s(l, P, A, ri, f) = [l + 1, P, A, ri, f + (jnp(lv(P, l), drv(A, ri), 1, lv(P, l)) == seen(P, A)) * pada(lv(P, l))]
+so_d(l, P, A, ri, f) = (l >= 23) + (f > 0)
+startok(P, A, ri) = (until(so_s(0, P, A, ri, 0), so_d) at 4) > 0
+endok(A, N, li) = (((jnp(lv(A, li), drv(N, 0), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), drv(N, 1), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), drv(N, 2), 1, lv(A, li)) == seen(A, N)) + (jnp(lv(A, li), drv(N, 3), 1, lv(A, li)) == seen(A, N))) > 0) * pada(lv(A, li))
+wform(A, li, ri) = text([sl(drv(A, ri), 0, 1), sl(lv(A, li), 1, length(lv(A, li)))])
+nT(T, i) = T at (i * (i >= 0) * (i < length(T)))
+okw(T, i, li, ri) = ((([startok(nT(T, i - 1), nT(T, i), ri), ri == 0] at (i == 0)) * ([endok(nT(T, i), nT(T, i + 1), li), li == 0] at (i == length(T) - 1))) + ((li == 0) * (ri == 0) * pada(nT(T, i)))) > 0
+pw_s(c, T, i, out, sn) = pw2(c, T, i, out, sn, wform(nT(T, i), c div 4, c mod 4), okw(T, i, c div 4, c mod 4))
+pw2(c, T, i, out, sn, W, ok) = pw3(c, T, i, out, sn, W, ok, analyze(W, PNS, PNG, PNL, PRS, PRL))
+pw3(c, T, i, out, sn, W, ok, R) = [c + 1, T, i, [out, text([out, wl(W), " (", R, ") "])] at (ok * (length(R) > 0) * (occ(sn, text(["|", W, "|"])) == 0)), text([sn, W, "|"])]
+pw_d(c, T, i, out, sn) = c >= 92
+pword(T, i) = until(pw_s(0, T, i, "", FILL), pw_d) at 3
+ps_s(i, T, out) = [i + 1, T, text([out, "[", pword(T, i), "] "])]
+ps_d(i, T, out) = i >= length(T)
+padapatha(T) = until(ps_s(0, T, ""), ps_d) at 2
+words2(a, b) = padapatha([sw(a), sw(b)])
+words3(a, b, c) = padapatha([sw(a), sw(b), sw(c)])
+words4(a, b, c, d) = padapatha([sw(a), sw(b), sw(c), sw(d)])
+
+NUM = ["one", "two", "many"]
+VOI = ["active", "middle"]
+vcd_s(j, c, f) = [j + 1, c, f + (f == 0) * (vb(PRS at (j div 6), j mod 3, (j div 3) mod 2) == c) * (j + 1)]
+vcd_d(j, c, f) = (j >= 6 * length(PRS)) + (f > 0)
+vcode(c) = until(vcd_s(0, c, 0), vcd_d) at 2
+nm_s(s, c, n, f) = [s + 1, c, n, f + (f == 0) * (nn(PNS at s, n, PNG at s) == c) * (s + 1)]
+nm_d(s, c, n, f) = (s >= length(PNS)) + (f > 0)
+nom(c, n) = until(nm_s(0, c, n, 0), nm_d) at 3
+ac_s(j, c, f) = [j + 1, c, f + (f == 0) * (nn(PNS at (j div 3), 3 + (j mod 3), PNG at (j div 3)) == c) * (j + 1)]
+ac_d(j, c, f) = (j >= 3 * length(PNS)) + (f > 0)
+acc(c) = until(ac_s(0, c, 0), ac_d) at 2
+cd_s(c, T, i, e, m) = [c + 1, T, i, [e, e * 93 + c + 1] at okw(T, i, c div 4, c mod 4), m + okw(T, i, c div 4, c mod 4)]
+cd_d(c, T, i, e, m) = c >= 92
+cands(T, i) = until(cd_s(0, T, i, 0, 0), cd_d)
+pick(E, m, j) = ((E div (93 ^ cl(m - 1 - j, 100))) mod 93) - 1
+RV = [0, 0, 1, 1, 2, 2]
+RS = [1, 2, 0, 2, 0, 1]
+RO = [2, 1, 2, 0, 1, 0]
+ps3(T) = ps3b(T, cands(T, 0), cands(T, 1), cands(T, 2))
+ps3b(T, C0, C1, C2) = text([["", "(a word has more than ten forms: only ten were tried)\n"] at (((C0 at 4) > 10) + ((C1 at 4) > 10) + ((C2 at 4) > 10) > 0), until(p3_s(0, T, [C0 at 3, C1 at 3, C2 at 3], [C0 at 4, C1 at 4, C2 at 4], ""), p3_d) at 4])
+p3_s(k, T, E, M, out) = ps3_b(k, T, E, M, out, k div 1000, (k div 100) mod 10, (k div 10) mod 10, k mod 10)
+ps3_b(k, T, E, M, out, w, a, b, c) = ps3_c(k, T, E, M, out, w, a, b, c, (w < 6) * (a < (M at (RV at (w * (w < 6))))) * (b < (M at (RS at (w * (w < 6))))) * (c < (M at (RO at (w * (w < 6))))))
+ps3_c(k, T, E, M, out, w, a, b, c, ok) = p3d(k, T, E, M, out, ok, RV at (w * (w < 6)), RS at (w * (w < 6)), RO at (w * (w < 6)), a * ok, b * ok, c * ok)
+p3d(k, T, E, M, out, ok, iv, is, io, a, b, c) = p3e(k, T, E, M, out, ok, wform(nT(T, iv), pick(E at iv, M at iv, a) div 4, pick(E at iv, M at iv, a) mod 4), wform(nT(T, is), pick(E at is, M at is, b) div 4, pick(E at is, M at is, b) mod 4), wform(nT(T, io), pick(E at io, M at io, c) div 4, pick(E at io, M at io, c) mod 4))
+p3e(k, T, E, M, out, ok, fv, fs, fo) = p3f(k, T, E, M, out, ok, fv, fs, fo, vcode(fv))
+p3f(k, T, E, M, out, ok, fv, fs, fo, vc) = p3g(k, T, E, M, out, ok, fv, fs, fo, vc, nom(fs, (vc - 1) mod 3), acc(fo))
+p3_d(k, T, E, M, out) = k >= 6000
+p3g(k, T, E, M, out, ok, fv, fs, fo, vc, ns, no) = p3h(k, T, E, M, out, text(["verb ", wl(fv), " (", PRL at ((vc + (vc == 0) - 1) div 6), ", third person, ", NUM at ((vc + (vc == 0) - 1) mod 3), ", ", VOI at (((vc + (vc == 0) - 1) div 3) mod 2), "); subject ", wl(fs), " (", PNL at (ns + (ns == 0) - 1), ", nominative, ", NUM at ((vc + (vc == 0) - 1) mod 3), "); object ", wl(fo), " (", PNL at ((no + (no == 0) - 1) div 3), ", accusative, ", NUM at ((no + (no == 0) - 1) mod 3), ")\n"]), ok * (vc > 0) * (ns > 0) * (no > 0))
+p3h(k, T, E, M, out, r, g) = [k + 1, T, E, M, [out, text([out, r])] at (g * (occ(text([out, FILL, FILL, FILL, FILL]), r) == 0))]
+parse3(a, b, c) = ps3([sw(a), sw(b), sw(c)])

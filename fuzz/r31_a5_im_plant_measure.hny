@@ -1,0 +1,135 @@
+-- ROUND 31 AGENT 5 STANDALONE TEST SUITE: Library #37 (`src/unified/im_plant_measure.hny`)
+-- Verifies:
+--   Part A: 6-axis semantic fidelity holding (`judge.hny`), exact zero distance vs every single-axis
+--           planted fault, anti-cancellation on signed holdings, verdict codes, and order-4096 clock check.
+--   Part B: Order-invariant set distance (`apart.hny`, `HE-OPN-02`), duplicate collapsing, substitution
+--           detection, exact list reversal (`turn.hny`) on empty/UTF-8/nested/long lists, line-set distance,
+--           and `im_skt_set_apart` (`Deva == IAST` on permuted Sanskrit clauses).
+--   Part C: `HE-OLN-01` commuting-shadow permutation invariance (`Deva == IAST`, negation parity &
+--           substitution sensitivity), `im_order_audit` cleanly distinguishing `[1, 1]`, `[1, 0]`, `[0, 0]`,
+--           plus strict linear sequence equality `im_seq_same`.
+--   Part D: Bilingual Sanskrit dispatch (`मापनम्`/`māpanam`, `भेदः`/`bhedaḥ`, `क्रमसमता`/`kramasamatā`).
+
+-- =============================================================================
+-- PART A: 6-AXIS SEMANTIC FIDELITY HOLDING (`measure/judge.hny`)
+-- =============================================================================
+T_IM_H0 = im_fidelity_holding(12, 12, 0, 0, 0, 0, 0)
+t_im_exact0 = (im_fidelity_dist(T_IM_H0) == 0) * (im_fidelity_amount(T_IM_H0) == 0) * (im_fidelity_exact(12, 12, 0, 0, 0, 0, 0) == 1) * (im_fidelity_verdict(12, 12, 0, 0, 0, 0, 0) == 0) * im_list_eq(im_fidelity_vec(12, 12, 0, 0, 0, 0, 0), [0, 0, 0, 0, 0, 0])
+
+-- Every single one of the 6 discrepancy axes with a planted fault must yield dist > 0 and exact == 0
+T_IM_F0 = im_fidelity_holding(12, 11, 0, 0, 0, 0, 0)
+T_IM_F1 = im_fidelity_holding(12, 12, 1, 0, 0, 0, 0)
+T_IM_F2 = im_fidelity_holding(12, 12, 0, 1, 0, 0, 0)
+T_IM_F3 = im_fidelity_holding(12, 12, 0, 0, 1, 0, 0)
+T_IM_F4 = im_fidelity_holding(12, 12, 0, 0, 0, 1, 0)
+T_IM_F5 = im_fidelity_holding(12, 12, 0, 0, 0, 0, 1)
+
+t_im_f0 = (im_fidelity_dist(T_IM_F0) == 1) * (im_fidelity_exact(12, 11, 0, 0, 0, 0, 0) == 0) * (im_fidelity_verdict(12, 11, 0, 0, 0, 0, 0) == 2)
+t_im_f1 = (im_fidelity_dist(T_IM_F1) == 1) * (im_fidelity_exact(12, 12, 1, 0, 0, 0, 0) == 0) * (im_fidelity_verdict(12, 12, 1, 0, 0, 0, 0) == 2)
+t_im_f2 = (im_fidelity_dist(T_IM_F2) == 1) * (im_fidelity_exact(12, 12, 0, 1, 0, 0, 0) == 0) * (im_fidelity_verdict(12, 12, 0, 1, 0, 0, 0) == 2)
+t_im_f3 = (im_fidelity_dist(T_IM_F3) == 1) * (im_fidelity_exact(12, 12, 0, 0, 1, 0, 0) == 0) * (im_fidelity_verdict(12, 12, 0, 0, 1, 0, 0) == 1)
+t_im_f4 = (im_fidelity_dist(T_IM_F4) == 1) * (im_fidelity_exact(12, 12, 0, 0, 0, 1, 0) == 0) * (im_fidelity_verdict(12, 12, 0, 0, 0, 1, 0) == 2)
+t_im_f5 = (im_fidelity_dist(T_IM_F5) == 1) * (im_fidelity_exact(12, 12, 0, 0, 0, 0, 1) == 0) * (im_fidelity_verdict(12, 12, 0, 0, 0, 0, 1) == 2)
+
+-- Multi-axis total & anti-cancellation (signed `kept > said` and raw signed holding cannot cancel!)
+T_IM_HMULTI = im_fidelity_holding(10, 7, 2, 1, 3, 4, 5)
+T_IM_HOVER  = im_fidelity_holding(5, 8, 0, 0, 0, 0, 0)
+T_IM_HRAW   = holding(6, [0 - 3, 3, 0 - 2, 2, 0, 0])
+t_im_multi = (im_fidelity_dist(T_IM_HMULTI) == 18) * (im_fidelity_amount(T_IM_HMULTI) == 18) * (im_fidelity_dist(T_IM_HOVER) == 3) * (im_fidelity_dist(T_IM_HRAW) == 10) * (im_fidelity_amount(T_IM_HRAW) == 0)
+
+-- Order-4096 Choice-clock check (`whole([[4096, kept], [4096, said]])`)
+t_im_clock = (im_kept_said_agree(0, 0) == 1) * (im_kept_said_agree(12, 12) == 1) * (im_kept_said_agree(4095, 4095) == 1) * (im_kept_said_agree(11, 12) == 0) * (im_kept_said_agree(12, 11) == 0) * (im_kept_said_agree(5, 4101) == 0) * ((im_kept_said_clock(12, 12) at "number") == 12)
+
+T_IM_PART_A = t_im_exact0 * t_im_f0 * t_im_f1 * t_im_f2 * t_im_f3 * t_im_f4 * t_im_f5 * t_im_multi * t_im_clock
+ask T_IM_PART_A
+
+-- =============================================================================
+-- PART B: ORDER-INVARIANT SET DISTANCE & CLAUSE REVERSAL (`HE-OPN-02`)
+-- =============================================================================
+t_im_has = (im_list_has([], 1) == 0) * (im_list_has([10, 20, 30], 20) == 1) * (im_list_has([10, 20, 30], 25) == 0) * (im_list_has(["रामः", "वनम्", "गच्छति"], "वनम्") == 1) * (im_list_has(["रामः", "वनम्", "गच्छति"], "गृहम्") == 0)
+
+-- Distinctness, order-invariance, symmetry, substitution detection
+t_im_apart = (im_more_count([1, 1, 2], [2]) == 1) * (im_set_apart(["a", "b", "c"], ["c", "a", "b"]) == 0) * (im_set_apart(["a", "b", "c"], ["a", "b", "d"]) == 2) * (im_set_apart(["a", "b"], ["a", "b", "c"]) == 1) * (im_set_apart(["a", "a", "b"], ["b", "a"]) == 0) * (im_set_apart([], []) == 0) * (im_set_apart([], ["x", "y"]) == 2) * (im_set_apart(["x", "y"], ["y", "z", "w"]) == im_set_apart(["y", "z", "w"], ["x", "y"]))
+
+-- Exact list reversal on empty, singleton, UTF-8 Sanskrit, nested pairs, length-20 integer list
+T_IM_W3 = ["रामः", "वनम्", "गच्छति"]
+T_IM_W3R = im_reverse_list(T_IM_W3)
+T_IM_PRS = [["a", "b"], ["c", "d"]]
+T_IM_PRSR = im_reverse_list(T_IM_PRS)
+T_IM_BIG = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+T_IM_BIGR = im_reverse_list(T_IM_BIG)
+
+t_im_rev = im_list_eq(im_reverse_list([]), []) * im_list_eq(im_reverse_list(["एकम्"]), ["एकम्"]) * im_list_eq(T_IM_W3R, ["गच्छति", "वनम्", "रामः"]) * im_list_eq(im_reverse_list(T_IM_W3R), T_IM_W3) * (im_set_apart(T_IM_W3, T_IM_W3R) == 0) * (((T_IM_PRSR at [0]) at [0]) == "c") * (((T_IM_PRSR at [1]) at [1]) == "b") * ((T_IM_BIGR at [0]) == 20) * ((T_IM_BIGR at [19]) == 1) * im_list_eq(im_reverse_list(T_IM_BIGR), T_IM_BIG)
+
+-- Clause reversal text join (`turn.hny`) and line-set distance (`apart.hny`)
+t_im_turn = (im_turn_clauses(["first", "second", "third"], "; ") == "third; second; first") * (im_turn_clauses(["only"], "; ") == "only") * (im_turn_clauses([], "; ") == "")
+T_IM_LINES1 = text(["alpha", 10, "beta", 10, "gamma"])
+T_IM_LINES2 = text(["gamma", 10, "alpha", 10, "beta"])
+T_IM_LINES3 = text(["alpha", 10, "delta", 10, "gamma"])
+t_im_lines = (im_lines_apart(T_IM_LINES1, T_IM_LINES2) == 0) * (im_lines_apart(T_IM_LINES1, T_IM_LINES3) == 2)
+
+-- Sanskrit script-invariant & order-invariant word-bag distance (`Deva == IAST`)
+T_IM_SKT_DEVA = ["रामः", "वनम्", "गच्छति"]
+T_IM_SKT_IAST_PERM = ["gacchati", "rāmaḥ", "vanam"]
+T_IM_SKT_IAST_SUB  = ["rāmaḥ", "gṛham", "gacchati"]
+T_IM_SKT_DUP       = ["रामः", "rāmaḥ", "वनम्", "gacchati"]
+t_im_skt_apart = (im_skt_set_apart(T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM) == 0) * (im_skt_set_apart(T_IM_SKT_DEVA, T_IM_SKT_DUP) == 0) * (im_skt_set_apart(T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB) == 2) * (im_skt_set_apart([], []) == 0) * (im_skt_set_apart(T_IM_SKT_DEVA, []) == 3)
+
+T_IM_PART_B = t_im_has * t_im_apart * t_im_rev * t_im_turn * t_im_lines * t_im_skt_apart
+ask T_IM_PART_B
+
+-- =============================================================================
+-- PART C: HE-OLN-01 COMMUTING-SHADOW VS ORDERED-SIDE ALIGNMENT (`plant/order.hny`)
+-- =============================================================================
+-- All 6 permutations of a 3-word Sanskrit vibhakti clause + cross-script Deva == IAST share exact commuting shadow!
+T_IM_SH0 = im_commute_shadow(["रामः", "वनम्", "गच्छति"], 0)
+t_im_sh_perm = (im_commute_shadow(["रामः", "गच्छति", "वनम्"], 0) == T_IM_SH0) * (im_commute_shadow(["वनम्", "रामः", "गच्छति"], 0) == T_IM_SH0) * (im_commute_shadow(["वनम्", "गच्छति", "रामः"], 0) == T_IM_SH0) * (im_commute_shadow(["गच्छति", "रामः", "वनम्"], 0) == T_IM_SH0) * (im_commute_shadow(["गच्छति", "वनम्", "रामः"], 0) == T_IM_SH0) * (im_commute_shadow(["gacchati", "rāmaḥ", "vanam"], 0) == T_IM_SH0)
+
+-- Flipping negation parity OR substituting/dropping a word MUST change the commuting shadow; parity mod 2 preserved
+t_im_sh_sens = (im_commute_shadow(T_IM_SKT_DEVA, 1) != T_IM_SH0) * (im_commute_shadow(T_IM_SKT_DEVA, 2) == T_IM_SH0) * (im_commute_shadow(T_IM_SKT_DEVA, 3) == im_commute_shadow(T_IM_SKT_DEVA, 1)) * (im_commute_shadow(T_IM_SKT_IAST_SUB, 0) != T_IM_SH0) * (im_commute_shadow(["रामः", "वनम्"], 0) != T_IM_SH0) * (im_commute_shadow([], 0) == 0) * (im_commute_shadow([], 1) == 1)
+
+-- Ordered-side alignment (`HE-OLN-01`):
+--   Cause side L: ["धर्मः", "सत्यम्"]  |  Effect side R: ["जयः", "सुखम्"]
+T_IM_L_DEVA = ["धर्मः", "सत्यम्"]
+T_IM_R_DEVA = ["जयः", "सुखम्"]
+T_IM_L_IAST_PERM = ["satyam", "dharmaḥ"]
+T_IM_R_IAST_PERM = ["sukham", "jayaḥ"]
+T_IM_R_DIFF      = ["jayaḥ", "duḥkham"]
+
+-- [1, 1]: exact match & within-side vibhakti permutation across Deva == IAST
+T_IM_AUD_11_A = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_DEVA, T_IM_R_DEVA)
+T_IM_AUD_11_B = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM)
+-- [1, 0]: swapped directional sides (Deva and cross-script IAST) & boundary-crossing word move
+T_IM_AUD_10_A = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA)
+T_IM_AUD_10_B = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_IAST_PERM, T_IM_L_IAST_PERM)
+T_IM_AUD_10_C = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, ["धर्मः"], ["सत्यम्", "जयः", "सुखम्"])
+-- [0, 0]: different lexical/semantic content
+T_IM_AUD_00   = im_order_audit(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_DIFF)
+
+t_im_audit = im_list_eq(T_IM_AUD_11_A, [1, 1]) * im_list_eq(T_IM_AUD_11_B, [1, 1]) * im_list_eq(T_IM_AUD_10_A, [1, 0]) * im_list_eq(T_IM_AUD_10_B, [1, 0]) * im_list_eq(T_IM_AUD_10_C, [1, 0]) * im_list_eq(T_IM_AUD_00, [0, 0]) * (im_order_strict(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 1) * (im_order_strict(T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_IAST_PERM, T_IM_L_IAST_PERM) == 0)
+
+-- Strict linear sequence check (`Deva == IAST`, rejects linear permutation)
+t_im_seq = (im_seq_same(["रामः", "वनम्"], ["rāmaḥ", "vanam"]) == 1) * (im_seq_same(["रामः", "वनम्"], ["vanam", "rāmaḥ"]) == 0)
+
+T_IM_PART_C = t_im_sh_perm * t_im_sh_sens * t_im_audit * t_im_seq
+ask T_IM_PART_C
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+t_im_ids = (im_term_id("मापनम्") == 1) * (im_term_id("māpanam") == 1) * (im_term_id("भेदः") == 2) * (im_term_id("bhedaḥ") == 2) * (im_term_id("क्रमसमता") == 3) * (im_term_id("kramasamatā") == 3) * (im_term_id("अन्यत्") == 0) * (nsa_sounds(im_term_deva(1)) == nsa_sounds(im_term_iast(1))) * (nsa_sounds(im_term_deva(2)) == nsa_sounds(im_term_iast(2))) * (nsa_sounds(im_term_deva(3)) == nsa_sounds(im_term_iast(3)))
+
+-- Query dispatch equivalence Deva == IAST on exact & fault cases
+t_im_q1 = (im_query("मापनम्", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 0) * (im_query("māpanam", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 0) * (im_query("मापनम्", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 18) * (im_query("māpanam", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 18)
+
+t_im_q2 = (im_query("भेदः", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 0) * (im_query("bhedaḥ", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 0) * (im_query("भेदः", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 2) * (im_query("bhedaḥ", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 2)
+
+t_im_q3 = (im_query("क्रमसमता", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 1) * (im_query("kramasamatā", T_IM_H0, T_IM_SKT_DEVA, T_IM_SKT_IAST_PERM, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 1) * (im_query("क्रमसमता", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 0) * (im_query("kramasamatā", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_R_DEVA, T_IM_L_DEVA) == 0)
+
+t_im_q0 = (im_query("अन्यत्", T_IM_HMULTI, T_IM_SKT_DEVA, T_IM_SKT_IAST_SUB, T_IM_L_DEVA, T_IM_R_DEVA, T_IM_L_IAST_PERM, T_IM_R_IAST_PERM) == 0)
+
+T_IM_PART_D = t_im_ids * t_im_q1 * t_im_q2 * t_im_q3 * t_im_q0
+ask T_IM_PART_D
+
+A5_IM_PASS = T_IM_PART_A * T_IM_PART_B * T_IM_PART_C * T_IM_PART_D
+ask A5_IM_PASS

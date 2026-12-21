@@ -1,0 +1,236 @@
+-- ROUND 28 AGENT 1 TEST SUITE: Library #22 (`src/unified/hx_trust_laws.hny`)
+-- Tests:
+--   1. Real Honey V1 `number`/`know` multi-premise facts (`at "known"`, `at "witness"`)
+--   2. 3 Sanskrit agents (`दूत१`, `दूत२`, `दूत३`) N-1 witness trust, textures & bilingual labels (Deva == IAST)
+--   3. Timeline drift detection ("since when") & 3-peer minimal repair (`HE-RQA-01`)
+--   4. Formal unknown-level & crystal-level closure laws (`ht_laws_*`) on valid inputs AND planted faults
+--   5. Self-holding Sanskrit `प्रत्याशा` (`expect`) assertion contract & bilingual dispatcher (Deva == IAST)
+
+-- ---- 1. REAL HONEY V1 `number`/`know` MULTI-WITNESS FACTS
+number a1_north
+number a1_south
+number a1_supply
+number a1_open
+
+know a1_north = 500 mod 1000
+know a1_south = 300 mod 1000
+know a1_supply = a1_north + a1_south mod 1000
+know a1_supply = 800 mod 1000
+
+A1_SUP_KN = (a1_supply mod 1000) at "known"
+A1_SUP_WT = (a1_supply mod 1000) at "witness"
+A1_OPN_KN = (a1_open mod 1000) at "known"
+
+-- Verify real Honey V1 readings: a1_supply is decided [800, 1000], a1_open is undecided [0, 1].
+A1_T1_SUP_VAL = ht_expect(A1_SUP_KN at 0, 800)
+A1_T1_SUP_MOD = ht_expect(A1_SUP_KN at 1, 1000)
+A1_T1_OPN_MOD = ht_expect(A1_OPN_KN at 1, 1)
+-- Single-script merged run has length(A1_SUP_WT) == 1 (all premises share one script origin).
+A1_T1_WT_LEN  = ht_expect(length(A1_SUP_WT), 1)
+A1_T1_WT_ORIG = (A1_SUP_WT at [0]) at 0
+A1_T1_WT_PAIR = ht_expect(ht_has_witness_pair(A1_SUP_WT, A1_T1_WT_ORIG), 1)
+A1_T1_TEX_SET = ht_expect(ht_texture_known([], A1_SUP_KN, 1000), HT_TEX_SET)
+A1_T1_TEX_MLK = ht_expect(ht_texture_known(A1_SUP_WT, A1_SUP_KN, 1000), HT_TEX_MILK)
+A1_T1_TEX_EMP = ht_expect(ht_texture_known([], A1_OPN_KN, 1000), HT_TEX_EMPTY)
+A1_NAT_FACTS  = [ht_fact_known("a1_supply", A1_SUP_WT, A1_SUP_KN, 1000), ht_fact_known("a1_open", [], A1_OPN_KN, 1000)]
+A1_T1_NAT_CNT = ht_expect(ht_lose_count_pair(A1_NAT_FACTS, A1_T1_WT_ORIG), 1)
+A1_T1_NAT_DRK = ht_expect(ht_lose_dark_names_pair(A1_NAT_FACTS, A1_T1_WT_ORIG), "a1_supply")
+
+A1_G1 = ht_expect_all([A1_T1_SUP_VAL, A1_T1_SUP_MOD, A1_T1_OPN_MOD, A1_T1_WT_LEN, A1_T1_WT_PAIR, A1_T1_TEX_SET, A1_T1_TEX_MLK, A1_T1_TEX_EMP, A1_T1_NAT_CNT, A1_T1_NAT_DRK]) at 3
+
+-- ---- 2. 3 SANSKRIT AGENTS (`दूत१`, `दूत२`, `दूत३`) N-1 WITNESS TRUST & BILINGUAL TEXTURES
+A1_AG1 = "दूत१"
+A1_AG2 = "दूत२"
+A1_AG3 = "दूत३"
+
+-- 4 facts: redundant water (set), treasury on दूत२ (milk & honey), meter on दूत२ & दूत३ (milk & honey), unknown (empty jar).
+A1_F_WATER = ht_fact("जलम्", [], 1000, 1000)
+A1_F_TREAS = ht_fact("कोशः", [A1_AG2], 1000, 1000)
+A1_F_METER = ht_fact("मापकः", [A1_AG2, A1_AG3], 1000, 1000)
+A1_F_UNKN  = ht_fact("अज्ञातम्", [], 1, 1000)
+A1_FACTS   = [A1_F_WATER, A1_F_TREAS, A1_F_METER, A1_F_UNKN]
+
+A1_T2_TEX1 = ht_expect(ht_texture([], 1000, 1000), 1)
+A1_T2_TEX2 = ht_expect(ht_texture([A1_AG2], 1000, 1000), 2)
+A1_T2_TEX0 = ht_expect(ht_texture([], 1, 1000), 0)
+
+-- Losing non-critical agent दूत१ -> 0 dark; losing दूत२ -> 2 dark; losing दूत३ -> 1 dark.
+A1_T2_L1_C = ht_expect(ht_lose_count(A1_FACTS, A1_AG1), 0)
+A1_T2_L1_N = ht_expect(ht_lose_dark_names(A1_FACTS, A1_AG1), "")
+A1_T2_L1_T = ht_expect(ht_lose_dark(A1_FACTS, A1_AG1), "lose दूत१: nothing goes dark")
+A1_T2_L2_C = ht_expect(ht_lose_count(A1_FACTS, A1_AG2), 2)
+A1_T2_L2_N = ht_expect(ht_lose_dark_names(A1_FACTS, A1_AG2), "कोशः मापकः")
+A1_T2_L2_T = ht_expect(ht_lose_dark(A1_FACTS, A1_AG2), "lose दूत२: dark: कोशः मापकः")
+A1_T2_L3_C = ht_expect(ht_lose_count(A1_FACTS, A1_AG3), 1)
+A1_T2_L3_N = ht_expect(ht_lose_dark_names(A1_FACTS, A1_AG3), "मापकः")
+
+-- Script-invariant IAST agent loss queries (`dūta1`, `dūta2`, `dūta3` == `दूत१`, `दूत२`, `दूत३`).
+A1_T2_S1_C = ht_expect(ht_lose_count_snd(A1_FACTS, "dūta1"), 0)
+A1_T2_S2_C = ht_expect(ht_lose_count_snd(A1_FACTS, "dūta2"), 2)
+A1_T2_S3_C = ht_expect(ht_lose_count_snd(A1_FACTS, "dūta3"), 1)
+
+-- Bilingual Sanskrit texture labels & canonical `nsa_sounds` agreement (Deva == IAST).
+A1_T2_TD0 = ht_expect(ht_texture_deva(0), "रिक्तम्")
+A1_T2_TI0 = ht_expect(ht_texture_iast(0), "riktam")
+A1_T2_TD1 = ht_expect(ht_texture_deva(1), "स्थिरम्")
+A1_T2_TI1 = ht_expect(ht_texture_iast(1), "sthiram")
+A1_T2_TD2 = ht_expect(ht_texture_deva(2), "साक्षिबद्धम्")
+A1_T2_TI2 = ht_expect(ht_texture_iast(2), "sākṣibaddham")
+A1_T2_TB0 = ht_bilingual_eq(ht_texture_deva(0), ht_texture_iast(0))
+A1_T2_TB1 = ht_bilingual_eq(ht_texture_deva(1), ht_texture_iast(1))
+A1_T2_TB2 = ht_bilingual_eq(ht_texture_deva(2), ht_texture_iast(2))
+
+-- Pair-map trap regression checks on flat 2-element & empty lists.
+A1_T2_PM0 = ht_expect(ht_has_agent([0, 1], 0), 1)
+A1_T2_PM1 = ht_expect(ht_has_agent([0, 1], 1), 1)
+A1_T2_PM2 = ht_expect(ht_has_agent([0, 1], 2), 0)
+A1_T2_PME = ht_expect(ht_has_agent([], 0), 0)
+
+A1_G2 = ht_expect_all([A1_T2_TEX1, A1_T2_TEX2, A1_T2_TEX0, A1_T2_L1_C, A1_T2_L1_N, A1_T2_L1_T, A1_T2_L2_C, A1_T2_L2_N, A1_T2_L2_T, A1_T2_L3_C, A1_T2_L3_N, A1_T2_S1_C, A1_T2_S2_C, A1_T2_S3_C, A1_T2_TD0, A1_T2_TI0, A1_T2_TD1, A1_T2_TI1, A1_T2_TD2, A1_T2_TI2, A1_T2_TB0, A1_T2_TB1, A1_T2_TB2, A1_T2_PM0, A1_T2_PM1, A1_T2_PM2, A1_T2_PME]) at 3
+
+-- ---- 3. TIMELINE DRIFT DETECTION ("SINCE WHEN") & 3-PEER MINIMAL REPAIR (HE-RQA-01)
+A1_TL_DRIFT  = [800, 800, 800, 790, 790, 800]
+A1_TL_STEADY = [800, 800, 800, 800, 800, 800]
+
+A1_T3_DF  = ht_expect(ht_drift_first(A1_TL_DRIFT, 800), 3)
+A1_T3_DL  = ht_expect(ht_drift_last(A1_TL_DRIFT, 800), 4)
+A1_T3_DC  = ht_expect(ht_drift_count(A1_TL_DRIFT, 800), 2)
+A1_T3_DSP = ht_laws_lsame(ht_drift_span(A1_TL_DRIFT, 800), [3, 4, 2])
+A1_T3_SF  = ht_expect(ht_drift_first(A1_TL_STEADY, 800), 0 - 1)
+A1_T3_SL  = ht_expect(ht_drift_last(A1_TL_STEADY, 800), 0 - 1)
+A1_T3_SC  = ht_expect(ht_drift_count(A1_TL_STEADY, 800), 0)
+
+-- 3-peer majority & outlier detection across all 5 cases.
+A1_T3_M0 = ht_expect(ht_majority_val(800, 800, 800), 800)
+A1_T3_M1 = ht_expect(ht_majority_val(790, 800, 800), 800)
+A1_T3_M2 = ht_expect(ht_majority_val(800, 790, 800), 800)
+A1_T3_M3 = ht_expect(ht_majority_val(800, 800, 790), 800)
+A1_T3_MX = ht_expect(ht_majority_val(790, 800, 810), 0 - 1)
+
+A1_T3_O0 = ht_expect(ht_outlier_idx(800, 800, 800), 0)
+A1_T3_O1 = ht_expect(ht_outlier_idx(790, 800, 800), 1)
+A1_T3_O2 = ht_expect(ht_outlier_idx(800, 790, 800), 2)
+A1_T3_O3 = ht_expect(ht_outlier_idx(800, 800, 790), 3)
+A1_T3_OX = ht_expect(ht_outlier_idx(790, 800, 810), 0 - 1)
+
+-- 3-peer timeline outlier scanner & `light_time.hny` count-based `since`.
+A1_T3_TO = ht_laws_lsame(ht_tl_outlier_first(A1_TL_STEADY, A1_TL_STEADY, A1_TL_DRIFT), [3, 3])
+A1_T3_TS = ht_laws_lsame(ht_tl_outlier_first(A1_TL_STEADY, A1_TL_STEADY, A1_TL_STEADY), [0 - 1, 0])
+A1_T3_CS = ht_laws_lsame(ht_since_counts([1, 1, 1, 0, 0, 1], 10), [13, 14, 2])
+A1_T3_C0 = ht_laws_lsame(ht_since_counts([1, 1, 1, 1], 0), [0 - 1, 0 - 1, 0])
+
+A1_G3 = ht_expect_all([A1_T3_DF, A1_T3_DL, A1_T3_DC, A1_T3_DSP, A1_T3_SF, A1_T3_SL, A1_T3_SC, A1_T3_M0, A1_T3_M1, A1_T3_M2, A1_T3_M3, A1_T3_MX, A1_T3_O0, A1_T3_O1, A1_T3_O2, A1_T3_O3, A1_T3_OX, A1_T3_TO, A1_T3_TS, A1_T3_CS, A1_T3_C0]) at 3
+
+-- ---- 4. FORMAL CLOSURE LAW PREDICATES (`seal_laws.hny`, HE-RTR-01): VALID & PLANTED FAULTS
+-- Unknown-level laws: valid cases MUST return 1; planted faults MUST return 0!
+A1_T4_SM_OK  = ht_expect(ht_laws_same(42, 100, 42, 100), 1)
+A1_T4_SM_WL  = ht_expect(ht_laws_same(0, 0, 0, 0), 1)
+A1_T4_SM_B1  = ht_expect(ht_laws_same(42, 100, 43, 100), 0)
+A1_T4_SM_B2  = ht_expect(ht_laws_same(42, 100, 42, 50), 0)
+
+A1_T4_MR_OK  = ht_expect(ht_laws_more(2, 10, 42, 100), 1)
+A1_T4_MR_OP  = ht_expect(ht_laws_more(0, 1, 7, 100), 1)
+A1_T4_MR_WL  = ht_expect(ht_laws_more(0, 0, 0, 0), 1)
+A1_T4_MR_B1  = ht_expect(ht_laws_more(2, 10, 43, 100), 0)
+A1_T4_MR_B2  = ht_expect(ht_laws_more(2, 10, 2, 15), 0)
+A1_T4_MR_B3  = ht_expect(ht_laws_more(0, 0, 5, 10), 0)
+A1_T4_MR_B4  = ht_expect(ht_laws_more(2, 10, 0, 0), 0)
+
+A1_T4_WL_OK  = ht_expect(ht_laws_wall(0), 1)
+A1_T4_WL_BD  = ht_expect(ht_laws_wall(100), 0)
+
+A1_T4_LS_OK1 = ht_expect(ht_laws_lost(100, 10, 100), 1)
+A1_T4_LS_OK2 = ht_expect(ht_laws_lost(100, 1, 10), 1)
+A1_T4_LS_B1  = ht_expect(ht_laws_lost(100, 100, 100), 0)
+A1_T4_LS_B2  = ht_expect(ht_laws_lost(100, 30, 100), 0)
+A1_T4_LS_B3  = ht_expect(ht_laws_lost(100, 0, 100), 0)
+
+A1_T4_KP_2   = ht_expect(ht_laws_kept(1, 1), 2)
+A1_T4_KP_0   = ht_expect(ht_laws_kept(0, 0), 0)
+A1_T4_KP_1   = ht_expect(ht_laws_kept(1, 0), 1)
+A1_T4_TW_OK  = ht_expect(ht_laws_two(2) * ht_laws_two(0), 1)
+A1_T4_TW_BD  = ht_expect(ht_laws_two(1), 0)
+
+A1_T4_CH_OK  = ht_expect(ht_laws_choice(4, 4, 4, 10, 10, 7, 10, 10, 7, 0), 1)
+A1_T4_CH_B1  = ht_expect(ht_laws_choice(4, 3, 4, 10, 10, 7, 10, 10, 7, 0), 0)
+A1_T4_CH_B2  = ht_expect(ht_laws_choice(4, 4, 4, 10, 10, 7, 10, 10, 7, 1), 0)
+A1_T4_SAY    = ht_expect(ht_laws_say("r28", 3, 1, 5), "r28  law 3: held")
+A1_T4_SAY_B  = ht_expect(ht_laws_say("r28", 3, 0, 5), "r28  law 3: BROKEN")
+A1_T4_SAY_0  = ht_expect(ht_laws_say("r28", 3, 1, 0), "r28  law 3: nothing to check")
+
+-- Crystal-level laws: valid cases AND planted faults!
+A1_T4_TN_EV  = ht_expect(ht_laws_turn(1, 1, 6), 4)
+A1_T4_TN_OD  = ht_expect(ht_laws_turn(2, 1, 5), 2)
+A1_T4_CP_EV  = ht_expect(ht_laws_cplant(0, 1, 0, 4, 0, 6, 0 - 1), 2)
+A1_T4_CP_OD  = ht_expect(ht_laws_cplant(0, 1, 0, 2, 1, 5, 0 - 2), 2)
+A1_T4_CP_WL  = ht_expect(ht_laws_cplant(1, 0, 0, 0, 0, 6, 1), 0)
+A1_T4_CP_B1  = ht_expect(ht_laws_two(ht_laws_cplant(0, 1, 0, 3, 0, 6, 0 - 1)), 0)
+A1_T4_CP_B2  = ht_expect(ht_laws_two(ht_laws_cplant(0, 1, 0, 2, 0, 5, 0 - 2)), 0)
+A1_T4_CP_B3  = ht_expect(ht_laws_two(ht_laws_cplant(0, 0, 0, 1, 0, 6, 1)), 0)
+
+A1_T4_CM_OK  = ht_expect(ht_laws_cmore(8, 4) * ht_laws_cmore(4, 4), 1)
+A1_T4_CM_BD  = ht_expect(ht_laws_cmore(4, 8), 0)
+A1_T4_CR_OK  = ht_expect(ht_laws_croom(12, 4) * ht_laws_croom(0, 4) * ht_laws_croom(0, 0), 1)
+A1_T4_CR_B1  = ht_expect(ht_laws_croom(12, 5), 0)
+A1_T4_CR_B2  = ht_expect(ht_laws_croom(12, 0), 0)
+A1_T4_CR_B3  = ht_expect(ht_laws_croom(6, 12), 0)
+
+A1_T4_CC_OK  = ht_expect(ht_laws_cchoice(3, 6, 3, 3, 6, ht_laws_cpick(1, 2, 1)), 1)
+A1_T4_CC_B1  = ht_expect(ht_laws_cchoice(3, 6, 3, 3, 6, ht_laws_cpick(1, 0, 1)), 0)
+A1_T4_CC_B2  = ht_expect(ht_laws_cchoice(3, 6, 3, 3, 8, 1), 0)
+
+-- List equality `ht_laws_lsame` including live Honey V1 `holding` steps & edge cases.
+A1_HLD_S     = holding(6, [1, 0, 2, 0, 3, 0]) at "steps"
+A1_T4_LS_HLD = ht_laws_lsame(A1_HLD_S, [1, 0, 2, 0, 3, 0])
+A1_T4_LS_EMP = ht_laws_lsame([], [])
+A1_T4_LS_NEQ = ht_expect(ht_laws_lsame([1, 2, 3], [1, 2, 4]), 0)
+A1_T4_LS_LEN = ht_expect(ht_laws_lsame([1, 2, 3], [1, 2]), 0)
+A1_T4_LS_EL  = ht_expect(ht_laws_lsame([1], []), 0)
+
+A1_G4 = ht_expect_all([A1_T4_SM_OK, A1_T4_SM_WL, A1_T4_SM_B1, A1_T4_SM_B2, A1_T4_MR_OK, A1_T4_MR_OP, A1_T4_MR_WL, A1_T4_MR_B1, A1_T4_MR_B2, A1_T4_MR_B3, A1_T4_MR_B4, A1_T4_WL_OK, A1_T4_WL_BD, A1_T4_LS_OK1, A1_T4_LS_OK2, A1_T4_LS_B1, A1_T4_LS_B2, A1_T4_LS_B3, A1_T4_KP_2, A1_T4_KP_0, A1_T4_KP_1, A1_T4_TW_OK, A1_T4_TW_BD, A1_T4_CH_OK, A1_T4_CH_B1, A1_T4_CH_B2, A1_T4_SAY, A1_T4_SAY_B, A1_T4_SAY_0, A1_T4_TN_EV, A1_T4_TN_OD, A1_T4_CP_EV, A1_T4_CP_OD, A1_T4_CP_WL, A1_T4_CP_B1, A1_T4_CP_B2, A1_T4_CP_B3, A1_T4_CM_OK, A1_T4_CM_BD, A1_T4_CR_OK, A1_T4_CR_B1, A1_T4_CR_B2, A1_T4_CR_B3, A1_T4_CC_OK, A1_T4_CC_B1, A1_T4_CC_B2, A1_T4_LS_HLD, A1_T4_LS_EMP, A1_T4_LS_NEQ, A1_T4_LS_LEN, A1_T4_LS_EL]) at 3
+
+-- ---- 5. SELF-HOLDING SANSKRIT `प्रत्याशा` (`expect`) CONTRACT & BILINGUAL DISPATCHER
+A1_T5_E1   = ht_expect(ht_expect(800, 800), 1)
+A1_T5_E0   = ht_expect(ht_expect(800, 790), 0)
+A1_T5_ET1  = ht_expect(ht_expect_text(800, 800), "held")
+A1_T5_ET0  = ht_expect(ht_expect_text(800, 790), "broken")
+A1_T5_PD1  = ht_expect(ht_expect_deva(800, 800), "सिद्धम्")
+A1_T5_PD0  = ht_expect(ht_expect_deva(800, 790), "भग्नम्")
+A1_T5_PI1  = ht_expect(ht_expect_iast(800, 800), "siddham")
+A1_T5_PI0  = ht_expect(ht_expect_iast(800, 790), "bhagnam")
+A1_T5_PB1  = ht_bilingual_eq(ht_pratyasa_deva(1), ht_pratyasa_iast(1))
+A1_T5_PB0  = ht_bilingual_eq(ht_pratyasa_deva(0), ht_pratyasa_iast(0))
+
+A1_T5_ALL1 = ht_laws_lsame(ht_expect_all([1, 1, 1, 1]), [4, 4, 0, 1])
+A1_T5_ALL2 = ht_laws_lsame(ht_expect_all([1, 0, 1, 0]), [4, 2, 2, 0])
+A1_T5_ALL0 = ht_laws_lsame(ht_expect_all([]), [0, 0, 0, 0])
+
+-- Bilingual Sanskrit dispatcher (`साक्षी`/`sākṣī`, `विश्वासः`/`viśvāsaḥ`, `प्रत्याशा`/`pratyāśā`, `विरोधः`/`virodhaḥ`)
+A1_T5_C1D  = ht_expect(ht_cmd_id("साक्षी"), 1)
+A1_T5_C1I  = ht_expect(ht_cmd_id("sākṣī"), 1)
+A1_T5_C2D  = ht_expect(ht_cmd_id("विश्वासः"), 2)
+A1_T5_C2I  = ht_expect(ht_cmd_id("viśvāsaḥ"), 2)
+A1_T5_C3D  = ht_expect(ht_cmd_id("प्रत्याशा"), 3)
+A1_T5_C3I  = ht_expect(ht_cmd_id("pratyāśā"), 3)
+A1_T5_C4D  = ht_expect(ht_cmd_id("विरोधः"), 4)
+A1_T5_C4I  = ht_expect(ht_cmd_id("virodhaḥ"), 4)
+
+A1_T5_D1   = ht_expect(ht_dispatch_scalar("साक्षी", 100, 10, 100), ht_dispatch_scalar("sākṣī", 100, 10, 100)) * ht_expect(ht_dispatch_scalar("साक्षी", 100, 10, 100), 1)
+A1_T5_D2   = ht_expect(ht_dispatch_scalar("विश्वासः", 0, 1000, 1000), ht_dispatch_scalar("viśvāsaḥ", 0, 1000, 1000)) * ht_expect(ht_dispatch_scalar("विश्वासः", 0, 1000, 1000), 1)
+A1_T5_D2M  = ht_expect(ht_dispatch_scalar("विश्वासः", 1, 1000, 1000), 2)
+A1_T5_D3   = ht_expect(ht_dispatch_scalar("प्रत्याशा", 42, 42, 0), ht_dispatch_scalar("pratyāśā", 42, 42, 0)) * ht_expect(ht_dispatch_scalar("प्रत्याशा", 42, 42, 0), 1)
+A1_T5_D4   = ht_expect(ht_dispatch_scalar("विरोधः", 800, 800, 790), ht_dispatch_scalar("virodhaḥ", 800, 800, 790)) * ht_expect(ht_dispatch_scalar("विरोधः", 800, 800, 790), 3)
+
+A1_G5 = ht_expect_all([A1_T5_E1, A1_T5_E0, A1_T5_ET1, A1_T5_ET0, A1_T5_PD1, A1_T5_PD0, A1_T5_PI1, A1_T5_PI0, A1_T5_PB1, A1_T5_PB0, A1_T5_ALL1, A1_T5_ALL2, A1_T5_ALL0, A1_T5_C1D, A1_T5_C1I, A1_T5_C2D, A1_T5_C2I, A1_T5_C3D, A1_T5_C3I, A1_T5_C4D, A1_T5_C4I, A1_T5_D1, A1_T5_D2, A1_T5_D2M, A1_T5_D3, A1_T5_D4]) at 3
+
+-- ---- 6. MASTER GATE
+A1_SUMMARY = ht_expect_all([A1_G1, A1_G2, A1_G3, A1_G4, A1_G5])
+A1_HT_PASS = A1_SUMMARY at 3
+
+ask A1_G1
+ask A1_G2
+ask A1_G3
+ask A1_G4
+ask A1_G5
+ask A1_SUMMARY
+ask A1_HT_PASS

@@ -1,0 +1,71 @@
+-- Round 17 Verification Suite: Layer 4 Gerundial Action Chaining (ktvā / lyap -> 2D Film & 3D Tour)
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+eq_sc(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+eq_tu(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6)) * ((a at 7) == (b at 7))
+
+-- ============================================================================
+-- P17.1: 2D GERUNDIAL PARSING (scene_seq — 5 classical sentences, both word orders, Deva == IAST)
+-- ============================================================================
+S1_D = scene_seq(["वनम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""])
+S1_I = scene_seq(["vanam", "gatvā", "muniḥ", "grāmam", "āgacchati", "", "", ""])
+S2_D = scene_seq(["मुनिः", "वनम्", "गत्वा", "ग्रामम्", "आगच्छति", "", "", ""])
+S3_D = scene_seq(["पर्वतात्", "उत्पत्य", "हंसः", "तडागम्", "पतति", "", "", ""])
+S4_D = scene_seq(["पर्वतम्", "आरुह्य", "रामः", "ग्रामम्", "अवरोहति", "", "", ""])
+S5_D = scene_seq(["पर्वतात्", "उत्थाय", "सूर्यः", "अस्तम्", "गच्छति", "", "", ""])
+
+P171_1 = eq_sc(S1_D at 0, [18, 0, 4, 0, 0, 1, 1]) * eq_sc(S1_D at 1, [18, 0, 5, 0, 0, 8, 0]) * eq_sc(S1_D at 0, S1_I at 0) * eq_sc(S1_D at 1, S1_I at 1)
+P171_2 = eq_sc(S2_D at 0, S1_D at 0) * eq_sc(S2_D at 1, S1_D at 1)
+P171_3 = eq_sc(S3_D at 0, [9, 0, 0, 3, 0, 7, 1]) * eq_sc(S3_D at 1, [9, 0, 6, 0, 0, 4, 0])
+P171_4 = eq_sc(S4_D at 0, [8, 0, 3, 0, 0, 10, 1]) * eq_sc(S4_D at 1, [8, 0, 5, 0, 0, 9, 0])
+P171_5 = eq_sc(S5_D at 0, [1, 0, 0, 3, 0, 6, 1]) * eq_sc(S5_D at 1, [1, 0, 11, 0, 0, 1, 0])
+P171_CNT = P171_1 + P171_2 + P171_3 + P171_4 + P171_5
+
+-- ============================================================================
+-- P17.2: 2D GERUNDIAL FILM SCRIPT-TO-PIXEL INVARIANCE (BOTH SHOTS) + 4 PLANTED FAULTS
+-- ============================================================================
+F2D_D0 = film_rgb_hex(film_state(S1_D, 2, 36), 36)
+F2D_I0 = film_rgb_hex(film_state(S1_I, 2, 36), 36)
+F2D_D1 = film_rgb_hex(film_state(S1_D, 2, 108), 108)
+F2D_I1 = film_rgb_hex(film_state(S1_I, 2, 108), 108)
+P172_RGB = eq_t(F2D_D0 at 0, F2D_I0 at 0) * eq_t(F2D_D0 at 1, F2D_I0 at 1) * eq_t(F2D_D0 at 2, F2D_I0 at 2) * eq_t(F2D_D1 at 0, F2D_I1 at 0) * eq_t(F2D_D1 at 1, F2D_I1 at 1) * eq_t(F2D_D1 at 2, F2D_I1 at 2) * (length(F2D_D0 at 0) == 259201)
+
+PF2D_1 = eq_t(scene_seq_check(["वनम्", "गत्वा", "स्थित्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", ""]), "a wall: duplicate gerund (ktvā/lyap)")
+PF2D_2 = eq_t(scene_seq_check(["मुनिः", "वनम्", "गत्वा", "", "", "", "", ""]), "a wall: gerund without main finite verb (3.4.21)")
+PF2D_3 = eq_t(scene_seq_check(["वनम्", "गत्वा", "मुनयः", "ग्रामम्", "आगच्छति", "", "", ""]), "a wall: subject-verb number disagreement (1.4.21-22)") * eq_t(scene_seq_check(["मुनयः", "वनम्", "गत्वा", "ग्रामम्", "आगच्छति", "", "", ""]), "a wall: subject-verb number disagreement (1.4.21-22)")
+S1_SWAP = scene_seq(["तडागम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""])
+F2D_SW = film_rgb_hex(film_state(S1_SWAP, 2, 36), 36)
+PF2D_4 = ((1 - eq_t(F2D_D0 at 0, F2D_SW at 0)) + (1 - eq_t(F2D_D0 at 1, F2D_SW at 1)) + (1 - eq_t(F2D_D0 at 2, F2D_SW at 2))) > 0
+
+-- ============================================================================
+-- P17.3: 3D GERUNDIAL TOUR (tour_seq -> tour3d_rgb_hex, BOTH SHOTS) + 3 PLANTED FAULTS
+-- ============================================================================
+WLD_D = [tour(["समुद्रे", "द्वीपः", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "पर्वताः", "सन्ति", "", "", "", "", ""]), tour(["पर्वते", "हिमम्", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "वनम्", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "ग्रामः", "अस्ति", "", "", "", "", ""]), tour(["ग्रामे", "देवालयः", "अस्ति", "", "", "", "", ""]), tour(["वने", "तडागः", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "नदी", "अस्ति", "", "", "", "", ""])]
+WLD_I = [tour(["samudre", "dvīpaḥ", "asti", "", "", "", "", ""]), tour(["dvīpe", "parvatāḥ", "santi", "", "", "", "", ""]), tour(["parvate", "himam", "asti", "", "", "", "", ""]), tour(["dvīpe", "vanam", "asti", "", "", "", "", ""]), tour(["dvīpe", "grāmaḥ", "asti", "", "", "", "", ""]), tour(["grāme", "devālayaḥ", "asti", "", "", "", "", ""]), tour(["vane", "taḍāgaḥ", "asti", "", "", "", "", ""]), tour(["dvīpe", "nadī", "asti", "", "", "", "", ""])]
+
+T1_D = tour_seq(["ग्रामम्", "आगम्य", "अहम्", "देवालयम्", "पश्यामि", "", "", ""])
+T1_I = tour_seq(["grāmam", "āgamya", "aham", "devālayam", "paśyāmi", "", "", ""])
+T2_D = tour_seq(["पर्वतम्", "रूढ्वा", "अहम्", "तडागम्", "गच्छामि", "", "", ""])
+T3_D = tour_seq(["पर्वतात्", "अवरुह्य", "अहम्", "वनम्", "गच्छामि", "", "", ""])
+
+P173_PAR = eq_tu(T1_D at 0, T1_I at 0) * eq_tu(T1_D at 1, T1_I at 1) * (((T1_D at 0) at 2) == 5) * (((T1_D at 0) at 5) == 6) * (((T1_D at 0) at 6) == 2) * (((T1_D at 1) at 2) == 6) * (((T1_D at 1) at 5) == 2) * (((T2_D at 0) at 2) == 3) * (((T2_D at 0) at 5) == 3) * (((T2_D at 1) at 2) == 7) * (((T2_D at 1) at 5) == 1) * (((T3_D at 0) at 3) == 3) * (((T3_D at 0) at 5) == 7) * (((T3_D at 1) at 2) == 4) * (((T3_D at 1) at 5) == 1)
+
+F3D_D0 = tour3d_rgb_hex(tour3d_state(WLD_D, 8, T1_D, 2, 71))
+F3D_I0 = tour3d_rgb_hex(tour3d_state(WLD_I, 8, T1_I, 2, 71))
+F3D_D1 = tour3d_rgb_hex(tour3d_state(WLD_D, 8, T1_D, 2, 143))
+F3D_I1 = tour3d_rgb_hex(tour3d_state(WLD_I, 8, T1_I, 2, 143))
+P173_RGB = eq_t(F3D_D0 at 0, F3D_I0 at 0) * eq_t(F3D_D0 at 1, F3D_I0 at 1) * eq_t(F3D_D0 at 2, F3D_I0 at 2) * eq_t(F3D_D1 at 0, F3D_I1 at 0) * eq_t(F3D_D1 at 1, F3D_I1 at 1) * eq_t(F3D_D1 at 2, F3D_I1 at 2) * (length(F3D_D0 at 0) == 115201)
+
+PF3D_1 = eq_t(tour_seq_check(["ग्रामम्", "आगम्य", "स्थित्वा", "अहम्", "देवालयम्", "पश्यामि", "", ""]), "a wall: duplicate gerund (ktvā/lyap)")
+PF3D_2 = eq_t(tour_seq_check(["अहम्", "ग्रामम्", "आगम्य", "", "", "", "", ""]), "a wall: gerund without main finite verb (3.4.21)")
+T1_SWAP = tour_seq(["तडागम्", "आगम्य", "अहम्", "देवालयम्", "पश्यामि", "", "", ""])
+F3D_SW = tour3d_rgb_hex(tour3d_state(WLD_D, 8, T1_SWAP, 2, 71))
+PF3D_3 = ((1 - eq_t(F3D_D0 at 0, F3D_SW at 0)) + (1 - eq_t(F3D_D0 at 1, F3D_SW at 1)) + (1 - eq_t(F3D_D0 at 2, F3D_SW at 2))) > 0
+
+R17_ALL_OK = (P171_CNT == 5) * P172_RGB * PF2D_1 * PF2D_2 * PF2D_3 * PF2D_4 * P173_PAR * P173_RGB * PF3D_1 * PF3D_2 * PF3D_3
+
+ask ["P171_SC_SEQ_5", P171_CNT, P171_1, P171_2, P171_3, P171_4, P171_5]
+ask ["P172_2D_RGB_PF4", P172_RGB, PF2D_1, PF2D_2, PF2D_3, PF2D_4]
+ask ["P173_3D_PAR_RGB_PF3", P173_PAR, P173_RGB, PF3D_1, PF3D_2, PF3D_3]
+ask ["R17_ALL_PASS", R17_ALL_OK]

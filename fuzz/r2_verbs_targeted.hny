@@ -1,0 +1,46 @@
+-- Round 2 (Stack B Targeted Cross-Oracle): rupa.hny builders vs vcheck.hny (vreal) & paricaya
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny /home/kingchipo/HoneyDev/honeymcp/post/vcheck.hny
+
+-- P2.8: 17 Dec 2026 fixes regression check
+ask bytes(toiast(mform(fromiast("kṛ"), 8, 3, 0, 3)))
+ask mform(fromiast("kṛ"), 8, 3, 0, 3) == fromiast("akaroḥ")
+ask bytes(toiast(cform(fromiast("dai"), 1, 0, 0)))
+ask bytes(toiast(pasg(fromiast("dā"), 2, 0, 0)))
+ask bytes(toiast(pasg(fromiast("dai"), 1, 0, 0)))
+
+-- P2.1: Imperative 1sg natva gap (8.4.1-2 āṇi vs vcheck TT/TX āni)
+fz_karavani = mform(fromiast("kṛ"), 8, 2, 0, 6)
+ask bytes(toiast(fz_karavani))
+ask vreal(fz_karavani)
+fz_smarani = mform(fromiast("smṛ"), 1, 2, 0, 6)
+ask bytes(toiast(fz_smarani))
+ask vreal(fz_smarani)
+
+-- P2.2: paricaya propose/fs misses vowel-initial elision & guṇa/yaṇ
+fz_santi = pform(fromiast("as"), 2, 0, 2)
+ask bytes(todeva(fz_santi))
+ask bytes(paricaya(todeva(fz_santi)))
+ask vreal(fz_santi)
+
+fz_eti = pform(fromiast("i"), 2, 0, 0)
+ask bytes(todeva(fz_eti))
+ask bytes(paricaya(todeva(fz_eti)))
+ask vreal(fz_eti)
+
+fz_yanti = pform(fromiast("i"), 2, 0, 2)
+ask bytes(todeva(fz_yanti))
+ask bytes(paricaya(todeva(fz_yanti)))
+ask vreal(fz_yanti)
+
+-- P2.3: vcheck SXT vs 17 Dec pasg fix (dāyate)
+ask vreal(pasg(fromiast("dā"), 2, 0, 0))
+ask vreal(fromiast("dāyate"))
+ask bytes(paricaya("दायते"))
+
+-- P2.4: vcheck imperfect augment / as -> āsīt
+fz_asit = mform(fromiast("as"), 2, 3, 0, 0)
+ask bytes(toiast(fz_asit))
+ask vreal(fz_asit)
+ask vreal(mform(fromiast("kṛ"), 8, 3, 0, 3))
+ask vreal(mform(fromiast("as"), 2, 2, 0, 3))
+ask bytes(toiast(mform(fromiast("as"), 2, 2, 0, 3)))

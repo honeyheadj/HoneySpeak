@@ -1,0 +1,8 @@
+F = fromany("अभविष्यत्")
+PM = text([pa_prop(F), "!!"])
+-- Test just 1 record (i=0) of pa_l_s!
+J0 = mj(PM, 0)
+ask ["REC0_DONE", until(pa_l_s(0, J0, rr(J0), gcl(rr(J0), rg(J0)), rv(J0), F, pa_flg(F, pa_scan(F)), is_an_rec(J0), is_ud_rec(J0), "", 0), pa_l_d) at 10]
+-- Test 10 records (i=0..9) of pa_rc_s!
+pa_rc_d10(i, m, f, flg, out, n) = i >= 10
+ask ["REC10_DONE", until(pa_rc_s(0, PM, F, pa_flg(F, pa_scan(F)), "", 0), pa_rc_d10) at 5]

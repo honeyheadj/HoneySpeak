@@ -1,0 +1,112 @@
+-- ROUND 31 AGENT 2 STANDALONE TEST SUITE: Library #34 (`src/unified/im_context_tower.hny`)
+-- Tests 256-Adic Context Tower, Single-Expression Multi-Depth Follower Pack,
+-- Direct Brute-Force Oracle Cross-Check (k = 1, 2, 3), Argmax Best Follower,
+-- Canonical Sanskrit Varṇa-Space Context Tower (`Deva == IAST`),
+-- Corpus Salience Past Rest (4x threshold & exact ratio), & Bilingual Sanskrit Dispatch.
+
+-- =============================================================================
+-- INDEPENDENT BRUTE-FORCE WALK ORACLE (`TWR1/tw.hny` `walk(k)` PATTERN)
+-- =============================================================================
+a2_wk_s(t, q, lq, k, i, acc) = [t, q, lq, k, i + 1, acc + ((t at [i - k, i]) == (q at [lq - k, lq])) * (65536 ^ (t at i))]
+a2_wk_d(t, q, lq, k, i, acc) = i >= length(t)
+a2_walk(t, q, k) = [0, until(a2_wk_s(t, q, length(q), k, k, 0), a2_wk_d) at 5] at ((k >= 0) * (k < length(t)) * (k <= length(q)))
+
+-- =============================================================================
+-- PART A: 256-ADIC CONTEXT TOWER, MULTI-DEPTH PACK & BEST FOLLOWER
+-- =============================================================================
+-- 1. Exact text integer representation (HE-NLM-02)
+a2_chk_text_int = (ic_text_int("") == 0) * (ic_text_int("A") == 65) * (ic_text_int("abc") == (97 * 65536 + 98 * 256 + 99)) * (ic_text_int("abracadabra") == "abracadabra")
+
+-- 2. Single tower grown once at max_k = 6, read down at depths k = 0, 1, 2, 3 vs brute-force walk
+a2_t1 = "abracadabra"
+a2_tw1 = ic_tower_build(a2_t1, 6)
+a2_t2 = "banana bandana cabana"
+a2_tw2 = ic_tower_build(a2_t2, 6)
+
+a2_p1_k0 = ic_tower_pack(a2_tw1, "", 0)
+a2_p1_a  = ic_tower_pack(a2_tw1, "a", 1)
+a2_p1_ab = ic_tower_pack(a2_tw1, "ab", 2)
+a2_p1_abr = ic_tower_pack(a2_tw1, "abr", 3)
+a2_p1_sfx2 = ic_tower_pack(a2_tw1, "cadab", 2)
+a2_p1_z  = ic_tower_pack(a2_tw1, "z", 1)
+
+a2_p2_a   = ic_tower_pack(a2_tw2, "a", 1)
+a2_p2_an  = ic_tower_pack(a2_tw2, "an", 2)
+a2_p2_ana = ic_tower_pack(a2_tw2, "ana", 3)
+a2_p2_ban = ic_tower_pack(a2_tw2, "ban", 3)
+
+-- Planted fault check: reading k = 2 with wrong prompt "ac" must disagree with walk("ab", 2)
+a2_fault_pack = ic_tower_pack(a2_tw1, "ac", 2)
+
+a2_chk_tower_walk = (a2_p1_k0 == a2_walk(a2_t1, "", 0)) * (a2_p1_a == a2_walk(a2_t1, "a", 1)) * (a2_p1_ab == a2_walk(a2_t1, "ab", 2)) * (a2_p1_abr == a2_walk(a2_t1, "abr", 3)) * (a2_p1_sfx2 == a2_p1_ab) * (a2_p1_z == 0) * (a2_p2_a == a2_walk(a2_t2, "a", 1)) * (a2_p2_an == a2_walk(a2_t2, "an", 2)) * (a2_p2_ana == a2_walk(a2_t2, "ana", 3)) * (a2_p2_ban == a2_walk(a2_t2, "ban", 3)) * (a2_p1_ab == ic_tower_pack(ic_tower_build(a2_t1, 2), "ab", 2)) * (a2_fault_pack != a2_walk(a2_t1, "ab", 2))
+
+-- 3. Unpacking, direct follower counts, totals, and boundary/empty guards
+a2_tw_empty = ic_tower_build("", 4)
+a2_tw_one   = ic_tower_build("x", 4)
+a2_chk_pack_counts = (ic_pack_get(a2_p1_a, 98) == 2) * (ic_pack_get(a2_p1_a, 99) == 1) * (ic_pack_get(a2_p1_a, 100) == 1) * (ic_pack_get(a2_p1_a, 122) == 0) * (ic_pack_get(a2_p1_a, -1) == 0) * (ic_pack_get(a2_p1_a, 256) == 0) * (ic_pack_get(a2_p1_ab, 114) == 2) * (ic_pack_get(a2_p1_abr, 97) == 2) * (ic_pack_total(a2_p1_a) == 4) * (ic_pack_total(a2_p1_k0) == 11) * (ic_tower_count(a2_tw1, "a", 1, 98) == 2) * (ic_follower_count(a2_t1, "a", 1, 98) == 2) * (ic_follower_count(a2_t1, "ab", 2, 114) == 2) * (ic_follower_count(a2_t1, "a", 1, -1) == 0) * (ic_tower_total(a2_tw1, "a", 1) == 4) * (ic_follower_total(a2_t1, "a", 1) == 4) * (ic_pack_get(a2_p2_an, 97) == 4) * (ic_pack_get(a2_p2_an, 100) == 1) * (ic_follower_total(a2_t2, "an", 2) == 5) * (ic_pack_total(a2_p2_an) == 5) * ((a2_tw_empty at [0]) == 0) * (ic_tower_pack(a2_tw_empty, "a", 1) == 0) * (ic_pack_get(ic_tower_pack(a2_tw_one, "", 0), 120) == 1) * (ic_tower_pack(a2_tw_one, "x", 1) == 0) * (ic_tower_pack(a2_tw1, "a", 2) == 0) * (ic_tower_pack(a2_tw1, "a", -1) == 0) * (ic_tower_pack(a2_tw1, a2_t1, 11) == 0)
+
+-- 4. `ic_best_follower`: argmax, tie-breaking, unseen, byte 0, & empty
+a2_bf_a   = ic_best_follower(a2_p1_a)
+a2_bf_ab  = ic_best_follower(a2_p1_ab)
+a2_bf_z   = ic_best_follower(a2_p1_z)
+a2_bf_tie = ic_best_follower(ic_tower_pack(ic_tower_build("axay", 2), "a", 1))
+a2_bf_b0  = ic_best_follower(7)
+a2_bf_emp = ic_best_follower(0)
+
+a2_chk_best_follower = ((a2_bf_a at [0]) == 98) * ((a2_bf_a at [1]) == 2) * ((a2_bf_ab at [0]) == 114) * ((a2_bf_ab at [1]) == 2) * ((a2_bf_z at [0]) == -1) * ((a2_bf_z at [1]) == 0) * ((a2_bf_tie at [0]) == 120) * ((a2_bf_tie at [1]) == 1) * ((a2_bf_b0 at [0]) == 0) * ((a2_bf_b0 at [1]) == 7) * ((a2_bf_emp at [0]) == -1) * ((a2_bf_emp at [1]) == 0)
+
+-- 5. Canonical Sanskrit Varṇa-Space Context Tower (`Deva == IAST` via `nsa_sounds`, HE-1 / HE-HGA-04)
+-- In corpus below: "dharma" is followed twice by 'k' (sound 14, byte 62) and once by 'r' (sound 40, byte 88).
+-- "kṣetr" (5 sounds) is followed 3 times by 'e' (sound 10, byte 58).
+-- "samavetā" is followed only by space (byte 32), so varṇa follower is unseen [-1, 0].
+a2_skt_deva = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः धर्मराजः धर्मक्षेत्रे"
+a2_skt_iast = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ dharmarājaḥ dharmakṣetre"
+
+a2_skt_pk_d  = ic_skt_tower_pack(a2_skt_deva, "धर्म", 4)
+a2_skt_pk_i  = ic_skt_tower_pack(a2_skt_iast, "dharma", 4)
+a2_skt_pk_di = ic_skt_tower_pack(a2_skt_deva, "dharma", 4)
+a2_skt_pk_id = ic_skt_tower_pack(a2_skt_iast, "धर्म", 4)
+
+a2_skt_ns_d   = ic_skt_next_sound(a2_skt_deva, "धर्म", 4)
+a2_skt_ns_i   = ic_skt_next_sound(a2_skt_iast, "dharma", 4)
+a2_skt_ks_d   = ic_skt_next_sound(a2_skt_deva, "क्षेत्र्", 3)
+a2_skt_ks_i   = ic_skt_next_sound(a2_skt_iast, "kṣetr", 3)
+a2_skt_unseen = ic_skt_next_sound(a2_skt_deva, "अश्वत्थामा", 3)
+a2_skt_sp_pk  = ic_skt_tower_pack(a2_skt_deva, "समवेता", 3)
+a2_skt_sp_ns  = ic_skt_next_sound(a2_skt_deva, "समवेता", 3)
+
+a2_chk_skt_tower = (a2_skt_pk_d == a2_skt_pk_i) * (a2_skt_pk_d == a2_skt_pk_di) * (a2_skt_pk_d == a2_skt_pk_id) * (ic_skt_follower_count(a2_skt_deva, "धर्म", 4, 14) == 2) * (ic_skt_follower_count(a2_skt_iast, "dharma", 4, 14) == 2) * (ic_skt_follower_count(a2_skt_deva, "धर्म", 4, 40) == 1) * (ic_skt_follower_total(a2_skt_deva, "धर्म", 4) == 3) * (ic_skt_follower_total(a2_skt_iast, "dharma", 4) == 3) * ((a2_skt_ns_d at [0]) == 14) * ((a2_skt_ns_d at [1]) == 2) * ((a2_skt_ns_i at [0]) == 14) * ((a2_skt_ns_i at [1]) == 2) * ((a2_skt_ks_d at [0]) == 10) * ((a2_skt_ks_d at [1]) == 3) * ((a2_skt_ks_i at [0]) == 10) * ((a2_skt_ks_i at [1]) == 3) * ((a2_skt_unseen at [0]) == -1) * ((a2_skt_unseen at [1]) == 0) * (ic_pack_get(a2_skt_sp_pk, 32) == 1) * ((a2_skt_sp_ns at [0]) == -1) * ((a2_skt_sp_ns at [1]) == 0)
+
+-- =============================================================================
+-- PART B: CORPUS SALIENCE PAST REST (`measure/read.hny`, HE-HLD-03 / HE-RPL-01)
+-- =============================================================================
+-- 6. Exact integer 4x boundary checks & exact rational ratios (zero floating point)
+a2_chk_salience_math = (ic_salience_past(4, 100, 10, 10) == 0) * (ic_salience_past(3, 100, 10, 10) == 0) * (ic_salience_past(4, 101, 10, 10) == 1) * (ic_salience_past(5, 100, 10, 10) == 1) * (ic_salience_past(0, 100, 0, 10) == 0) * (ic_salience_past(1, 100, 0, 10) == 1) * (ic_salience_past_k(3, 100, 10, 10, 2) == 1) * (ic_salience_past_k(2, 100, 10, 10, 2) == 0) * (ic_salience_ratio_num(5, 100) == 500) * (ic_salience_ratio_den(10, 10) == 100) * (ic_salience_ratio(5, 100, 10, 10) == 5) * (ic_salience_ratio(4, 101, 10, 10) == ratio(101, 25)) * (ic_salience_ratio(4, 101, 10, 10) > 4) * (ic_salience_ratio(4, 100, 10, 10) == 4) * ((ic_salience_ratio(4, 100, 10, 10) > 4) == 0) * (ic_salience_ratio(5, 100, 0, 10) == ratio(0, 1))
+
+-- 7. End-to-end tower word count & Sanskrit salience past rest (`Deva == IAST`)
+a2_foc_d = "धर्मः धर्मः च"
+a2_all_d = "धर्मः धर्मः च वनम् च नगरम् च नदी च पर्वतः च सागरः च आकाशः च पृथ्वी च अग्निः च वायुः च"
+a2_foc_i = "dharmaḥ dharmaḥ ca"
+a2_all_i = "dharmaḥ dharmaḥ ca vanam ca nagaram ca nadī ca parvataḥ ca sāgaraḥ ca ākāśaḥ ca pṛthvī ca agniḥ ca vāyuḥ ca"
+
+a2_chk_salience_corpus = (ic_word_count("cat", "cat dog cat bird cat") == 3) * (ic_word_count("cater", "cat dog cat") == 0) * (ic_skt_word_count("धर्मः", a2_foc_d) == 2) * (ic_skt_word_count("dharmaḥ", a2_foc_i) == 2) * (ic_skt_word_count("च", a2_all_d) == 10) * (ic_skt_word_count("ca", a2_all_i) == 10) * (ic_skt_salience_past("धर्मः", a2_foc_d, a2_all_d) == 1) * (ic_skt_salience_past("dharmaḥ", a2_foc_i, a2_all_i) == 1) * (ic_skt_salience_past("च", a2_foc_d, a2_all_d) == 0) * (ic_skt_salience_past("ca", a2_foc_i, a2_all_i) == 0)
+
+-- =============================================================================
+-- PART C: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+a2_chk_biling_ids = ic_bilingual_eq("स्तम्भः", "stambhaḥ") * ic_bilingual_eq("अनुगामी", "anugāmī") * ic_bilingual_eq("प्राधान्यम्", "prādhānyam") * (ic_term_id("स्तम्भः") == 1) * (ic_term_id("stambhaḥ") == 1) * (ic_term_id("अनुगामी") == 2) * (ic_term_id("anugāmī") == 2) * (ic_term_id("प्राधान्यम्") == 3) * (ic_term_id("prādhānyam") == 3) * (ic_term_id("अन्यत्") == 0) * ic_bilingual_eq(ic_term_deva(1), ic_term_iast(1)) * ic_bilingual_eq(ic_term_deva(2), ic_term_iast(2)) * ic_bilingual_eq(ic_term_deva(3), ic_term_iast(3))
+
+a2_chk_biling_disp = (ic_dispatch("स्तम्भः", a2_skt_deva, "धर्म", 4, 0) == ic_dispatch("stambhaḥ", a2_skt_iast, "dharma", 4, 0)) * (ic_dispatch("स्तम्भः", a2_skt_deva, "धर्म", 4, 0) == 3) * (ic_dispatch("अनुगामी", a2_skt_deva, "धर्म", 4, 0) == ic_dispatch("anugāmī", a2_skt_iast, "dharma", 4, 0)) * (ic_dispatch("अनुगामी", a2_skt_deva, "धर्म", 4, 0) == 14) * (ic_dispatch("अनुगामी", a2_skt_deva, "अश्वत्थामा", 3, 0) == -1) * (ic_dispatch("प्राधान्यम्", 4, 101, 10, 10) == ic_dispatch("prādhānyam", 4, 101, 10, 10)) * (ic_dispatch("प्राधान्यम्", 4, 101, 10, 10) == 1) * (ic_dispatch("प्राधान्यम्", 4, 100, 10, 10) == 0) * (ic_dispatch("अन्यत्", 0, 0, 0, 0) == 0)
+
+A2_IC_PASS = a2_chk_text_int * a2_chk_tower_walk * a2_chk_pack_counts * a2_chk_best_follower * a2_chk_skt_tower * a2_chk_salience_math * a2_chk_salience_corpus * a2_chk_biling_ids * a2_chk_biling_disp
+
+ask a2_chk_text_int
+ask a2_chk_tower_walk
+ask a2_chk_pack_counts
+ask a2_chk_best_follower
+ask a2_chk_skt_tower
+ask a2_chk_salience_math
+ask a2_chk_salience_corpus
+ask a2_chk_biling_ids
+ask a2_chk_biling_disp
+ask A2_IC_PASS

@@ -1,0 +1,191 @@
+-- HONEYSPEAK UNIFIED LIBRARY #17: SANSKRIT GAṆITA, ALL-PLACES-AT-ONCE SOLVERS,
+-- UNIVERSAL WHOLE-NUMBER PROOFS, & p-ADIC NUMBER THEORY
+-- (AGDEV/honeyspeak/src/unified/api_ganita_proofs.hny).
+--
+-- Transferred from HoneyDev/honeyapi/object/honey.closure.hny (Parts 2-6) & CLASSICAL.md.
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers use the `ag_` / `AG_` prefix (zero collisions with Libraries 1-15 or siblings).
+-- Depends on Library #1 (`core.hny`: `cl`), Library #12 (`native_media.hny`: `nm_sq`),
+-- and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Sections:
+--   A. All-Places-At-Once Modular Equation Solvers (honey.closure.hny Part 5; HE-SIL-22/23/29)
+--   B. Universal Whole-Number Proofs in One Judgement (honey.closure.hny Part 6; HE-SIL-35, HE-SAR-04)
+--   C. Bilingual Sanskrit Gaṇita Dispatcher (Devanagari == IAST via `nsa_sounds`, `until`-isolated)
+--   D. p-adic & Classical Number-Theoretic Operators (carry, delta, lift, nearest, precision,
+--      convergents, quotients, digital_root, zero_cost, doubling, divisors, gcd, lcm,
+--      born, fits, radix, register, quotient, power, more, sign)
+
+-- ---- 0. STAGE-VALUE UTILITIES
+-- Convert a staged boolean (`1`/`0` at stage p^k) to a plain whole number (`1`/`0`)
+-- and extract small non-negative staged counts cleanly into plain whole numbers while
+-- preserving the full Honey V1 proof ledger.
+ag_eq_int(s, k) = [0, 1] at (s == k)
+ag_small_int(s) = [0..16] at s
+ag_stage_int(s) = [0..343] at s
+
+-- ---- A. ALL-PLACES-AT-ONCE MODULAR EQUATION SOLVERS (HE-SIL-22, HE-SIL-23, HE-SIL-29)
+-- 1D modular residue domains over the square block `nm_sq = square(2)` (lazy top-level bindings)
+AG_X7  = read(holding(nm_sq, [343, 1], [0..342]), 7, 3)
+AG_X5  = read(holding(nm_sq, [125, 1], [0..124]), 5, 3)
+AG_X13 = read(holding(nm_sq, [13, 1], [0..12]), 13, 1)
+AG_X3  = read(holding(nm_sq, [9, 1], [0..8]), 3, 2)
+
+-- 2D 7x7 modular grid over Z/7 x Z/7
+AG_XS7 = read(holding(nm_sq, [7, 7], [0..48]), 7, 1)
+AG_YS7 = read(holding(nm_sq, [7, 7], [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6]), 7, 1)
+
+-- Pure scalar equation rules (evaluated at every place at once via `after 1`)
+ag_eq_sq2(a)      = zero(a * a - 2)
+ag_eq_neg1(a)     = zero(a * a + 1)
+ag_eq_cube1(a)    = zero(a * a * a - 1)
+ag_eq_idem(a)     = zero(a * a - a)
+ag_eq_circle(x, y) = [zero(x * x + y * y - 1), y]
+ag_eq_unit(x, y)   = [zero(x * y - 1), y]
+
+-- Solution-count wrappers (native Honey V1 staged totals; lazy until queried)
+ag_sol_sq2_343   = total(ag_eq_sq2(AG_X7) after 1)
+ag_sol_sq2_125   = total(ag_eq_sq2(AG_X5) after 1)
+ag_sol_neg1_125  = total(ag_eq_neg1(AG_X5) after 1)
+ag_sol_neg1_13   = total(ag_eq_neg1(AG_X13) after 1)
+ag_sol_neg1_9    = total(ag_eq_neg1(AG_X3) after 1)
+ag_sol_cube1_343 = total(ag_eq_cube1(AG_X7) after 1)
+ag_sol_cube1_125 = total(ag_eq_cube1(AG_X5) after 1)
+ag_sol_idem_343  = total(ag_eq_idem(AG_X7) after 1)
+ag_sol_circle_7  = total(lift((ag_eq_circle(AG_XS7, AG_YS7) after 1) at 0, 3))
+ag_sol_unit_7    = total(lift((ag_eq_unit(AG_XS7, AG_YS7) after 1) at 0, 3))
+
+-- Place-level root indicator for x^2 = 2 (mod 7^3), e.g. r=108 -> 1, r=3 -> 0
+ag_sq2_343_at(r) = (ag_eq_sq2(AG_X7) after 1) at [r, 0]
+
+-- ---- B. UNIVERSAL WHOLE-NUMBER PROOFS IN ONE JUDGEMENT (HE-SIL-35, HE-SAR-04)
+-- Complete residue domains (every whole number reduces to one place; lifted past modulus to count all)
+AG_N2 = read(holding(nm_sq, [2, 1], [0..1]), 2, 1)
+AG_N3 = read(holding(nm_sq, [3, 1], [0..2]), 3, 1)
+AG_N5 = read(holding(nm_sq, [5, 1], [0..4]), 5, 1)
+AG_N7 = read(holding(nm_sq, [7, 1], [0..6]), 7, 1)
+AG_N8 = read(holding(nm_sq, [8, 1], [0..7]), 2, 3)
+
+-- 2D mod-4 residue grid Z/4 x Z/4 (16 pairs)
+AG_X4 = read(holding(nm_sq, [4, 4], [0..15]), 2, 2)
+AG_Y4 = read(holding(nm_sq, [4, 4], [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]), 2, 2)
+
+-- Pure universal congruence rules
+ag_rule_even(a)        = zero(a * (a + 1))
+ag_rule_six(a)         = zero(a * a * a - a)
+ag_rule_fermat7(a)     = zero(a * a * a * a * a * a * a - a)
+ag_rule_never5(a)      = zero(a * a + a + 1)
+ag_rule_some5(a)       = zero(a * a + 1)
+ag_rule_odd_sq8(a)     = zero((2 * a + 1) * (2 * a + 1) - 1)
+ag_rule_sum2sq3(x, y)  = [zero(x * x + y * y - 3), y]
+
+-- Universal whole-number theorem counts (lifted past the modulus so `total` counts all residues)
+ag_univ_even            = total(lift(ag_rule_even(AG_N2) after 1, 6))
+ag_univ_six2            = total(lift(ag_rule_six(AG_N2) after 1, 6))
+ag_univ_six3            = total(lift(ag_rule_six(AG_N3) after 1, 6))
+ag_univ_fermat7         = total(lift(ag_rule_fermat7(AG_N7) after 1, 6))
+ag_univ_never5          = total(lift(ag_rule_never5(AG_N5) after 1, 6))
+ag_univ_some5           = total(lift(ag_rule_some5(AG_N5) after 1, 6))
+ag_univ_odd_sq8         = total(lift(ag_rule_odd_sq8(AG_N8) after 1, 6))
+ag_univ_no_sum2sq_3mod4 = total(lift((ag_rule_sum2sq3(AG_X4, AG_Y4) after 1) at 0, 4))
+
+-- ---- C. BILINGUAL SANSKRIT GAṆITA DISPATCHER (Devanagari == IAST via `nsa_sounds`)
+-- 1 सम/sama (n(n+1)=0 mod 2, 2/2)            2 षट्/ṣaṭ (n^3-n=0 mod 6, 6/6 via 2/2 * 3/3)
+-- 3 सप्त/sapta (n^7-n=0 mod 7, 7/7)          4 विषमवर्ग/viṣamavarga ((2n+1)^2=1 mod 8, 8/8)
+-- 5 वर्गयोग/vargayoga (x^2+y^2=3 mod 4, 0/16) 6 वृत्त/vṛtta (x^2+y^2=1 mod 7, 8/49)
+-- 7 वर्ग/varga (x^2=2 mod 343, 2/343)         8 घन/ghana (x^3=1 mod 343, 3/343)
+AG_S_SAMA      = nsa_sounds("sama")
+AG_S_SAT       = nsa_sounds("ṣaṭ")
+AG_S_SAPTA     = nsa_sounds("sapta")
+AG_S_VISAMA    = nsa_sounds("viṣamavarga")
+AG_S_VARGAYOGA = nsa_sounds("vargayoga")
+AG_S_VRTTA     = nsa_sounds("vṛtta")
+AG_S_VARGA     = nsa_sounds("varga")
+AG_S_GHANA     = nsa_sounds("ghana")
+
+AG_GANITA_DOMAINS = [0, 2, 6, 7, 8, 16, 49, 343, 343]
+
+ag_ganita_id_s(s) = (s == AG_S_SAMA) + 2 * (s == AG_S_SAT) + 3 * (s == AG_S_SAPTA) + 4 * (s == AG_S_VISAMA) + 5 * (s == AG_S_VARGAYOGA) + 6 * (s == AG_S_VRTTA) + 7 * (s == AG_S_VARGA) + 8 * (s == AG_S_GHANA)
+ag_ganita_id(w) = ag_ganita_id_s(nsa_sounds(w))
+ag_ganita_domain_id(id) = AG_GANITA_DOMAINS at cl(id, 8)
+ag_ganita_domain(w) = ag_ganita_domain_id(ag_ganita_id(w))
+
+-- `until`-isolated lazy dispatch: only evaluates the single theorem matching `id`
+ag_g1_s(id, r) = [0, ag_small_int(ag_univ_even)]
+ag_g1_d(id, r) = id != 1
+ag_g2_s(id, r) = [0, ag_small_int(ag_univ_six2) * ag_small_int(ag_univ_six3)]
+ag_g2_d(id, r) = id != 2
+ag_g3_s(id, r) = [0, ag_small_int(ag_univ_fermat7)]
+ag_g3_d(id, r) = id != 3
+ag_g4_s(id, r) = [0, ag_small_int(ag_univ_odd_sq8)]
+ag_g4_d(id, r) = id != 4
+ag_g5_s(id, r) = [0, ag_small_int(ag_univ_no_sum2sq_3mod4)]
+ag_g5_d(id, r) = id != 5
+ag_g6_s(id, r) = [0, ag_small_int(ag_sol_circle_7)]
+ag_g6_d(id, r) = id != 6
+ag_g7_s(id, r) = [0, ag_small_int(ag_sol_sq2_343)]
+ag_g7_d(id, r) = id != 7
+ag_g8_s(id, r) = [0, ag_small_int(ag_sol_cube1_343)]
+ag_g8_d(id, r) = id != 8
+
+ag_gc1(id) = until(ag_g1_s(id, 0), ag_g1_d) at 1
+ag_gc2(id) = until(ag_g2_s(id, ag_gc1(id)), ag_g2_d) at 1
+ag_gc3(id) = until(ag_g3_s(id, ag_gc2(id)), ag_g3_d) at 1
+ag_gc4(id) = until(ag_g4_s(id, ag_gc3(id)), ag_g4_d) at 1
+ag_gc5(id) = until(ag_g5_s(id, ag_gc4(id)), ag_g5_d) at 1
+ag_gc6(id) = until(ag_g6_s(id, ag_gc5(id)), ag_g6_d) at 1
+ag_gc7(id) = until(ag_g7_s(id, ag_gc6(id)), ag_g7_d) at 1
+ag_ganita_count_id(id) = until(ag_g8_s(id, ag_gc7(id)), ag_g8_d) at 1
+
+ag_ganita_count(w) = ag_ganita_count_id(ag_ganita_id(w))
+ag_ganita_holds_all_id(id) = (id > 0) * (ag_ganita_count_id(id) == ag_ganita_domain_id(id))
+ag_ganita_holds_all(w) = ag_ganita_holds_all_id(ag_ganita_id(w))
+ag_ganita_holds_none_id(id) = (id > 0) * (ag_ganita_count_id(id) == 0)
+ag_ganita_holds_none(w) = ag_ganita_holds_none_id(ag_ganita_id(w))
+
+-- ---- D. p-ADIC & CLASSICAL NUMBER-THEORETIC OPERATORS (CLASSICAL.md)
+ag_read(n, p, k)             = read(n, p, k)
+ag_carry(n, p, k)            = carry(read(n, p, k))
+ag_delta(a, p)               = delta(a, p)
+ag_lift(n, p, k)             = lift(read(n, p, k))
+ag_lift_steps(n, p, k, st)   = lift(read(n, p, k), st)
+
+ag_nearest_12(p)             = nearest(twelve(2), p)
+ag_nearest_12_order(p)       = nearest(twelve(2), p) at "order"
+ag_nearest_12_depth(p)       = nearest(twelve(2), p) at "depth"
+ag_nearest_12_tower(p)       = nearest(twelve(2), p) at "tower"
+
+ag_precision(p, k)           = precision(p, k)
+ag_precision_counts(p, k)    = precision(p, k) at "counts"
+
+ag_convergents(r)            = convergents(r)
+ag_quotients(r)              = quotients(r)
+ag_digital_root(n, b)        = digital_root(n, b)
+
+ag_zero_cost(b, pair)        = zero_cost(b, pair)
+ag_zero_cost_joined(b, pair) = (zero_cost(b, pair) at "joined") + 0
+
+ag_doubling(n, pair)         = doubling(n, pair)
+ag_doubling_val(n, pair)     = doubling(n, pair) at "doubled"
+ag_doubling_turn(n, pair)    = doubling(n, pair) at "turn"
+
+ag_divisors(n)               = divisors(n)
+ag_gcd(a, b)                 = gcd(a, b)
+ag_lcm(a, b)                 = lcm(a, b)
+ag_born(ps)                  = born(ps)
+ag_fits(ms, m)               = fits(ms, m)
+
+ag_radix(n)                  = radix(n)
+ag_radix_parts(n)            = parts(radix(n))
+ag_radix_index(n)            = parts(radix(n)) at "index"
+ag_radix_gluing(n)           = gluing(radix(n))
+
+ag_register(n)               = register(n)
+ag_register_states(n)        = register(n) at "states"
+ag_register_dim(n)           = register(n) at "dimension"
+
+-- Classical scalar arithmetic operators documented in CLASSICAL.md
+ag_quotient(a, b)            = quotient(a, b)
+ag_power(a, b)               = power(a, b)
+ag_more(a, b)                = more(a, b)
+ag_sign(x)                   = sign(x)

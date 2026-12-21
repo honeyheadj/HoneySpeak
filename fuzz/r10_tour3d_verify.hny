@@ -1,0 +1,111 @@
+-- ROUND 10 FORMAL VERIFICATION: 10-LIBRARY UNIFIED STACK & 3D RAY-RULE TOUR RENDERER
+-- Runs on top of all 10 libraries: core + sandhi_tools + rupa_engine + vcheck + speak + scene + tour + gfx + film + tour3d.
+-- Verifies P10.1..P10.4:
+--   - All 13 canonical Lesson 14 Sanskrit sentences (Devanagari vs IAST)
+--   - Person-as-camera (1st-person climbs mountain; 3rd-person sun lowers light with stationary camera)
+--   - Byte-for-byte identical 320x180 3D RGB hex planes (115,201 bytes/channel) across 3 Lesson-14 shots + R9 expanded tour
+--   - 256 seeded 3D pixel RGB channel bounds (0..255)
+--   - 5 planted semantic faults (omit mountains, omit snow, omit temple, sunset time shift, add R9 river)
+
+r10_eq8(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6)) * ((a at 7) == (b at 7))
+r10_rgb_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+r10_rgb_len(a) = (length(a at 0) == 115201) * (length(a at 1) == 115201) * (length(a at 2) == 115201)
+r10_pix_ok(k) = (g_red(k) >= 0) * (g_red(k) <= 255) * (g_green(k) >= 0) * (g_green(k) <= 255) * (g_blue(k) >= 0) * (g_blue(k) <= 255)
+
+-- Canonical Lesson 14: 7 world sentences of being + 6 tour motion sentences (Devanagari vs IAST)
+WD0 = tour(["समुद्रे", "द्वीपः", "अस्ति", "", "", "", "", ""])
+WD1 = tour(["द्वीपे", "पर्वताः", "सन्ति", "", "", "", "", ""])
+WD2 = tour(["पर्वते", "हिमम्", "अस्ति", "", "", "", "", ""])
+WD3 = tour(["वने", "वृक्षाः", "सन्ति", "", "", "", "", ""])
+WD4 = tour(["ग्रामे", "गृहाणि", "सन्ति", "", "", "", "", ""])
+WD5 = tour(["ग्रामे", "देवालयः", "अस्ति", "", "", "", "", ""])
+WD6 = tour(["द्वीपे", "तडागः", "अस्ति", "", "", "", "", ""])
+W_DEVA = [WD0, WD1, WD2, WD3, WD4, WD5, WD6]
+
+WI0 = tour(["samudre", "dvīpaḥ", "asti", "", "", "", "", ""])
+WI1 = tour(["dvīpe", "parvatāḥ", "santi", "", "", "", "", ""])
+WI2 = tour(["parvate", "himam", "asti", "", "", "", "", ""])
+WI3 = tour(["vane", "vṛkṣāḥ", "santi", "", "", "", "", ""])
+WI4 = tour(["grāme", "gṛhāṇi", "santi", "", "", "", "", ""])
+WI5 = tour(["grāme", "devālayaḥ", "asti", "", "", "", "", ""])
+WI6 = tour(["dvīpe", "taḍāgaḥ", "asti", "", "", "", "", ""])
+W_IAST = [WI0, WI1, WI2, WI3, WI4, WI5, WI6]
+
+SD0 = tour(["समुद्रात्", "द्वीपं", "गच्छामः", "", "", "", "", ""])
+SD1 = tour(["वनं", "पश्यामः", "", "", "", "", "", ""])
+SD2 = tour(["ग्रामं", "गच्छामः", "", "", "", "", "", ""])
+SD3 = tour(["देवालयं", "पश्यामः", "", "", "", "", "", ""])
+SD4 = tour(["पर्वतं", "रोहामः", "", "", "", "", "", ""])
+SD5 = tour(["सूर्यः", "अस्तं", "गच्छति", "", "", "", "", ""])
+S_DEVA = [SD0, SD1, SD2, SD3, SD4, SD5]
+
+SI0 = tour(["samudrāt", "dvīpaṃ", "gacchāmaḥ", "", "", "", "", ""])
+SI1 = tour(["vanaṃ", "paśyāmaḥ", "", "", "", "", "", ""])
+SI2 = tour(["grāmaṃ", "gacchāmaḥ", "", "", "", "", "", ""])
+SI3 = tour(["devālayaṃ", "paśyāmaḥ", "", "", "", "", "", ""])
+SI4 = tour(["parvataṃ", "rohāmaḥ", "", "", "", "", "", ""])
+SI5 = tour(["sūryaḥ", "astaṃ", "gacchati", "", "", "", "", ""])
+S_IAST = [SI0, SI1, SI2, SI3, SI4, SI5]
+
+-- P10.2: All 13 sentences match Devanagari == IAST + world flags + camera/sun invariants
+P102_PAR = r10_eq8(WD0, WI0) * r10_eq8(WD1, WI1) * r10_eq8(WD2, WI2) * r10_eq8(WD3, WI3) * r10_eq8(WD4, WI4) * r10_eq8(WD5, WI5) * r10_eq8(WD6, WI6) * r10_eq8(SD0, SI0) * r10_eq8(SD1, SI1) * r10_eq8(SD2, SI2) * r10_eq8(SD3, SI3) * r10_eq8(SD4, SI4) * r10_eq8(SD5, SI5)
+ST_APP_D = tour3d_state(W_DEVA, 7, S_DEVA, 6, 36)
+ST_APP_I = tour3d_state(W_IAST, 7, S_IAST, 6, 36)
+ST_CLB_D = tour3d_state(W_DEVA, 7, S_DEVA, 6, 340)
+ST_CLB_I = tour3d_state(W_IAST, 7, S_IAST, 6, 340)
+ST_SUN0  = tour3d_state(W_DEVA, 7, S_DEVA, 6, 370)
+ST_SUN1_D = tour3d_state(W_DEVA, 7, S_DEVA, 6, 425)
+ST_SUN1_I = tour3d_state(W_IAST, 7, S_IAST, 6, 425)
+
+P102_WF = ((ST_APP_D at 18) == 1) * ((ST_APP_D at 19) == 1) * ((ST_APP_D at 20) == 1) * ((ST_APP_D at 21) == 1) * ((ST_APP_D at 22) == 1) * ((ST_APP_D at 23) == 1) * ((ST_APP_D at 24) == 1) * ((ST_APP_D at 25) == 0) * ((ST_APP_D at 26) == 0)
+P102_CLIMB = (ST_CLB_D at 3) > (ST_APP_D at 3)
+P102_SUN_CAM = ((ST_SUN0 at 2) == (ST_SUN1_D at 2)) * ((ST_SUN0 at 3) == (ST_SUN1_D at 3)) * ((ST_SUN0 at 4) == (ST_SUN1_D at 4)) * ((0 - (ST_SUN0 at 16)) > (0 - (ST_SUN1_D at 16)))
+P102_OK = P102_PAR * P102_WF * P102_CLIMB * P102_SUN_CAM
+
+-- P10.3: Byte-for-byte 3D RGB script invariance across 3 Lesson-14 shots + expanded R9 tour
+RGB_APP_D = tour3d_rgb_hex(ST_APP_D)
+RGB_APP_I = tour3d_rgb_hex(ST_APP_I)
+RGB_CLB_D = tour3d_rgb_hex(ST_CLB_D)
+RGB_CLB_I = tour3d_rgb_hex(ST_CLB_I)
+RGB_SUN_D = tour3d_rgb_hex(ST_SUN1_D)
+RGB_SUN_I = tour3d_rgb_hex(ST_SUN1_I)
+
+-- Expanded R9 tour (saras, nadī, latā, ā+gam, ava+ruh, sthā)
+WR_D = [WD0, WD1, WD2, WD3, tour(["द्वीपे", "सरः", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "नदी", "अस्ति", "", "", "", "", ""]), tour(["वने", "लताः", "सन्ति", "", "", "", "", ""])]
+WR_I = [WI0, WI1, WI2, WI3, tour(["dvīpe", "saraḥ", "asti", "", "", "", "", ""]), tour(["dvīpe", "nadī", "asti", "", "", "", "", ""]), tour(["vane", "latāḥ", "santi", "", "", "", "", ""])]
+SR_D = [tour(["सरसः", "पर्वतम्", "आगच्छामि", "", "", "", "", ""]), tour(["पर्वतात्", "वनम्", "अवरोहामि", "", "", "", "", ""]), tour(["अहम्", "नद्याम्", "तिष्ठामि", "", "", "", "", ""])]
+SR_I = [tour(["sarasaḥ", "parvatam", "āgacchāmi", "", "", "", "", ""]), tour(["parvatāt", "vanam", "avarohāmi", "", "", "", "", ""]), tour(["aham", "nadyām", "tiṣṭhāmi", "", "", "", "", ""])]
+ST_R9_D = tour3d_state(WR_D, 7, SR_D, 3, 120)
+ST_R9_I = tour3d_state(WR_I, 7, SR_I, 3, 120)
+RGB_R9_D = tour3d_rgb_hex(ST_R9_D)
+RGB_R9_I = tour3d_rgb_hex(ST_R9_I)
+
+P103_RGB = r10_rgb_len(RGB_APP_D) * r10_rgb_eq(RGB_APP_D, RGB_APP_I) * r10_rgb_len(RGB_CLB_D) * r10_rgb_eq(RGB_CLB_D, RGB_CLB_I) * r10_rgb_len(RGB_SUN_D) * r10_rgb_eq(RGB_SUN_D, RGB_SUN_I) * r10_rgb_len(RGB_R9_D) * r10_rgb_eq(RGB_R9_D, RGB_R9_I) * ((ST_R9_D at 24) == 1) * ((ST_R9_D at 25) == 1) * ((ST_R9_D at 26) == 1)
+
+-- 256 seeded 3D pixel RGB bounds check (64 pixels x 4 shots)
+r10_px_s(st, i, ok) = [st, i + 1, ok * r10_pix_ok(tour3d_pixel(st, ((i * 53 + 13) mod 320), ((i * 29 + 7) mod 180)))]
+r10_px_d(st, i, ok) = i >= 64
+P103_PIX = (until(r10_px_s(ST_APP_D, 0, 1), r10_px_d) at 2) * (until(r10_px_s(ST_CLB_D, 0, 1), r10_px_d) at 2) * (until(r10_px_s(ST_SUN1_D, 0, 1), r10_px_d) at 2) * (until(r10_px_s(ST_R9_D, 0, 1), r10_px_d) at 2)
+
+-- P10.4: 5 Planted Semantic Faults (every Sanskrit sentence visibly changes the 3D world)
+W_NOMTN  = [WD0, WD2, WD3, WD4, WD5, WD6]
+PF1_OK = 1 - r10_rgb_eq(RGB_APP_D, tour3d_rgb_hex(tour3d_state(W_NOMTN, 6, S_DEVA, 6, 36)))
+
+W_NOSNOW = [WD0, WD1, WD3, WD4, WD5, WD6]
+PF2_OK = 1 - r10_rgb_eq(RGB_APP_D, tour3d_rgb_hex(tour3d_state(W_NOSNOW, 6, S_DEVA, 6, 36)))
+
+ST_TMP_FULL = tour3d_state(W_DEVA, 7, S_DEVA, 6, 260)
+W_NOTMP = [WD0, WD1, WD2, WD3, WD4, WD6]
+PF3_OK = 1 - r10_rgb_eq(tour3d_rgb_hex(ST_TMP_FULL), tour3d_rgb_hex(tour3d_state(W_NOTMP, 6, S_DEVA, 6, 260)))
+
+PF4_OK = P102_SUN_CAM * (1 - r10_rgb_eq(tour3d_rgb_hex(ST_SUN0), RGB_SUN_D))
+
+W_RIV = [WD0, WD1, WD2, WD3, WD4, WD5, WD6, tour(["द्वीपे", "नदी", "अस्ति", "", "", "", "", ""])]
+PF5_OK = 1 - r10_rgb_eq(RGB_APP_D, tour3d_rgb_hex(tour3d_state(W_RIV, 8, S_DEVA, 6, 36)))
+
+R10_ALL_OK = P102_OK * P103_RGB * P103_PIX * PF1_OK * PF2_OK * PF3_OK * PF4_OK * PF5_OK
+
+ask ["P102_13SENT_WF_CLIMB_SUN", P102_PAR, P102_WF, P102_CLIMB, P102_SUN_CAM]
+ask ["P103_3D_RGB_4SHOTS_256PIX", P103_RGB, P103_PIX]
+ask ["P104_5_PLANTED_FAULTS", PF1_OK, PF2_OK, PF3_OK, PF4_OK, PF5_OK]
+ask ["R10_ALL_PASS", R10_ALL_OK]

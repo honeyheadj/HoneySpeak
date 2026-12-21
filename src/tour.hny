@@ -1,0 +1,200 @@
+-- THE TOUR'S READER (patched reference in AGDEV/honeyspeak/src/tour.hny, 20 Dec 2026).
+-- Joined after AGDEV/honeyspeak/src/rupa.hny, speak.hny, and scene.hny.
+-- Fixes F5.2-F5.5 (grounded in HE-1/HE-HGA-04, HE-OPN-02, HE-RTR-01):
+--   - Accepts both Devanagari and IAST via vw (fromany)
+--   - Reads all 8 slots W at 0..7 (never drops slots 5-7)
+--   - Rejects duplicate roles and duplicate verbs (no additive ID corruption)
+--   - Explicitly reports 1.4.21-22 subject-verb number disagreement (वृक्षाः अस्ति -> wall, not silent actor=0)
+--   - Surfaces syncretic ambiguity (वने गच्छामि: acc dual vs loc sg; गृहे स्तः: nom dual vs loc sg) as `a choice` via tour_check(W)
+
+TVN = ["samudra", "dvīpa", "parvata", "vana", "grāma", "devālaya", "taḍāga", "vṛkṣa", "gṛha", "hima", "sūrya", "asta", "saras", "nadī", "latā"]
+TVG = [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 2, 2]
+TVU = ["", "", "", "", "", "ā", "ava"]
+TVR = ["gam", "dṛś", "ruh", "as", "sthā", "gam", "ruh"]
+TVC = [1, 1, 1, 2, 1, 1, 1]
+
+-- Collect ALL matching readings of word w across the 15 tour nouns (24 forms each = 360):
+-- Returns [w, q, id, nm_mask, acc_ok, abl_ok, loc_ok]
+-- Dynamically resolves Pāṇinian tatpuruṣa compounds (2.1.22 + 2.4.26 + 8.2.7 + sam_join) over TVN heads.
+tnc_s(w, p, ni, id, nm, ac, ab, lo) = tnc_b(w, p, ni, snc_join(p, fromiast(TVN at ni)), TVG at ni, id, nm, ac, ab, lo)
+tnc_b(w, p, ni, st, g, id, nm, ac, ab, lo) = snc_c(w, p, ni, until(snc_k_s(w, st, g, ni + 1, [24, 0] at ((length(w) >= cl(length(st) - 2, length(st))) * (sl(w, 0, cl(length(st) - 2, length(w))) == sl(st, 0, cl(length(st) - 2, length(st))))), id, nm, ac, ab, lo), snc_k_d))
+tnc_d(w, p, ni, id, nm, ac, ab, lo) = ni >= 15
+tninfo_b(w) = until(tnm_s(w, [0, 360] at (length(w) == 0), 0, 0, 0, 0, 0), tnm_d)
+tninfo_c(w, I, pi) = sninfo_c2(I, until(tnc_s(w, sam_n(fromiast(SCP at cl(pi, 8))), [15, 0] at (((I at 2) == 0) * (pi < 9)), 0, 0, 0, 0, 0), tnc_d))
+tnm_s(w, q, id, nm, ac, ab, lo) = tnm_b(w, q, id, nm, ac, ab, lo, scmatch(w, nn(fromiast((TVN at (q div 24))), (q mod 24), (TVG at (q div 24)))), (q div 24) + 1, ((q mod 24) div 3), (q mod 3))
+tnm_b(w, q, id, nm, ac, ab, lo, hit, nid, cs, nu) = [w, q + 1, [id, nid] at (hit * (id == 0)), nm + hit * (cs == 0) * ([1, 2, 4] at nu) * (((nm div ([1, 2, 4] at nu)) mod 2) == 0), (ac + hit * (cs == 1)) > 0, (ab + hit * (cs == 4)) > 0, (lo + hit * (cs == 6)) > 0]
+tnm_d(w, q, id, nm, ac, ab, lo) = q >= 360
+tninfo(w) = tninfo_go(w, tninfo_b(w))
+tninfo_go(w, I) = tninfo_c(w, I, [9, sc_pfind(w)] at ((I at 2) == 0))
+
+-- Verb matching across 7 verbs (5 base + 2 upasarga-prefixed) x 9 present active forms = 63 forms
+tvf(v, k) = upaj(["", fromiast((TVU at v))] at (length((TVU at v)) > 0), pform(fromiast((TVR at v)), (TVC at v), 0, k))
+tv_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, tvf((q div 9), (q mod 9))))]
+tv_d(w, q, fd) = q >= 63
+tverb(w) = until(tv_s(w, [0, 63] at (length(w) == 0), 0), tv_d) at 2
+
+-- Role classification per slot (given verb number vn, copula flag be, verb person vp, and pure-nom flag hp):
+ti_id(I) = I at 2
+ti_nm(I) = I at 3
+ti_ac(I) = I at 4
+ti_ab(I) = I at 5
+ti_lo(I) = I at 6
+ti_nbit(nm, vn) = [(nm > 0), ((nm div ([1, 2, 4] at cl(vn, 2))) mod 2) == 1] at (vn >= 0)
+ti_nag(I, vn) = (ti_id(I) > 0) * ti_nbit(ti_nm(I), vn)
+-- Number disagreement: a pure nominative (no other case role) whose number disagrees with 3rd-person verb
+ti_badag(I, vn, vp) = (vn >= 0) * (vp == 0) * (ti_id(I) > 0) * (ti_nm(I) > 0) * (1 - ti_nbit(ti_nm(I), vn)) * (1 - ti_ac(I)) * (1 - ti_ab(I)) * (1 - ti_lo(I))
+ti_pnom(I, vn, vp) = (vp == 0) * ti_nag(I, vn) * (1 - ti_ac(I)) * (1 - ti_lo(I))
+-- Ambiguity in tour:
+--   (1) transitive verb (be==0) + word with both acc and loc (e.g. वने गच्छामि)
+--   (2) copula (be==1) + word with both agreeing nom and loc (e.g. गृहे स्तः)
+ti_amb(I, vn, be, vp) = (ti_id(I) > 0) * (((1 - be) * ti_ac(I) * ti_lo(I)) + (be * (vp == 0) * ti_nag(I, vn) * ti_lo(I))) > 0
+
+-- Role predicates (preferring locative for वने with transitive verbs, matching live HoneyMind "I go in the forest",
+-- while flagging the 2-reading Choice in tour_check)
+ti_isk(I, vn, be, vp, hp) = (vp == 0) * (ti_pnom(I, vn, vp) + (1 - hp) * ti_nag(I, vn) * (1 - ti_lo(I)) + (1 - hp) * be * ti_nag(I, vn) * ti_lo(I)) > 0
+ti_iso(I, vn, be, vp, hp) = (1 - be) * ti_ac(I) * (1 - ti_isk(I, vn, be, vp, hp)) * (1 - ti_lo(I))
+ti_isa(I) = ti_ab(I)
+ti_isl(I, vn, be, vp, hp) = ti_lo(I) * (1 - ti_isk(I, vn, be, vp, hp))
+ti_knum(nm, vn) = [[0, [1, 2] at ((nm div 4) > 0)] at (((nm mod 2) == 0) * (nm > 0)), vn] at (vn >= 0)
+
+-- Explicit asmad/yuṣmad nominative pronoun agreement (1.4.105 yuṣmady upapade, 1.4.107 asmady uttamaḥ, 1.4.21-22)
+tu_prp1(w) = 2 * (((w == (PR_ASM at 0)) + (w == (PR_ASM at 1)) + (w == (PR_ASM at 2))) > 0) + (((w == (PR_YUS at 0)) + (w == (PR_YUS at 1)) + (w == (PR_YUS at 2))) > 0)
+tu_prn1(w) = (((w == (PR_ASM at 1)) + (w == (PR_YUS at 1))) > 0) + 2 * (((w == (PR_ASM at 2)) + (w == (PR_YUS at 2))) > 0)
+tu_prc(W) = (tu_prp1(vw(W, 0)) > 0) + (tu_prp1(vw(W, 1)) > 0) + (tu_prp1(vw(W, 2)) > 0) + (tu_prp1(vw(W, 3)) > 0) + (tu_prp1(vw(W, 4)) > 0) + (tu_prp1(vw(W, 5)) > 0) + (tu_prp1(vw(W, 6)) > 0) + (tu_prp1(vw(W, 7)) > 0)
+tu_prp(W) = tu_prp1(vw(W, 0)) + tu_prp1(vw(W, 1)) + tu_prp1(vw(W, 2)) + tu_prp1(vw(W, 3)) + tu_prp1(vw(W, 4)) + tu_prp1(vw(W, 5)) + tu_prp1(vw(W, 6)) + tu_prp1(vw(W, 7))
+tu_prn(W) = tu_prn1(vw(W, 0)) + tu_prn1(vw(W, 1)) + tu_prn1(vw(W, 2)) + tu_prn1(vw(W, 3)) + tu_prn1(vw(W, 4)) + tu_prn1(vw(W, 5)) + tu_prn1(vw(W, 6)) + tu_prn1(vw(W, 7))
+ti_pnom_any(I) = (ti_id(I) > 0) * (ti_nm(I) > 0) * (1 - ti_ac(I)) * (1 - ti_ab(I)) * (1 - ti_lo(I))
+tu_pnom3(N) = ti_pnom_any(N at 0) + ti_pnom_any(N at 1) + ti_pnom_any(N at 2) + ti_pnom_any(N at 3) + ti_pnom_any(N at 4) + ti_pnom_any(N at 5) + ti_pnom_any(N at 6) + ti_pnom_any(N at 7)
+
+-- All 8 slots W at 0..7
+tu_all(W) = tu_eval([tninfo(vw(W, 0)), tninfo(vw(W, 1)), tninfo(vw(W, 2)), tninfo(vw(W, 3)), tninfo(vw(W, 4)), tninfo(vw(W, 5)), tninfo(vw(W, 6)), tninfo(vw(W, 7))], [tverb(vw(W, 0)), tverb(vw(W, 1)), tverb(vw(W, 2)), tverb(vw(W, 3)), tverb(vw(W, 4)), tverb(vw(W, 5)), tverb(vw(W, 6)), tverb(vw(W, 7))], tu_prc(W), tu_prp(W), tu_prn(W), sc_nmc(W), sc_nmv(W), sc_nmg(W))
+
+tu_vcnt(V) = ((V at 0) > 0) + ((V at 1) > 0) + ((V at 2) > 0) + ((V at 3) > 0) + ((V at 4) > 0) + ((V at 5) > 0) + ((V at 6) > 0) + ((V at 7) > 0)
+tu_vsum(V) = (V at 0) + (V at 1) + (V at 2) + (V at 3) + (V at 4) + (V at 5) + (V at 6) + (V at 7)
+tu_eval(N, V, prc, prp, prn, nmc, nmv, nmg) = tu_e2(N, tu_vcnt(V), [0, tu_vsum(V)] at (tu_vcnt(V) == 1), prc, prp, prn, nmc, nmv, nmg)
+tu_e2(N, vc, v, prc, prp, prn, nmc, nmv, nmg) = tu_e3(N, vc, v, [0 - 1, (v - 1) mod 3] at (v > 0), (v > 0) * (((v - 1) div 9) == 3), [0, ((v - 1) mod 9) div 3] at (v > 0), prc, prp, prn, nmc, nmv, nmg)
+tu_e3(N, vc, v, vn, be, vp, prc, prp, prn, nmc, nmv, nmg) = tu_e4(N, vc, v, vn, be, vp, (ti_pnom(N at 0, vn, vp) + ti_pnom(N at 1, vn, vp) + ti_pnom(N at 2, vn, vp) + ti_pnom(N at 3, vn, vp) + ti_pnom(N at 4, vn, vp) + ti_pnom(N at 5, vn, vp) + ti_pnom(N at 6, vn, vp) + ti_pnom(N at 7, vn, vp)) > 0, prc, prp, prn, nmc, nmv, nmg)
+
+tu_cntk(N, vn, be, vp, hp) = ti_isk(N at 0, vn, be, vp, hp) + ti_isk(N at 1, vn, be, vp, hp) + ti_isk(N at 2, vn, be, vp, hp) + ti_isk(N at 3, vn, be, vp, hp) + ti_isk(N at 4, vn, be, vp, hp) + ti_isk(N at 5, vn, be, vp, hp) + ti_isk(N at 6, vn, be, vp, hp) + ti_isk(N at 7, vn, be, vp, hp)
+tu_sumk(N, vn, be, vp, hp) = ti_isk(N at 0, vn, be, vp, hp) * ti_id(N at 0) + ti_isk(N at 1, vn, be, vp, hp) * ti_id(N at 1) + ti_isk(N at 2, vn, be, vp, hp) * ti_id(N at 2) + ti_isk(N at 3, vn, be, vp, hp) * ti_id(N at 3) + ti_isk(N at 4, vn, be, vp, hp) * ti_id(N at 4) + ti_isk(N at 5, vn, be, vp, hp) * ti_id(N at 5) + ti_isk(N at 6, vn, be, vp, hp) * ti_id(N at 6) + ti_isk(N at 7, vn, be, vp, hp) * ti_id(N at 7)
+tu_numk(N, vn, be, vp, hp) = ti_isk(N at 0, vn, be, vp, hp) * ti_knum(ti_nm(N at 0), vn) + ti_isk(N at 1, vn, be, vp, hp) * ti_knum(ti_nm(N at 1), vn) + ti_isk(N at 2, vn, be, vp, hp) * ti_knum(ti_nm(N at 2), vn) + ti_isk(N at 3, vn, be, vp, hp) * ti_knum(ti_nm(N at 3), vn) + ti_isk(N at 4, vn, be, vp, hp) * ti_knum(ti_nm(N at 4), vn) + ti_isk(N at 5, vn, be, vp, hp) * ti_knum(ti_nm(N at 5), vn) + ti_isk(N at 6, vn, be, vp, hp) * ti_knum(ti_nm(N at 6), vn) + ti_isk(N at 7, vn, be, vp, hp) * ti_knum(ti_nm(N at 7), vn)
+tu_cnto(N, vn, be, vp, hp) = ti_iso(N at 0, vn, be, vp, hp) + ti_iso(N at 1, vn, be, vp, hp) + ti_iso(N at 2, vn, be, vp, hp) + ti_iso(N at 3, vn, be, vp, hp) + ti_iso(N at 4, vn, be, vp, hp) + ti_iso(N at 5, vn, be, vp, hp) + ti_iso(N at 6, vn, be, vp, hp) + ti_iso(N at 7, vn, be, vp, hp)
+tu_sumo(N, vn, be, vp, hp) = ti_iso(N at 0, vn, be, vp, hp) * ti_id(N at 0) + ti_iso(N at 1, vn, be, vp, hp) * ti_id(N at 1) + ti_iso(N at 2, vn, be, vp, hp) * ti_id(N at 2) + ti_iso(N at 3, vn, be, vp, hp) * ti_id(N at 3) + ti_iso(N at 4, vn, be, vp, hp) * ti_id(N at 4) + ti_iso(N at 5, vn, be, vp, hp) * ti_id(N at 5) + ti_iso(N at 6, vn, be, vp, hp) * ti_id(N at 6) + ti_iso(N at 7, vn, be, vp, hp) * ti_id(N at 7)
+tu_cnta(N) = ti_isa(N at 0) + ti_isa(N at 1) + ti_isa(N at 2) + ti_isa(N at 3) + ti_isa(N at 4) + ti_isa(N at 5) + ti_isa(N at 6) + ti_isa(N at 7)
+tu_suma(N) = ti_isa(N at 0) * ti_id(N at 0) + ti_isa(N at 1) * ti_id(N at 1) + ti_isa(N at 2) * ti_id(N at 2) + ti_isa(N at 3) * ti_id(N at 3) + ti_isa(N at 4) * ti_id(N at 4) + ti_isa(N at 5) * ti_id(N at 5) + ti_isa(N at 6) * ti_id(N at 6) + ti_isa(N at 7) * ti_id(N at 7)
+tu_cntl(N, vn, be, vp, hp) = ti_isl(N at 0, vn, be, vp, hp) + ti_isl(N at 1, vn, be, vp, hp) + ti_isl(N at 2, vn, be, vp, hp) + ti_isl(N at 3, vn, be, vp, hp) + ti_isl(N at 4, vn, be, vp, hp) + ti_isl(N at 5, vn, be, vp, hp) + ti_isl(N at 6, vn, be, vp, hp) + ti_isl(N at 7, vn, be, vp, hp)
+tu_suml(N, vn, be, vp, hp) = ti_isl(N at 0, vn, be, vp, hp) * ti_id(N at 0) + ti_isl(N at 1, vn, be, vp, hp) * ti_id(N at 1) + ti_isl(N at 2, vn, be, vp, hp) * ti_id(N at 2) + ti_isl(N at 3, vn, be, vp, hp) * ti_id(N at 3) + ti_isl(N at 4, vn, be, vp, hp) * ti_id(N at 4) + ti_isl(N at 5, vn, be, vp, hp) * ti_id(N at 5) + ti_isl(N at 6, vn, be, vp, hp) * ti_id(N at 6) + ti_isl(N at 7, vn, be, vp, hp) * ti_id(N at 7)
+tu_badag(N, vn, vp) = (ti_badag(N at 0, vn, vp) + ti_badag(N at 1, vn, vp) + ti_badag(N at 2, vn, vp) + ti_badag(N at 3, vn, vp) + ti_badag(N at 4, vn, vp) + ti_badag(N at 5, vn, vp) + ti_badag(N at 6, vn, vp) + ti_badag(N at 7, vn, vp)) > 0
+tu_amb(N, vn, be, vp) = (ti_amb(N at 0, vn, be, vp) + ti_amb(N at 1, vn, be, vp) + ti_amb(N at 2, vn, be, vp) + ti_amb(N at 3, vn, be, vp) + ti_amb(N at 4, vn, be, vp) + ti_amb(N at 5, vn, be, vp) + ti_amb(N at 6, vn, be, vp) + ti_amb(N at 7, vn, be, vp)) > 0
+
+-- Internal evaluation tuple: [actor, actor_num, goal, start, place, root, person, verb_num, status]
+-- status: 0=decided, 1=choice (syncretic), 2=wall (duplicate), 3=wall (1.4.21-22), 4=wall (1.4.105-107 pronoun), 5=wall (numeral agreement)
+tu_e4(N, vc, v, vn, be, vp, hp, prc, prp, prn, nmc, nmv, nmg) = tu_e5(tu_cntk(N, vn, be, vp, hp), tu_sumk(N, vn, be, vp, hp), tu_numk(N, vn, be, vp, hp), tu_cnto(N, vn, be, vp, hp), tu_sumo(N, vn, be, vp, hp), tu_cnta(N), tu_suma(N), tu_cntl(N, vn, be, vp, hp), tu_suml(N, vn, be, vp, hp), vc, v, vn, vp, tu_badag(N, vn, vp), tu_amb(N, vn, be, vp), prc, (prc == 1) * (v > 0) * (((prp != vp) + (prn != vn)) > 0), tu_pnom3(N), nmc, nmv, nmg)
+tu_e5(ck, sk, nk, co, so, ca, sa, cln, sln, vc, v, vn, vp, bag, amb, prc, pbad, pn3, nmc, nmv, nmg) = tu_e6(ck, sk, [nk, nmv - 1] at (nmc == 1), co, so, ca, sa, cln, sln, vc, v, vp, bag, amb, ((ck > 1) + (co > 1) + (ca > 1) + (cln > 1) + (vc > 1) + (prc > 1) + (nmc > 1) + ((prc > 0) * ((ck + pn3) > 0))) > 0, (pbad + ((vp > 0) * (pn3 > 0))) > 0, (nmc == 1) * (((vn >= 0) * (sc_nmexp(nmv) != vn)) + ((ck == 1) * (nk != sc_nmexp(nmv))) + ((ck == 1) * (((nmg div ([1, 2, 4] at (TVG at cl(sk - 1, 14)))) mod 2) == 0)) > 0))
+tu_e6(ck, sk, nk, co, so, ca, sa, cln, sln, vc, v, vp, bag, amb, dup, pbad, nmb) = [[0, sk] at (ck == 1), [0, nk] at (ck == 1), [0, so] at (co == 1), [0, sa] at (ca == 1), [0, sln] at (cln == 1), [0, ((v - 1) div 9) + 1] at (v > 0), vp, [0, (v - 1) mod 3] at (v > 0), [[[[[0, 1] at amb, 3] at bag, 4] at pbad, 5] at nmb, 2] at dup]
+
+tu_trim(E) = [[E at 0, E at 1, E at 2, E at 3, E at 4, E at 5, E at 6, E at 7], [0, 0, 0, 0, 0, 0, 0, 0]] at ((E at 8) >= 2)
+tour(W) = tu_trim(tu_all(W))
+
+tour_check(W) = tc2(tu_all(W))
+tc2(E) = ["decided", "a choice (2 readings: syncretic neuter case/number)", "a wall: duplicate kāraka role or duplicate verb", "a wall: subject-verb number disagreement (1.4.21-22)", "a wall: pronoun-verb person/number disagreement (1.4.105-107)", "a wall: numeral-subject agreement error (1.4.21-22)"] at cl(E at 8, 5)
+
+-- Multi-clause Layer 4 -> Layer 5c 3D Tour Discourse:
+--   Relative-correlative anaphora across clauses for goal (तम्/ताम्/तत्/तौ/तान्), place (तत्र/तस्मिन्),
+--   source (ततः/तस्मात्/तस्याः), and actor (सः/सा/तत्/तौ/ते/ताः with 1.4.21-22 agreement), plus temporal यदा...तदा.
+tu_coro1(w, vp) = (((w == fromiast("tam")) + (w == fromiast("tām")) + (w == fromiast("tān")) + (vp == 2) * (((w == fromiast("tat")) + (w == fromiast("tau")) + (w == fromiast("tāḥ")) + (w == fromiast("tāni"))) > 0)) > 0)
+tu_coro(W, vp) = (tu_coro1(vw(W, 0), vp) + tu_coro1(vw(W, 1), vp) + tu_coro1(vw(W, 2), vp) + tu_coro1(vw(W, 3), vp) + tu_coro1(vw(W, 4), vp) + tu_coro1(vw(W, 5), vp) + tu_coro1(vw(W, 6), vp) + tu_coro1(vw(W, 7), vp)) > 0
+tu_cora1(w) = ((w == fromiast("tataḥ")) + (w == fromiast("tasmāt")) + (w == fromiast("tasyāḥ")) + (w == fromiast("tebhyaḥ"))) > 0
+tu_cora(W) = (tu_cora1(vw(W, 0)) + tu_cora1(vw(W, 1)) + tu_cora1(vw(W, 2)) + tu_cora1(vw(W, 3)) + tu_cora1(vw(W, 4)) + tu_cora1(vw(W, 5)) + tu_cora1(vw(W, 6)) + tu_cora1(vw(W, 7))) > 0
+tu_corl1(w) = ((w == fromiast("tatra")) + (w == fromiast("tasmin")) + (w == fromiast("tasyām")) + (w == fromiast("teṣu"))) > 0
+tu_corl(W) = (tu_corl1(vw(W, 0)) + tu_corl1(vw(W, 1)) + tu_corl1(vw(W, 2)) + tu_corl1(vw(W, 3)) + tu_corl1(vw(W, 4)) + tu_corl1(vw(W, 5)) + tu_corl1(vw(W, 6)) + tu_corl1(vw(W, 7))) > 0
+-- Resolve W2's correlative pronouns against W1's antecedent kartṛ (E1 at 0)
+-- Returns [T1, T2_resolved, status]: 0=decided, 1=wall (missing antecedent), 2=wall (1.4.21-22 disagreement), 3=wall (malformed clause)
+tu_rel_eval(W1, W2) = tu_re2(tu_all(W1), tu_all(W2), sc_corm(W2), W2)
+tu_re2(E1, E2, cm, W2) = tu_re3(E1, E2, cm, (cm > 0) * ((E2 at 6) == 0) * ((E2 at 0) == 0), tu_coro(W2, E2 at 6) * ((E2 at 2) == 0), tu_cora(W2) * ((E2 at 3) == 0), tu_corl(W2) * ((E2 at 4) == 0), (((cm div ([1, 2, 4] at cl(E2 at 7, 2))) mod 2) == 1))
+tu_re3(E1, E2, cm, uk, uo, ua, ul, agok) = tu_re4(E1, E2, uk, uo, ua, ul, (uk + uo + ua + ul) > 0, (1 - uk) + agok > 0)
+tu_re4(E1, E2, uk, uo, ua, ul, anyc, agok) = [[tu_trim(E1), tu_trim(E2), 3], [[tu_trim(E1), tu_trim(E2), 0], [[tu_trim(E1), tu_trim(E2), [1, 2] at ((E1 at 0) > 0)], [tu_trim(E1), [[E2 at 0, E1 at 0] at uk, [E2 at 1, E2 at 7] at uk, [E2 at 2, E1 at 0] at uo, [E2 at 3, E1 at 0] at ua, [E2 at 4, E1 at 0] at ul, E2 at 5, E2 at 6, E2 at 7], 0]] at (((E1 at 0) > 0) * agok)] at anyc] at (((E1 at 8) < 2) * ((E2 at 8) < 2))
+tour_rel(W1, W2) = tu_rel_out(tu_rel_eval(W1, W2))
+tu_rel_out(R) = [R at 0, R at 1]
+tour_rel_check(W1, W2) = tu_rc2(tu_rel_eval(W1, W2))
+tu_rc2(R) = ["decided", "a wall: missing antecedent in relative clause", "a wall: correlative pronoun-verb number disagreement (1.4.21-22)", "a wall: malformed clause"] at cl(R at 2, 3)
+
+-- Temporal / sequential 3D tour pair (यदा...तदा)
+tour_when(W1, W2) = [tour(W1), tour(W2)]
+
+-- Gerundial Action Chaining for 3D Tours (3.4.21 ktvā / lyap -> 2-shot Layer 5c tour3d_rgb_hex sequence)
+tgf(v) = [ktva(fromiast(TVR at v), TVC at v), lyap(fromiast(TVU at v), fromiast(TVR at v), TVC at v)] at (length(TVU at v) > 0)
+tg_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, tgf(q)))]
+tg_d(w, q, fd) = q >= 7
+tger(w) = until(tg_s(w, [0, 7] at (length(w) == 0), 0), tg_d) at 2
+tu_vpok(W, gp, j) = (j > gp) * (tverb(vw(W, j)) > 0)
+tu_kpok(W, gp, vn, vp, j) = (j > gp) * ti_pnom(tninfo(vw(W, j)), vn, vp)
+tu_sq_eval(W) = tu_sq1(W, [tger(vw(W, 0)), tger(vw(W, 1)), tger(vw(W, 2)), tger(vw(W, 3)), tger(vw(W, 4)), tger(vw(W, 5)), tger(vw(W, 6)), tger(vw(W, 7))])
+tu_sq1(W, G) = tu_sq2(W, ((G at 0) > 0) + ((G at 1) > 0) + ((G at 2) > 0) + ((G at 3) > 0) + ((G at 4) > 0) + ((G at 5) > 0) + ((G at 6) > 0) + ((G at 7) > 0), ((G at 1) > 0) + 2 * ((G at 2) > 0) + 3 * ((G at 3) > 0) + 4 * ((G at 4) > 0) + 5 * ((G at 5) > 0) + 6 * ((G at 6) > 0) + 7 * ((G at 7) > 0), (G at 0) + (G at 1) + (G at 2) + (G at 3) + (G at 4) + (G at 5) + (G at 6) + (G at 7))
+tu_sq2(W, gc, gp, gr) = tu_sq3(W, gc, gp, gr, tu_vpok(W, gp, 0) + tu_vpok(W, gp, 1) + tu_vpok(W, gp, 2) + tu_vpok(W, gp, 3) + tu_vpok(W, gp, 4) + tu_vpok(W, gp, 5) + tu_vpok(W, gp, 6) + tu_vpok(W, gp, 7), tu_vpok(W, gp, 1) + 2 * tu_vpok(W, gp, 2) + 3 * tu_vpok(W, gp, 3) + 4 * tu_vpok(W, gp, 4) + 5 * tu_vpok(W, gp, 5) + 6 * tu_vpok(W, gp, 6) + 7 * tu_vpok(W, gp, 7))
+tu_sq3(W, gc, gp, gr, vpc, vpi) = tu_sq4(W, gc, gp, gr, vpc, ["", W at cl(vpi, 7)] at (vpc == 1), [0 - 1, (tverb(vw(W, cl(vpi, 7))) - 1) mod 3] at (vpc == 1), [0, ((tverb(vw(W, cl(vpi, 7))) - 1) mod 9) div 3] at (vpc == 1))
+tu_sq4(W, gc, gp, gr, vpc, wv, vn, vp) = tu_sq5(W, gc, gp, gr, vpc, wv, tu_kpok(W, gp, vn, vp, 0) + tu_kpok(W, gp, vn, vp, 1) + tu_kpok(W, gp, vn, vp, 2) + tu_kpok(W, gp, vn, vp, 3) + tu_kpok(W, gp, vn, vp, 4) + tu_kpok(W, gp, vn, vp, 5) + tu_kpok(W, gp, vn, vp, 6) + tu_kpok(W, gp, vn, vp, 7), tu_kpok(W, gp, vn, vp, 1) + 2 * tu_kpok(W, gp, vn, vp, 2) + 3 * tu_kpok(W, gp, vn, vp, 3) + 4 * tu_kpok(W, gp, vn, vp, 4) + 5 * tu_kpok(W, gp, vn, vp, 5) + 6 * tu_kpok(W, gp, vn, vp, 6) + 7 * tu_kpok(W, gp, vn, vp, 7))
+tu_sq5(W, gc, gp, gr, vpc, wv, kpc, kpi) = tu_sq6(gc, gr, vpc, tu_all(sc_wpre(W, gp, wv, kpc, kpi)), tu_all(sc_wpost(W, gp)))
+tu_sq6(gc, gr, vpc, E1, E2) = tu_sq7(gc, gr, vpc, E1, E2, [E1 at 0, E2 at 0] at ((E2 at 0) > 0), [E1 at 1, E2 at 1] at ((E2 at 0) > 0), ((((E1 at 8) == 3) + ((E2 at 8) == 3)) > 0), (((vpc > 1) + ((E1 at 8) == 2) + ((E2 at 8) == 2) + ((E1 at 0) > 0) * ((E2 at 0) > 0) * ((E1 at 0) != (E2 at 0))) > 0))
+tu_sq7(gc, gr, vpc, E1, E2, k, kn, bag, bad) = [[k, kn, E1 at 2, E1 at 3, E1 at 4, gr, E2 at 6, E2 at 7], [k, kn, E2 at 2, E2 at 3, E2 at 4, E2 at 5, E2 at 6, E2 at 7], [[[[0, 4] at bad, 3] at bag, 2] at (vpc == 0), 1] at (gc > 1)]
+tour_seq(W) = tu_sq_out(tu_sq_eval(W))
+tu_sq_out(R) = [R at 0, R at 1]
+tour_seq_check(W) = tu_sq_chk(tu_sq_eval(W))
+tu_sq_chk(R) = ["decided", "a wall: duplicate gerund (ktvā/lyap)", "a wall: gerund without main finite verb (3.4.21)", "a wall: subject-verb number disagreement (1.4.21-22)", "a wall: malformed gerundial clause"] at cl(R at 2, 4)
+
+-- UNIFIED BILINGUAL REVERSE ANALYZER (paricaya_any):
+--   Single entry point analyzing ANY Devanagari or IAST Sanskrit word across ALL 7 grammatical strata:
+--   1. Finite verbs (all 10 classical lakāras via pa_hits)
+--   2. Derived finite verbs (passive, ṇic, san, yaṅ) & 9 kṛdanta/kṛtya categories (via pe_hits)
+--   3. All 8 sarvanāman pronouns (asmad, yuṣmad, tad, yad, kim, sarva, eka, idam)
+--   4. All 10 saṃkhyā cardinal numerals (1..10)
+--   5. Core 35-stem nominal lexicon (vowel & consonant stems) + dynamic tatpuruṣa samāsa compounds!
+PA_VIB = ["प्रथमा", "द्वितीया", "तृतीया", "चतुर्थी", "पञ्चमी", "षष्ठी", "सप्तमी", "सम्बोधनम्"]
+PA_GEN = ["पुंलिङ्गम्", "नपुंसकलिङ्गम्", "स्त्रीलिङ्गम्"]
+PA_PST = [P_ASM, P_YUS, P_TAD, P_YAD, P_KIM, P_SRV, P_EKA, P_IDM]
+PA_PDV = ["अस्मद्", "युष्मद्", "तद्", "यद्", "किम्", "सर्व", "एक", "इदम्"]
+-- 1. Pronoun scan: q=0..41 (asmad/yuṣmad), q=42..419 (6 gendered pronouns x 3 genders x 21 forms)
+pany_pr_s(q, f, n, out) = pany_pr2(q, f, n, out, [q div 21, 2 + ((q - 42) div 63)] at (q >= 42), [0, ((q - 42) mod 63) div 21] at (q >= 42), [q mod 21, (q - 42) mod 21] at (q >= 42))
+pany_pr2(q, f, n, out, pi, g, k) = pany_pr3(q, f, n, out, pi, g, k, pron(PA_PST at pi, k, g) == f)
+pany_pr3(q, f, n, out, pi, g, k, ok) = [q + 1, f, n + ok, [out, text([out, "  ", PA_PDV at pi, [" (सर्वनाम)", text([" (सर्वनाम · ", PA_GEN at g, ")"])] at (pi >= 2), "  ", PA_VIB at (k div 3), ", ", NU at (k mod 3), "\n"])] at ok]
+pany_pr_d(q, f, n, out) = q >= 420
+pany_pr(f) = until(pany_pr_s(0, f, 0, ""), pany_pr_d)
+-- 2. Cardinal numeral scan: q=0..83 (n=1..4 x 3 genders x 7 cases), q=84..125 (n=5..10 x 7 cases)
+pany_nm_s(q, f, n, out) = pany_nm2(q, f, n, out, [1 + (q div 21), 5 + ((q - 84) div 7)] at (q >= 84), [(q mod 21) div 7, 0] at (q >= 84), [q mod 7, (q - 84) mod 7] at (q >= 84))
+pany_nm2(q, f, n, out, nv, g, c) = pany_nm3(q, f, n, out, nv, g, c, numeral(nv, c, g) == f)
+pany_nm3(q, f, n, out, nv, g, c, ok) = [q + 1, f, n + ok, [out, text([out, "  ", text(nv, 10), [" (संख्या)", text([" (संख्या · ", PA_GEN at g, ")"])] at (nv <= 4), "  ", PA_VIB at c, ", ", NU at ((nv >= 2) + (nv >= 3)), "\n"])] at ok]
+pany_nm_d(q, f, n, out) = q >= 126
+pany_nm(f) = until(pany_nm_s(0, f, 0, ""), pany_nm_d)
+-- 3. Core 35-stem nominal lexicon (vowel & consonant stems) with fast prefix filter
+PA_NS = ["sūrya", "candra", "parvata", "vana", "grāma", "taḍāga", "ākāśa", "rāma", "haṃsa", "megha", "asta", "vṛkṣa", "samudra", "saras", "nadī", "sītā", "nabhas", "muni", "guru", "pitṛ", "dvīpa", "devālaya", "gṛha", "hima", "latā", "deva", "nara", "putra", "aśva", "phala", "rājan", "ātman", "karman", "bhagavat", "marut"]
+PA_NG = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 0, 1, 1, 2, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]
+pany_nk_s(k, f, st, g, lab, n, out) = pany_nk2(k, f, st, g, lab, n, out, nn(st, k, g) == f)
+pany_nk2(k, f, st, g, lab, n, out, ok) = [k + 1, f, st, g, lab, n + ok, [out, text([out, "  ", lab, "  ", PA_VIB at (k div 3), ", ", NU at (k mod 3), "\n"])] at ok]
+pany_nk_d(k, f, st, g, lab, n, out) = k >= 24
+pany_sb_s(i, f, n, out) = pany_sb2(i, f, fromiast(PA_NS at i), PA_NG at i, n, out)
+pany_sb2(i, f, st, g, n, out) = pany_sb3(i, f, until(pany_nk_s([24, 0] at ((length(f) >= cl(length(st) - 2, length(st))) * (sl(f, 0, cl(length(st) - 2, length(f))) == sl(st, 0, cl(length(st) - 2, length(st))))), f, st, g, text([todeva(st), " (सुबन्त · ", PA_GEN at g, ")"]), n, out), pany_nk_d))
+pany_sb3(i, f, R) = [i + 1, f, R at 5, R at 6]
+pany_sb_d(i, f, n, out) = i >= 35
+pany_sb(f) = until(pany_sb_s(0, f, 0, ""), pany_sb_d)
+-- 4. Dynamic tatpuruṣa samāsa compound scan (runs ONLY when simple subanta scan found 0 hits and prefix matches)
+pany_sm_s(i, f, pn, pdv, n, out) = pany_sm2(i, f, pn, pdv, fromiast(PA_NS at i), PA_NG at i, n, out)
+pany_sm2(i, f, pn, pdv, h, g, n, out) = pany_sm3(i, f, pn, pdv, snc_join(pn, h), h, g, n, out)
+pany_sm3(i, f, pn, pdv, st, h, g, n, out) = pany_sm4(i, f, pn, pdv, until(pany_nk_s([24, 0] at ((length(f) >= cl(length(st) - 2, length(st))) * (sl(f, 0, cl(length(st) - 2, length(f))) == sl(st, 0, cl(length(st) - 2, length(st))))), f, st, g, text([pdv, "+", todeva(h), " (समास · ", PA_GEN at g, ")"]), n, out), pany_nk_d))
+pany_sm4(i, f, pn, pdv, R) = [i + 1, f, pn, pdv, R at 5, R at 6]
+pany_sm_d(i, f, pn, pdv, n, out) = i >= 25
+pany_sm(f, sbn, pi) = until(pany_sm_s([25, 0] at ((sbn == 0) * (pi < 9)), f, sam_n(fromiast(SCP at cl(pi, 8))), todeva(sam_n(fromiast(SCP at cl(pi, 8)))), 0, ""), pany_sm_d)
+-- Master unified bilingual dispatcher
+pany_go(f) = pany_go2(f, pa_hits(f), pe_hits(f), pany_pr(f), pany_nm(f), pany_sb(f))
+pany_go2(f, hf, he, pr, nm, sb) = pany_go3(hf, he, pr, nm, sb, pany_sm(f, sb at 2, [9, sc_pfind(f)] at ((sb at 2) == 0)))
+pany_go3(hf, he, pr, nm, sb, sm) = text(["readings ", text((length(hf) div 4) + (length(he) div 4) + (pr at 2) + (nm at 2) + (sb at 2) + (sm at 4), 10), "\n", pa_fmt_body(hf), pe_fmt_body(he), pr at 3, nm at 3, sb at 3, sm at 5])
+paricaya_any(t) = pany_go(fromany(t))
+
+-- SENTENCE-LEVEL BILINGUAL REVERSE ANALYZER (paricaya_vakya):
+--   Word-by-word paricaya_any morphological breakdown over all non-empty slots W[0..7] (lazy skip on empty slots),
+--   followed by Layer 4 scene_check(W) and tour_check(W) kāraka & standing summaries (HE-1 / HE-HGA-04 script-invariant).
+pv_w_s(i, w, out) = [i + 1, w, text(["[", todeva(fromany(w)), "]\n", paricaya_any(w)])]
+pv_w_d(i, w, out) = i >= (length(w) > 0)
+pv_w1(w) = until(pv_w_s(0, w, ""), pv_w_d) at 2
+pv_s(i, W, out) = [i + 1, W, text([out, pv_w1(W at i)])]
+pv_d(i, W, out) = i >= 8
+paricaya_vakya(W) = text([until(pv_s(0, W, ""), pv_d) at 2, "scene: ", scene_check(W), "\ntour: ", tour_check(W), "\n"])

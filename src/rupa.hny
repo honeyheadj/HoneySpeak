@@ -1,0 +1,862 @@
+-- रूपाणि: the present forms of any root, derived by Pāṇini's rules from his root list (honeyapi/runs/sanskrit/sounds, 17 December 2026). ask bytes(rupani("गम्")). Standalone: do not join with sounds.hny.
+-- THE SOUNDS, apart from any script (16 December 2026). At the founder's word: "the corpus is written in an entirely
+-- different language.. we need to seperate and learn from the sanskrit and devandgari as well... learn from the honey
+-- model.. but dont make the same mistakes". The model: "Many scripts, one mathematics" (HE-HGA-04, in HE-1); a change
+-- of glyphs changes nothing said (HE-SCT-03). HoneyMind's varna.hny: the script's bytes are not read as numbers.
+-- So there are three layers. A script (IAST, Devanagari) is read into SOUNDS and written back from them; the grammar
+-- sees only the sounds. A sound is its number in the varṇamālā (the alphabet's own order), carried as one byte, the
+-- number plus 48. The rules name no glyph.
+--
+-- The varṇamālā: 0-13 vowels (a ā i ī u ū ṛ ṝ ḷ ḹ e ai o au); 14-38 the stops, five rows by five columns; 39-42 y r l
+-- v; 43-45 ś ṣ s; 46 h; 47 ṃ; 48 ḥ; 49 the avagraha (an a taken into the sound before it).
+-- A stop's number is 14 + 5 row + column. Row is the place in the mouth (Pāṇini 1.1.9 tulyāsyaprayatnaṃ savarṇam:
+-- sounds are one when place and effort are one): 0 throat, 1 palate, 2 roof, 3 teeth, 4 lips. Column is the effort:
+-- 0 hard, 1 hard with breath, 2 voiced, 3 voiced with breath, 4 through the nose.
+-- The places of the other sounds, as the tradition states them (on 1.1.9: a ku h ḥ the throat; i cu y ś the palate;
+-- ṛ ṭu r ṣ the roof; ḷ tu l s the teeth; u pu the lips; e ai throat and palate; o au throat and lips; v teeth and lips).
+VR = [0, 1, 4, 2, 3]
+rw(s) = (s < 10) * (VR at ((s div 2) * (s < 10))) + ((s >= 10) * (s < 14)) * (1 + 3 * (s >= 12)) + ((s >= 14) * (s < 39)) * ((s - 14) div 5) + ((s >= 39) * (s < 43)) * (s - 38) + ((s >= 43) * (s < 46)) * (s - 42)
+stop(s) = (s >= 14) * (s < 39)
+cm(s) = (s + 36) mod 5
+mk(r, c) = 14 + 5 * r + c
+sb(s) = text([48 + s])
+--
+-- Pāṇini's classes. The Śiva Sūtras as sounds (M a marker); each sound's first place in them (a long vowel takes its
+-- short one's, 1.1.69; ṃ ḥ and the avagraha are in none, 99); h has a second place, 55.
+M = 100
+SUTRA = [0, 2, 4, M, 6, 8, M, 10, 12, M, 11, 13, M, 46, 39, 42, 40, M, 41, M, 23, 38, 18, 28, 33, M, 22, 37, M, 17, 27, 32, M, 21, 36, 16, 26, 31, M, 15, 35, 20, 25, 30, 19, 24, 29, M, 14, 34, M, 43, 44, 45, M, 46, M]
+PLI = [0, 0, 1, 1, 2, 2, 4, 4, 5, 5, 7, 10, 8, 11, 48, 39, 35, 29, 22, 44, 41, 33, 26, 20, 45, 42, 36, 30, 23, 46, 43, 37, 31, 24, 49, 40, 34, 27, 21, 14, 16, 18, 15, 51, 52, 53, 13, 99, 99, 99]
+sv(s) = s - (s < 10) * (s mod 2)
+-- a class from the place a to the marker's place b: ac 0-12, ak 0-6, ik 1-6, ec 7-12, eṅ 7-9, haś 13-38, khar 39-54
+cls(s, a, b) = (((PLI at s) >= a) * ((PLI at s) <= b) + (s == 46) * (55 >= a) * (55 <= b)) > 0
+--
+-- VOWEL MEETS VOWEL, x the last sound of the first word, y the first of the second; pd is 1 between words.
+-- 6.1.101 akaḥ savarṇe dīrghaḥ; 6.1.88 vṛddhir eci; 6.1.87 ād guṇaḥ; 6.1.77 iko yaṇ aci; 6.1.109 eṅaḥ padāntād ati;
+-- 6.1.78 eco 'yavāyāvaḥ (with 8.3.19 between words: the y goes).
+-- The substitute is the nearest in place (1.1.50 sthāne 'ntaratamaḥ): so guṇa of a with the palate's i is e (throat
+-- and palate), with the lips' u is o; with ṛ or ḷ no vowel of the class has the place, and 1.1.51 uraṇ raparaḥ gives a
+-- with r or l after it. vṛddhi is the next sound in the varṇamālā (e ai, o au). yaṇ is the semivowel of the same row
+-- (y r l v are 38 + row). And e, being a and i, is a and y before a vowel (6.1.78): the i part turns as i does.
+vrule(x, y, pd) = vr1(cls(x, 0, 6) * cls(y, 0, 12) * ((x div 2) == (y div 2)) * (x < 10) * (y < 10), (x < 2) * cls(y, 7, 12), (x < 2) * cls(y, 1, 6), cls(x, 1, 6) * cls(y, 0, 12), cls(x, 7, 9) * (y == 0) * pd, cls(x, 7, 12) * cls(y, 0, 12))
+vr1(d, v, g, w, p, ay) = [[[[[[0, 6] at ay, 5] at p, 4] at w, 3] at g, 2] at v, 1] at d
+gp(r) = [text([sb(0), sb(38 + r)]), sb(10), sb(12)] at ((r == 1) + 2 * (r == 4))
+vjn(a, b, x, y, ra, rb, pd) = [text([a, SP, b]), text([ra, sb(2 * (x div 2) + 1), rb]), text([ra, sb(11 + 2 * ((y - 10) div 2)), rb]), text([ra, gp(rw(y)), rb]), text([ra, sb(38 + rw(x)), b]), text([a, sb(49), rb]), [text([ra, sb((x + 10) mod 2), sb(39 + 3 * ((x - 10) div 2)), b]), text([ra, sb((x + 10) mod 2), SP, b])] at (pd * (x < 12))] at vrule(x, y, pd)
+--
+-- A STOP OR m MEETS THE NEXT WORD. 8.3.23 mo 'nusvāraḥ: m before a consonant is ṃ. A stop at a word's end is voiced
+-- (8.2.39 jhalāṃ jaśo 'nte: column 2), hard before a hard sound (8.4.55 khari ca: column 0), through the nose before
+-- a nasal (8.4.45: column 4); a dental takes the palate's row before a palatal (8.4.40 stoḥ ścunā ścuḥ) and the roof's
+-- before a retroflex (8.4.41), and is l before l (8.4.60); h after it is its own row's voiced breath (8.4.62: column 3);
+-- ś after it is ch (8.4.63).
+pal(y) = (stop(y) * (rw(y) == 1) + (y == 43)) > 0
+ret(y) = (stop(y) * (rw(y) == 2) + (y == 44)) > 0
+nrow(r, y) = r + (r == 3) * (pal(y) * (1 - r) + ret(y) * (2 - r))
+ncol(y) = [[2, 0] at cls(y, 39, 54), 4] at (stop(y) * (cm(y) == 4))
+mjn(a, b, x, y, ra, rb) = [text([a, SP, b]), text([ra, sb(47), SP, b])] at ((y >= 14) * (y < 47))
+-- 8.2.30 coḥ kuḥ: a palatal at a word's end takes the throat's row first (vāc: vāk)
+k30(r) = r * (r != 1)
+sjn(a, b, x, y, ra, rb) = sj2(a, b, x, y, ra, rb, k30((x - 14) div 5), [mk(nrow(k30((x - 14) div 5), y), ncol(y)), 41] at ((k30((x - 14) div 5) == 3) * (y == 41)))
+sj2(a, b, x, y, ra, rb, r, z) = [[text([ra, sb(z), SP, b]), text([ra, sb(z), SP, sb(20), rb])] at (y == 43), text([ra, sb(mk(r, 2)), SP, sb(mk(r, 3)), rb])] at (y == 46)
+--
+-- The join of two words in sounds: which kind of meeting, then its rule. (Other endings are not built here yet: they
+-- stay apart.)
+jn(a, b, pd) = jnp(a, b, pd, a)
+-- p: the first word as given (6.1.132 asks of the word, where a is a text already joined)
+jnp(a, b, pd, p) = jn2(a, b, (a at (length(a) - 1)) - 48, (b at 0) - 48, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), pd, p)
+jn2(a, b, x, y, ra, rb, pd, p) = [text([a, SP, b]), vjn(a, b, x, y, ra, rb, pd), mjn(a, b, x, y, ra, rb), sjn(a, b, x, y, ra, rb), hjn(a, b, y, ra, rb, p), njn(a, b, y, ra), rjn(a, b, y, ra)] at ((x < 14) * (y < 14) + 2 * (x == 38) + 3 * stop(x) * (cm(x) < 4) + 4 * ((x == 48) + (x == 45) > 0) + 5 * (x == 33) + 6 * (x == 40))
+--
+--
+-- VISARGA (ḥ, the ru of 8.2.66; an s at a word's end is the same) MEETS THE NEXT WORD. xv is the vowel before it.
+-- 6.1.132 etattadoḥ sulopo 'kor anañsamāse hali: saḥ and eṣaḥ lose it before a consonant; 6.1.113 ato ror aplutād
+-- aplute with 6.1.109: aḥ + a = o'; 6.1.114 haśi ca: aḥ before a voiced consonant is o; 8.3.17 with 8.3.19/22: after
+-- a or ā, before any voiced sound, it goes; 8.3.14 ro ri with 6.3.111: before r it goes and the vowel is made long;
+-- after other vowels, before a voiced sound, it is r; before a hard stop of the palate, roof or teeth it is the
+-- sibilant of that row (8.3.34 with 8.4.40/41: ś ṣ s are 42 + row), and before any other hard sound it stays.
+lg(v) = v + (v < 10) * (1 - (v mod 2))
+us(y) = [48, 42 + rw(y)] at (stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3))
+yas(y) = ((y < 14) + cls(y, 13, 38)) > 0
+s132(p) = ((p == text([sb(45), sb(0), sb(48)])) + (p == text([sb(45), sb(0), sb(45)])) + (p == text([sb(10), sb(44), sb(0), sb(48)])) + (p == text([sb(10), sb(44), sb(0), sb(45)]))) > 0
+hjn(a, b, y, ra, rb, p) = hj2(a, b, y, ra, sl(a, 0, length(a) - 2), rb, by(a, length(a) - 2) - 48, p)
+hj2(a, b, y, ra, ra2, rb, xv, p) = [[[[[[text([ra, sb(us(y)), SP, b]), text([ra, sb(40), SP, b])] at yas(y), text([ra2, sb(lg(xv)), SP, b])] at ((y == 40) * (xv >= 2)), text([ra, SP, b])] at ((xv < 2) * yas(y)), text([ra2, sb(12), SP, b])] at ((xv == 0) * cls(y, 13, 38)), text([ra2, sb(12), sb(49), rb])] at ((xv == 0) * (y == 0)), text([ra, SP, b])] at (s132(p) * (y >= 14) * (y < 47))
+--
+-- n AT A WORD'S END. 8.3.32 ṅamo hrasvād aci ṅamuṇ nityam: after a short vowel, before a vowel, it is doubled;
+-- 8.3.7 naś chavy apraśān: before a hard stop of the palate, roof or teeth it is ṃ and that row's sibilant; 8.4.40/41:
+-- before a voiced stop of the palate or roof, or ś, it is that row's nasal (column 4); 8.4.60 tor li: before l, ṃl.
+nhz(y) = stop(y) * (cm(y) < 2) * (rw(y) >= 1) * (rw(y) <= 3)
+nvz(y) = ((stop(y) * (cm(y) >= 2) * (cm(y) < 4) * ((rw(y) == 1) + (rw(y) == 2) > 0)) + (y == 43)) > 0
+njn(a, b, y, ra) = nj2(a, b, y, ra, by(a, length(a) - 2) - 48)
+nj2(a, b, y, ra, xv) = [[[[text([a, SP, b]), text([ra, sb(47), sb(41), SP, b])] at (y == 41), text([ra, sb(mk(rw(y), 4)), SP, b])] at nvz(y), text([ra, sb(47), sb(42 + rw(y)), SP, b])] at nhz(y), [text([a, SP, b]), text([a, sb(33), SP, b])] at ((xv < 10) * ((xv mod 2) == 0))] at (y < 14)
+--
+-- A TRUE r AT A WORD'S END (punar, antar). 8.3.15 kharavasānayor visarjanīyaḥ: before a hard sound it is visarga, made
+-- a sibilant as above; 8.3.14 with 6.3.111 before r; else it stays r.
+rjn(a, b, y, ra) = rj2(a, b, y, ra, sl(a, 0, length(a) - 2), by(a, length(a) - 2) - 48)
+rj2(a, b, y, ra, ra2, xv) = [[text([a, SP, b]), text([ra2, sb(lg(xv)), SP, b])] at (y == 40), text([ra, sb(us(y)), SP, b])] at cls(y, 39, 54)
+-- 8.3.15 at a pause (the end of a line): a final r or s is visarga
+pause(s) = [s, text([sl(s, 0, length(s) - 1), sb(48)])] at ((length(s) > 1) * (((by(s, length(s) - 1) == 88) + (by(s, length(s) - 1) == 93)) > 0))
+-- THE SCRIPTS. Each is read into sounds and written back from them, at every place at once; a place is a byte.
+cl(v, n) = v * (v >= 0) * (v <= n) + n * (v > n)
+sl(t, i, j) = t at [cl(i, cl(j, length(t))), cl(j, length(t))]
+by2(t, i, n) = (t at cl(i, n - 1)) * (i >= 0) * (i < n)
+by(t, i) = by2(["0", t] at (length(t) > 0), i, length(t))
+lwd(b) = [[2, 3] at (b >= 224), 1] at (b < 128)
+lead(t, i) = (i < length(t)) * ((by(t, i) < 128) + (by(t, i) >= 192) > 0)
+chk64(t) = [0] at (length(t) > 64)
+--
+-- IAST: one glyph or two for a sound (kh, ai); explicit separator '·' (founder's Choice, 20 Dec 2026) breaks digraph collisions.
+-- Unknown non-Sanskrit glyphs wall (IX exact lookup, never silently aliasing to 'a').
+IG = ["a", "ā", "i", "ī", "u", "ū", "ṛ", "ṝ", "ḷ", "ḹ", "e", "ai", "o", "au", "k", "kh", "g", "gh", "ṅ", "c", "ch", "j", "jh", "ñ", "ṭ", "ṭh", "ḍ", "ḍh", "ṇ", "t", "th", "d", "dh", "n", "p", "ph", "b", "bh", "m", "y", "r", "l", "v", "ś", "ṣ", "s", "h", "ṃ", "ḥ", "'"]
+IX = [["a", 0], ["ā", 1], ["i", 2], ["ī", 3], ["u", 4], ["ū", 5], ["ṛ", 6], ["ṝ", 7], ["ḷ", 8], ["ḹ", 9], ["e", 10], ["ai", 11], ["o", 12], ["au", 13], ["k", 14], ["kh", 15], ["g", 16], ["gh", 17], ["ṅ", 18], ["c", 19], ["ch", 20], ["j", 21], ["jh", 22], ["ñ", 23], ["ṭ", 24], ["ṭh", 25], ["ḍ", 26], ["ḍh", 27], ["ṇ", 28], ["t", 29], ["th", 30], ["d", 31], ["dh", 32], ["n", 33], ["p", 34], ["ph", 35], ["b", 36], ["bh", 37], ["m", 38], ["y", 39], ["r", 40], ["l", 41], ["v", 42], ["ś", 43], ["ṣ", 44], ["s", 45], ["h", 46], ["ṃ", 47], ["ṁ", 47], ["ḥ", 48], ["'", 49], [" ", 0], ["·", 0]]
+ixt(c) = IX at c
+asp(ch) = ((ch == "k") + (ch == "g") + (ch == "c") + (ch == "j") + (ch == "ṭ") + (ch == "ḍ") + (ch == "t") + (ch == "d") + (ch == "p") + (ch == "b")) > 0
+itk(t, i, w) = [sl(t, i, i + w), sl(t, i, i + w + 1)] at ((asp(sl(t, i, i + w)) * (by(t, i + w) == 104) + (sl(t, i, i + w) == "a") * ((by(t, i + w) == 105) + (by(t, i + w) == 117))) > 0)
+ipv(t, i) = [sl(t, i - ([[3, 2] at (by(t, i - 2) >= 192), 1] at (by(t, i - 1) < 128)), i), "|"] at (i == 0)
+ri(t, i) = ri2(t, i, lead(t, i))
+ri2(t, i, ok) = ["", ri3(["a", t] at ok, i * ok)] at ok
+ri3(t, i) = ri4(by(t, i), itk(t, i, lwd(by(t, i))), ipv(t, i))
+ri4(b, tk, p) = [[sb(ixt(tk)), " "] at (b == 32), ""] at (((b == 104) * asp(p) + ((b == 105) + (b == 117)) * (p == "a") + (tk == "·")) > 0)
+ri16(t, o) = text([ri(t, o), ri(t, o + 1), ri(t, o + 2), ri(t, o + 3), ri(t, o + 4), ri(t, o + 5), ri(t, o + 6), ri(t, o + 7), ri(t, o + 8), ri(t, o + 9), ri(t, o + 10), ri(t, o + 11), ri(t, o + 12), ri(t, o + 13), ri(t, o + 14), ri(t, o + 15)])
+-- choice: a script text of up to 64 bytes is read (>64 bytes walls); a sound text of up to 64 sounds is written (>64 walls)
+fromiast(t) = [text([ri16(t, 0), ri16(t, 16), ri16(t, 32), ri16(t, 48)])] at chk64(t)
+-- Explicit IAST separator '·' after 'a' before 'i'/'u' and after unaspirated stop before 'h'
+needsep(s, i) = ((i + 1) < length(s)) * (((by(s, i) == 48) * (((by(s, i + 1) == 50) + (by(s, i + 1) == 52)) > 0)) + (stop(sx(s, i)) * (((cm(sx(s, i)) == 0) + (cm(sx(s, i)) == 2)) > 0) * (by(s, i + 1) == 94))) > 0
+wx(b) = [IG at ((b - 48) * (b >= 48) * (b < 98)), text([b])] at (((b < 48) + (b >= 98)) > 0)
+wi(s, i) = [[text([wx(by(s, i)), ["", "·"] at needsep(s, i)]), " "] at (by(s, i) == 32), ""] at (i >= length(s))
+wi16(s, o) = text([wi(s, o), wi(s, o + 1), wi(s, o + 2), wi(s, o + 3), wi(s, o + 4), wi(s, o + 5), wi(s, o + 6), wi(s, o + 7), wi(s, o + 8), wi(s, o + 9), wi(s, o + 10), wi(s, o + 11), wi(s, o + 12), wi(s, o + 13), wi(s, o + 14), wi(s, o + 15)])
+toiast(s) = [text([wi16(s, 0), wi16(s, 16), wi16(s, 32), wi16(s, 48)])] at chk64(s)
+--
+-- DEVANAGARI: a consonant carries a when no vowel sign or virāma follows it; a vowel after a consonant is a sign on it.
+-- DG: the sound's letter (a vowel's full form); MS: a vowel's sign; DXI, DXK: a letter's sound and kind (1 vowel,
+-- 2 consonant, 3 sign, 4 nothing, 5 vowel sign, 6 virāma, 7 space).
+DG = ["अ", "आ", "इ", "ई", "उ", "ऊ", "ऋ", "ॠ", "ऌ", "ॡ", "ए", "ऐ", "ओ", "औ", "क", "ख", "ग", "घ", "ङ", "च", "छ", "ज", "झ", "ञ", "ट", "ठ", "ड", "ढ", "ण", "त", "थ", "द", "ध", "न", "प", "फ", "ब", "भ", "म", "य", "र", "ल", "व", "श", "ष", "स", "ह", "ं", "ः", "ऽ"]
+MS = ["", "ा", "ि", "ी", "ु", "ू", "ृ", "ॄ", "ॢ", "ॣ", "े", "ै", "ो", "ौ"]
+DXI = [["अ", 0], ["आ", 1], ["इ", 2], ["ई", 3], ["उ", 4], ["ऊ", 5], ["ऋ", 6], ["ॠ", 7], ["ऌ", 8], ["ॡ", 9], ["ए", 10], ["ऐ", 11], ["ओ", 12], ["औ", 13], ["ा", 1], ["ि", 2], ["ी", 3], ["ु", 4], ["ू", 5], ["ृ", 6], ["ॄ", 7], ["ॢ", 8], ["ॣ", 9], ["े", 10], ["ै", 11], ["ो", 12], ["ौ", 13], ["क", 14], ["ख", 15], ["ग", 16], ["घ", 17], ["ङ", 18], ["च", 19], ["छ", 20], ["ज", 21], ["झ", 22], ["ञ", 23], ["ट", 24], ["ठ", 25], ["ड", 26], ["ढ", 27], ["ण", 28], ["त", 29], ["थ", 30], ["द", 31], ["ध", 32], ["न", 33], ["प", 34], ["फ", 35], ["ब", 36], ["भ", 37], ["म", 38], ["य", 39], ["र", 40], ["ल", 41], ["व", 42], ["श", 43], ["ष", 44], ["स", 45], ["ह", 46], ["ं", 47], ["ः", 48], ["ऽ", 49], ["्", 0], [" ", 0], ["|", 0]]
+DXK = [["अ", 1], ["आ", 1], ["इ", 1], ["ई", 1], ["उ", 1], ["ऊ", 1], ["ऋ", 1], ["ॠ", 1], ["ऌ", 1], ["ॡ", 1], ["ए", 1], ["ऐ", 1], ["ओ", 1], ["औ", 1], ["ा", 5], ["ि", 5], ["ी", 5], ["ु", 5], ["ू", 5], ["ृ", 5], ["ॄ", 5], ["ॢ", 5], ["ॣ", 5], ["े", 5], ["ै", 5], ["ो", 5], ["ौ", 5], ["क", 2], ["ख", 2], ["ग", 2], ["घ", 2], ["ङ", 2], ["च", 2], ["छ", 2], ["ज", 2], ["झ", 2], ["ञ", 2], ["ट", 2], ["ठ", 2], ["ड", 2], ["ढ", 2], ["ण", 2], ["त", 2], ["थ", 2], ["द", 2], ["ध", 2], ["न", 2], ["प", 2], ["फ", 2], ["ब", 2], ["भ", 2], ["म", 2], ["य", 2], ["र", 2], ["ल", 2], ["व", 2], ["श", 2], ["ष", 2], ["स", 2], ["ह", 2], ["ं", 3], ["ः", 3], ["ऽ", 3], ["्", 6], [" ", 7], ["|", 4]]
+rd(t, i) = rd2(t, i, lead(t, i))
+rd2(t, i, ok) = ["", rd3(["अ", t] at ok, i * ok, lwd(by(["अ", t] at ok, i * ok)))] at ok
+rd3(t, i, w) = rd4(sl(t, i, i + w), [sl(t, i + w, i + w + lwd(by(t, i + w))), "|"] at (i + w >= length(t)))
+rd4(c, n) = ["", sb(DXI at c), text([sb(DXI at c), ["0", ""] at (((DXK at n) == 5) + ((DXK at n) == 6) > 0)]), sb(DXI at c), "", sb(DXI at c), "", " "] at (DXK at c)
+rd16(t, o) = text([rd(t, o), rd(t, o + 1), rd(t, o + 2), rd(t, o + 3), rd(t, o + 4), rd(t, o + 5), rd(t, o + 6), rd(t, o + 7), rd(t, o + 8), rd(t, o + 9), rd(t, o + 10), rd(t, o + 11), rd(t, o + 12), rd(t, o + 13), rd(t, o + 14), rd(t, o + 15)])
+fromdeva(t) = [text([rd16(t, 0), rd16(t, 16), rd16(t, 32), rd16(t, 48)])] at chk64(t)
+-- Unified script reader (HE-1 / HE-HGA-04): accepts either Devanagari or IAST into the same sound sequence
+isdeva(t) = (length(t) > 0) * (by(t, 0) == 224)
+fromany(t) = ["", [fromiast(["a", t] at ((length(t) > 0) * (1 - isdeva(t)))), fromdeva(["अ", t] at isdeva(t))] at isdeva(t)] at (length(t) > 0)
+-- a sound written: a consonant, with the sign of the vowel after it or the virāma; a vowel after a consonant: nothing
+-- (its sign is written); any other vowel: its full letter
+sx(s, i) = (by(s, i) - 48) * (by(s, i) >= 48)
+isv(s, i) = (by(s, i) >= 48) * (by(s, i) < 62)
+isc(s, i) = (by(s, i) >= 62) * (by(s, i) < 95)
+wdv(s, i) = [[[[DG at sx(s, i), ""] at isc(s, i - 1), text([DG at sx(s, i), ["्", MS at (sx(s, i + 1) * isv(s, i + 1))] at isv(s, i + 1)]), DG at sx(s, i)] at ((sx(s, i) >= 14) + (sx(s, i) >= 47)), " "] at (by(s, i) == 32), ""] at (i >= length(s))
+wd16(s, o) = text([wdv(s, o), wdv(s, o + 1), wdv(s, o + 2), wdv(s, o + 3), wdv(s, o + 4), wdv(s, o + 5), wdv(s, o + 6), wdv(s, o + 7), wdv(s, o + 8), wdv(s, o + 9), wdv(s, o + 10), wdv(s, o + 11), wdv(s, o + 12), wdv(s, o + 13), wdv(s, o + 14), wdv(s, o + 15)])
+todeva(s) = [text([wd16(s, 0), wd16(s, 16), wd16(s, 32), wd16(s, 48)])] at chk64(s)
+--
+-- Two words joined, read from a script and written back in the same one (or in the other).
+ji(a, b) = toiast(jn(fromiast(a), fromiast(b), 1))
+jd(a, b) = todeva(jn(fromdeva(a), fromdeva(b), 1))
+-- THE VERB, built as Pāṇini builds it, on the sounds (joined after sounds_lib.hny). First: the present (laṭ), active
+-- (parasmaipada), of the first class (bhvādi). No glyph is named; a word is a text of sounds.
+--
+-- The endings (3.4.78 tiptasjhi..., their markers taken off; jh is ant, 7.1.3): ti tas anti / si thas tha / mi vas mas,
+-- third, second, first person; one, two, many.
+TIN = [text([sb(29), sb(2)]), text([sb(29), sb(0), sb(45)]), text([sb(0), sb(33), sb(29), sb(2)]), text([sb(45), sb(2)]), text([sb(30), sb(0), sb(45)]), text([sb(30), sb(0)]), text([sb(38), sb(2)]), text([sb(42), sb(0), sb(45)]), text([sb(38), sb(0), sb(45)])]
+-- guṇa of the root (1.1.2 adeṅ guṇaḥ; 1.1.3 iko guṇavṛddhī): 7.3.84 of a final i u ṛ ḷ (long or short); 7.3.86
+-- pugantalaghūpadhasya ca: of a short one (light, 1.4.10) before the last consonant. The guṇa sound is the nearest in place
+-- (1.1.50), as for the joins: e, o, ar, al.
+gr(r) = gr2(r, by(r, length(r) - 1) - 48, by(r, length(r) - 2) - 48)
+gr2(r, z, p) = [[r, text([sl(r, 0, length(r) - 2), gp(rw(p)), sl(r, length(r) - 1, length(r))])] at ((z >= 14) * (z < 47) * (p >= 2) * (p < 10) * ((p mod 2) == 0)), text([sl(r, 0, length(r) - 1), gp(rw(z))])] at ((z >= 2) * (z < 10))
+-- A join inside a word: a consonant and a vowel stand together; two vowels join as between words, but 6.1.109 does not
+-- hold (pd 0), and 6.1.97 ato guṇe goes first: a before a, e or o is the second (bhava + anti: bhavanti).
+ij(a, b) = ij2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+ij2(a, b, x, y) = [text([a, b]), [vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0), text([sl(a, 0, length(a) - 1), b])] at ((x == 0) * ((y == 0) + (y == 10) + (y == 12) > 0))] at ((x < 14) * (y < 14))
+-- 3.1.68 kartari śap: the stem is the root, with guṇa, and a
+stem1(r) = ij(gr(chs(r)), sb(0))
+-- 7.3.77 iṣugamiyamāṃ chaḥ: the last sound of iṣ, gam, yam is ch before the stem's a (it comes first: icch has no light
+-- vowel before its last consonant, so no guṇa); 6.1.73 che ca: t comes in before ch after a short vowel, and 8.4.40 makes it
+-- the palate's (the grid's move, as in the joins): gacch, icch, yacch
+chs(r) = [r, text([sl(r, 0, length(r) - 1), sb(mk(nrow(3, 20), 0)), sb(20)])] at (((r == text([sb(16), sb(0), sb(38)])) + (r == text([sb(39), sb(0), sb(38)])) + (r == text([sb(2), sb(44)]))) > 0)
+-- 7.3.101 ato dīrgho yañi: the stem's a is long before an ending that begins with a sound of yañ (Pāṇini's class
+-- from y to the marker ñ: places 14 to 28); a final s is visarga (8.2.66, 8.3.15)
+lat(r, k) = la2(stem1(r), TIN at k)
+la2(s, e) = pause(ij([s, text([sl(s, 0, length(s) - 1), sb(1)])] at cls(by(e, 0) - 48, 14, 28), e))
+--
+-- THE MIDDLE VOICE (ātmanepada) of the present: the endings ta ātām jha / thās āthām dhvam / iṭ vahi mahiṅ (3.4.78), their
+-- last vowel and what follows made e (3.4.79 ṭita ātmanepadānāṃ ṭere), jh after the stem's a is ant (7.1.5 ātmanepadeṣv
+-- anataḥ), and the ā of āte āthe after a is iy, whose y goes (7.2.81 āto ṅitaḥ; 6.1.66 lopo vyor vali):
+-- te ite ante / se ithe dhve / i vahe mahe. Then as the active: a + ante is ante (6.1.97), a + i is e, a long before yañ.
+TINA = [text([sb(29), sb(10)]), text([sb(2), sb(29), sb(10)]), text([sb(0), sb(33), sb(29), sb(10)]), text([sb(45), sb(10)]), text([sb(2), sb(30), sb(10)]), text([sb(32), sb(42), sb(10)]), text([sb(2)]), text([sb(42), sb(0), sb(46), sb(10)]), text([sb(38), sb(0), sb(46), sb(10)])]
+latm(r, k) = la2(stem1(r), TINA at k)
+-- either voice: v 0 active, 1 middle
+vb(r, n, v) = [lat(r, n), latm(r, n)] at v
+-- THE NOUN, built as Pāṇini builds it, on the sounds (joined after sounds_lib.hny). First: the masculine stems in a
+-- (rāma, deva), all eight cases. No glyph is named.
+--
+-- The endings (4.1.2 svaujasamauṭ..., markers off), as the a-stem has them after its own substitutions, in the order
+-- nominative, accusative, instrumental, dative, ablative, genitive, locative, vocative; one, two, many:
+-- s au as | am au as (6.1.103 tasmāc chaso naḥ puṃsi: the s of the accusative many is n) | ina (7.1.12 for ṭā) bhyām
+-- ais (7.1.9 ato bhisa ais) | ya (7.1.13 ṅer yaḥ) bhyām bhyas | āt (7.1.12 for ṅasi) bhyām bhyas | sya (7.1.12 for ṅas)
+-- os nām (7.1.54 hrasvanadyāpo nuṭ) | i os su | (the vocative one: 6.1.69 eṅhrasvāt sambuddheḥ, the s goes) au as
+END = [sb(45), text([sb(13)]), text([sb(0), sb(45)]), text([sb(0), sb(38)]), text([sb(13)]), text([sb(0), sb(33)]), text([sb(2), sb(33), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(11), sb(45)]), text([sb(39), sb(0)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(1), sb(29)]), text([sb(37), sb(39), sb(1), sb(38)]), text([sb(37), sb(39), sb(0), sb(45)]), text([sb(45), sb(39), sb(0)]), text([sb(12), sb(45)]), text([sb(33), sb(1), sb(38)]), text([sb(2)]), text([sb(12), sb(45)]), text([sb(45), sb(4)]), "", text([sb(13)]), text([sb(0), sb(45)])]
+-- What the stem's a becomes: 1 long (7.3.102 supi ca, before an ending in yañ; 6.4.3 nāmi), 2 e (7.3.103 bahuvacane
+-- jhaly et; 7.3.104 osi ca), 0 itself
+SOP = [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 2, 0, 2, 1, 0, 2, 2, 0, 0, 0]
+sop(s, c) = [s, text([sl(s, 0, length(s) - 1), sb(1)]), text([sl(s, 0, length(s) - 1), sb(10)])] at c
+-- The stem and its ending joined: vowels as between words but inside the word (pd 0). 6.1.97 does not hold here: the
+-- nominative and accusative take 6.1.102 prathamayoḥ pūrvasavarṇaḥ (a + as is ās), 6.1.107 ami pūrvaḥ (a + am is am),
+-- and before au 6.1.104 nādici leaves vṛddhi (au).
+nounjoin(a, b) = nn2(a, b, by(a, length(a) - 1) - 48, by(b, 0) - 48)
+nn2(a, b, x, y) = [text([a, b]), vjn(a, b, x, y, sl(a, 0, length(a) - 1), sl(b, 1, length(b)), 0)] at ((x < 14) * (y < 14))
+-- 8.3.59 ādeśapratyayayoḥ: the s of su after a sound of iṇ (Pāṇini's class from i to the second marker ṇ, places 1-19) is ṣ
+sat(s, e) = [e, text([sb(44), sl(e, 1, length(e))])] at ((by(e, 0) == 93) * cls(by(s, length(s) - 1) - 48, 1, 19))
+-- 8.4.1-2 raṣābhyāṃ no ṇaḥ samānapade, aṭkupvāṅnumvyavāye 'pi: n is ṇ after r ṛ ṝ ṣ in the same word, though vowels, h y v r,
+-- the throat's and the lips' stops or ṃ stand between. The stem is read from its end for the last sound that either
+-- makes ṇ or stops it.
+trg(z) = ((z == 6) + (z == 7) + (z == 40) + (z == 44)) > 0
+oth(z) = ((z < 14) + (z == 46) + (z == 39) + (z == 42) + (z >= 14) * (z <= 18) + (z >= 34) * (z <= 38) + (z == 47)) > 0
+-- choice nt_s: the stem is read back from its end to the first sound that makes ṇ or stops it
+nt_s(i, s) = [i - 1, s]
+nt_d(i, s) = (i < 0) + (trg(by(s, i) - 48) + (1 - oth(by(s, i) - 48)) > 0)
+natva(s) = nt2(s, until(nt_s(length(s) - 1, s), nt_d) at 0)
+nt2(s, i) = (i >= 0) * trg(by(s, i) - 48)
+-- the masculine's form before the pause and ṇ
+mpre(s, k) = [[nounjoin(sop(s, SOP at k), sat(sop(s, SOP at k), END at k)), s] at (k == 21), text([s, sb(38)])] at (k == 3)
+-- THE NEUTER differs in the nominative, accusative and vocative: 7.1.24 ato 'm (s and am are am: vanam); 7.1.19 napuṃsakāc
+-- ca (au is ī: vana + ī, guṇa, vane); 7.1.20 jaśśasoḥ śiḥ (as is i), 7.1.72 napuṃsakasya jhalacaḥ (n comes in), 6.4.8
+-- sarvanāmasthāne cāsambuddhau (the a before it long): vanāni; the vocative one is the stem. NK: which of these, 0 none.
+NK = [1, 2, 3, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, 3]
+npre(s, k) = [mpre(s, k), text([s, sb(38)]), nounjoin(s, sb(3)), text([sl(s, 0, length(s) - 1), sb(1), sb(33), sb(2)]), s] at (NK at k)
+-- ṇ (8.4.1-2): the n of ina, and of the neuter's āni, stands second from the end; the n of nām third
+na2(k, g) = (k == 6) + g * (((k == 2) + (k == 5) + (k == 23)) > 0)
+nat(w, s, k, g) = [w, [text([sl(w, 0, length(w) - 3), sb(28), sl(w, length(w) - 2, length(w))]), text([sl(w, 0, length(w) - 2), sb(28), sl(w, length(w) - 1, length(w))])] at na2(k, g)] at (natva(s) * ((na2(k, g) + (k == 17)) > 0))
+-- a form: k from 0 to 23 (case by case, one two many); noun the masculine, neut the neuter, nn either (g 0 or 1)
+noun(s, k) = pause(nat(mpre(s, k), s, k, 0))
+neut(s, k) = pause(nat(npre(s, k), s, k, 1))
+nn(s, k, g) = [noun(s, k), neut(s, k)] at g
+-- THE DHĀTUPĀṬHA READ BY PĀṆINI'S OWN RULES (16 December 2026). At the founder's word "ensure this is the correct next
+-- step.. conceive and continue". The model's own open problem names it: LGF (HE-LGF-13) open 2, "Verbs in Sanskrit
+-- (62%)": a pattern learned from examples rebuilds only 62.178% of held-out verbs. Pāṇini builds a verb from a root of
+-- his root list (the Dhātupāṭha, 1.3.1 bhūvādayo dhātavaḥ) by rules. So the root list is the grammar's input, read here
+-- in its own markers. Joined after sounds_lib.hny and verbs_lib.hny.
+--
+-- A THIRD SCRIPT. The list is written in SLP1 (one ASCII letter a sound). As IAST and Devanagari, it is read into the
+-- sounds (HE-HGA-04). Its marks: ~ a vowel said through the nose, \ the anudātta, ^ the svarita, - an empty line.
+-- Each byte's code: a sound's varṇamālā number, 60 ~, 61 \, 62 ^, 63 -, 99 not a sound.
+SLPT = [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 63, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 1, 37, 20, 32, 11, 7, 17, 48, 3, 22, 15, 99, 47, 18, 13, 35, 27, 28, 43, 30, 5, 99, 25, 9, 23, 99, 99, 61, 99, 62, 99, 99, 0, 36, 19, 31, 10, 6, 16, 46, 2, 21, 14, 41, 38, 33, 12, 34, 26, 40, 45, 29, 4, 42, 24, 8, 39, 44, 99, 99, 99, 60, 99]
+-- choice sc_s: a root of the list read byte by byte into codes (each code + 48, one byte)
+sc_s(i, s, out) = [i + 1, s, text([out, (SLPT at (s at i)) + 48])]
+sc_d(i, s, out) = i >= length(s)
+codes(s) = until(sc_s(0, s, ""), sc_d) at 2
+cd(c, j) = (by(c, j) - 48) * (j < length(c)) + 99 * (j >= length(c))
+--
+-- THE MARKERS (it). 1.3.2 upadeśe 'janunāsika it: a vowel said through the nose is a marker. 1.3.3 hal antyam: the
+-- last consonant is a marker. 1.3.5 ādir ñiṭuḍavaḥ: ñi, ṭu, ḍu at the start are markers. 1.3.9 tasya lopaḥ: a marker goes.
+-- A marker vowel's accent is kept: it says the voice (below).
+-- choice it_s: the codes read in turn; marker vowels and marks are left out, the rest kept
+it_s(j, c, out, iv, ac, lr) = it2(j, c, out, iv, ac, lr, cd(c, j), cd(c, j + 1), cd(c, j + 2))
+it2(j, c, out, iv, ac, lr, x, n1, n2) = [j + 1, c, [text([out, sb(x)]), out] at (((x >= 60) + (x == 99) + (x < 14) * (n1 == 60)) > 0), [iv, x] at ((x < 14) * (n1 == 60)), [ac, (n2 == 61) + 2 * (n2 == 62)] at ((x < 14) * (n1 == 60)), [lr, x] at ((x < 60) * (x != 99))]
+it_d(j, c, out, iv, ac, lr) = j >= length(c)
+st5(c) = 2 * (((cd(c, 0) == 23) * (cd(c, 1) == 2) + (cd(c, 0) == 24) * (cd(c, 1) == 4) + (cd(c, 0) == 26) * (cd(c, 1) == 4)) > 0)
+-- [what stays, the marker vowel (99 none), its accent (1 anudātta, 2 svarita), the last sound]
+its(c) = until(it_s(st5(c), c, "", 99, 0, 99), it_d)
+-- 1.3.3: the last sound, a consonant, goes; it is the marker consonant (99 none)
+mc(lr) = [99, lr] at ((lr >= 14) * (lr < 49))
+cut3(o, lr) = [o, sl(o, 0, length(o) - 1)] at ((lr >= 14) * (lr < 49))
+-- 6.1.64 dhātvādeḥ ṣaḥ saḥ, 6.1.65 ṇo naḥ: a root's first ṣ is s, its first ṇ is n; a retroflex stop after the ṣ is
+-- dental again, its cause gone (nimittāpāye naimittikasyāpy apāyaḥ)
+f64(o) = f64b(o, by(o, 0) - 48, by(o, 1) - 48)
+f64b(o, a, b) = [o, text([sb(45), [sl(o, 1, length(o)), text([sb(b + 5), sl(o, 2, length(o))])] at ((b >= 24) * (b < 29))])] at (a == 44)
+f65(o) = [o, text([sb(33), sl(o, 1, length(o))])] at ((by(o, 0) - 48) == 28)
+-- 7.1.58 idito num dhātoḥ: a root whose marker vowel is i takes n after its last vowel (1.1.47); before a stop it is
+-- that stop's nasal, before a sibilant or h it is ṃ (8.3.24, 8.4.58). The marker ir (i then r, a vārttika on 1.3.7) is
+-- not i.
+-- choice lv_s: the root read from its end to its last vowel
+lv_s(j, o) = [j - 1, o]
+lv_d(j, o) = (j < 0) + (((by(o, j * (j >= 0)) - 48) < 14) * (j >= 0) > 0)
+lastv(o) = until(lv_s(length(o) - 1, o), lv_d) at 0
+nas(z) = [47, 14 + 5 * ((z - 14) div 5) + 4] at ((z >= 14) * (z < 39))
+num(o) = num2(o, lastv(o))
+num2(o, j) = text([sl(o, 0, j + 1), sb(nas(by(o, j + 1) - 48)), sl(o, j + 1, length(o))])
+-- a root read: [its sounds, its voice (then whether it is idit, 7.1.58): 0 active only (1.3.78), 1 middle only (1.3.12 anudāttaṅita ātmanepadam: an
+-- anudātta marker vowel or the marker ṅ), 2 either (1.3.72 svaritañitaḥ: a svarita marker vowel or the marker ñ)]
+-- 8.3.24 naś cāpadāntasya jhali, 8.4.58 anusvārasya yayi parasavarṇaḥ: the list writes n before a consonant; it is ṃ,
+-- and before a stop that stop's nasal (stanbh is stambh)
+-- choice an_s: the root read in turn, an n before a consonant made so
+an_s(j, o, out) = [j + 1, o, text([out, sb([by(o, j) - 48, nas(by(o, j + 1) - 48)] at (((by(o, j) - 48) == 33) * ((by(o, j + 1) - 48) >= 14) * ((by(o, j + 1) - 48) < 47) * (j + 1 < length(o))))])]
+an_d(j, o, out) = j >= length(o)
+a58(o) = until(an_s(0, o, ""), an_d) at 2
+-- 8.2.18 kṛpo ro laḥ: in kṛp the r is l (kḷp: kalpate)
+f18(o) = [o, fromiast("kḷp")] at (o == fromiast("kṛp"))
+root(s) = rt2(its(codes(s)))
+rt2(r) = rt3(cut3(r at 2, r at 5), r at 3, r at 4, mc(r at 5))
+rt3(o, iv, ac, ic) = [[f18(a58(f65(f64(o)))), num(f18(a58(f65(f64(o)))))] at ((iv == 2) * (ic != 40)), [[0, 1] at (((iv != 99) * (ac == 1) + (ic == 18)) > 0), 2] at (((iv != 99) * (ac == 2) + (ic == 23)) > 0), (iv == 2) * (ic != 40)]
+--
+-- THE PRESENT STEM OF THE THEMATIC CLASSES (other classes: a stand-in "a", never counted as built). 3.1.68 kartari śap (class 1: a, with guṇa, 7.3.84, 86); 3.1.69 divādibhyaḥ
+-- śyan (class 4: ya); 3.1.77 tudādibhyaḥ śaḥ (class 6: a). śyan and śa are apit sārvadhātuka, so ṅit (1.2.4) and take no
+-- guṇa (1.1.5). The other classes are not built here.
+-- The exceptions are entries, root to what it is before a śit affix:
+-- 7.3.78 pāghrādhmāsthāmnādāṇdṛśyartisartiśadasadāṃ pibajighradhamatiṣṭhamanayacchapaśyarcchadhauśīyasīdāḥ (with śap's a;
+-- dhau and a is dhāva by 6.1.78)
+K78 = [[fromiast("pā"), fromiast("piba")], [fromiast("ghrā"), fromiast("jighra")], [fromiast("dhmā"), fromiast("dhama")], [fromiast("sthā"), fromiast("tiṣṭha")], [fromiast("mnā"), fromiast("mana")], [fromiast("dā"), fromiast("yaccha")], [fromiast("dṛś"), fromiast("paśya")], [fromiast("ṛ"), fromiast("ṛccha")], [fromiast("sṛ"), fromiast("dhāva")], [fromiast("śad"), fromiast("śīya")], [fromiast("sad"), fromiast("sīda")]]
+T78(r) = tb(K78, r, "")
+-- 7.3.74 śamām aṣṭānāṃ dīrghaḥ śyani: the eight from śam have a long vowel before śyan
+K74 = [[fromiast("śam"), 1], [fromiast("tam"), 1], [fromiast("dam"), 1], [fromiast("śram"), 1], [fromiast("bhram"), 1], [fromiast("kṣam"), 1], [fromiast("klam"), 1], [fromiast("mad"), 1]]
+T74(r) = tb(K74, r, 0)
+-- 7.3.79 jñājanor jā: jan (and jñā) is jā before a śit affix
+K79 = [[fromiast("jan"), fromiast("jā")], [fromiast("jñā"), fromiast("jā")]]
+T79(r) = tb(K79, r, "")
+-- 7.1.59 śe mucādīnām: muc and the seven after it take n before śa
+K59 = [[fromiast("muc"), fromiast("muñc")], [fromiast("lip"), fromiast("limp")], [fromiast("vid"), fromiast("vind")], [fromiast("lup"), fromiast("lump")], [fromiast("sic"), fromiast("siñc")], [fromiast("kṛt"), fromiast("kṛnt")], [fromiast("khid"), fromiast("khind")], [fromiast("piś"), fromiast("piṃś")]]
+T59(r) = tb(K59, r, "")
+-- 6.1.16 grahijyāvayivyadhivaṣṭivicativṛścatipṛcchatibhṛjjatīnāṃ ṅiti ca: before a ṅit affix (śyan, śa) the semivowel
+-- of these roots is its vowel (samprasāraṇa)
+K16 = [[fromiast("grah"), fromiast("gṛh")], [fromiast("jyā"), fromiast("jī")], [fromiast("vyadh"), fromiast("vidh")], [fromiast("vaś"), fromiast("uś")], [fromiast("vyac"), fromiast("vic")], [fromiast("vraśc"), fromiast("vṛśc")], [fromiast("prach"), fromiast("pṛcch")], [fromiast("bhrasj"), fromiast("bhṛjj")]]
+T16(r) = tb(K16, r, "")
+lst(r) = by(r, length(r) - 1) - 48
+-- class 1: an entry of 7.3.78, else the root with guṇa and a (as verbs_lib)
+-- 6.4.25 daṃśasañjasvañjāṃ śapi: these lose their nasal before śap
+K25 = [[fromiast("daṃś"), fromiast("daś")], [fromiast("sañj"), fromiast("saj")], [fromiast("svañj"), fromiast("svaj")]]
+T25(r) = tb(K25, r, "")
+st1(r) = [T78(r), stem1([T25(r), r] at (T25(r) == ""))] at (T78(r) == "")
+-- class 4: 7.3.79, 7.3.74 (the a long), 7.3.71 otaḥ śyani (a final o goes), 8.2.77 hali ca (i or u before a final r or v
+-- is long before the consonant y); then ya
+-- (6.4.24: a nasal before the last consonant goes before śyan, which is ṅit; the root's idit is not known here, so
+-- an idit root of class 4 is read as anidit: named)
+st4(r) = st4b([T16(r), anid(r, 0)] at (T16(r) == ""))
+st4b(r) = text([[T79(r), l4(r)] at (T79(r) == ""), sb(39), sb(0)])
+l4(r) = [l4b(r, by(r, length(r) - 2) - 48, lst(r)), text([sl(r, 0, length(r) - 1), sb([3, 5] at lab(r)), sb(40)])] at (lst(r) == 7)
+l4b(r, p, z) = [[[r, text([sl(r, 0, length(r) - 2), sb(p + 1), sb(z)])] at (((p == 2) + (p == 4)) * ((z == 40) + (z == 42)) > 0), sl(r, 0, length(r) - 1)] at (z == 12), text([sl(r, 0, length(r) - 2), sb(1), sb(z)])] at T74(r)
+-- class 6: 6.1.16, 7.1.59, 7.3.77 (iṣ: icch); a final i ī is iy, u ū is uv (6.4.77), ṛ is riy (7.4.28 riṅ śayagliṅkṣu),
+-- ṝ is ir (7.1.100 ṝta id dhātoḥ, with 1.1.51); then a
+st6(r) = text([[T16(r), [T59(r), l6(chs(r))] at (T59(r) == "")] at (T16(r) == ""), sb(0)])
+l6(r) = l6b(r, lst(r), sl(r, 0, length(r) - 1))
+l6b(r, z, h) = [[[[r, text([h, sb(2), sb(40)])] at (z == 7), text([h, sb(40), sb(2), sb(39)])] at (z == 6), text([h, sb(4), sb(42)])] at ((z == 4) + (z == 5) > 0), text([h, sb(2), sb(39)])] at ((z == 2) + (z == 3) > 0)
+pres(r, g) = [[[sb(0), st1(r)] at (g == 1), st4(r)] at (g == 4), st6(r)] at (g == 6)
+-- a present form: root, class, voice (0 active, 1 middle), the ending's place k (third one two many, second, first)
+form(r, g, v, k) = la2(pres(r, g), [TIN at k, TINA at k] at v)
+-- an entry's root looked up in its table (the roots are read once, as the table is a value)
+-- choice tb_s: the table's pairs read in turn, the one whose root it is kept
+tb_s(i, K, r, v) = [i + 1, K, r, [v, (K at [i]) at 1] at (((K at [i]) at 0) == r)]
+tb_d(i, K, r, v) = i >= length(K)
+tb(K, r, d) = until(tb_s(0, K, r, d), tb_d) at 3
+--
+-- THE PASSIVE (karmaṇi) of the present, for a root of any class: 3.1.67 sārvadhātuke yak (ya, with the marker k: kit,
+-- so no guṇa, 1.1.5) and the middle endings (1.3.13 bhāvakarmaṇoḥ). Before it:
+-- 6.1.15 vacisvapiyajādīnāṃ kiti, 6.1.16 grahijyā...: the root's semivowel is its vowel (samprasāraṇa): entries;
+-- 6.4.24 aniditāṃ hala upadhāyāḥ kṅiti: a nasal before the last consonant goes, unless the root is idit;
+-- 6.1.45 ādeca upadeśe 'śiti: a final e ai o is ā (yak is not śit); 6.4.66 ghumāsthāgāpājahātisāṃ hali: then the ā of
+-- dā dhā mā sthā gā pā hā sā is ī; 7.4.25 akṛtsārvadhātukayor dīrghaḥ: a final i or u is long; 7.4.28 riṅ
+-- śayagliṅkṣu: a final ṛ is ri, but 7.4.29 guṇo 'rtisaṃyogādyoḥ: after two consonants (or the root ṛ) it is ar;
+-- 7.1.100 ṝta id dhātoḥ, 7.1.102 udoṣṭhyapūrvasya: a final ṝ is ir (ur after a labial), long before the y (8.2.77).
+K15 = [[fromiast("vac"), fromiast("uc")], [fromiast("svap"), fromiast("sup")], [fromiast("yaj"), fromiast("ij")], [fromiast("vap"), fromiast("up")], [fromiast("vah"), fromiast("uh")], [fromiast("vas"), fromiast("us")], [fromiast("vad"), fromiast("ud")], [fromiast("grah"), fromiast("gṛh")], [fromiast("jyā"), fromiast("jī")], [fromiast("vyadh"), fromiast("vidh")], [fromiast("vaś"), fromiast("uś")], [fromiast("vyac"), fromiast("vic")], [fromiast("vraśc"), fromiast("vṛśc")], [fromiast("prach"), fromiast("pṛcch")], [fromiast("bhrasj"), fromiast("bhṛjj")], [fromiast("hve"), fromiast("hū")], [fromiast("ve"), fromiast("ū")], [fromiast("vye"), fromiast("vī")]]
+K66 = [[fromiast("dā"), 1], [fromiast("dhā"), 1], [fromiast("mā"), 1], [fromiast("sthā"), 1], [fromiast("gā"), 1], [fromiast("pā"), 1], [fromiast("hā"), 1], [fromiast("sā"), 1]]
+ec45(r) = [r, text([sl(r, 0, length(r) - 1), sb(1)])] at ((lst(r) >= 10) * (lst(r) < 14))
+anid(r, id) = anid2(r, id, by(r, length(r) - 2) - 48, lst(r))
+anid2(r, id, p, z) = [r, text([sl(r, 0, length(r) - 2), sb(z)])] at ((1 - id) * (z >= 14) * (z < 47) * (((p == 47) + (p >= 14) * (p < 39) * (((p - 14) mod 5) == 4)) > 0))
+cons2(r) = ((by(r, 0) - 48) >= 14) * ((by(r, 1) - 48) >= 14) * ((by(r, 1) - 48) < 47)
+pst(r, id) = pst2([T15(r), anid(ec45(r), id)] at (T15(r) == ""))
+pst2(r) = text([pst3(r, lst(r), sl(r, 0, length(r) - 1)), sb(39), sb(0)])
+p3a(r, h) = [r, text([h, sb(3)])] at ((lst(r) == 1) * tb(K66, r, 0))
+p3b(r, z, h) = [p3a(r, h), text([h, sb(z + 1)])] at (((z == 2) + (z == 4)) > 0)
+p3c(r, z, h) = [p3b(r, z, h), [text([h, sb(40), sb(2)]), text([h, sb(0), sb(40)])] at ((cons2(r) + (length(r) == 1)) > 0)] at (z == 6)
+lab(r) = ((by(r, length(r) - 2) - 48) >= 34) * ((by(r, length(r) - 2) - 48) < 39)
+pst3(r, z, h) = [p3c(r, z, h), text([h, sb([3, 5] at lab(r)), sb(40)])] at (z == 7)
+T15(r) = tb(K15, r, "")
+-- the passive's form at the ending's place k
+passive(r, id, k) = la2(pst(r, id), TINA at k)
+--
+-- THE CLASSES WITH A NASAL AFFIX: 5 (3.1.73 svādibhyaḥ śnuḥ, nu), 8 (3.1.79 tanādikṛñbhya uḥ, u), 9 (3.1.81 kryādibhyaḥ
+-- śnā, nā). The affix is ṅit where the ending is apit (1.2.4), so the root takes no guṇa; before the endings with the
+-- marker p (the active one: ti si mi, 3.4.78 with 1.3.3) the affix itself takes guṇa (7.3.84): no, o; nā stays.
+-- Endings (3.4.78, the markers off): active as the first class; middle te āte ate (7.1.5 ātmanepadeṣv anataḥ: jh is at
+-- after a stem not in a) / se āthe dhve / e vahe mahe (3.4.79).
+TAX = [text([sb(29), sb(10)]), text([sb(1), sb(29), sb(10)]), text([sb(0), sb(29), sb(10)]), text([sb(45), sb(10)]), text([sb(1), sb(30), sb(10)]), text([sb(32), sb(42), sb(10)]), text([sb(10)]), text([sb(42), sb(0), sb(46), sb(10)]), text([sb(38), sb(0), sb(46), sb(10)])]
+-- (v carries the mood too, v + 2m: m 0 the present, 1 the optative, 2 the imperative, 3 the imperfect. The marker p:
+-- present and imperfect ti si mi (3.4.78); none in the optative (yāsuṭ, sīyuṭ are ṅit, 3.4.103); in the imperative tu
+-- and the first persons (3.4.92 āḍ uttamasya pic ca; 3.4.87 ser hy apic ca: hi is not))
+pit(v, k) = pt2(v mod 2, v div 2, k)
+pt2(w, m, k) = ((m == 0) + (m == 3)) * (w == 0) * (((k == 0) + (k == 3) + (k == 6)) > 0) + (m == 2) * ((((w == 0) * (k == 0)) + (k >= 6)) > 0)
+evow(e) = (by(e, 0) - 48) < 14
+emv(e) = (((by(e, 0) - 48) == 38) + ((by(e, 0) - 48) == 42)) > 0
+-- 8.3.59 ādeśapratyayayoḥ: an ending's s after a vowel other than a ā, or a k-row stop, is ṣ
+sat59(s, e) = [e, text([sb(44), sl(e, 1, length(e))])] at (((by(e, 0) - 48) == 45) * (length(e) > 1) * ((((lst(s) >= 2) * (lst(s) < 14)) + ((lst(s) >= 14) * (lst(s) < 19))) > 0)) -- 8.2.1: a word-final s is ru (8.2.66) before 8.3.59 reads it, so an ending of s alone is never ṣ (akaroḥ, not akaroṣ)
+xj(s, e) = pause(ij(s, sat59(s, e)))
+-- 8.4.1, 8.4.2 raṣābhyāṃ no ṇaḥ samānapade, aṭkupvāṅnumvyavāye 'pi: the n of the affix is ṇ after r ṛ ṝ ṣ with only
+-- vowels, h y v, the k-row and p-row between (natva, as for the nouns)
+nnt(s) = sb([33, 28] at natva(s))
+-- class 5. 3.1.74 śruvaḥ śṛ ca: śru is śṛ before śnu. Before a vowel the u is uv after a consonant (6.4.77), v after a
+-- vowel (6.4.87 huśnuvoḥ sārvadhātuke). 6.4.107 lopaś cāsyānyatarasyāṃ mvoḥ: before m or v it may go, when no two
+-- consonants stand before it (the second form)
+r5(r) = [r, text([sb(43), sb(6)])] at (r == text([sb(43), sb(40), sb(4)]))
+sn5(r, v, k, e) = sn5b(r5(r), v, k, e)
+sn5b(r, v, k, e) = text([r, nnt(r), [[sb(4), [sb(42), text([sb(4), sb(42)])] at (lst(r) >= 14)] at evow(e), sb(12)] at pit(v, k)])
+alt5(r, v, k, e) = [sn5(r, v, k, e), text([r5(r), nnt(r5(r))])] at (emv(e) * (lst(r5(r)) < 14))
+-- class 8. kṛ: 7.3.84 guṇa in the strong forms (karo); 6.4.110 ata ut sārvadhātuke: kar is kur in the weak; 6.4.108
+-- nityaṃ karoteḥ: its u goes before m or v, and 6.4.109 ye ca: before y (kuryāt). Other roots: o or u, v before a vowel,
+-- the u may go before m v (6.4.107).
+KR = fromiast("kṛ")
+st8(r, v, k, e) = [st8o(r, v, k, e), st8k(v, k, e)] at (r == KR)
+st8o(r, v, k, e) = text([r, [[sb(4), sb(42)] at evow(e), sb(12)] at pit(v, k)])
+st8k(v, k, e) = [[[text([sb(14), sb(4), sb(40), sb(4)]), text([sb(14), sb(4), sb(40)])] at ((emv(e) + ((by(e, 0) - 48) == 39)) > 0), text([sb(14), sb(4), sb(40), sb(42)])] at evow(e), text([sb(14), sb(0), sb(40), sb(12)])] at pit(v, k)
+alt8(r, v, k, e) = [st8(r, v, k, e), r] at (emv(e) * (r != KR))
+-- class 9. 6.4.24 a nasal before the last consonant goes; 6.1.16 grah is gṛh; 7.3.79 jñā is jā; 7.3.80 pvādīnāṃ
+-- hrasvaḥ: a final ū or ṝ is short. Then nā in the strong forms, n before a vowel (6.4.112 śnābhyastayor ātaḥ), nī
+-- before a consonant (6.4.113 ī halyaghoḥ).
+r9(r) = r9b([[T79(r), T16(r)] at (T16(r) != ""), anid(r, 0)] at (((T79(r) == "") * (T16(r) == "")) > 0))
+r9b(r) = [r, text([sl(r, 0, length(r) - 1), sb(lst(r) - 1)])] at ((lst(r) == 5) + (lst(r) == 7) > 0)
+st9(r, v, k, e) = st9b(r9(r), v, k, e)
+st9b(r, v, k, e) = text([r, nnt(r), [[sb(3), ""] at evow(e), sb(1)] at pit(v, k)])
+-- a present of the classes 5, 8, 9 at the ending's place k, and its other form where Pāṇini allows two
+ath(r, g, v, k) = ath2(r, g, v, k, [TIN at k, TAX at k] at v)
+ath2(r, g, v, k, e) = xj([[sn5(r, v, k, e), st8(r, v, k, e)] at (g == 8), st9(r, v, k, e)] at (g == 9), e)
+athalt(r, g, v, k) = ath3(r, g, v, k, [TIN at k, TAX at k] at v)
+ath3(r, g, v, k, e) = xj([[alt5(r, v, k, e), alt8(r, v, k, e)] at (g == 8), st9(r, v, k, e)] at (g == 9), e)
+--
+-- CLASS 2 (2.4.72 adiprabhṛtibhyaḥ śapaḥ: śap is dropped) and CLASS 3 (2.4.75 juhotyādibhyaḥ śluḥ: śap is ślu, and the
+-- root is doubled, 6.1.10 ślau). First the roots that end in a vowel, and as. The endings meet the root itself.
+-- Strong (a pit ending): guṇa (7.3.84). Weak: none (1.1.5 with 1.2.4). Before a vowel: i, ī is iy and u, ū is uv
+-- (6.4.77 aci śnudhātubhruvāṃ yvor iyaṅuvaṅau); the root i is y (6.4.81 iṇo yaṇ); hu is hv (6.4.87).
+-- 7.3.89 utovṛddhir luki hali: a root in u of class 2 takes vṛddhi, not guṇa, before a consonant (stauti).
+-- 7.3.93 bruva īṭ: brū takes ī before a consonant of the strong endings (bravīti).
+-- 7.4.21 śīṅaḥ sārvadhātuke guṇaḥ: śī has guṇa always; 7.1.6 śīṅo ruṭ: its jh-ending takes r (śerate).
+-- as: 6.4.111 śnasor allopaḥ: its a goes in the weak forms; 7.4.50 tāsastyor lopaḥ: its s goes before s.
+AS = fromiast("as")
+SI = fromiast("śī")
+BRU = fromiast("brū")
+IR = fromiast("i")
+HU = fromiast("hu")
+vfin(r) = lst(r) < 14
+uu(r) = ((lst(r) == 4) + (lst(r) == 5)) > 0
+h1(r) = sl(r, 0, length(r) - 1)
+-- before a vowel: ī i as iy, u ū as uv; ṛ as r; the root i, and hu, as y, hv; ā and diphthongs stay
+yv(r) = [[[r, text([h1(r), sb(4), sb(42)])] at uu(r), text([h1(r), sb(2), sb(39)])] at ((lst(r) == 2) + (lst(r) == 3) > 0), text([h1(r), sb(38 + rw(lst(r)))])] at (((lst(r) == 6) + (r == IR) + (r == HU)) > 0)
+-- class 2, a root ending in a vowel: strong guṇa (vṛddhi for u, ū; 7.3.89), weak as it is, before a vowel yv
+c2v(r, v, k, e) = [[r, yv(r)] at evow(e), [gr(r), text([h1(r), sb(13)])] at uu(r)] at pit(v, k)
+-- as: strong as, and a before s (its s goes); weak s
+c2as(v, k, e) = [sb(45), [AS, sb(0)] at ((by(e, 0) - 48) == 45)] at pit(v, k)
+-- śī: śe, before a vowel śay
+c2si(e) = [text([sb(43), sb(10)]), text([sb(43), sb(0), sb(39)])] at evow(e)
+-- brū: strong bravī, weak brū, before a vowel bruv
+c2br(v, k, e) = [[BRU, text([sb(36), sb(40), sb(4), sb(42)])] at evow(e), text([sb(36), sb(40), sb(0), sb(42), sb(3)])] at pit(v, k)
+st2(r, v, k, e) = [[[[r, c2v(r, v, k, e)] at vfin(r), c2as(v, k, e)] at (r == AS), c2si(e)] at (r == SI), c2br(v, k, e)] at (r == BRU)
+c2(r, v, k) = c2b(r, v, k, [TIN at k, TAX at k] at v)
+c2b(r, v, k, e) = c2c(r, v, k, [e, text([sb(40), e])] at ((r == SI) * (k == 2) * ((v mod 2) == 1)))
+c2c(r, v, k, e) = [xj(st2(r, v, k, e), e), c2x(r, v, k, e)] at ((1 - vfin(r)) * (r != AS))
+--
+-- CLASS 3: the doubled part (abhyāsa): its first consonant only (7.4.60 halādiḥ śeṣaḥ; after a sibilant, the stop:
+-- 7.4.61 śarpūrvāḥ khayaḥ), a k-row stop or h as the palate's (7.4.62 kuhoś cuḥ), without breath (8.4.54 abhyāse
+-- carca), its vowel short (7.4.59 hrasvaḥ), ṛ as a (7.4.66 ur at), but i for bhṛ, mā (7.4.76 bhṛñām it).
+c0(r) = [by(r, 0) - 48, by(r, 1) - 48] at (((by(r, 0) - 48) >= 43) * ((by(r, 0) - 48) <= 45) * ((by(r, 1) - 48) >= 14) * ((by(r, 1) - 48) < 39))
+kc(c) = [[c, c + 5] at ((c >= 14) * (c < 19)), 21] at (c == 46)
+ua(c) = c - ((c >= 14) * (c < 39) * ((((c - 14) mod 5) == 1) + (((c - 14) mod 5) == 3)))
+BHR = fromiast("bhṛ")
+MA = fromiast("mā")
+HA = fromiast("hā")
+abv(r) = ab2(r, by(r, lastv(r)) - 48)
+ab2(r, x) = [[x - (x mod 2) * (x < 10), 0] at ((x == 6) + (x == 7) > 0), 2] at (((r == BHR) + (r == MA)) > 0)
+abh(r) = text([sb(ua(kc(c0(r)))), sb(abv(r))])
+-- the root after it: dā dhā (ghu) lose their ā in the weak forms before a vowel (6.4.112 śnābhyastayor ātaḥ), and
+-- before a consonant are dat dhat before a hard sound (8.4.55) and dhā's doubled part takes back its breath (8.2.38
+-- dadhas tathoś ca); mā hā are mī hī before a consonant in the weak forms (6.4.113 ī halyaghoḥ, not ghu), m h before
+-- a vowel; others as class 2 (hu: hv before a vowel, 6.4.87; bhṛ: bhar, bhṛ, bhr).
+GHU = [fromiast("dā"), fromiast("dhā")]
+ghu(r) = ((r == (GHU at 0)) + (r == (GHU at 1))) > 0
+hard(e) = ((((by(e, 0) - 48) >= 14) * ((by(e, 0) - 48) < 39) * ((((by(e, 0) - 48) - 14) mod 5) < 2)) + (((by(e, 0) - 48) >= 43) * ((by(e, 0) - 48) <= 45))) > 0
+-- 7.1.4 ad abhyastāt: after the doubled root the ending anti is ati
+e3(e, v, k) = [e, text([sl(e, 0, 1), sl(e, 2, length(e))])] at ((v == 0) * (k == 2))
+gw(r, e) = [[h1(r), text([sb(29)])] at hard(e), h1(r)] at evow(e)
+r3w(r, e) = [[[r, yv(r)] at evow(e), [text([h1(r), sb(3)]), h1(r)] at evow(e)] at (lst(r) == 1), gw(r, e)] at ghu(r)
+r3(r, v, k, e) = [r3w(r, e), [gr(r), r] at (lst(r) == 1)] at pit(v, k)
+a3(r, v, k, e) = [abh(r), text([sb(32), sb(0)])] at ((r == (GHU at 1)) * (1 - pit(v, k)) * (1 - evow(e)) * hard(e))
+c3(r, v, k) = c3b(r, v, k, [TIN at k, TAX at k] at v)
+c3b(r, v, k, e) = xj(text([a3(r, v, k, e), r3(r, v, k, e)]), e3(e, v, k))
+-- 3.1.74 śruvaḥ śṛ ca: śru, of class 1 in the list, takes śnu (class 5) with śṛ
+SRU = fromiast("śru")
+gcl(r, g) = [g, 5] at ((g == 1) * (r == SRU))
+-- THE ROOT LIST AS AN INDEX (moved from verbs_measure.hny, 17 December 2026): each root of the Dhātupāṭha read once by
+-- Pāṇini's rules (dhatu_lib.hny) and found again by its sounds. Joined after dhatu_lib.hny and ../dhatupatha/dhatu.hny.
+PAD = "!!!!!!!!!!!!!!!!"
+p16(t) = text([t, sl(PAD, 0, 16 - length(t))])
+-- choice dr_s: each root of the list read once, laid as a 20-byte record: its sounds to 16, class, voice, idit, length
+dr_s(i, out) = [i + 1, dr2(out, root(DS at i), DPG at i)]
+dr2(out, r, g) = text([out, p16(r at 0), g + 48, (r at 1) + 48, (r at 2) + 48, length(r at 0) + 48])
+dr_d(i, out) = i >= length(DS)
+D = until(dr_s(0, ""), dr_d) at 1
+ND = length(D) div 20
+-- A HASH OF THE ROOTS, so that a lemma finds its records in one reading: the 16 bytes of a root, as the number a text
+-- is, modulo the prime 4093, name a slot of 16 bytes holding up to eight record numbers (two bytes each, "!" empty).
+HN = 4093
+hs16(x) = (x - "") mod HN
+hs(t) = hs16(p16(t))
+F8 = "!!!!!!!!"
+F64 = text([F8, F8, F8, F8, F8, F8, F8, F8])
+F512 = text([F64, F64, F64, F64, F64, F64, F64, F64])
+F4K = text([F512, F512, F512, F512, F512, F512, F512, F512])
+F32K = text([F4K, F4K, F4K, F4K, F4K, F4K, F4K, F4K])
+-- choice hb_s: each record written into its slot in turn (the ninth in a slot is counted, not written)
+hb_s(j, h, over) = hb2(j, h, over, 16 * hs16(sl(D, 20 * j, 20 * j + 16)))
+hb2(j, h, over, a) = hb3(j, h, over, a, (by(h, a) != 33) + (by(h, a + 2) != 33) + (by(h, a + 4) != 33) + (by(h, a + 6) != 33) + (by(h, a + 8) != 33) + (by(h, a + 10) != 33) + (by(h, a + 12) != 33) + (by(h, a + 14) != 33))
+hb3(j, h, over, a, q) = [j + 1, [h, text([sl(h, 0, a + 2 * q), (j div 200) + 48, (j mod 200) + 48, sl(h, a + 2 * q + 2, length(h))])] at (q < 8), over + (q >= 8)]
+hb_d(j, h, over) = j >= ND
+HT = until(hb_s(0, text([sl(F32K, 0, 8 * HN), sl(F32K, 0, 8 * HN)]), 0), hb_d)
+mj(m, i) = cl((by(m, 2 * i) - 48) * 200 + by(m, 2 * i + 1) - 48, ND - 1)
+-- a lemma's records: the slot's numbers whose root is this lemma
+finds(lm) = sl(HT at 1, 16 * hs(lm), 16 * hs(lm) + 16)
+fm(lm, s) = text([fm1(lm, s, 0), fm1(lm, s, 1), fm1(lm, s, 2), fm1(lm, s, 3), fm1(lm, s, 4), fm1(lm, s, 5), fm1(lm, s, 6), fm1(lm, s, 7)])
+fm1(lm, s, k) = [sl(s, 2 * k, 2 * k + 2), ""] at (((by(s, 2 * k) == 33) + (sl(D, 20 * mj(s, k), 20 * mj(s, k) + 16) != p16(lm))) > 0)
+-- the corpus names a root as cited: a final e ai o as ā (6.1.45), a final ṝ as ṛ; so those roots are looked for too
+alias(lm) = al2(lm, lst(lm), sl(lm, 0, length(lm) - 1))
+al2(lm, z, h) = text([fm(lm, finds(lm)), [text([fm(text([h, sb(10)]), finds(text([h, sb(10)]))), fm(text([h, sb(11)]), finds(text([h, sb(11)]))), fm(text([h, sb(12)]), finds(text([h, sb(12)])))]), ""] at (z != 1), [fm(text([h, sb(7)]), finds(text([h, sb(7)]))), ""] at (z != 6)])
+-- a record's root, class, voice, idit
+rr(j) = sl(D, 20 * j, 20 * j + (D at (20 * j + 19)) - 48)
+rg(j) = (D at (20 * j + 16)) - 48
+rv(j) = (D at (20 * j + 17)) - 48
+rdi(j) = (D at (20 * j + 18)) - 48
+-- The Dhātupāṭha (vidyut-prakriya data/dhatupatha.tsv, MIT; from ashtadhyayi.com), carried by awk: each root in SLP1 with its markers, and its class (the code's first two digits). A backslash (the anudātta mark) is written \\ in a Honey text.
+DPG = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]
+DS = ["BU", "eDa~\\", "sparDa~\\", "gADf~\\", "bADf~\\", "nADf~\\", "nATf~\\", "daDa~\\", "skudi~\\", "Svidi~\\", "vadi~\\", "Badi~\\", "madi~\\", "spadi~\\", "klidi~\\", "muda~\\", "dada~\\", "zvada~\\", "svarda~\\", "urda~\\", "kurda~\\", "Kurda~\\", "gurda~\\", "guda~\\", "zUda~\\", "hrAda~\\", "hlAdI~\\", "svAda~\\", "parda~\\", "yatI~\\", "yutf~\\", "jutf~\\", "viTf~\\", "veTf~\\", "SraTi~\\", "graTi~\\", "katTa~\\", "ata~", "citI~", "cyuti~r", "Scuti~r", "Scyuti~r", "jyutf~", "maTi~", "kuTi~", "puTi~", "luTi~", "manTa~", "ziDa~", "ziDU~", "KAdf~", "Kada~", "bada~", "gada~", "rada~", "Rada~", "arda~", "narda~", "garda~", "tarda~", "karda~", "Karda~", "ati~", "adi~", "idi~", "bidi~", "Bidi~", "gaqi~", "Ridi~", "wunadi~", "cadi~", "tradi~", "kadi~", "kradi~", "kladi~", "klidi~", "SunDa~", "SIkf~\\", "sIkf~\\", "lokf~\\", "Slokf~\\", "Srekf~\\", "drekf~\\", "Drekf~\\", "rekf~\\", "sekf~\\", "srekf~\\", "sraki~\\", "Sraki~\\", "Slaki~\\", "Saki~\\", "aki~\\", "vaki~\\", "maki~\\", "kaka~\\", "kuka~\\", "vfka~\\", "caka~\\", "kaki~\\", "vaki~\\", "Svaki~\\", "traki~\\", "QOkf~\\", "trOkf~\\", "zvazka~\\", "vaska~\\", "maska~\\", "wikf~\\", "wIkf~\\", "tikf~\\", "tIkf~\\", "raGi~\\", "laGi~\\", "zvakka~\\", "aGi~\\", "vaGi~\\", "maGi~\\", "rAGf~\\", "lAGf~\\", "drAGf~\\", "DrAGf~\\", "SlAGf~\\", "Pakka~", "taka~", "taki~", "bukka~", "Suka~", "kaKa~", "oKf~", "rAKf~", "lAKf~", "drAKf~", "DrAKf~", "SAKf~", "SlAKf~", "uKa~", "uKi~", "vaKa~", "vaKi~", "maKa~", "maKi~", "RaKa~", "RaKi~", "raKa~", "raKi~", "laKa~", "laKi~", "iKa~", "iKi~", "jaBa~", "IKi~", "valga~", "ragi~", "lagi~", "agi~", "vagi~", "magi~", "tagi~", "tvagi~", "Svelf~", "Sragi~", "Slagi~", "igi~", "rigi~", "ligi~", "KarKa~", "kakKa", "riKa~", "Garba~", "narba~", "Barba~", "traKa~", "triKi~", "SiKi~", "yugi~", "jugi~", "bugi~", "vugi~", "GaGa~", "GagGa~", "varba~", "baBra~", "maGi~", "SiGi~", "maja~", "varca~\\", "zaca~\\", "locf~\\", "Saca~\\", "Svaca~\\", "Svaci~\\", "kaca~\\", "kaci~\\", "kAci~\\", "maca~\\", "muci~\\", "maci~\\", "paci~\\", "zwuca~\\", "fja~\\", "fji~\\", "BfjI~\\", "ejf~\\", "Brejf~\\", "BrAjf~\\", "kAqf~\\", "Ija~\\", "pebf~\\", "plebf~\\", "Suca~", "kuca~", "kunca~", "krunca~", "lunca~", "ancu~", "vancu~", "cancu~", "tancu~", "tvancu~", "mruncu~", "mluncu~", "mrucu~", "mlucu~", "grucu~", "glucu~", "kuju~", "Kuju~", "gluncu~", "zasja~", "guja~", "guji~", "arca~", "mleCa~", "laCa~", "lACi~", "vACi~", "ACi~", "hrICa~", "hurCA~", "murCA~", "sPurCA~", "yuCa~", "uCi~", "uCI~", "Draja~", "Draji~", "awi~\\", "rebf~", "Dfja~", "Dfji~", "Dvaja~", "Dvaji~", "zalf~", "kUja~", "Bfzu~", "arja~", "zarja~", "garja~", "tarja~", "karja~", "Karja~", "aja~", "teja~", "Kaja~", "kava~", "Kaji~", "ejf~", "wuo~sPUrjA~", "kzi\\", "kzIja~", "laja~", "laji~", "lAja~", "lAji~", "jaja~", "jaji~", "tuja~", "tuji~", "gaja~", "gaji~", "gfja~", "gfji~", "muja~", "muji~", "vaja~", "vraja~", "awwa~\\", "vezwa~\\", "cezwa~\\", "gozwa~\\", "lozwa~\\", "Gawwa~\\", "sPuwa~\\", "aWi~\\", "vaWi~\\", "maWi~\\", "kaWi~\\", "muWi~\\", "heWa~\\", "eWa~\\", "hiqi~\\", "huqi~\\", "kuqi~\\", "vaqi~\\", "maqi~\\", "Baqi~\\", "piqi~\\", "muqi~\\", "tuqi~\\", "huqi~\\", "sPuqi~\\", "caqi~\\", "Saqi~\\", "taqi~\\", "paqi~\\", "kaqi~\\", "Kaqi~\\", "heqf~\\", "hoqf~\\", "bAqf~\\", "vAqf~\\", "drAqf~\\", "DrAqf~\\", "SAqf~\\", "SOwf~", "yOwf~", "meqf~", "mreqf~", "mlewf~", "cawe~", "kawe~", "awa~", "pawa~", "rawa~", "lawa~", "Sawa~", "vawa~", "kiwa~", "Kiwa~", "Siwa~", "ziwa~", "jawa~", "Jawa~", "Bawa~", "tawa~", "Kawa~", "Rawa~", "piwa~", "hawa~", "zawa~", "luwa~", "luqa~", "ciwa~", "viwa~", "biwa~", "hiwa~", "iwa~", "kiwa~", "kawI~", "cuwi~", "maqi~", "kuqi~", "kuWi~", "muqa~", "pruqa~", "muwa~", "puqa~", "cuqi~", "muqi~", "puqi~", "ruwi~", "luwi~", "ruWi~", "luWi~", "ruqi~", "luqi~", "vawi~", "sPawi~", "sPuwi~r", "sPuwi~", "paWa~", "vaWa~", "hOqf~", "maWa~", "kaWa~", "raWa~", "rawa~", "haWa~", "ruWa~", "luWa~", "UWa~", "uWa~", "piWa~", "SaWa~", "SuWa~", "SUWa~", "kuWi~", "luWi~", "SuWi~", "ruWi~", "luWi~", "cuqqa~", "aqqa~", "kaqqa~", "krIqf~", "tuqf~", "tUqf~", "huqf~", "hUqf~", "hoqf~", "rOqf~", "roqf~", "loqf~", "aqa~", "laqa~", "lala~", "kaqa~", "kaqi~", "gaqi~", "ti\\pf~\\", "tepf~\\", "zwipf~\\", "zwepf~\\", "glepf~\\", "wuvepf~\\", "kepf~\\", "gepf~\\", "glepf~\\", "mepf~\\", "repf~\\", "lepf~\\", "hepf~\\", "Depf~\\", "trapU~\\z", "kapi~\\", "rabi~\\", "labi~\\", "abi~\\", "labi~\\", "kabf~\\", "klIbf~\\", "kzIbf~\\", "kzIvf~\\", "SIBf~\\", "lOqf~", "cIBf~\\", "reBf~\\", "aBi~\\", "raBi~\\", "ziDu~", "zwaBi~\\", "skaBi~\\", "jaBI~\\", "jfBi~\\", "SalBa~\\", "valBa~\\", "galBa~\\", "SranBu~\\", "sranBu~\\", "zwuBu~\\", "gupU~", "DUpa~", "japa~", "jalpa~", "capa~", "zapa~", "rapa~", "lapa~", "cupa~", "tupa~", "tunpa~", "trupa~", "trunpa~", "tuPa~", "tunPa~", "truPa~", "trunPa~", "parpa~", "raPa~", "raPi~", "arba~", "parba~", "larba~", "barba~", "marba~", "karba~", "Karba~", "garba~", "Sarba~", "zarba~", "carba~", "kubi~", "lubi~", "tubi~", "cubi~", "zfBu~", "zfnBu~", "ziBu~", "zinBu~", "SuBa~", "SunBa~", "GiRi~\\", "GuRi~\\", "GfRi~\\", "GuRa~\\", "GurRa~\\", "paRa~\\", "pana~\\", "BAma~\\", "kzamU~\\z", "kamu~\\", "aRa~", "raRa~", "vaRa~", "BaRa~", "maRa~", "kaRa~", "kvaRa~", "vraRa~", "BraRa~", "DvaRa~", "DaRa~", "oRf~", "SoRf~", "SroRf~", "SloRf~", "pERf~", "prERf~", "DraRa~", "baRa~", "kanI~", "zwana~", "vana~", "vana~", "zaRa~", "ama~", "drama~", "hamma~", "mImf~", "camu~", "Camu~", "jamu~", "Jamu~", "jimu~", "kramu~", "aya~\\", "vaya~\\", "paya~\\", "maya~\\", "caya~\\", "taya~\\", "Raya~\\", "daya~\\", "raya~\\", "yaya~\\", "UyI~\\", "pUyI~\\", "knUyI~\\", "kzmAyI~\\", "sPAyI~\\", "o~pyAyI~\\", "tAyf~\\", "Sala~\\", "vala~\\", "valla~\\", "mala~\\", "malla~\\", "Bala~\\", "Balla~\\", "kala~\\", "kalla~\\", "tevf~\\", "devf~\\", "zevf~\\", "gevf~\\", "glevf~\\", "pevf~\\", "mevf~\\", "mlevf~\\", "Sevf~\\", "Kevf~\\", "plevf~\\", "kevf~\\", "revf~\\", "mavya~", "sUrkzya~", "Irkzya~", "Irzya~", "haya~", "Sucya~", "cucya~", "harya~", "ala~", "YiPalA~", "mIla~", "SmIla~", "smIla~", "kzmIla~", "pIla~", "RIla~", "SIla~", "kIla~", "kUla~", "SUla~", "tUla~", "pUla~", "mUla~", "Pala~", "culla~", "Pulla~", "cilla~", "tila~", "tilla~", "velf~", "celf~", "kelf~", "Kelf~", "kzvelf~", "vella~", "cella~", "pelf~", "Pelf~", "Self~", "zelf~", "sKala~", "Kala~", "gala~", "zala~", "dala~", "Svala~", "Svalla~", "Kolf~", "Korf~", "Dorf~", "tsara~", "kmara~", "aBra~", "vaBra~", "maBra~", "cara~", "zWivu~", "ji\\", "jIva~", "pIva~", "mIva~", "tIva~", "RIva~", "kzivu~", "kzevu~", "urvI~", "turvI~", "TurvI~", "durvI~", "DurvI~", "gurvI~", "murvI~", "purva~", "parva~", "marva~", "carva~", "Barva~", "parza~\\", "bahi~\\", "karva~", "Karva~", "garva~", "arva~", "Sarva~", "zarva~", "ivi~", "pivi~", "mivi~", "Rivi~", "zivi~", "hivi~", "divi~", "Divi~", "jivi~", "rivi~", "ravi~", "Davi~", "kfvi~", "mava~", "ava~", "DAvu~^", "Dukza~\\", "Dikza~\\", "vfkza~\\", "Sikza~\\", "Bikza~\\", "kleSa~\\", "dakza~\\", "dIkza~\\", "Ikza~\\", "Iza~\\", "BAza~\\", "varza~\\", "gezf~\\", "glezf~\\", "pezf~\\", "ezf~\\", "yezf~\\", "jezf~\\", "Rezf~\\", "ezf~\\", "prezf~\\", "rezf~\\", "hezf~\\", "hrezf~\\", "kAsf~\\", "BAsf~\\", "RAsf~\\", "rAsf~\\", "Rasa~\\", "Byasa~\\", "Sasi~\\", "grasu~\\", "glasu~\\", "Iha~\\", "vahi~\\", "mahi~\\", "ahi~\\", "garha~\\", "galha~\\", "barha~\\", "balha~\\", "varha~\\", "valha~\\", "pliha~\\", "vehf~\\", "jehf~\\", "bAhf~\\", "drAhf~\\", "kASf~\\", "Uha~\\", "gAhU~\\", "gfhU~\\", "glaha~\\", "Gaza~\\", "Guzi~\\", "Guzi~r", "akzU~", "takzU~", "tvakzU~", "ukza~", "rakza~", "Rikza~", "trakza~", "zwrakza~", "tfkza~", "zwfkza~", "Rakza~", "vakza~", "mfkza~", "mrakza~", "takza~", "pakza~", "sUrkza~", "zalf~", "kAkzi~", "vAkzi~", "mAkzi~", "drAkzi~", "DrAkzi~", "DvAkzi~", "SucyI~", "cUza~", "tUza~", "pUza~", "mUza~", "lUza~", "rUza~", "SUza~", "zUza~", "yUza~", "jUza~", "BUza~", "gluhU~^", "Uza~", "Iza~", "kaza~", "Kaza~", "Si\\za~", "jaza~", "Jaza~", "Saza~", "vaza~", "maza~", "ruza~", "riza~", "Baza~", "uza~", "jizu~", "vi\\zu~", "mizu~", "muza~", "puza~", "Srizu~", "Slizu~", "pruzu~", "pluzu~", "pfzu~", "vfzu~", "mfzu~", "Gfzu~", "hfzu~", "tusa~", "hrasa~", "hlasa~", "rasa~", "lasa~", "Ga\\sx~", "jarja~", "carca~", "JarJa~", "pisf~", "pesf~", "visf~", "vesf~", "piSf~", "peSf~", "hase~", "RiSa~", "miSa~", "maSa~", "Sava~", "SaSa~", "Sasu~", "Sansu~", "caha~", "maha~", "raha~", "rahi~", "dfha~", "dfhi~", "bfha~", "bfhi~", "tuhi~r", "duhi~r", "uhi~r", "arha~", "dyuta~\\", "SvitA~\\", "YimidA~\\", "YizvidA~\\", "YikzvidA~\\", "ruca~\\", "Guwa~\\", "ruwa~\\", "luwa~\\", "luWa~\\", "vfha~", "SuBa~\\", "kzuBa~\\", "RaBa~\\", "tuBa~\\", "sransu~\\", "Dvansu~\\", "Bransu~\\", "BranSu~\\", "sranBu~\\", "vftu~\\", "vfDu~\\", "SfDu~\\", "syandU~\\", "kfpU~\\", "Gawa~\\", "vyaTa~\\", "praTa~\\", "prasa~\\", "mrada~\\", "sKada~\\", "kzaji~\\", "dakza~\\", "kfpa~\\", "krapa~\\", "vfhi~", "kadi~\\", "kradi~\\", "kladi~\\", "kada~\\", "krada~\\", "klada~\\", "YitvarA~\\", "jvara~", "gaqa~", "heqa~", "vawa~", "Bawa~", "Rawa~", "zwaka~", "caka~", "kaKe~", "rage~", "lage~", "hrage~", "hlage~", "zage~", "zwage~", "kage~", "aka~", "aga~", "kaRa~", "raRa~", "caRa~", "SaRa~", "SraRa~", "SraTa~", "zWage~", "SlaTa~", "knaTa~", "kraTa~", "klaTa~", "cana~", "vana~", "jvala~", "hvala~", "hmala~", "smf\\", "dF", "nF", "SrA", "jYA", "cala~", "CadiH", "laqa~", "madI~", "Dvana~", "Samo~", "yama~", "sKadi~\\r", "svana~", "tfha~", "tfhi~", "rugi~", "Kuqi~", "mleqf~", "mewf~", "biqa~", "makza~", "vanu~", "vAhf~\\", "ra\\ma~\\", "quyAcf~^", "PaRa~", "rAjf~^", "wuBrAjf~\\", "wuBrASf~\\", "wuBlASf~\\", "syamu~", "svana~", "Dvana~", "zama~", "zwama~", "jvala~", "cala~", "jala~", "wala~", "wvala~", "zWala~", "hala~", "Rala~", "pala~", "bala~", "pula~", "kula~", "Sala~", "hula~", "patx~", "kzala~", "kvaTe~", "paTe~", "maTe~", "wuvama~", "Bramu~", "kzara~", "dvf\\", "zaha~\\", "ra\\mu~\\", "za\\dx~", "Sa\\dx~", "kru\\Sa~", "kuca~", "buDa~", "ru\\ha~", "kasa~", "hikka~^", "ancu~^", "acu~^", "aci~^", "wuyAcf~^", "rewf~^", "cate~^", "cade~^", "proTf~^", "midf~^", "medf~^", "miTf~^", "meTf~^", "miDf~^", "meDf~^", "Ridf~^", "Redf~^", "SfDu~^", "mfDu~^", "buDi~^r", "u~bundi~^r", "veRf~^", "venf~^", "Kanu~^", "cIvf~^", "cIpf~^", "cAyf~^", "vyaya~^", "dASf~^", "Bezf~^", "Brezf~^", "Blezf~^", "asa~^", "aza~^", "ya\\ma~", "spaSa~^", "laza~^", "caza~^", "Caza~^", "Jaza~^", "Brakza~^", "Blakza~^", "Bakza~^", "plakza~^", "dAsf~^", "mAhf~^", "guhU~^", "SriY", "Bf\\Y", "hf\\Y", "Df\\Y", "zUkzya~", "RI\\Y", "De\\w", "glE\\", "mlE\\", "dyE\\", "drE\\", "DrE\\", "DyE\\", "rE\\", "styE\\", "zwyE\\", "KE\\", "kzE\\", "jE\\", "zE\\", "kE\\", "gE\\", "SE\\", "SrE\\", "srE\\", "pE\\", "o~vE\\", "zwE\\", "zRE\\", "dE\\p", "pA\\", "GrA\\", "DmA\\", "zWA\\", "mnA\\", "dA\\R", "hvf\\", "svf", "smf\\", "vf\\", "hvf\\", "sf\\", "f\\", "gf\\", "Gf\\", "Dvf\\", "sru\\", "zu\\", "Sru\\", "Dru\\", "du\\", "dru\\", "ji\\", "jri\\", "jf\\", "zmi\\N", "gu\\N", "gA\\N", "u\\N", "ku\\N", "Ku\\N", "gu\\N", "Gu\\N", "Nu\\N", "cyu\\N", "jyu\\N", "Cyu\\N", "pru\\N", "plu\\N", "klu\\N", "ru\\N", "Df\\N", "me\\N", "de\\N", "SyE\\N", "pyE\\N", "trE\\N", "pUN", "mUN", "qIN", "tF", "gupa~\\", "tija~\\", "mAna~\\", "baDa~\\", "ra\\Ba~\\", "qula\\Ba~\\z", "zva\\nja~\\", "ha\\da~\\", "YizvidA~", "ska\\ndi~r", "ya\\Ba~", "Ra\\ma~", "ga\\mx~", "sf\\px~", "ya\\ma~", "ta\\pa~", "tya\\ja~", "za\\nja~", "df\\Si~r", "da\\nSa~", "kf\\za~", "da\\ha~", "mi\\ha~", "kita~", "dAna~^", "SAna~^", "qupa\\ca~^z", "zaca~^", "Ba\\ja~^", "ra\\nja~^", "Sa\\pa~^", "tvi\\za~^", "ya\\ja~^", "quva\\pa~^", "va\\ha~^", "va\\sa~", "ve\\Y", "vye\\Y", "hve\\Y", "vada~", "wuo~Svi", "fti", "a\\da~", "ha\\na~", "dvi\\za~^", "du\\ha~^", "di\\ha~^", "li\\ha~^", "ca\\kzi~\\N", "Ira~\\", "Iqa~\\", "ISa~\\", "Asa~\\", "SAsu~\\", "vasa~\\", "kasi~\\", "kasa~\\", "kaSa~\\", "Risi~\\", "Riji~\\", "Siji~\\", "piji~\\", "pfji~\\", "vfjI~\\", "vfji~\\", "pfcI~\\", "zUN", "SIN", "yu", "ru", "tu\\", "Ru", "wukzu", "kzRu", "zRu", "UrRuY", "dyu\\", "zu\\", "ku\\", "zwu\\Y", "brUY", "i\\R", "i\\N", "i\\k", "vI\\", "yA\\", "vA\\", "BA\\", "zRA\\", "SrA\\", "drA\\", "psA\\", "pA\\", "rA\\", "lA\\", "dA\\p", "KyA\\", "prA\\", "mA\\", "va\\ca~", "vida~", "asa~", "mfjU~", "rudi~r", "Yizva\\pa~", "Svasa~", "ana~", "jakza~", "jAgf", "daridrA", "cakAsf~", "SAsu~", "dIDIN", "vevIN", "zasa~", "zasti~", "vaSa~", "hnu\\N", "hu\\", "YiBI\\", "hrI\\", "pF", "pf\\", "quBf\\Y", "mA\\N", "o~hA\\N", "o~hA\\k", "qudA\\Y", "quDA\\Y", "Ri\\ji~^r", "vi\\ji~^r", "vi\\zx~^", "Gf\\", "hf\\", "f\\", "sf\\", "Basa~", "ki\\", "kita~", "tura~", "Diza~", "Dana~", "jana~", "gA\\", "divu~", "zivu~", "srivu~", "zWivu~", "zRusu~", "zRasu~", "knasu~", "vyuza~", "pluza~", "nftI~", "trasI~", "kuTa~", "puTa~", "guDa~", "kzi\\pa~", "puzpa~", "tima~", "tIma~", "zwima~", "zwIma~", "vrIqa~", "iza~", "zaha~", "zuha~", "jFz", "JFz", "zUN", "dUN", "dI\\N", "qIN", "DI\\N", "mI\\N", "rI\\N", "lI\\N", "vrI\\N", "pI\\N", "mA\\N", "I\\N", "prI\\N", "So\\", "Co\\", "zo\\", "do\\", "janI~\\", "dIpI~\\", "pUrI~\\", "tUrI~\\", "DUrI~\\", "gUrI~\\", "GUrI~\\", "jUrI~\\", "SUrI~\\", "cUrI~\\", "ta\\pa~\\", "vftu~\\", "vAvftu~\\", "kliSa~\\", "kASf~\\", "vASf~\\", "mfza~^", "I~Suci~^r", "Ra\\ha~^", "ra\\nja~^", "Sa\\pa~^", "pa\\da~\\", "Ki\\da~\\", "vi\\da~\\", "bu\\Da~\\", "yu\\Da~\\", "ru\\Da~\\", "aRa~\\", "ana~\\", "ma\\na~\\", "yu\\ja~\\", "sf\\ja~\\", "li\\Sa~\\", "rA\\Da~", "vya\\Da~", "pu\\za~", "Su\\za~", "tu\\za~", "du\\za~", "Sli\\za~", "Sa\\ka~^", "zvi\\dA~", "kru\\Da~", "kzu\\Da~", "Su\\Da~", "zi\\Du~", "ra\\Da~", "Ra\\Sa~", "tf\\pa~", "df\\pa~", "dru\\ha~", "mu\\ha~", "zRu\\ha~", "zRi\\ha~", "Samu~", "tamu~", "damu~", "Sramu~", "Bramu~", "kzamU~", "klamu~", "madI~", "asu~", "yasu~", "jasu~", "tasu~", "dasu~", "vasu~", "basu~", "yusa~", "vyuza~", "vyusa~", "byusa~", "busa~", "vusa~", "pyuza~", "pyusa~", "puza~", "pluza~", "visa~", "bisa~", "kusa~", "kuSa~", "YizvidA~", "kzamU~z", "busa~", "musa~", "masI~", "samI~", "luwa~", "luWa~", "uca~", "BfSu~", "stima~", "BranSu~", "vfSa~", "kfSa~", "YitfzA~", "hfza~", "ruza~", "riza~", "qipa~", "kupa~", "gupa~", "yupa~", "rupa~", "lupa~", "zwupa~", "zwUpa~", "luBa~", "kzuBa~", "RaBa~", "tuBa~", "klidU~", "YimidA~", "YikzvidA~", "fDu~", "gfDu~", "zu\\Y", "zi\\Y", "Si\\Y", "qumi\\Y", "ci\\Y", "stf\\Y", "kf\\Y", "vfY", "Du\\Y", "DUY", "wudu\\", "hi\\", "pf\\", "spf\\", "smf\\", "A\\px~", "Sa\\kx~", "rA\\Da~", "sA\\Da~", "aSU~\\", "zwiGa~\\", "tika~", "tiga~", "zaGa~", "YiDfzA~", "danBu~", "fDu~", "tfpa~", "aha~", "daGa~", "camu~", "ri\\", "kzi\\", "ciri", "jiri", "dASa~", "df\\", "f\\kzi", "tu\\da~^", "Ru\\da~^", "di\\Sa~^", "Bra\\sja~^", "kzi\\pa~^", "kf\\za~^", "fzI~", "juzI~\\", "o~vijI~\\", "o~lajI~\\", "o~lasjI~\\", "o~vrascU~", "vyaca~", "uCi~", "uCI~", "fCa~", "miCa~", "jarja~", "carca~", "JarJa~", "tvaca~", "fca~", "ubja~", "ujJa~", "luBa~", "riPa~", "riha~", "tfpa~", "fha~", "tfPa~", "tfnPa~", "tupa~", "tunpa~", "tuPa~", "tunPa~", "dfpa~", "stfnhU~", "dfPa~", "dfnPa~", "fPa~", "fnPa~", "guPa~", "gunPa~", "uBa~", "unBa~", "SuBa~", "SunBa~", "dfBI~", "cftI~", "viDa~", "juqa~", "juna~", "mfqa~", "pfqa~", "pfRa~", "vfRa~", "mfRa~", "tuRa~", "puRa~", "muRa~", "kuRa~", "Suna~", "druRa~", "GuRa~", "GUrRa~", "zura~", "kura~", "Kura~", "mura~", "kzura~", "Gura~", "pura~", "vfhU~", "bfhU~", "tfhU~", "stfhU~", "tfnhU~", "izu~", "miza~", "kila~", "tila~", "cila~", "cala~", "ila~", "vila~", "bila~", "Rila~", "hila~", "Sila~", "zila~", "mila~", "liKa~", "kuwa~", "puwa~", "kuca~", "guja~", "guqa~", "qipa~", "Cura~", "sPuwa~", "muwa~", "truwa~", "tuwa~", "cuwa~", "Cuwa~", "juqa~", "juwa~", "kaqa~", "luwa~", "luWa~", "kaqa~", "kfqa~", "kuqa~", "puqa~", "Guwa~", "tuqa~", "Tuqa~", "sTuqa~", "Kuqa~", "Cuqa~", "sPura~", "sPula~", "sPara~", "sPala~", "sPuqa~", "cuqa~", "vruqa~", "kruqa~", "Bfqa~", "huqa~", "gurI~\\", "RU", "DU", "gu\\", "Dru\\", "ku\\N", "kUN", "pf\\N", "mf\\N", "ri\\", "pi\\", "Di\\", "kzi\\", "zU", "kF", "gF", "df\\N", "Df\\N", "pra\\Ca~", "sf\\ja~", "wuma\\sjo~", "ru\\jo~", "Bu\\jo~", "Cu\\pa~", "ru\\Sa~", "ri\\Sa~", "li\\Sa~", "spf\\Sa~", "viCa~", "vi\\Sa~", "mf\\Sa~", "Ru\\da~", "za\\dx~", "Sa\\dx~", "mila~^", "mu\\cx~^", "lu\\px~^", "vi\\dx~^", "li\\pa~^", "zi\\ca~^", "kftI~", "Ki\\da~", "piSa~", "Pula~", "ru\\Di~^r", "Bi\\di~^r", "Ci\\di~^r", "ri\\ci~^r", "vi\\ci~^r", "kzu\\di~^r", "yu\\ji~^r", "u~Cfdi~^r", "u~tfdi~^r", "kftI~", "YiinDI~\\", "Ki\\da~\\", "vi\\da~\\", "Si\\zx~", "pi\\zx~", "Ba\\njo~", "Bu\\ja~", "tfha~", "hisi~", "undI~", "anjU~", "tancU~", "o~vijI~", "vfjI~", "pfcI~", "tanu~^", "zaRu~^", "kzaRu~^", "kziRu~^", "fRu~^", "tfRu~^", "GfRu~^", "vanu~\\", "manu~\\", "qukf\\Y", "qukrI\\Y", "prI\\Y", "SrI\\Y", "mI\\Y", "zi\\Y", "sku\\Y", "stanBu~", "stunBu~", "skanBu~", "skunBu~", "yu\\Y", "knUY", "drUY", "pUY", "SFY", "lUY", "stFY", "kFY", "vFY", "DUY", "SF", "pF", "vF", "BF", "mF", "dF", "jF", "JF", "DF", "nF", "kF", "F", "gF", "jyA\\", "rI\\", "lI\\", "vlI\\", "blI\\", "plI\\", "vrI\\", "BrI\\", "kzI\\z", "jYA\\", "ba\\nDa~", "vfN", "SranTa~", "manTa~", "SranTa~", "granTa~", "kunTa~", "mfda~", "mfqa~", "guDa~", "kuza~", "kzuBa~", "RaBa~", "tuBa~", "kliSU~", "aSa~", "u~Drasa~", "iza~", "vi\\za~", "pruza~", "pluza~", "puza~", "muza~", "Kaca~", "Kava~", "heWa~", "svF", "graha~^", "cura~", "citi~", "yatri~", "sPuqi~", "sPuwi~", "lakza~", "kudri~", "kudf~", "spuqi~", "laqa~", "midi~", "mida~", "o~laqi~", "olaqi~", "jala~", "laja~", "pIqa~", "nawa~", "SraTa~", "baDa~", "banDa~", "pF", "urja~", "pakza~", "varRa~", "curRa~", "praTa~", "pfTa~", "paTa~", "zanba~", "Sanba~", "sAnba~", "Bakza~", "kuwwa~", "puwwa~", "cuwwa~", "adwa~", "zuwwa~", "lunwa~", "lunWa~", "SaWa~", "SvaWa~", "SvaWi~", "tuja~", "tuji~", "pija~", "piji~", "laji~", "luji~", "pisa~", "zAntva~", "sAntva~", "Svalka~", "valka~", "zRiha~", "sPiwa~", "smiwa~", "zmiN", "Sliza~", "paTi~", "piCa~", "Cadi~", "SraRa~", "taqa~", "Kaqa~", "Kaqi~", "kaqi~", "kuqi~", "guqi~", "kuWi~", "guWi~", "Kuqi~", "vawi~", "vaqi~", "caqi~", "maqi~", "Baqi~", "Carda~", "pusta~", "busta~", "cuda~", "nakka~", "Dakka~", "cakka~", "cukka~", "kzala~", "tala~", "tula~", "dula~", "pula~", "cula~", "mUla~", "kala~", "vila~", "bila~", "tila~", "cala~", "pAla~", "pala~", "lUza~", "Sulba~", "SUrpa~", "cuwa~", "muwa~", "ulaqi~", "paqi~", "pasi~", "mArga", "vraja~", "Sulka~", "capi~", "kzapi~", "kzaji~", "Caji~", "Svarta~", "svarta~", "SvaBra~", "jYapa~", "yama~", "caha~", "capa~", "raha~", "bala~", "ciY", "Gawwa~", "musta~", "Kawwa~", "zawwa~", "sPiwwa~", "cubi~", "pula~", "pUrRa~", "puRa~", "punsa~", "waki~", "vyapa~", "vyaya~", "pUla~", "DUsa~", "DUza~", "DUSa~", "kIwa~", "cUrRa~", "pUja~", "arka~", "SuWa~", "SuWi~", "juqa~", "gaja~", "mArja~", "marca~", "Gf", "paci~", "tija~", "kFta~", "varDa~", "kubi~", "kuBi~", "lubi~", "tubi~", "hlapa~", "klapa~", "hrapa~", "cuwi~", "brIsa~", "dahi~", "ila~", "mrakza~", "asta~", "mleCa~", "Capi~", "brUsa~", "barha~", "SraRu~", "picca~", "bula~", "garja~", "garda~", "garDa~", "gurda~", "pUrva~", "jasi~", "Iqa~", "jasu~", "piqi~", "parTa~", "ruza~", "ruwa~", "qipa~", "zwupa~", "zwUpa~", "cita~", "daSi~", "dasi~", "dasa~", "qapa~", "qipa~", "tatri~", "matri~", "spaSa~", "tarja~", "Bartsa~", "basta~", "ganDa~", "kila~", "pila~", "vizka~", "hizka~", "nizka~", "lala~", "kURa~", "tURa~", "BrURa~", "SaWa~", "yakza~", "syama~", "gUra~", "Sama~", "lakza~", "kutsa~", "truwa~", "kuwa~", "gala~", "Bala~", "kUwa~", "kuwwa~", "vancu~", "vfza~", "mada~", "divu~", "gf", "vida~", "mAna~", "mana~", "yu", "kusma~", "carca~", "bukka~", "Sabda~", "kaRa~", "jaBi~", "zUda~", "jasu~", "paSa~", "ama~", "cawa~", "sPuwa~", "Gawa~", "divu~", "arja~", "Guzi~r", "kranda~", "lasa~", "tasi~", "BUza~", "mokza~", "arha~", "jYA", "Baja~", "SfDu~", "yata~", "raka~", "laga~", "raGa~", "raga~", "ancu~", "ligi~", "muda~", "trasa~", "u~Drasa~", "uDrasa~", "muca~", "vasa~", "cara~", "cyu", "cyusa~", "BU", "kfpa~", "grasa~", "puza~", "dala~", "pawa~", "puwa~", "luwa~", "tuji~", "miji~", "piji~", "laka~", "luji~", "Baji~", "laGi~", "trasi~", "pisi~", "kusi~", "daSi~", "kuSi~", "Gawa~", "Gawi~", "bfhi~", "barha~", "balha~", "gupa~", "DUpa~", "viCa~", "cIva~", "puTa~", "lokf~", "locf~", "Rada~", "kupa~", "tarka~", "vftu~", "vfDu~", "ruwa~", "laji~", "aji~", "dasi~", "BfSi~", "ruSi~", "SIka~", "rusi~", "nawi~", "puwi~", "ji", "ci", "raDi~", "laGi~", "ahi~", "rahi~", "mahi~", "laqi~", "taqa~", "nala~", "pUrI~", "ruja~", "zvada~", "svAda~", "yu\\ja~", "pfca~", "arca~", "zaha~", "Ira~", "lI", "vfjI~", "vfY", "jF", "jri\\", "ri\\ca~", "Si\\za~", "ta\\pa~", "tfpa~", "CfdI~", "cfpa~", "Cfpa~", "tfpa~", "dfpa~", "dfBI~", "dfBa~", "lawa~", "SraTa~", "mI\\", "granTa~", "SIka~", "cIka~", "arda~^", "hisi~", "arha~", "za\\da~", "SunDa~", "Cada~", "juza~", "DUY", "prIY", "SranTa~", "granTa~", "Apx~", "tanu~", "cana~", "vada~^", "va\\ca~", "mAna~", "BU", "garha~", "mArga~", "kaWi~", "mfjU~", "mfza~^", "Dfza~", "kaTa", "vara", "gaRa", "SaWa", "SvaWa", "paWa", "vaWa", "raha", "raNga~", "stana", "gada", "pata", "paza", "svara", "raca", "kala", "caha", "maha", "sAra", "kfpa", "SraTa", "spfha", "BAma", "sUca", "Kewa", "Keqa~", "Kowa", "kzowa", "goma", "kumAra", "SIla", "sAma", "vela", "kAla", "palpUla", "vAta", "gaveza", "vAsa", "nivAsa", "BAja", "saBAja", "Una", "Dvana", "kUwa", "sanketa", "grAma", "kuRa", "guRa", "keta", "kURa~", "stena", "pada", "gfha", "mfga", "kuha", "SUra", "vIra", "sTUla", "arTa", "satra", "garva", "sUtra", "mUtra", "rUkza", "pAra", "tIra", "puwa", "katra", "karta~", "valka", "citra", "ansa", "vawa", "Cuwa~", "laja", "vawi~", "laji~", "miSra", "sangrAma", "stoma", "Cidra", "karRa~", "anDa", "danqa", "anka", "anga", "suKa", "duHKa", "rasa", "vyaya", "rUpa", "Ceda", "Cada", "lABa", "vraRa", "varRa", "parRa", "vizka", "kzipa", "vasa", "tutTa", "palyUla", "ruWa~", "Deka"]
+-- The Dhātupāṭha's gloss of each root (its first word), as dhatu.hny, carried by awk; SLP1.
+DA = ["sattAyAm", "vfdDO", "saNGarze", "pratizWAlipsayorgranTe", "loqane", "yAcYopatApESvaryASIzzu", "yAcYopatApESvaryASIzzu", "DAraRe", "ApravaRe", "SvEtye", "aBivAdanastutyoH", "kalyARe", "stutimodamadasvapnakAntigatizu", "kiYciccalane", "paridevane", "harze", "dAne", "AsvAdane", "AsvAdane", "mAne", "krIqAyAm", "krIqAyAm", "krIqAyAm", "krIqAyAm", "kzaraRe", "avyakte", "avyakte", "AsvAdane", "kutsite", "prayatne", "BAsane", "BAsane", "yAcane", "yAcane", "SETilye", "kOwilye", "SlAGAyAm", "sAtatyagamane", "saMjYAne", "Asecane", "Asecane", "kzaraRe", "BAsane", "hiMsAsaNkleSanayoH", "hiMsAsaNkleSanayoH", "hiMsAsaNkleSanayoH", "hiMsAsaNkleSanayoH", "viloqane", "gatyAm", "SAstre", "BakzaRe", "sTErye", "sTErye", "vyaktAyAM", "vileKane", "avyakte", "gatO", "Sabde", "Sabde", "hiMsAyAm", "kutsite", "dandaSUke", "banDane", "banDane", "paramESvarye", "avayave", "avayave", "vadanEkadeSe", "kutsAyAm", "samfdDO", "AhlAde", "cezwAyAm", "AhvAne", "AhvAne", "AhvAne", "paridevane", "SudDO", "secane", "secane", "darSane", "saNGAte", "gatO", "SabdotsAhayoH", "SabdotsAhayoH", "SaNkAyAm", "gatO", "gatO", "gatO", "gatO", "gatO", "SaNkAyAm", "lakzaRe", "kOwilye", "maRqane", "lOlye", "AdAne", "AdAne", "tfptO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatyAkzepe", "gatyAkzepe", "gatyAkzepe", "sAmarTye", "sAmarTye", "sAmarTye", "sAmarTye", "katTane", "nIcErgatO", "hasane", "kfcCrajIvane", "BazaRe", "gatO", "hasane", "SozaRAlamarTayoH", "SozaRAlamarTayoH", "SozaRAlamarTayoH", "SozaRAlamarTayoH", "SozaRAlamarTayoH", "vyAptO", "vyAptO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gAtravinAme", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "calane", "gatO", "gatO", "gatO", "gatO", "gatO", "hasane", "hasane", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "varjane", "varjane", "varjane", "varjane", "hasane", "hasane", "gatO", "gatO", "maRqane", "AGrARe", "Sabde", "dIptO", "secane", "darSane", "vyaktAyAM", "gatO", "gatO", "banDane", "dIptibanDanayoH", "dIptibanDanayoH", "kalkane", "kalkane", "DAraRocCrAyapUjanezu", "vyaktIkaraRe", "prasAde", "gatisTAnArjanopArjanezu", "Barjane", "Barjane", "dIptO", "dIptO", "dIptO", "anAdare", "gatikutsanayoH", "sevane", "sevane", "Soke", "Sabde", "gatikOwilyAlpIBAvayoH", "gatikOwilyAlpIBAvayoH", "apanayane", "gatipUjanayoH", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "steyakaraRe", "steyakaraRe", "steyakaraRe", "steyakaraRe", "gatO", "gatO", "avyakte", "avyakte", "pUjAyAm", "avyakte", "lakzaRe", "lakzaRe", "icCAyAm", "AyAme", "lajjAyAm", "kOwilye", "mohasamucCrAyayoH", "vistftO", "pramAde", "uYCe", "vivAse", "gatO", "gatO", "gatO", "plavagatO", "gatO", "gatO", "gatO", "gatO", "gatO", "avyakte", "saNGarze", "arjane", "arjane", "Sabde", "Bartsane", "vyaTane", "vyaTane", "gatikzepaRayoH", "pAlane", "manTe", "Sabde", "gativEkalye", "kampane", "vajranirGoze", "kzaye", "avyakte", "Barjane", "Barjane", "Barjane", "Barjane", "yudDe", "yudDe", "hiMsAyAm", "pAlane", "Sabde", "Sabde", "Sabde", "garjane", "Sabde", "Sabde", "gatO", "gatO", "atikramahiMsayoH", "vezwane", "cezwAyAm", "saNGAte", "saNGAte", "calane", "vikasane", "gatO", "ekacaryAyAm", "Soke", "Soke", "pAlane", "vibADAyAm", "vibADAyAm", "gatyanAdarayoH", "saNGAte", "dAhe", "viBAjane", "viBAjane", "pariBAzaRe", "saNGAte", "mArjane", "toqane", "varaRe", "vikasane", "kope", "rujAyAM", "tAqane", "gatO", "made", "manTe", "anAdare", "anAdare", "AplAvye", "AplAvye", "viSaraRe", "viSaraRe", "SlAGAyAm", "garve", "banDe", "unmAde", "unmAde", "unmAde", "varzAvaraRayoH", "varzAvaraRayoH", "gatO", "gatO", "pariBAzaRe", "bAlye", "rujAviSaraRagatyavasAdanezu", "vezwane", "trAse", "trAse", "anAdare", "anAdare", "saNGAte", "saNGAte", "BftO", "ucCrAye", "kANkzAyAm", "nfttO", "SabdasaNGAtayoH", "dIptO", "avayave", "viloqane", "viloqane", "paraprEzye", "Sabde", "AkroSe", "AkroSe", "gatO", "gatO", "gatO", "alpIBAve", "BUzAyAm", "vEkalye", "vEkalye", "mardane", "mardane", "mardane", "mardane", "alpIBAve", "KaRqane", "KaRqane", "steye", "steye", "steye", "steye", "steye", "steye", "viBAjane", "viSaraRe", "viSaraRe", "viSaraRe", "vyaktAyAM", "sTOlye", "gatO", "madanivAsayoH", "kfcCrajIvane", "pariBAzaRe", "pariBAzaRe", "plutiSaWatvayoH", "upaGAte", "upaGAte", "upaGAte", "upaGAte", "hiMsAsaNkleSanayoH", "kEtave", "pratiGAte", "gatipratiGAte", "pratiGAte", "Alasye", "SozaRe", "gatO", "gatO", "BAvakaraRe", "aBiyoge", "kArkaSye", "vihAre", "toqane", "toqane", "gatO", "gatO", "gatO", "anAdare", "unmAde", "unmAde", "udyame", "vilAse", "vilAse", "made", "made", "vadanEkadeSe", "kzaraRe", "kzaraRe", "kzaraRe", "kzaraRe", "dEnye", "kampane", "kampane", "kampane", "kampane", "gatO", "gatO", "gatO", "gatO", "gatO", "lajjAyAm", "calane", "Sabde", "Sabde", "Sabde", "avasraMsane", "varRe", "aDArzwye", "made", "made", "katTane", "unmAde", "katTane", "Sabde", "Sabde", "Sabde", "gatyAm", "pratibanDe", "pratibanDe", "gAtravinAme", "gAtravinAme", "katTane", "Bojane", "DArzwye", "pramAde", "pramAde", "stamBe", "rakzaRe", "santApe", "vyaktAyAM", "vyaktAyAM", "sAntvane", "samavAye", "vyaktAyAM", "vyaktAyAM", "mandAyAM", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "CAdane", "ardane", "ardane", "vaktrasaMyoge", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "BAzaRe", "BAzaRe", "grahaRe", "grahaRe", "grahaRe", "BramaRe", "BramaRe", "vyavahAre", "vyavahAre", "kroDe", "sahane", "kAntO", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "apanayane", "varRagatyoH", "saNGAte", "saNGAte", "gatipreraRaSlezaRezu", "gatipreraRaSlezaRezu", "Sabde", "Sabde", "dIptikAntigatizu", "Sabde", "Sabde", "samBaktO", "samBaktO", "gatO", "gatO", "gatO", "gatO", "adane", "adane", "adane", "adane", "adane", "pAdavikzepe", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "dAnagatirakzaRahiMsA", "gatO", "gatO", "tantusantAne", "viSaraRe", "Sabde", "viDUnane", "vfdDO", "vfdDO", "santAnapAlanayoH", "calanasaMvaraRayoH", "saMvaraRe", "saMvaraRe", "DAraRe", "DAraRe", "pariBAzaRahiMsAdAnezu", "pariBAzaRahiMsAdAnezu", "SabdasaNKyAnayoH", "avyakte", "devane", "devane", "sevane", "sevane", "sevane", "sevane", "sevane", "sevane", "sevane", "sevane", "sevane", "sevane", "plavagatO", "banDane", "IrzyAyAm", "IrzyAyAm", "IrzyAyAm", "gatO", "aBizave", "aBizave", "gatikAntyoH", "BUzaRaparyAptivAraRezu", "viSaraRe", "nimezaRe", "nimezaRe", "nimezaRe", "nimezaRe", "pratizwamBe", "varRe", "samADO", "banDane", "AvaraRe", "rujAyAM", "nizkarze", "saNGAte", "pratizWAyAm", "nizpattO", "BAvakaraRe", "vikasane", "SETilye", "gatO", "gatO", "calane", "calane", "calane", "calane", "calane", "calane", "calane", "gatO", "gatO", "gatO", "gatO", "saYcalane", "saYcaye", "adane", "gatO", "viSaraRe", "ASugamane", "ASugamane", "gatipratiGAte", "gatipratiGAte", "gaticAturye", "CadmagatO", "hUrCane", "gatO", "gatO", "gatO", "gatO", "nirasane", "jaye", "prARaDAraRe", "sTOlye", "sTOlye", "sTOlye", "sTOlye", "nirasane", "nirasane", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "udyamane", "banDane", "pUraRe", "pUraRe", "pUraRe", "adane", "hiMsAyAm", "snehane", "vfdDO", "darpe", "darpe", "darpe", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "vyAptO", "sevane", "sevane", "sevane", "sevane", "prIRane", "prIRane", "prIRane", "prIRane", "gatO", "gatO", "gatO", "gatO", "banDane", "rakzaRagatikAntiprItitfptyavagamapraveSaSravaRasvAmyarTayAcanakriyecCAdIptyavAptyAliNganahiMsAdAnaBAgavfdDizu", "gatiSudDyoH", "sandIpanakleSanajIvanezu", "sandIpanakleSanajIvanezu", "varaRe", "vidyopAdAne", "BikzAyAmalABe", "avyaktAyAM", "vfdDO", "mORqyejyopanayananiyamavratAdeSezu", "darSane", "gatihiMsAdarSanezu", "vyaktAyAM", "snehane", "anvicCAyAm", "anvicCAyAm", "prayatne", "prayatne", "prayatne", "gatO", "gatO", "gatO", "gatO", "avyakte", "avyakte", "avyakte", "SabdakutsAyAm", "dIptO", "Sabde", "Sabde", "kOwilye", "Baye", "icCAyAm", "adane", "adane", "cezwAyAm", "vfdDO", "vfdDO", "gatO", "kutsAyAm", "kutsAyAm", "prADAnye", "prADAnye", "pariBAzaRahiMsAcCAdanezu", "pariBAzaRahiMsAcCAdanezu", "gatO", "prayatne", "prayatne", "prayatne", "nidrAkzaye", "dIptO", "vitarke", "viloqane", "grahaRe", "grahaRe", "kAntikaraRe", "kAntikaraRe", "aviSabdane", "vyAptO", "tanUkaraRe", "tanUkaraRe", "secane", "pAlane", "cumbane", "gatO", "gatO", "gatO", "gatO", "gatO", "roze", "saNGAte", "saNGAte", "tvacane", "parigrahe", "Adare", "gatO", "kANkzAyAm", "kANkzAyAm", "kANkzAyAm", "kANkzAyAm", "kANkzAyAm", "kANkzAyAm", "aBizave", "pAne", "tuzwO", "vfdDO", "steye", "BUzAyAm", "BUzAyAm", "prasave", "prasave", "hiMsAyAm", "hiMsAyAm", "alaNkAre", "grahaRe", "rujAyAm", "uYCe", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "Bartsane", "dAhe", "secane", "secane", "secane", "hiMsAyAm", "puzwO", "dAhe", "dAhe", "dAhe", "dAhe", "secanahiMsAsaNkleSanezu", "secanahiMsAsaNkleSanezu", "secane", "saNGarze", "alIke", "Sabde", "Sabde", "Sabde", "Sabde", "SlezaRakrIqanayoH", "adane", "pariBAzaRahiMsAtarjanezu", "pariBAzaRahiMsAtarjanezu", "pariBAzaRahiMsAtarjanezu", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "hasane", "samADO", "Sabde", "Sabde", "gatO", "plutagatO", "hiMsAyAm", "stutO", "parikalkane", "pUjAyAm", "tyAge", "gatO", "vfdDO", "vfdDO", "vfdDO", "vfdDO", "ardane", "ardane", "ardane", "pUjAyAm", "dIptO", "varRe", "snehane", "snehanamocanayoH", "snehanamocanayoH", "dIptAvaBiprItO", "parivartane", "pratiGAte", "pratiGAte", "pratiGAte", "vfdDO", "dIptO", "saYcalane", "hiMsAyAm", "hiMsAyAm", "avasraMsane", "avasraMsane", "avasraMsane", "avasraMsane", "viSvAse", "vartane", "vfdDO", "undane", "prasravaRe", "sAmarTye", "cezwAyAm", "BayasaYcalanayoH", "praKyAne", "vistAre", "mardane", "sKadane", "gatidAnayoH", "gatihiMsanaSAsanavfdDiSIGrArTezu", "kfpAyAM", "kfpAyAM", "vfdDO", "vEklavye", "vEklavye", "vEklavye", "vEklavye", "vEklavye", "vEklavye", "samBrame", "roge", "secane", "vezwane", "pariBAzaRe", "pariBAzaRe", "nfttO", "pratiGAte", "tfptO", "hasane", "SaNkAyAm", "saNge", "saMvaraRe", "saMvaraRe", "saMvaraRe", "saMvaraRe", "anekArTAH", "kuwilAyAM", "kuwilAyAM", "gatO", "gatO", "dAne", "dAne", "dAne", "hiMsAyAm", "saMvaraRe", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "dIptO", "calane", "calane", "ADyAne", "Baye", "naye", "pAke", "mAraRatozaRaniSAmanezu", "kampane", "Urjane", "vilAse", "harzaglepanayoH", "Sabde", "darSane", "aparivezaRe", "vidrAvaRe", "avataMsane", "vfdDO", "vfdDO", "varjane", "gativEkalye", "unmAde", "unmAde", "AkroSe", "roze", "anekArTatve", "prayatne", "krIqAyAm", "yAcYAyAm", "gatidIptyoH", "dIptO", "dIptO", "dIptO", "dIptO", "Sabde", "Sabde", "Sabde", "avEkalye", "avEkalye", "dIptO", "kampane", "GAtane", "vEklavye", "vEkalye", "sTAne", "vileKane", "ganDe", "gatO", "prARane", "mahattve", "saMstyAne", "gatO", "gatO", "gatO", "saYcalane", "nizpAke", "gatO", "viloqane", "udgiraRe", "calane", "saYcalane", "sTagane", "marzaRe", "krIqAyAm", "viSaraRagatyavasAdanezu", "SAtane", "AhvAne", "samparcanakOwilyapratizwamBavileKanezu", "avagamane", "bIjajanmani", "gatO", "avyakte", "gatO", "gatO", "gatO", "yAcYAyAm", "pariBAzaRe", "yAcane", "yAcane", "paryAptO", "meDAhiMsanayoH", "meDAhiMsanayoH", "meDAhiMsanayoH", "meDAhiMsanayoH", "meDAhiMsanayoH", "meDAhiMsanayoH", "kutsAsannikarzayoH", "kutsAsannikarzayoH", "undane", "undane", "boDane", "niSAmane", "gatijYAnacintAniSAmanavAditragrahaRezu", "gatijYAnacintAniSAmanavAditragrahaRezu", "avadAraRe", "AdAnasaMvaraRayoH", "AdAnasaMvaraRayoH", "pUjAniSAmanayoH", "vittatyAge", "dAne", "Baye", "gatO", "gatO", "gatidIptyAdAnezu", "gatidIptyAdAnezu", "uparame", "bADanasparSanayoH", "kAntO", "BakzaRe", "hiMsAyAm", "AdAnasaMvaraRayoH", "adane", "AdAnasaMvaraRayoH", "adane", "adane", "dAne", "mAne", "saMvaraRe", "sevAyAm", "BaraRe", "haraRe", "DAraRe", "IrzyAyAm", "prApaRe", "pAne", "harzakzaye", "harzakzaye", "nyakkaraRe", "svapne", "tfptO", "cintAyAm", "Sabde", "SabdasaNGAtayoH", "SabdasaNGAtayoH", "Kadane", "kzaye", "kzaye", "kzaye", "Sabde", "Sabde", "pAke", "pAke", "pAke", "SozaRe", "SozaRe", "vezwane", "vezwane", "SoDane", "pAne", "ganDopAdAne", "SabdAgnisaMyogayoH", "gatinivfttO", "aByAse", "dAne", "kOwilye", "SabdopatApayoH", "cintAyAm", "saMvaraRe", "saMvaraRe", "gatO", "gatiprApaRayoH", "secane", "secane", "hUrCane", "gatO", "prasavESvaryayoH", "SravaRe", "sTErye", "gatO", "gatO", "aBiBave", "aBiBave", "gatO", "IzadDasane", "avyakte", "gatO", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "Sabde", "gatO", "gatO", "gatO", "gatO", "gatO", "gatO", "gatirozaRayoH", "avabanDane", "praRidAne", "rakzaRe", "gatO", "vfdDO", "pAlane", "pavane", "banDane", "vihAyasA", "plavanataraRayoH", "gopane", "niSAne", "pUjAyAm", "banDane", "rABasye", "prAptO", "parizvaNge", "purIzotsarge", "avyakte", "gatiSozaRayoH", "mETune", "prahvatve", "gatO", "gatO", "uparame", "santApe", "hAnO", "saNge", "prekzaRe", "daSane", "vileKane", "BasmIkaraRe", "secane", "nivAse", "KaRqane", "tejane", "pAke", "samavAye", "sevAyAm", "rAge", "AkroSe", "dIptO", "devapUjAsaNgatikaraRadAnezu", "bIjasantAne", "prApaRe", "nivAse", "tantusantAne", "saMvaraRe", "sparDAyAM", "vyaktAyAM", "gativfdDyoH", "jugupsAyAM", "BakzaRe", "hiMsAgatyoH", "aprItO", "prapUraRe", "upacaye", "AsvAdane", "vyaktAyAM", "gatO", "stutO", "ESvarye", "upaveSane", "icCAyAm", "AcCAdane", "gatiSAsanayoH", "gatiSAsanayoH", "gatiSAsanayoH", "cumbane", "SudDO", "avyakte", "varRe", "varRe", "varjane", "varjane", "samparcane", "prARigarBavimocane", "svapne", "miSraRe", "Sabde", "gativfdDihiMsAsu", "stutO", "Sabde", "tejane", "prasravaRe", "AcCAdane", "aBigamane", "prasavESvaryayoH", "Sabde", "stutO", "vyaktAyAM", "gatO", "aDyayane", "smaraRe", "gativyAptiprajanakAntyasanaKAdanezu", "prApaRe", "gatiganDanayoH", "dIptO", "SOce", "pAke", "kutsAyAM", "BakzaRe", "rakzaRe", "dAne", "AdAne", "lavane", "prakaTane", "pUraRe", "mAne", "pariBAzaRe", "jYAne", "Buvi", "SudDO", "aSruvimocane", "Saye", "prARane", "prARane", "BakzahasanayoH", "nidrAkzaye", "durgatO", "dIptO", "anuSizwO", "dIptidevanayoH", "gativyAptiprajanakAntyasanasvAdanezu", "svapne", "svapne", "kAntO", "apanayane", "dAnAdAnayoH", "Baye", "lajjAyAm", "pAlanapUraRayoH", "pAlanapUraRayoH", "DAraRapozaRayoH", "mAne", "gatO", "tyAge", "dAne", "DAraRapozaRayoH", "SOcapozaRayoH", "pfTagBAve", "vyAptO", "kzaraRadIptyoH", "prasahyakaraRe", "gatO", "gatO", "BartsanadIptyoH", "jYAne", "jYAne", "tvaraRe", "Sabde", "DAnye", "janane", "stutO", "krIqAvijigIzAvyavahAradyutistutimodamadasvapnakAntigatizu", "tantusantAne", "gatiSozaRayoH", "nirasane", "adane", "adane", "hvaraRadIptyoH", "dAhe", "dAhe", "gAtravikzepe", "udvege", "pUtIBAve", "hiMsAyAm", "parivezwane", "preraRe", "vikasane", "ArdrIBAve", "ArdrIBAve", "ArdrIBAve", "ArdrIBAve", "codane", "gatO", "cakyarTe", "cakyarTe", "vayohAnO", "vayohAnO", "prARiprasave", "paritApe", "kzaye", "vihAyasA", "ADAre", "hiMsAyAm", "sravaRe", "SlezaRe", "vfRotyarTe", "pAne", "mAne", "gatO", "prItO", "tanUkaraRe", "Cedane", "antakarmaRi", "avaKaRqane", "prAdurBAve", "dIptO", "ApyAyane", "gatitvaraRahiMsanayoH", "hiMsAgatyoH", "hiMsAgatyoH", "hiMsAvayohAnyoH", "hiMsAvayohAnyoH", "hiMsAstamBanayoH", "dAhe", "ESvarye", "varaRe", "varaRe", "upatApe", "dIptO", "Sabde", "titikzAyAm", "pUtIBAve", "banDane", "rAge", "AkroSe", "gatO", "dEnye", "sattAyAm", "avagamane", "samprahAre", "kAme", "prARane", "prARane", "jYAne", "samADO", "visarge", "alpIBAve", "vfdDisidDidrohadEvaparyAlocanAdizu", "tAqane", "puzwO", "SozaRe", "prItO", "vEkftye", "AliNgane", "marzaRe", "gAtraprakzaraRe", "kroDe", "buBukzAyAm", "SOce", "saMrAdDO", "hiMsAsaMrAdDyoH", "adarSane", "prIRane", "harzamohanayoH", "jiGAMsAyAm", "vEcittye", "udgiraRe", "prItO", "upaSame", "kANkzAyAm", "upaSame", "tapasi", "anavasTAne", "sahane", "glAnO", "harze", "kzepaRe", "prayatne", "mokzaRe", "upakzaye", "upakzaye", "stamBe", "stamBe", "viBAge", "viBAge", "viBAge", "viBAge", "viBAge", "viBAge", "viBAge", "viBAge", "viBAge", "dAhe", "preraRe", "preraRe", "saMSlezaRe", "saMSlezaRe", "gAtraprakzaraRe", "sahane", "utsarge", "KaRqane", "pariRAme", "pariRAme", "viloqane", "viloqane", "samavAye", "aDaHpatane", "ArdrIBAve", "aDaHpatane", "AvaraRe", "tanUkaraRe", "pipAsAyAm", "tuzwO", "hiMsAyAm", "hiMsAyAm", "kzepe", "kroDe", "vyAkulatve", "vimohane", "vimohane", "vimohane", "samucCrAye", "samucCrAye", "gArdDye", "saYcalane", "hiMsAyAm", "hiMsAyAm", "ArdrIBAve", "snehane", "snehanamocanayoH", "vfdDO", "aBikANkzAyAm", "aBizave", "banDane", "niSAne", "prakzepaRe", "cayane", "AcCAdane", "hiMsAyAm", "varaRe", "kampane", "kampane", "upatApe", "gatO", "prItO", "prItipAlanayoH", "prItibalanayoH", "vyAptO", "SaktO", "saMsidDO", "saMsidDO", "vyAptO", "Askandane", "Askandane", "Askandane", "hiMsAyAm", "prAgalBye", "damBane", "vfdDO", "prIRane", "vyAptO", "GAtane", "BakzaRe", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "vyaTane", "preraRe", "atisarjane", "pAke", "preraRe", "vileKane", "gatO", "prItisevanayoH", "BayacalanayoH", "vrIqAyAm", "vrIqAyAm", "Cedane", "vyAjIkaraRe", "uYCe", "vivAse", "gatIndriyapralayamUrtiBAvezu", "utkleSe", "pariBAzaRaBartsanayoH", "pariBAzaRaBartsanayoH", "pariBAzaRaBartsanayoH", "saMvaraRe", "stutO", "Arjave", "utsarge", "vimohane", "katTanayudDanindAhiMsAdAnezu", "katTanayudDanindAhiMsAdAnezu", "tfptO", "katTanayudDanindAhiMsAdAnezu", "tfptO", "tfptO", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "utkleSe", "hiMsAyAm", "utkleSe", "utkleSe", "hiMsAyAm", "hiMsAyAm", "granTe", "granTe", "pUraRe", "pUraRe", "SoBAyAm", "SoBAyAm", "granTe", "hiMsAgranTanayoH", "viDAne", "gatO", "gatO", "suKane", "suKane", "prIRane", "prIRane", "hiMsAyAm", "kOwilye", "karmaRi", "pratijYAne", "SabdopakaraRayoH", "gatO", "hiMsAgatikOwilyezu", "BramaRe", "BramaRe", "ESvaryadIptyoH", "Sabde", "Cedane", "saMvezwane", "vileKane", "BImArTaSabdayoH", "agragamane", "udyamane", "udyamane", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "icCAyAm", "sparDAyAm", "SvEtyakrIqanayoH", "snehane", "vasane", "vilasane", "svapnakzepaRayoH", "saMvaraRe", "Bedane", "gahane", "BAvakaraRe", "uYCe", "uYCe", "SlezaRe", "akzaravinyAse", "kOwilye", "saMSlezaRe", "saNkocane", "Sabde", "rakzAyAm", "kzepe", "Cedane", "vikasane", "AkzepamardanayoH", "Cedane", "kalahakarmaRi", "Cedane", "Cedane", "banDane", "banDane", "made", "saMSlezaRe", "saMSlezaRe", "Gasane", "Ganatve", "bAlye", "utsarge", "pratiGAte", "toqane", "saMvaraRe", "saMvaraRe", "saMvaraRe", "saMvaraRe", "saYcalane", "saYcalane", "saYcalane", "saYcalane", "saMvaraRe", "saMvaraRe", "saMvaraRe", "nimajjane", "nimajjane", "saNGAte", "udyamane", "stavane", "viDUnane", "purIzotsarge", "gatisTEryayoH", "Sabde", "Sabde", "vyAyAme", "prARatyAge", "gatO", "gatO", "DAraRe", "nivAsagatyoH", "preraRe", "vikzepe", "nigaraRe", "Adare", "avasTAne", "jYIpsAyAm", "visarge", "SudDO", "BaNge", "kOwilye", "sparSe", "hiMsAyAm", "hiMsAyAm", "gatO", "saMsparSane", "gatO", "praveSane", "AmarSane", "preraRe", "viSaraRagatyavasAdanezu", "SAtane", "saNgame", "mokzaRe", "Cedane", "lABe", "upadehe", "kzaraRe", "Cedane", "pariGAte", "avayave", "saYcalane", "AvaraRe", "vidAraRe", "dvEDIkaraRe", "virecane", "pfTagBAve", "sampezaRe", "yoge", "dIptidevanayoH", "hiMsAnAdarayoH", "vezwane", "dIptO", "dEnye", "vicAraRe", "viSezaRe", "saYcUrRane", "Amardane", "pAlanAByavahArayoH", "hiMsAyAm", "hiMsAyAm", "kledane", "vyaktimrakzaRakAntigatizu", "saNkocane", "BayacalanayoH", "varjane", "samparke", "vistAre", "dAne", "hiMsAyAm", "hiMsAyAm", "gatO", "adane", "dIptO", "yAcane", "avaboDane", "karaRe", "dravyavinimaye", "tarpaRe", "pAke", "hiMsAyAm", "banDane", "ApravaRe", "roDane", "roDane", "roDane", "roDane", "banDane", "Sabde", "hiMsAyAm", "pavane", "hiMsAyAm", "Cedane", "AcCAdane", "hiMsAyAm", "varaRe", "kampane", "hiMsAyAm", "pAlanapUraRayoH", "varaRe", "Bartsane", "hiMsAyAm", "vidAraRe", "vayohAnO", "vayohAnO", "vayohAnO", "naye", "hiMsAyAm", "gatO", "Sabde", "vayohAnO", "gatirezaRayoH", "SlezaRe", "varaRe", "varaRe", "gatO", "varaRe", "Baye", "hiMsAyAm", "avaboDane", "banDane", "samBaktO", "vimocanapratiharzayoH", "viloqane", "sandarBe", "sandarBe", "saMSlezaRe", "kzode", "kzode", "roze", "nizkarze", "saYcalane", "hiMsAyAm", "hiMsAyAm", "vibADane", "Bojane", "uYCe", "ABIkzRye", "viprayoge", "snehanasevanapUraRezu", "snehanasevanapUraRezu", "puzwO", "steye", "BUtaprAdurBAve", "BUtaprAdurBAve", "BUtaprAdurBAve", "varaRe", "upAdAne", "steye", "smftyAm", "saNkoce", "parihAse", "parihAse", "darSanANkanayoH", "anftaBAzaRe", "anftaBAzaRe", "parihAse", "upasevAyAm", "snehane", "snehane", "utkzepaRe", "utkzepaRe", "apavAraRe", "apavAraRe", "avagAhane", "avaspandane", "prayatne", "saMyamane", "saMyamane", "pUraRe", "balaprARanayoH", "parigrahe", "preraRe", "preraRe", "praKyAne", "prakzepe", "prakzepe", "sambanDane", "sambanDane", "sambanDane", "adane", "CedanaBartsanayoH", "alpIBAve", "alpIBAve", "anAdare", "anAdare", "steye", "steye", "asaMskAragatyoH", "asaMskAragatyoH", "asaMskAragatyoH", "hiMsAbalAdAnaniketanezu", "hiMsAbalAdAnaniketanezu", "hiMsAbalAdAnaniketanezu", "hiMsAbalAdAnaniketanezu", "hiMsAbalAdAnaniketanezu", "hiMsAbalAdAnaniketanezu", "gatO", "sAmaprayoge", "sAmaprayoge", "pariBAzaRe", "pariBAzaRe", "snehane", "hiMsAyAm", "anAdare", "anAdare", "SlezaRe", "gatO", "kuwwane", "saMvaraRe", "dAne", "AGAte", "Bedane", "Bedane", "Bedane", "rakzaRe", "vezwane", "rakzaRe", "rakzaRe", "KaRqane", "viBAjane", "viBAjane", "kope", "BUzAyAM", "kalyARe", "vamane", "AdarAnAdarayoH", "AdarAnAdarayoH", "saYcodane", "nASane", "nASane", "vyaTane", "vyaTane", "SOcakarmaRi", "pratizWAyAm", "unmAne", "utkzepe", "mahattve", "samucCrAye", "rohaRe", "kzepe", "kzepe", "Bedane", "snehane", "BftO", "rakzaRe", "rakzaRe", "hiMsAyAm", "mAne", "mAne", "Cedane", "saYcUrRane", "utkzepaRe", "nASane", "nASane", "saMskAragatyoH", "saMskAragatyoH", "atisparSane", "gatyAm", "kzAntyAm", "kfcCrajIvane", "kfcCrajIvane", "gatyAm", "kfcCrajIvane", "gatyAm", "jYAne", "parivezaRe", "parikalkane", "parikalpane", "tyAge", "prARane", "cayane", "calane", "saNGAte", "saMvaraRe", "hiMsAyAm", "hiMsAyAm", "hiMsAyAm", "saNGAte", "saNGAte", "saNGAte", "aBivarDane", "banDane", "kzaye", "kzaye", "saNGAte", "kAntikaraRe", "kAntikaraRe", "kAntikaraRe", "varRe", "saNkocane", "pUjAyAm", "stavane", "Alasye", "SozaRe", "preraRe", "SabdArTe", "SabdArTe", "SabdArTe", "prasravaRe", "vistAravacane", "niSAne", "saMSabdane", "CedanapUraRayoH", "AcCAdane", "AcCAdane", "adarSane", "adarSane", "vyaktAyAM", "vyaktAyAM", "vyaktAyAM", "Cedane", "hiMsAyAm", "rakzaRe", "preraRe", "mlecCane", "saNGAte", "avyaktAyAM", "gatyAm", "hiMsAyAm", "hiMsAyAm", "dAne", "kuwwane", "nimajjane", "Sabde", "Sabde", "aBikANkzAyAm", "pUrvaniketane", "niketane", "rakzaRe", "stutO", "hiMsAyAm", "saNGAte", "prakzepe", "roze", "roze", "kzepe", "samucCrAye", "samucCrAye", "saYcetane", "daMSane", "darSanadaMSanayoH", "darSanadaMSanayoH", "saNGAte", "saNGAte", "kuwumbaDAraRe", "guptapariBAzaRe", "grahaRasaMSlezaRayoH", "tarjane", "tarjane", "ardane", "ardane", "kzepe", "kzepe", "hiMsAyAm", "hiMsAyAm", "parimARe", "IpsAyAm", "saNkoce", "pUraRe", "ASAviSaNkayoH", "SlAGAyAm", "pUjAyAm", "vitarke", "udyamane", "Alocane", "Alocane", "avakzepaRe", "Cedane", "Cedane", "sravaRe", "ABaRqane", "ApradAne", "pratApane", "pralamBane", "SaktibanDane", "tfptiyoge", "parikUjane", "vijYAne", "cetanAKyAnanivAsezu", "stamBe", "stamBe", "jugupsAyAm", "kutsitasmaye", "aDyayane", "BazaRe", "AvizkAre", "nimIlane", "nASane", "kzaraRe", "tAqane", "banDane", "roge", "Bedane", "Bedane", "saNGAte", "mardane", "pratiyatne", "viSabdane", "sAtatye", "Silpayoge", "alaNkaraRe", "alaNkaraRe", "mocane", "pUjAyAm", "niyoge", "viSrARane", "prahasane", "nikAropaskArayoH", "AsvAdane", "AsvAdane", "AsvAdane", "AsvAdane", "viSezaRe", "citrIkaraRe", "saMsarge", "DAraRe", "uYCe", "uYCe", "pramocane", "snehacCedApaharaRezu", "saMSaye", "sahane", "sahane", "avakalkane", "avakalkane", "grahaRe", "DAraRe", "vidAraRe", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "AsvAdane", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "BAzAyAm", "ApyAyane", "hiMsAyAm", "AsvAdane", "AsvAdane", "saMyamane", "saMyamane", "pUjAyAm", "marzaRe", "kzepe", "dravIkaraRe", "varjane", "AvaraRe", "vayohAnO", "vayohAnO", "viyojanasamparcanayoH", "asarvopayoge", "dAhe", "tfptO", "sandIpane", "sandIpane", "sandIpane", "dIpane", "sandIpane", "Baye", "sandarBe", "BAzAyAm", "mokzaRe", "gatO", "banDane", "AmarzaRe", "AmarzaRe", "hiMsAyAm", "hiMsAyAm", "pUjAyAm", "padyarTe", "SOcakarmaRi", "apavAraRe", "paritarkaRe", "kampane", "tarpaRe", "sandarBe", "sandarBe", "lamBane", "SradDopakaraRayoH", "SradDopahananayoH", "sandeSavacane", "pariBAzaRe", "pUjAyAm", "prAptO", "vinindane", "anvezaRe", "Soke", "SOcAlaNkArayoH", "titikzAyAm", "prasahane", "vAkyaprabanDe", "IpsAyAm", "saNKyAne", "samyagavaBAzaRe", "samyagavaBAzaRe", "granTe", "granTe", "tyAge", "gatO", "devaSabde", "devaSabde", "gatO", "gatO", "Akzepe", "pratiyatne", "gatO", "parikalkane", "pUjAyAm", "dOrbalye", "dOrbalye", "dOrbalye", "IpsAyAm", "kroDe", "pESunye", "BakzaRe", "BakzaRe", "BakzaRe", "kzepe", "upalepane", "krIqAyAm", "upaDAraRe", "sAntvaprayoge", "kAlopadeSe", "kAlopadeSe", "lavanavapanayoH", "suKasevanayoH", "mArgaRe", "upasevAyAm", "AcCAdane", "pfTakkarmaRi", "prItidarSanayoH", "parihARe", "Sabde", "paritApe", "AmantraRe", "AmantraRe", "AmantraRe", "AmantraRe", "SrAvaRe", "saNkocane", "cOrye", "gatO", "grahaRe", "anvezaRe", "vismApane", "vikrAntO", "vikrAntO", "paribfhaRe", "upayAcYAyAm", "santAnakriyAyAm", "mAne", "vezwane", "prasravaRe", "pAruzye", "karmasamAptO", "karmasamAptO", "saMsarge", "SETilye", "SETilye", "darSane", "citrIkaraRe", "samAGAte", "viBAjane", "Cedane", "prakASane", "prakASane", "prakASane", "samparke", "yudDe", "SlAGAyAm", "karRaBedane", "Bedane", "dfzwyupaGAte", "daRqanipAte", "pade", "pade", "tatkriyAyAm", "tatkriyAyAm", "AsvAdanasnehanayoH", "vittasamutsarge", "rUpakriyAyAm", "dvEDIkaraRe", "apavAraRe", "preraRe", "gAtravicUrRane", "varRakriyAvistAraguRavacanezu", "haritaBAve", "darSane", "preraRe", "nivAse", "AvaraRe", "lavanavapanayoH", "BAzAyAm", "darSane"]
+-- रूपाणि (RŪPĀṆI): A PROGRAM WRITTEN WITH THE REBUILT LANGUAGE (17 December 2026). At the founder's word "now.. write a
+-- program with it". Give it a root as Sanskrit writes it (Devanagari); it finds the root in Pāṇini's list by its
+-- sounds, reads each entry's class, voice and meaning from the entry's own markers, and writes every present form
+-- (laṭ) the grammar builds, and the passive, in Devanagari. Nothing in it is a table of forms: each form is derived.
+-- Joined after sounds_lib, verbs_lib, nouns_lib, dhatu_lib, dhatu_index, ../dhatupatha/dhatu.hny, ../dhatupatha/artha.hny.
+GN = ["", "भ्वादिः", "अदादिः", "जुहोत्यादिः", "दिवादिः", "स्वादिः", "तुदादिः", "रुधादिः", "तनादिः", "क्र्यादिः", "चुरादिः"]
+PN = ["परस्मैपदम्", "आत्मनेपदम्", "उभयपदम्"]
+PU = ["प्रथमपुरुषः", "मध्यमपुरुषः", "उत्तमपुरुषः"]
+-- the gloss, SLP1, read into sounds as the root is (its letters only)
+-- choice gl_s: the gloss read byte by byte
+gl_s(i, s, out) = [i + 1, s, text([out, [sb(SLPT at (s at i)), ""] at ((SLPT at (s at i)) >= 50)])]
+gl_d(i, s, out) = i >= length(s)
+gloss(s) = until(gl_s(0, s, ""), gl_d) at 2
+-- which classes the grammar builds (3: roots in a vowel)
+built(r, g) = (((g == 1) + (g == 4) + (g == 6) + (g == 5) + (g == 8) + (g == 9) + (g == 2) + (g == 7) + (g == 10) + (g == 3) * ((vfin(r) + (r == AS)) > 0)) > 0)
+-- a present form of any class built (silent "" when built(r, g) == 0, never fabricates ungrammatical forms)
+pform(r, g, v, k) = ["", pf2(r, g, v, k, ((g == 5) + (g == 8) + (g == 9)) > 0)] at built(r, g)
+pf2(r, g, v, k, n) = [[[[[form(r, g, v, k), ath(r, g, v, k)] at n, c2(r, v, k)] at (g == 2), c3(r, v, k)] at (g == 3), c7(r, v, k)] at (g == 7), cform(r, g, v, k)] at (g == 10)
+-- a row: a person, its three numbers (one, two, many)
+prow(r, g, v, p) = text(["  ", PU at p, "  ", todeva(pform(r, g, v, 3 * p)), "  ", todeva(pform(r, g, v, 3 * p + 1)), "  ", todeva(pform(r, g, v, 3 * p + 2)), "\n"])
+vblk(r, g, v) = text([" ", PN at v, "\n", prow(r, g, v, 0), prow(r, g, v, 1), prow(r, g, v, 2)])
+qps(r, g, id, k) = [pasg(r, g, id, k), cpass(r, g, k)] at (g == 10)
+qrow(r, g, id, p) = text(["  ", PU at p, "  ", todeva(qps(r, g, id, 3 * p)), "  ", todeva(qps(r, g, id, 3 * p + 1)), "  ", todeva(qps(r, g, id, 3 * p + 2)), "\n"])
+-- the causative (3.1.26 hetumati ca), active
+crow3(r, g, p) = text(["  ", PU at p, "  ", todeva(cform(r, g, 0, 3 * p)), "  ", todeva(cform(r, g, 0, 3 * p + 1)), "  ", todeva(cform(r, g, 0, 3 * p + 2)), "\n"])
+cblk(r, g) = [text([" णिजन्तम्\n", crow3(r, g, 0), crow3(r, g, 1), crow3(r, g, 2)]), ""] at (g == 10)
+qblk(r, g, id) = text([" कर्मणि\n", qrow(r, g, id, 0), qrow(r, g, id, 1), qrow(r, g, id, 2)])
+-- the voices the root's markers allow (1.3.78, 1.3.12, 1.3.72)
+vox(r, g, v) = [[vblk(r, g, 0), vblk(r, g, 1)] at (v == 1), text([vblk(r, g, 0), vblk(r, g, 1)])] at (v == 2)
+-- an entry of the list: its root, class, voice, meaning, then its forms
+entry(j) = e2(rr(j), rg(j), gcl(rr(j), rg(j)), rv(j), rdi(j), j)
+e2(r, g0, g, v, id, j) = text(["धातुः ", todeva(r), " (", GN at g0, ", ", PN at v, ")  अर्थः ", todeva(gloss(DA at j)), "\n", [" (एतस्य गणस्य रूपाणि न निर्मितानि)\n", vox(r, g, v)] at built(r, g), qblk(r, g, id), cblk(r, g), "\n"])
+-- choice rp_s: the entries of the root in turn
+rp_s(i, m, out) = [i + 1, m, text([out, entry(mj(m, i))])]
+rp_d(i, m, out) = i >= (length(m) div 2) - 1
+rupani(t) = rp2(alias(fromany(t)))
+rp2(m) = [until(rp_s(0, text([m, "!!"]), ""), rp_d) at 2, "न लब्धः\n"] at (length(m) == 0)
+-- THE PREFIXES (upasarga) (17 December 2026). 1.4.58-59 prādayaḥ, upasargāḥ kriyāyoge: pra and the others, joined to a
+-- verb. Two thirds of LGF's held-out present indicatives have a lemma with a prefix (upās, avāp, pratiṣṭhā). The prefix
+-- meets the verb by the joins (sounds_lib.hny) and by the rules that belong to prefixes:
+-- 6.1.91 upasargād ṛti dhātau: a or ā before a root's ṛ is ār (vṛddhi);
+-- 6.1.94 eṅi pararūpam: a or ā before a root's e or o is that e or o; but 6.1.89 etyedhatyūṭhsu: before eti (root i)
+--   and edh, vṛddhi (as the join gives);
+-- 8.3.65 upasargāt sunotisuvatisyatistautistobhatisthāsenayasedhasicasañjasvañjām, 8.3.66 sadir apratiḥ, 8.3.70: the s
+--   of these roots after a prefix's i or u is ṣ (and a dental after it retroflex, 8.4.41);
+-- 8.4.14 upasargād asamāse 'pi ṇopadeśasya: a root listed with ṇ has ṇ after a prefix with r;
+-- 8.3.41 idudupadhasya cāpratyayasya: nis dus before a hard k-row or p-row stop (where it is visarga, 8.3.15) is
+--   niṣ duṣ;
+-- 8.4.61 udaḥ sthāstambhoḥ pūrvasya: the s of sthā, stambh after ud is like the d (ut + th).
+UPA = [fromiast("pra"), fromiast("parā"), fromiast("apa"), fromiast("sam"), fromiast("anu"), fromiast("ava"), fromiast("nis"), fromiast("nir"), fromiast("dus"), fromiast("dur"), fromiast("vi"), fromiast("ā"), fromiast("ni"), fromiast("adhi"), fromiast("api"), fromiast("ati"), fromiast("su"), fromiast("ud"), fromiast("abhi"), fromiast("prati"), fromiast("pari"), fromiast("upa")]
+S65 = [fromiast("su"), fromiast("sū"), fromiast("so"), fromiast("stu"), fromiast("stubh"), fromiast("sthā"), fromiast("sic"), fromiast("sañj"), fromiast("svañj"), fromiast("sad"), fromiast("sidh"), fromiast("sev"), fromiast("siv"), fromiast("sah"), fromiast("stambh"), fromiast("svap"), fromiast("sañj")]
+-- choice ls_s: a list of roots read in turn for one
+ls_s(i, L, r, h) = [i + 1, L, r, h + ((L at [i]) == r)]
+ls_d(i, L, r, h) = i >= length(L)
+inl(L, r) = (until(ls_s(0, L, r, 0), ls_d) at 3) > 0
+-- choice sp_s: a text's spaces taken out (a prefix and its verb are one word)
+sp_s(i, t, out) = [i + 1, t, text([out, [t at [i, i + 1], ""] at ((t at i) == 32)])]
+sp_d(i, t, out) = i >= length(t)
+nosp(t) = until(sp_s(0, t, ""), sp_d) at 2
+-- does a text hold r (a prefix's r, for 8.4.14)
+hasr(p) = ((by(p, 0) == 88) + (by(p, 1) == 88) + (by(p, 2) == 88) + (by(p, 3) == 88) + (by(p, 4) == 88)) > 0
+-- the verb word w after the prefix p; r its root, nn its root listed with ṇ
+pv(p, r, nn, w) = pv2(p, r, w, lst(p), by(w, 0) - 48, by(w, 1) - 48, [w, text([sb(28), sl(w, 1, length(w))])] at (nn * hasr(p) * ((by(w, 0) - 48) == 33)))
+pv2(p, r, w, z, a, b, w2) = pv3(p, r, z, a, b, [w2, text([sb(44), [sl(w2, 1, length(w2)), text([sb(b - 5), sl(w2, 2, length(w2))])] at ((b >= 29) * (b < 34))])] at ((z >= 2) * (z <= 5) * (a == 45) * inl(S65, r)))
+EDH = fromiast("edh")
+UD = fromiast("ud")
+pv3(p, r, z, a, b, w) = pv4(p, w, nosp(jn(p, w, 1)), (z < 2) * (((a == 10) + (a == 12)) > 0) * ((((by(r, 0) - 48) == 10) + ((by(r, 0) - 48) == 12)) > 0) * (r != EDH), (z < 2) * (a == 6), (z == 45) * ((((by(p, 1) - 48) == 2) + ((by(p, 1) - 48) == 4)) > 0) * (a >= 14) * (a < 39) * (((a - 14) mod 5) < 2) * (((((a - 14) div 5) == 0) + (((a - 14) div 5) == 4)) > 0), (p == UD) * (a == 45) * (((b == 29) + (b == 30)) > 0))
+pv4(p, w, d, cc, cb, ca, cd) = [[[[d, text([h1(p), w])] at cc, text([h1(p), sb(1), sb(40), sl(w, 1, length(w))])] at cb, text([h1(p), sb(44), w])] at ca, text([h1(p), sb(29), sl(w, 1, length(w))])] at cd
+--
+-- PREFIX CHAINS: one prefix, or two joined (sam + ā is samā, vi + ava is vyava), read once.
+-- choice ch_s: the chains made in turn, each laid as 13 bytes: its sounds to 12 ("!" after), its length
+ch_s(i, out) = [i + 1, text([out, ch2([UPA at i, nosp(jn(UPA at (((i - 22) div 22) * (i >= 22)), UPA at (((i - 22) mod 22) * (i >= 22)), 1))] at (i >= 22))])]
+ch2(c) = text([c, sl("!!!!!!!!!!!!", 0, 12 - length(c)), length(c) + 48])
+ch_d(i, out) = i >= 506
+CH = until(ch_s(0, ""), ch_d) at 1
+chn(i) = sl(CH, 13 * i, 13 * i + (CH at (13 * i + 12)) - 48)
+-- a lemma's chains: those whose sounds but the last begin it (the last may have joined into the root)
+-- choice cm_s: the chains tried in turn; those that may begin the lemma kept (two bytes each)
+cm_s(i, L, m) = [i + 1, L, [m, text([m, (i div 200) + 48, (i mod 200) + 48])] at ((length(chn(i)) < length(L)) * (sl(L, 0, length(chn(i)) - 1) == h1(chn(i))))]
+cm_d(i, L, m) = i >= 506
+chains(L) = until(cm_s(0, L, ""), cm_d) at 2
+-- the root as it may stand after a chain: the rest of the lemma from where the chain's last sound stood or after it,
+-- with its first sound as a join or a prefix's rule may have made it (n, 0 to 5): as it is; ā ī ū as a i u; e o as
+-- i u; ār as ṛ; ṣ as s (and a retroflex after it as dental), ṇ as n; dh as h (after ud)
+rp(t, n) = rp1(t, n, by(t, 0) - 48, by(t, 1) - 48, sl(t, 1, length(t)))
+rp1(t, n, a, b, r) = [t, text([sb(a - (a < 10) * (a mod 2)), r]), text([sb([[a, 2] at (a == 10), 4] at (a == 12)), r]), [t, text([sb(6), sl(r, 1, length(r))])] at ((a == 1) * (b == 40)), text([sb([[a, 45] at (a == 44), 33] at (a == 28)), [r, text([sb(b + 5), sl(r, 1, length(r))])] at ((a == 44) * (b >= 24) * (b < 29))]), text([sb([a, 46] at (a == 32)), r])] at n
+-- a root listed with ṇ (its line begins R)
+nop(j) = by(DS at j, 0) == 82
+-- the lemma split: [chain, record] pairs whose join gives the lemma exactly
+-- choice sq_s: each kept chain, each of the two places, each of the six readings of the root, in turn
+sq_s(q, L, m, out) = sq2(q, L, m, out, mj(m, q div 12), q mod 12)
+sq2(q, L, m, out, ci, e) = sq3(q, L, m, out, ci, chn(ci), rp(sl(L, length(chn(ci)) - 1 + (e div 6), length(L)), e mod 6))
+sq3(q, L, m, out, ci, c, r) = [q + 1, L, m, text([out, until(vf_s(0, text([alias(r), "!!"]), L, c, ci, ""), vf_d) at 5])]
+sq_d(q, L, m, out) = q >= 12 * ((length(m) div 2) - 1)
+-- choice vf_s: a root's records in turn, kept where the chain and the root as cited (6.1.45: e ai o as ā) join to the
+-- lemma (4 bytes: chain, record)
+vf_s(i, rs, L, c, ci, out) = vf2(i, rs, L, c, ci, out, mj(rs, i))
+vf2(i, rs, L, c, ci, out, j) = [i + 1, rs, L, c, ci, [out, text([out, (ci div 200) + 48, (ci mod 200) + 48, (j div 200) + 48, (j mod 200) + 48])] at (pv(c, rr(j), nop(j), ec45(rr(j))) == L)]
+vf_d(i, rs, L, c, ci, out) = i >= (length(rs) div 2) - 1
+split(L) = sp2(L, text([chains(L), "!!"]))
+sp2(L, m) = until(sq_s(0, L, m, ""), sq_d) at 3
+-- CONSONANTS MEETING INSIDE A WORD, and the verbs that need them: class 2 roots that end in a consonant, and class 7
+-- (17 December 2026). Joined after dhatu_lib.hny and prefix_lib.hny (inl).
+-- A root's last consonant x meets an ending's first consonant y. In Pāṇini's order:
+-- 8.2.29 skoḥ saṃyogādyor ante ca: k of a final kṣ goes before a jhal (stop not nasal, sibilant, h);
+-- 8.2.30 coḥ kuḥ: a palatal stop before a jhal is the throat's; but 8.2.36 vraścabhrasjasṛjamṛjayajarājabhrājacchaśāṃ
+--   ṣaḥ: ś, ch, and the j of these roots, are ṣ;
+-- 8.2.31 ho ḍhaḥ: h is ḍh; 8.2.32 dādeḥ dhātor ghaḥ: gh in a root that begins with d;
+-- 8.2.37 ekāco baśo bhaṣ jhaṣantasya sdhvoḥ: a root that begins with b g ḍ d and ends in a voiced breath-stop takes
+--   the breath at its start, before s and dhv;
+-- 8.2.40 jhaṣas tathor dho 'dhaḥ: after a voiced breath-stop, t and th are dh (not after dhā);
+-- 8.2.41 ṣaḍhoḥ kaḥ si: ṣ and ḍh before s are k (and the s then ṣ, 8.3.59);
+-- 8.2.25 dhi ca: s before dh goes;
+-- 8.4.41 ṣṭunā ṣṭuḥ: a dental after ṣ or a retroflex is retroflex;
+-- 8.3.13 ḍho ḍhe lopaḥ: ḍh before ḍh goes, the vowel before it long (6.3.111) (ṣṭutva counted as seen here, as the
+--   tradition reads it);
+-- 8.4.53 jhalāṃ jaś jhaśi: a stop before a voiced stop is voiced without breath; 8.4.55 khari ca: before a hard
+--   sound, hard.
+L36 = [fromiast("vraśc"), fromiast("bhrasj"), fromiast("sṛj"), fromiast("mṛj"), fromiast("yaj"), fromiast("rāj"), fromiast("bhrāj")]
+DHA = fromiast("dhā")
+jhal(y) = ((y >= 14) * (y < 39) * (cm(y) < 4) + (y >= 43) * (y <= 46)) > 0
+vasp(x) = ((x == 17) + (x == 22) + (x == 27) + (x == 32) + (x == 37)) > 0
+hrd(y) = ((y >= 14) * (y < 39) * (cm(y) < 2) + (y >= 43) * (y <= 45)) > 0
+vst(y) = (y >= 14) * (y < 39) * (cm(y) >= 2) * (cm(y) < 4)
+xa(r0, x) = [[[x, x - 5] at ((x >= 19) * (x <= 22)), 44] at (((x == 43) + (x == 20) + ((x == 21) + (x == 22)) * inl(L36, r0)) > 0), [27, 17] at ((by(r0, 0) - 48) == 31)] at (x == 46)
+-- the join: s the stem (ending in a consonant), e the ending; r0 the root
+cjn(r0, s, e) = cj0(r0, [s, text([sl(s, 0, length(s) - 2), sb(44)])] at ((lst(s) == 44) * ((by(s, length(s) - 2) - 48) == 14) * jhal(by(e, 0) - 48)), e)
+cj0(r0, s, e) = cj1(r0, s, e, lst(s), by(e, 0) - 48)
+cj1(r0, s, e, x0, y) = [text([s, e]), cj2(r0, s, e, x0, [x0, xa(r0, x0)] at jhal(y), y)] at ((x0 >= 14) * (x0 < 47) * (y >= 14) * (y < 47))
+cj2(r0, s, e, x0, x, y) = cj3(r0, s, e, x, y, [y, 32] at (vasp(x) * (((y == 29) + (y == 30)) > 0) * (r0 != DHA)), vasp(x) * (((y == 45) + (y == 32)) > 0) * ((((by(r0, 0) - 48) == 36) + ((by(r0, 0) - 48) == 16) + ((by(r0, 0) - 48) == 26) + ((by(r0, 0) - 48) == 31)) > 0))
+cj3(r0, s, e, x, y0, yc, bh) = cj4(s, e, [x, 14] at ((((x == 44) + (x == 27)) > 0) * (y0 == 45)), yc, bh, (x == 45) * (yc == 32))
+cj4(s, e, x, yc, bh, sd) = cj5(s, e, x, [yc, yc - 5] at ((((x == 44) + ((x >= 24) * (x <= 28))) > 0) * (yc >= 29) * (yc <= 33)), bh, sd)
+cj5(s, e, x, y, bh, sd) = cj6(s, e, xg(x, y), y, bh, sd, (x == 27) * (y == 27))
+-- (8.3.24 naś cāpadāntasya jhali, 8.4.58: n or m before a sibilant or h is ṃ, before a stop that stop's nasal)
+xg(x, y) = [xs(x, y), xn(x, y)] at (((x == 33) + (x == 38)) > 0)
+sxc(x) = (x >= 14) * (x < 39) * (cm(x) < 4)
+xs(x, y) = [[x, x - cm(x) + 2] at (vst(y) * sxc(x)), x - cm(x)] at (hrd(y) * sxc(x))
+xn(x, y) = [[x, nas(y)] at ((y >= 14) * (y < 39) * (cm(y) < 4)), 47] at ((y >= 43) * (y <= 46))
+-- (8.3.59: an s after a k-row stop is ṣ)
+cj6(s, e, x, y, bh, sd, dd) = text([cjb(sl(s, 0, length(s) - 1), bh, dd), [sb(x), ""] at ((sd + dd) > 0), sb([y, 44] at ((y == 45) * (x >= 14) * (x < 19))), sl(e, 1, length(e))])
+-- the stem's body: the breath at its start (8.2.37), the vowel before a lost ḍh made long (6.3.111)
+cjb(b, bh, dd) = cjb2([b, text([sb((by(b, 0) - 48) + 1), sl(b, 1, length(b))])] at bh, dd)
+cjb2(b, dd) = [b, text([sl(b, 0, length(b) - 1), sb(lg(lst(b)))])] at dd
+--
+-- CLASS 2, A ROOT IN A CONSONANT. Strong: guṇa (7.3.86, a light vowel before the last consonant); 7.2.114 mṛjer
+-- vṛddhiḥ: mṛj has vṛddhi. 7.2.76 rudādibhyaḥ sārvadhātuke: rud svap śvas an jakṣ take i before an ending in a
+-- consonant (not y). han: 6.4.37 its n goes before a jhal of a weak ending; 6.4.98 its a goes before a vowel of a weak
+-- ending, and 7.3.54 ho hanter ñṇinneṣu: h before n is gh (ghnanti).
+L76 = [fromiast("rud"), fromiast("svap"), fromiast("śvas"), fromiast("an"), fromiast("jakṣ")]
+HAN = fromiast("han")
+MRJ = fromiast("mṛj")
+ei(r, e) = [e, text([sb(2), e])] at (inl(L76, r) * ((by(e, 0) - 48) >= 14) * ((by(e, 0) - 48) != 39))
+MARJ = fromiast("mārj")
+GHN = fromiast("ghn")
+hst(v, k, e) = [[[HAN, text([sb(46), sb(0)])] at jhal(by(e, 0) - 48), GHN] at evow(e), HAN] at pit(v, k)
+c2st(r, v, k, e) = [[[r, gr(r)] at pit(v, k), [MRJ, MARJ] at pit(v, k)] at (r == MRJ), hst(v, k, e)] at (r == HAN)
+-- a stem and an ending: by cjn where two consonants meet, else side by side
+cjoin(r, s, e) = [text([s, e]), cjn(r, s, e)] at ((lst(s) >= 14) * (lst(s) < 47) * ((by(e, 0) - 48) >= 14) * ((by(e, 0) - 48) < 47))
+c2x(r, v, k, e) = pause(cjoin(r, c2st(r, v, k, e), ei(r, e)))
+--
+-- CLASS 7 (3.1.78 rudhādibhyaḥ śnam): na after the root's last vowel (1.1.47 midaco 'ntyāt paraḥ), n in the weak forms
+-- (6.4.111 śnasor allopaḥ), ṇ where ṇatva reaches it (only na: the n of the weak forms stands before a consonant, so it is
+-- ṃ by 8.3.24 before ṇatva can see it, and 8.4.58 then makes it the stop's nasal: runddhaḥ, an order of 8.2.1 again);
+-- 6.4.23 śnān nalopaḥ: the root's own nasal after it goes; the n
+-- then takes the next stop's place (8.3.24, 8.4.58).
+c7(r, v, k) = c7b(r, v, k, [TIN at k, TAX at k] at v, lastv(r))
+c7b(r, v, k, e, j) = c7c(r, e, sl(r, 0, j + 1), [sl(r, j + 1, length(r)), sl(r, j + 2, length(r))] at (((by(r, j + 1) - 48) == 47) + ((by(r, j + 1) - 48) >= 14) * ((by(r, j + 1) - 48) < 39) * (cm(by(r, j + 1) - 48) == 4) * (j + 2 < length(r)) > 0), pit(v, k))
+c7c(r, e, b, a, p) = a58(pause(cjoin(r, text([b, [sb(33), nnt(b)] at p, [sb(0), ""] at (1 - p), a]), e)))
+-- CLASS 10 AND THE CAUSATIVE (17 December 2026). 3.1.25 satyāpapāśarūpavīṇātūlaślokasenālomatvacavarmavarṇacūrṇa-
+-- curādibhyo ṇic: the roots of class 10 take ṇic (i); 3.1.26 hetumati ca: any root takes it for "makes (someone) do".
+-- Then śap, and i before a is ay (7.3.84 guṇa, 6.1.78): the stem ends in aya. Before ṇic (ṇit):
+-- 7.2.115 aco ñṇiti: a final vowel has vṛddhi (nī nāyaya, bhū bhāvaya, kṛ kāraya);
+-- 7.2.116 ata upadhāyāḥ: a before the last consonant is ā (pat pātaya, naś nāśaya); but 6.4.92 mitāṃ hrasvaḥ: the
+--   mit roots keep a (the gaṇasūtra: roots in am, not kam am cam; and jan, ghaṭ, vyath, tvar, rañj): gamaya, janaya;
+-- 7.3.86: a light i u ṛ ḷ before the last consonant has guṇa (ruc rocaya, kḷp kalpaya, dṛś darśaya);
+-- 7.3.36 artihrīvlīrīknūyīkṣmāyyātāṃ puk ṇau: ṛ and a root in ā take p (arpaya, sthāpaya, jñāpaya); 7.3.37: pā takes y;
+-- 6.4.48 ato lopaḥ: a class-10 root listed with a final a loses it, and then nothing lengthens (kath kathaya).
+-- The passive: 6.4.51 ṇer aniṭi: ṇic goes before ya (kathyate, kāryate).
+MITL = [fromiast("jan"), fromiast("ghaṭ"), fromiast("vyath"), fromiast("tvar"), fromiast("rañj"), fromiast("knas")]
+NOTM = [fromiast("kam"), fromiast("am"), fromiast("cam")]
+mit(r) = ((((lst(r) == 38) * ((by(r, length(r) - 2) - 48) == 0) * (1 - inl(NOTM, r))) + inl(MITL, r)) > 0)
+RR = text([sb(6)])
+vrd(z) = [[[sb(z), sb(11)] at (((z == 2) + (z == 3)) > 0), sb(13)] at (((z == 4) + (z == 5)) > 0), text([sb(1), sb(40)])] at (((z == 6) + (z == 7)) > 0)
+cbv(r, z) = text([h1(r), vrd(z)])
+cbc(r, z, p) = [[r, gr(r)] at ((z >= 14) * (p >= 2) * (p < 10)), [text([sl(r, 0, length(r) - 2), sb(1), sb(z)]), r] at mit(r)] at ((z >= 14) * (p == 0))
+-- 6.1.45 ādeca upadeśe 'śiti: ṇic is not śit, so a final e ai o is ā first (de, dai, do: dāpaya), found 17 December 2026
+cbase(r) = cb3(ec45(r))
+cb3(r) = cb2(r, lst(r), by(r, length(r) - 2) - 48)
+cb2(r, z, p) = [[[cbc(r, z, p), cbv(r, z)] at ((z >= 2) * (z < 10)), text([r, sb(34)])] at (z == 1), text([sb(0), sb(40), sb(34)])] at (r == RR)
+AYA = text([sb(0), sb(39), sb(0)])
+-- 7.3.37 śāchāsāhvāvyāvepāṃ yuk: śo cho so hve vye ve pā take y, not p (hvāyaya, pāyaya)
+YUK = [fromiast("śo"), fromiast("cho"), fromiast("so"), fromiast("hve"), fromiast("vye"), fromiast("ve"), fromiast("pā")]
+cstem(r, g) = [ij([cbase(r), text([ec45(r), sb(39)])] at inl(YUK, r), AYA), text([h1(r), AYA])] at ((g == 10) * (lst(r) == 0))
+PAA = fromiast("pā")
+-- the present of class 10 or the causative, at the ending's place k, voice v; and its passive
+cform(r, g, v, k) = la2(cstem(r, g), [TIN at k, TINA at k] at v)
+cpass(r, g, k) = la2(text([sl(cstem(r, g), 0, length(cstem(r, g)) - 3), sb(39), sb(0)]), TINA at k)
+--
+-- AN INDEX OF THE CAUSATIVE STEMS, so that a lemma as the corpus cites one (kathay, arpay: the stem without its last a)
+-- finds its roots in one reading. Each record's key is its stem so cited; slots as the root index (dhatu_index.hny).
+cky(j) = cky2(cstem(rr(j), rg(j)))
+cky2(s) = sl(s, 0, length(s) - 1)
+-- choice cb_s: each record's key written into its slot in turn (the ninth in a slot is counted, not written)
+cb_s(j, h, over) = hb2(j, h, over, 16 * hs16(p16(cky(j))))
+cb_d(j, h, over) = j >= ND
+CI = until(cb_s(0, text([sl(F32K, 0, 8 * HN), sl(F32K, 0, 8 * HN)]), 0), cb_d)
+cfm(t) = cfm2(t, sl(CI at 1, 16 * hs(t), 16 * hs(t) + 16))
+cfm2(t, s) = text([cf1(t, s, 0), cf1(t, s, 1), cf1(t, s, 2), cf1(t, s, 3), cf1(t, s, 4), cf1(t, s, 5), cf1(t, s, 6), cf1(t, s, 7)])
+cf1(t, s, k) = [sl(s, 2 * k, 2 * k + 2), ""] at (((by(s, 2 * k) == 33) + (cky(mj(s, k)) != t)) > 0)
+-- a lemma in ay split: no prefix (chain number 999), or a chain and a root whose cited causative joins to it exactly
+-- choice cq_s: each kept chain, each of the two places, each of the six readings, in turn
+cq_s(q, L, m, out) = cq2(q, L, m, out, mj(m, q div 12), q mod 12)
+cq2(q, L, m, out, ci, e) = cq3(q, L, m, out, ci, chn(ci), rp(sl(L, length(chn(ci)) - 1 + (e div 6), length(L)), e mod 6))
+cq3(q, L, m, out, ci, c, t) = [q + 1, L, m, text([out, until(cv_s(0, text([cfm(t), "!!"]), L, c, ci, ""), cv_d) at 5])]
+cq_d(q, L, m, out) = q >= 12 * ((length(m) div 2) - 1)
+-- choice cv_s: the records of a cited causative in turn, kept where the chain joins it to the lemma
+cv_s(i, rs, L, c, ci, out) = cv2(i, rs, L, c, ci, out, mj(rs, i))
+cv2(i, rs, L, c, ci, out, j) = [i + 1, rs, L, c, ci, [out, text([out, (ci div 200) + 48, (ci mod 200) + 48, (j div 200) + 48, (j mod 200) + 48])] at (pv(c, rr(j), nop(j), cky(j)) == L)]
+cv_d(i, rs, L, c, ci, out) = i >= (length(rs) div 2) - 1
+-- the bare pairs: chain 999 (none) and each record of the lemma itself
+-- choice c0_s: the records in turn
+c0_s(i, rs, out) = [i + 1, rs, text([out, (999 div 200) + 48, (999 mod 200) + 48, (mj(rs, i) div 200) + 48, (mj(rs, i) mod 200) + 48])]
+c0_d(i, rs, out) = i >= (length(rs) div 2) - 1
+csplit(L) = text([until(c0_s(0, text([cfm(L), "!!"]), ""), c0_d) at 2, until(cq_s(0, L, text([chains(L), "!!"]), ""), cq_d) at 3])
+-- the form: the chain (if any) joined to the causative's form
+cpv(ci, j, w) = [pv(chn(ci), rr(j), nop(j), w), w] at (ci == 999)
+-- THE MOODS OF THE PRESENT SYSTEM: the optative (vidhiliṅ), the imperative (loṭ), the imperfect (laṅ) (17 December
+-- 2026). At the founder's "finish whats left". They use the present's stems; their endings are Pāṇini's (3.4.78 with
+-- 3.4.85-112), here as they stand after their own rules, before they meet the stem. Joined after caus_lib.hny.
+-- Thematic stems (ending in a): the optative ī (7.2.80 ato yeyaḥ; a + ī is e by 6.1.87), the imperative's hi goes after a
+-- (6.4.105 ato heḥ), the first persons take ā (3.4.92 āṭ), the imperfect's an after a is an (6.1.97).
+fl(L) = [fromiast(L at 0), fromiast(L at 1), fromiast(L at 2), fromiast(L at 3), fromiast(L at 4), fromiast(L at 5), fromiast(L at 6), fromiast(L at 7), fromiast(L at 8)]
+OTP = fl(["īt", "ītām", "īyus", "īs", "ītam", "īta", "īyam", "īva", "īma"])
+OTA = fl(["īta", "īyātām", "īran", "īthās", "īyāthām", "īdhvam", "īya", "īvahi", "īmahi"])
+ITP = fl(["tu", "tām", "antu", "a", "tam", "ta", "āni", "āva", "āma"])
+ITA = fl(["tām", "itām", "antām", "sva", "ithām", "dhvam", "ai", "āvahai", "āmahai"])
+PTP = fl(["t", "tām", "an", "s", "tam", "ta", "am", "va", "ma"])
+PTA = fl(["ta", "itām", "anta", "thās", "ithām", "dhvam", "i", "vahi", "mahi"])
+-- athematic: the optative yā (3.4.103 yāsuṭ, ṅit) in the active, ī (3.4.102 sīyuṭ, its s gone, 7.2.79) in the middle;
+-- the imperative hi; the imperfect as the thematic; 3pl middle at (7.1.5); after a doubled root (class 3) the 3pl
+-- active is atu in the imperative (7.1.4) and us in the imperfect (3.4.109 sijabhyastavidibhyaś ca).
+OXP = fl(["yāt", "yātām", "yus", "yās", "yātam", "yāta", "yām", "yāva", "yāma"])
+OXA = OTA
+IXP = fl(["tu", "tām", "antu", "hi", "tam", "ta", "āni", "āva", "āma"])
+IXA = fl(["tām", "ātām", "atām", "sva", "āthām", "dhvam", "ai", "āvahai", "āmahai"])
+PXA = fl(["ta", "ātām", "ata", "thās", "āthām", "dhvam", "i", "vahi", "mahi"])
+mte(m, v, k) = [[[OTP at k, OTA at k] at v, [ITP at k, ITA at k] at v] at (m == 2), [PTP at k, PTA at k] at v] at (m == 3)
+mxe(m, v, k) = [[[OXP at k, OXA at k] at v, [IXP at k, IXA at k] at v] at (m == 2), [PTP at k, PXA at k] at v] at (m == 3)
+-- 6.4.71 luṅlaṅlṛṅkṣv aḍ udāttaḥ: the imperfect takes a before the root; 6.4.72 āḍ ajādīnām: ā before a root in a
+-- vowel, and 6.1.90 āṭaś ca: ā with that vowel is its vṛddhi
+vrv(a) = [[[sb(1), sb(11)] at (((a >= 2) * (a <= 3) + (a == 10) + (a == 11)) > 0), sb(13)] at (((a >= 4) * (a <= 5) + (a == 12) + (a == 13)) > 0), text([sb(1), sb(40)])] at ((a == 6) + (a == 7) > 0)
+aug(r, w) = [text([sb(0), w]), [text([sb(1), w]), text([vrv(by(w, 0) - 48), sl(w, 1, length(w))])] at ((by(w, 0) - 48) < 14)] at ((by(r, 0) - 48) < 14)
+-- a thematic stem s in a mood (the imperative 2sg active: the stem itself, 6.4.105)
+thm(s, m, v, k) = [la2(s, mte(m, v, k)), pause(s)] at ((m == 2) * (v == 0) * (k == 3))
+-- the imperfect of anything: the augment on the root's form
+ipf(r, w, m) = [w, aug(r, w)] at (m == 3)
+--
+-- THE ATHEMATIC CLASSES IN THE MOODS. The present's stem rules, told the mood (v + 2m). And:
+-- 7.3.83 jusi ca: before us (class 3) a final i u ṛ has guṇa (ajuhavuḥ, abibharuḥ);
+-- the imperative 2sg (hi): 6.4.101 hujhalbhyo her dhiḥ (after hu or a consonant, dhi); 6.4.106 utaś ca pratyayād
+--   asaṃyogapūrvāt (after the affix u not after two consonants, hi goes: sunu, kuru; śaknuhi); 6.4.119 ghvasor ed dhāv
+--   abhyāsalopaś ca (dehi, dhehi, edhi); 6.4.36 hanter jaḥ (jahi); 3.1.83 hali śnaḥ śānaj jhau (class 9 after a consonant:
+--   āna, gṛhāṇa);
+-- the imperfect 3sg 2sg after a consonant: 6.1.68 halṅyābbhyo dīrghāt sutisyapṛktaṃ hal (the t or s goes), and the
+--   word's end (8.2.30-32, 8.2.36, 8.2.37, 8.2.39, 8.4.56: ayunak, adveṭ, adhok, abhinat); 7.3.96 astisico 'pṛkte (as:
+--   āsīt); 7.3.98 rudaś ca pañcabhyaḥ (rud svap śvas an jakṣ: arodīt).
+X3P = [fromiast("atu"), fromiast("us")]
+mx3(g, m, v, k) = [mxe(m, v, k), [X3P at 0, X3P at 1] at (m == 3)] at ((g == 3) * (v == 0) * (k == 2) * (m >= 2))
+c3m(r, vm, k, e) = xj(text([a3(r, vm, k, e), r3(r, vm, k, e)]), e)
+c3u(r, e) = xj(text([abh(r), [gr(r), h1(r)] at ghu(r)]), e)
+atb(r, g, vm, k, e) = [[[[[[xj(sn5(r, vm, k, e), e), xj(st8(r, vm, k, e), e)] at (g == 8), xj(st9(r, vm, k, e), e)] at (g == 9), c2b(r, vm, k, e)] at (g == 2), c3m(r, vm, k, e)] at (g == 3), c7b(r, vm, k, e, lastv(r))] at (g == 7), sb(0)] at (((g == 1) + (g == 4) + (g == 6) + (g == 10)) > 0)
+-- the 2sg imperative active
+DHI = fromiast("dhi")
+HI = fromiast("hi")
+hi5(r) = hi5b(sn5(r, 4, 3, HI), lst(r5(r)) >= 14)
+hi5b(s, c) = [s, text([s, HI])] at c
+hi8(r) = st8(r, 4, 3, HI)
+hi9(r) = [xj(st9(r, 4, 3, HI), HI), text([r9(r), sb(1), nnt(text([r9(r), sb(1)])), sb(0)])] at (lst(r9(r)) >= 14)
+hi2(r) = [[[[c2b(r, 4, 3, HI), cjoin(r, r, DHI)] at (1 - vfin(r)), text([r, sb(2), HI])] at inl(L76, r), fromiast("edhi")] at (r == AS), fromiast("jahi")] at (r == HAN)
+hi3(r) = [c3m(r, 4, 3, HI), [text([sb([31, 32] at (r == (GHU at 1))), sb(10), sb(46), sb(2)]), fromiast("juhudhi")] at (r == HU)] at (((r == HU) + ghu(r)) > 0)
+hif(r, g) = [[[[[[sb(0), hi5(r)] at (g == 5), hi8(r)] at (g == 8), hi9(r)] at (g == 9), hi2(r)] at (g == 2), hi3(r)] at (g == 3), c7b(r, 4, 3, DHI, lastv(r))] at (g == 7)
+-- the imperfect 3sg, 2sg active after a consonant
+T1 = fromiast("t")
+c7stem(r) = c7s2(r, lastv(r))
+c7s2(r, j) = text([sl(r, 0, j + 1), nnt(sl(r, 0, j + 1)), sb(0), [sl(r, j + 1, length(r)), sl(r, j + 2, length(r))] at (((by(r, j + 1) - 48) == 47) + ((by(r, j + 1) - 48) >= 14) * ((by(r, j + 1) - 48) < 39) * (cm(by(r, j + 1) - 48) == 4) * (j + 2 < length(r)) > 0)])
+ss(r, g) = [c2st(r, 6, 0, T1), c7stem(r)] at (g == 7)
+fx(a) = [[[a, a - cm(a)] at ((a >= 14) * (a < 39) * (cm(a) < 4)), 24] at (((a == 44) + (a == 27)) > 0), 48] at (a == 45)
+wfin(r, s) = wf2(r, s, xa(r, lst(s)))
+wf2(r, s, a) = text([cjb(h1(s), vasp(a) * ((((by(r, 0) - 48) == 36) + ((by(r, 0) - 48) == 16) + ((by(r, 0) - 48) == 26) + ((by(r, 0) - 48) == 31)) > 0), 0), sb(fx(a))])
+IT2 = [fromiast("īt"), fromiast("īs")]
+ic68(r, g, m, v, k) = (m == 3) * (v == 0) * (((k == 0) + (k == 3)) > 0) * (((g == 7) + (g == 2) * (1 - vfin(r))) > 0)
+f68(r, g, k) = [[wfin(r, ss(r, g)), text([c2st(r, 6, 0, T1), IT2 at (k == 3)])] at inl(L76, r), text([AS, IT2 at (k == 3)])] at (r == AS)
+-- 8.4.2 ṇatva reaches the ending āni of the imperative (karavāṇi, smarāṇi)
+nni(w, m, k) = [w, text([sl(w, 0, length(w) - 2), sb([33, 28] at natva(sl(w, 0, length(w) - 2))), sb(2)])] at ((m == 2) * (k == 6))
+at2(r, g, m, v, k) = [[[atb(r, g, v + 2 * m, k, mx3(g, m, v, k)), c3u(r, X3P at 1)] at ((g == 3) * (m == 3) * (v == 0) * (k == 2)), hif(r, g)] at ((m == 2) * (v == 0) * (k == 3)), pause(f68(r, g, k))] at ic68(r, g, m, v, k)
+atm(r, g, m, v, k) = ipf(r, at2(r, g, m, v, k), m)
+-- ANY ROOT IN ANY MOOD: the active or middle of its class, the passive, the causative and its passive
+th146(g) = ((g == 1) + (g == 4) + (g == 6)) > 0
+mform(r, g, m, v, k) = ["", nni([[ipf(r, thm(pres(r, g), m, v, k), m), ipf(r, thm(cstem(r, 10), m, v, k), m)] at (g == 10), atm(r, g, m, v, k)] at (1 - th146(g) - (g == 10)), m, k)] at built(r, g)
+mpass(r, id, m, k) = ipf(r, thm(pst(r, id), m, 1, k), m)
+mcaus(r, g, m, v, k) = nni(ipf(r, thm(cstem(r, g), m, v, k), m), m, k)
+mcpass(r, g, m, k) = ipf(r, thm(text([sl(cstem(r, g), 0, length(cstem(r, g)) - 3), sb(39), sb(0)]), m, 1, k), m)
+-- परिचयः (PARICAYA): THE REVERSE OF रूपाणि (17 December 2026). At the founder's "good continue", after the review: the
+-- same rules run backwards, so the program reads instead of writes. Give it a verb form in Devanagari; it says every
+-- root, class, voice, person and number the grammar builds it from, and how many readings there are (a choice of the
+-- engine's kind: counted, with what would decide it). As the decompiler of the joins: propose, build forward, keep
+-- only what comes out exactly. Joined after rupa_lib.hny and what it joins.
+--
+-- PROPOSE. A form's root begins with the form's first sound, or with the sound a rule turned into it: the doubled
+-- part of class 3 (7.4.62 kuhoś cuḥ: k kh g gh h as c ch j jh j; 8.4.54: bh dh as b d; 7.4.61: s then a stop, as the
+-- stop), the root's semivowel as its vowel (6.1.15, 16: v y as u i), and three roots of 7.3.78 (dṛś paśya, dā yaccha,
+-- sṛ dhāva).
+-- the root's first sound r0 may give the form's first sound s0 (incl. 6.4.111 s<-a, initial-vowel guṇa/yaṇ e/y<-i, o/v<-u, a/r<-ṛ)
+fs(s0, r0) = ((r0 == s0) + (s0 == 19) * (r0 == 14) + (s0 == 20) * (r0 == 15) + (s0 == 21) * (((r0 == 16) + (r0 == 46) + (r0 == 17)) > 0) + (s0 == 22) * (r0 == 17) + (s0 == 36) * (r0 == 37) + (s0 == 31) * (r0 == 32) + (s0 == 29) * (r0 == 45) + (s0 == 30) * (r0 == 45) + ((s0 == 4) + (s0 == 5)) * (r0 == 42) + ((s0 == 2) + (s0 == 3)) * (r0 == 39) + (s0 == 34) * (r0 == 31) + (s0 == 39) * (r0 == 31) + (s0 == 32) * (r0 == 45) + (s0 == 45) * (r0 == 0) + ((s0 == 10) + (s0 == 39)) * ((r0 == 2) + (r0 == 3) > 0) + ((s0 == 12) + (s0 == 42)) * ((r0 == 4) + (r0 == 5) > 0) + ((s0 == 0) + (s0 == 40)) * ((r0 == 6) + (r0 == 7) > 0)) > 0
+-- choice pc_s: the root list read in turn; the records that may stand behind the form kept (two bytes each)
+pc_s(j, s0, m) = [j + 1, s0, [m, text([m, (j div 200) + 48, (j mod 200) + 48])] at fs(s0, (D at (20 * j)) - 48)]
+pc_d(j, s0, m) = j >= ND
+propose(f) = until(pc_s(0, by(f, 0) - 48, ""), pc_d) at 2
+--
+-- BUILD FORWARD AND KEEP. For a record: the present in each voice its markers allow (classes the grammar builds), and the
+-- passive, at each of the nine endings; what equals the form is a reading: [record, voice 0 1 or 2 the passive, k].
+NU = ["एकवचनम्", "द्विवचनम्", "बहुवचनम्"]
+VLB = ["परस्मैपदम्", "आत्मनेपदम्", "कर्मणि"]
+rdg(j, w, k) = text(["  ", todeva(rr(j)), " (", GN at rg(j), ")  ", todeva(gloss(DA at j)), "  ", VLB at w, ", ", PU at (k div 3), ", ", NU at (k mod 3), "\n"])
+-- choice ek_s: the nine endings of one record in turn, each in the present's voices and the passive
+ek_s(k, j, f, out, n) = ek2(k, j, f, out, n, rr(j), gcl(rr(j), rg(j)), rv(j), rdi(j))
+ek2(k, j, f, out, n, r, g, v, id) = ek3(k, j, f, out, n, built(r, g) * (v != 1) * (pform(r, g, 0, k) == f), built(r, g) * (v != 0) * (pform(r, g, 1, k) == f), pasg(r, g, id, k) == f)
+ek3(k, j, f, out, n, a, m, p) = [k + 1, j, f, text([out, [rdg(j, 0, k), ""] at (1 - a), [rdg(j, 1, k), ""] at (1 - m), [rdg(j, 2, k), ""] at (1 - p)]), n + a + m + p]
+ek_d(k, j, f, out, n) = k >= 9
+-- choice rc_s: the proposed records in turn
+rc_s(i, m, f, out, n) = rc2(i, m, f, out, n, until(ek_s(0, mj(m, i), f, "", 0), ek_d))
+rc2(i, m, f, out, n, u) = [i + 1, m, f, text([out, u at 3]), n + (u at 4)]
+rc_d(i, m, f, out, n) = i >= (length(m) div 2) - 1
+-- the reading of a form: how many readings, then each
+paricaya(t) = pc2(fromany(t))
+pc2(f) = pc3(until(rc_s(0, text([propose(f), "!!"]), f, "", 0), rc_d))
+pc3(u) = text(["readings ", text(u at 4, 10), "\n", u at 3])
+SP = " "
+-- 1.1.20 dādhā ghv adāp: the ghu roots are the dā and dhā roots but dāp (dā of class 2, lavane) and daip (dai): so
+-- 6.4.66 does not make their ā ī, and their passive is dāyate (found 17 December 2026: the program gave dīyate).
+NGDAI = fromiast("dai")
+NGDAA = fromiast("dā")
+ngh(r, g) = ((r == NGDAI) + (g == 2) * (r == NGDAA)) > 0
+psg(r, id, n) = [pst(r, id), text([ec45(r), sb(39), sb(0)])] at n
+pasg(r, g, id, k) = la2(psg(r, id, ngh(r, g)), TINA at k)
+-- the passive in the moods with 1.1.20 (dāp and daip are not ghu)
+mpasg(r, g, id, m, k) = ipf(r, thm(psg(r, id, ngh(r, g)), m, 1, k), m)

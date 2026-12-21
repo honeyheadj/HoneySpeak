@@ -1,0 +1,5 @@
+-- Round 1 (Stack B Wall Probe): unknown/non-Devanagari glyphs in rupa.hny's fromdeva
+-- Joins: /home/kingchipo/HoneyDev/honeymcp/post/rupa.hny
+ask bytes(toiast(fromdeva("z")))
+ask bytes(toiast(fromdeva("।")))
+ask bytes(toiast(fromdeva("०")))

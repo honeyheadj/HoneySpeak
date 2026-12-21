@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# HoneySpeak v1.0 Consolidated Verification Runner
+# Strictly pure Honey Lang 2 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
+# Strictly read-only on /home/kingchipo/HoneyDev/; all outputs live under /home/kingchipo/AGDEV/honeyspeak/.
+#
+# Usage:
+#   ./verify_all.sh --quick   # Structural audit + R30/R31 masters + --orders 12 + binary SHA-256 + CLI checks + all .pred.sha256
+#   ./verify_all.sh --full    # Everything in --quick PLUS all 23 unified suites (r9..r31) on all 38 unified libraries
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+HNY="${HNY:-$HOME/bin/hny}"
+MODE="${1:---quick}"
+
+LIBS38=(
+  src/unified/core.hny
+  src/unified/sandhi_tools.hny
+  src/unified/rupa_engine.hny
+  src/vcheck.hny
+  src/speak.hny
+  src/scene.hny
+  src/tour.hny
+  src/unified/gfx.hny
+  src/unified/film.hny
+  src/unified/tour3d.hny
+  src/unified/native_crystal.hny
+  src/unified/native_media.hny
+  src/unified/native_sound_agent.hny
+  src/unified/native_frontier.hny
+  src/unified/native_physics.hny
+  src/unified/api_object_closure.hny
+  src/unified/api_ganita_proofs.hny
+  src/unified/api_algebra_dynamics.hny
+  src/unified/api_primes_spectral.hny
+  src/unified/api_panini_discover.hny
+  src/unified/api_panini_compile.hny
+  src/unified/hx_trust_laws.hny
+  src/unified/hx_movers_exact.hny
+  src/unified/hx_crystal_memory.hny
+  src/unified/hx_solids_waves.hny
+  src/unified/mem_geom_ntt.hny
+  src/unified/mem_curve_interval.hny
+  src/unified/mem_rank_plan.hny
+  src/unified/snd_pcm_dict.hny
+  src/unified/lt_engine_clocks.hny
+  src/unified/pc_light_circuits.hny
+  src/unified/bp_save_audit.hny
+  src/unified/im_plane_search.hny
+  src/unified/im_context_tower.hny
+  src/unified/im_flow_epistemic.hny
+  src/unified/im_rule_induce.hny
+  src/unified/im_plant_measure.hny
+  src/unified/im_memory_near.hny
+)
+
+echo "================================================================"
+echo "  HoneySpeak v1.0 Verification Runner (mode: $MODE)"
+echo "  Runtime: $("$HNY" version 2>&1 | head -n 1)"
+echo "================================================================"
+
+echo "[1/7] Checking zero-Python boundary & 38-library presence..."
+py_cnt=$(find "$ROOT" -name '*.py' | wc -l)
+if [ "$py_cnt" -ne 0 ]; then
+  echo "FAIL: Found $py_cnt Python files!"
+  exit 1
+fi
+for f in "${LIBS38[@]}"; do
+  [ -f "$f" ] || { echo "FAIL: Missing library $f"; exit 1; }
+done
+total_lines=$(wc -l "${LIBS38[@]}" | tail -n 1 | awk '{print $1}')
+echo "  OK: 38 unified libraries present ($total_lines source lines), PY_FILES=0"
+
+echo "[2/7] Auditing 0 symbol collisions & pure-library side-effect ban..."
+dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS38[@]}" \
+  | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | wc -l)
+if [ "$dups" -ne 0 ]; then
+  echo "FAIL: Found $dups duplicate top-level symbols across 38 libraries!"
+  exit 1
+fi
+pure_libs=("${LIBS38[@]:10}")
+bad_top=$(grep -nE '^(ask|flow[[:space:]]+on|state|crystal|number|know|plant|file)\b' "${pure_libs[@]}" | wc -l || true)
+if [ "$bad_top" -ne 0 ]; then
+  echo "FAIL: Found $bad_top forbidden top-level statements in pure libraries #11-#38!"
+  exit 1
+fi
+echo "  OK: DUPLICATE_SYMBOLS_38=0, FORBIDDEN_TOPLEVEL_11_38=0"
+
+echo "[3/7] Verifying all pre-run prediction SHA-256 hashes..."
+pred_ok=0
+pred_fail=0
+for h in tests/*.sha256; do
+  if sha256sum -c "$h" >/dev/null 2>&1; then
+    pred_ok=$((pred_ok + 1))
+  else
+    echo "  FAIL: $h"
+    pred_fail=$((pred_fail + 1))
+  fi
+done
+if [ "$pred_fail" -ne 0 ]; then
+  echo "FAIL: PRED_SHA256 OK=$pred_ok FAIL=$pred_fail"
+  exit 1
+fi
+echo "  OK: PRED_SHA256 OK=$pred_ok FAIL=0"
+
+echo "[4/7] Running Layer 10 (R30) & Layer 11 (R31) integrated master suites on all 38 libraries..."
+out30=$("$HNY" merge "${LIBS38[@]}" fuzz/r30_honeysound_all4.hny | "$HNY" run - 2>&1)
+printf "%s\n" "$out30" | grep -q "decided  \[25439654452887726151667110739, 1\]" || { echo "FAIL: R30_ALL_PASS != 1"; exit 1; }
+out31=$("$HNY" merge "${LIBS38[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - 2>&1)
+printf "%s\n" "$out31" | grep -q "decided  \[25439659175254209021312324435, 1\]" || { echo "FAIL: R31_ALL_PASS != 1"; exit 1; }
+echo "  OK: R30_ALL_PASS=1, R31_ALL_PASS=1 on all 38 unified libraries"
+
+echo "[5/7] Running --orders 12 order-independence audit across all 38 libraries..."
+o12=$("$HNY" merge "${LIBS38[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - --orders 12 2>&1)
+printf "%s\n" "$o12" | grep -q "The same answers in 12 other orders" || { echo "FAIL: --orders 12 did not confirm invariance"; exit 1; }
+o12_line=$(printf "%s\n" "$o12" | grep "The same answers in 12 other orders" | tail -n 1)
+echo "  OK: $o12_line"
+
+echo "[6/7] Verifying binary media artifacts & native Honey CLI operators..."
+for f in fuzz/out/r25_film_1080p.ppm fuzz/out/r25_tour3d_1080p.ppm fuzz/out/r28_csg_solid.ppm fuzz/out/r30_sanskrit_tone.wav; do
+  [ -s "$f" ] || { echo "FAIL: Missing or empty binary artifact $f"; exit 1; }
+done
+wav_sha=$(sha256sum fuzz/out/r30_sanskrit_tone.wav | awk '{print $1}')
+[ "$wav_sha" = "e95141361ae5b314a29ae399efbfd120c58c76eb5990e8238fb4bb6598c7138e" ] || { echo "FAIL: WAV SHA-256 mismatch ($wav_sha)"; exit 1; }
+"$HNY" measure fuzz/r31_honeymind_all6.hny >/dev/null 2>&1 || true
+echo "  OK: 1080p PPMs, CSG PPM, & PCM WAV verified (r30_sanskrit_tone.wav SHA-256=$wav_sha)"
+
+if [ "$MODE" = "--full" ]; then
+  echo "[7/7] Running ALL 23 unified suites (r9..r31) on all 38 unified libraries..."
+  pass=0
+  fail=0
+  for f in \
+    fuzz/r9_grammar_lexicon.hny fuzz/r10_tour3d_verify.hny fuzz/r11_consonant_sutras_stems.hny \
+    fuzz/r12_lrt_class3_verbs.hny fuzz/r13_lit_perfect_discourse.hny fuzz/r14_lun_lut_tour3d_discourse.hny \
+    fuzz/r15_all10_lakaras_paricaya.hny fuzz/r16_san_krdanta_samasa.hny fuzz/r17_gerund_seq_2d_3d.hny \
+    fuzz/r18_yan_taddhita.hny fuzz/r19_krtya_consonant_stems.hny fuzz/r20_pronouns_numerals.hny \
+    fuzz/r21_paricaya_ext_compounds.hny fuzz/r22_paricaya_any_numerals_l45.hny fuzz/r23_vakya_vkvak_ext.hny \
+    fuzz/r25_native_frontier.hny fuzz/r27_honeyapi_all6.hny fuzz/r28_honeyextract_all4.hny \
+    fuzz/r29_honeymem_all3.hny fuzz/r30_honeysound_all4.hny fuzz/r31_honeymind_all6.hny; do
+    out=$("$HNY" merge "${LIBS38[@]}" "$f" | "$HNY" run - 2>&1)
+    if ! printf "%s\n" "$out" | grep -q "a wall"; then
+      pass=$((pass + 1))
+    else
+      echo "  FAIL: $f"
+      fail=$((fail + 1))
+    fi
+  done
+  (
+    cd fuzz
+    LIBS38_P=("${LIBS38[@]/#/../}")
+    out=$("$HNY" merge "${LIBS38_P[@]}" r24_native_honey_all4.hny | "$HNY" run - 2>&1)
+    ! printf "%s\n" "$out" | grep -q "a wall"
+  ) && pass=$((pass + 1)) || { echo "  FAIL: fuzz/r24_native_honey_all4.hny"; fail=$((fail + 1)); }
+  out26=$("$HNY" merge "${LIBS38[@]}" fuzz/r26_native_physics.hny | "$HNY" run - 2>&1)
+  last26=$(printf "%s\n" "$out26" | grep -E "decided|learned|a wall" | tail -n 1)
+  if printf "%s\n" "$last26" | grep -q "decided  1"; then
+    pass=$((pass + 1))
+  else
+    echo "  FAIL: fuzz/r26_native_physics.hny"
+    fail=$((fail + 1))
+  fi
+  echo "  FULL_SUITE_38LIB: PASS=$pass FAIL=$fail"
+  [ "$fail" -eq 0 ] || exit 1
+else
+  echo "[7/7] Skipping full 23-suite sweep in --quick mode (run './verify_all.sh --full' for all 23 suites)."
+fi
+
+echo "================================================================"
+echo "  HONEYSPEAK v1.0 VERIFICATION: ALL CHECKS PASSED"
+echo "================================================================"

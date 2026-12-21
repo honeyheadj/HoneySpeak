@@ -1,0 +1,108 @@
+-- ROUND 9 VERIFICATION: LAYER 2-4 GRAMMAR, LEXICON & PANINI SUTRA COMPILER
+-- Runs on top of the full 9-library unified HoneySpeak stack.
+-- Tests P9.1 (72-form noun paradigms + natva + vkvak strilinga), P9.2 (12 upasarga verbs),
+-- P9.3 (exhaustive 196x2=392 compiled Panini vowel-sandhi sutra vs vjn cross-oracle + 6.1.109),
+-- and P9.4 (expanded scene, tour, and Layer 5 480x270 RGB script invariance + 3 planted faults).
+
+-- ---- P9.1: 3 New Pāṇinian Noun Paradigms (72/72 exact forms + natva + vkvak)
+R9_LATA = ["latā", "late", "latāḥ", "latām", "late", "latāḥ", "latayā", "latābhyām", "latābhiḥ", "latāyai", "latābhyām", "latābhyaḥ", "latāyāḥ", "latābhyām", "latābhyaḥ", "latāyāḥ", "latayoḥ", "latānām", "latāyām", "latayoḥ", "latāsu", "late", "late", "latāḥ"]
+R9_NADI = ["nadī", "nadyau", "nadyaḥ", "nadīm", "nadyau", "nadīḥ", "nadyā", "nadībhyām", "nadībhiḥ", "nadyai", "nadībhyām", "nadībhyaḥ", "nadyāḥ", "nadībhyām", "nadībhyaḥ", "nadyāḥ", "nadyoḥ", "nadīnām", "nadyām", "nadyoḥ", "nadīṣu", "nadi", "nadyau", "nadyaḥ"]
+R9_SARA = ["saraḥ", "sarasī", "sarāṃsi", "saraḥ", "sarasī", "sarāṃsi", "sarasā", "sarobhyām", "sarobhiḥ", "sarase", "sarobhyām", "sarobhyaḥ", "sarasaḥ", "sarobhyām", "sarobhyaḥ", "sarasaḥ", "sarasoḥ", "sarasām", "sarasi", "sarasoḥ", "sarassu", "saraḥ", "sarasī", "sarāṃsi"]
+
+r9_n_s(st, g, exp, i, ok) = [st, g, exp, i + 1, ok + (toiast(nn(st, i, g)) == (exp at i))]
+r9_n_d(st, g, exp, i, ok) = i >= 24
+R9_LATA_CNT = until(r9_n_s(fromiast("latā"), 2, R9_LATA, 0, 0), r9_n_d) at 4
+R9_NADI_CNT = until(r9_n_s(fromiast("nadī"), 2, R9_NADI, 0, 0), r9_n_d) at 4
+R9_SARA_CNT = until(r9_n_s(fromiast("saras"), 1, R9_SARA, 0, 0), r9_n_d) at 4
+R9_NATVA_OK = (toiast(nn(fromiast("dhārā"), 17, 2)) == "dhārāṇām") * (toiast(nn(fromiast("latā"), 17, 2)) == "latānām") * (toiast(nn(fromiast("gaurī"), 17, 2)) == "gaurīṇām") * (toiast(nn(fromiast("nadī"), 17, 2)) == "nadīnām")
+R9_VKV_STRI = (vkvak(["सीता", "स्त्रीलिङ्गम्", "तृतीया", "एकवचनम्", "", "", "", ""]) == vkvak(["sītā", "strīliṅgam", "tṛtīyā", "ekavacanam", "", "", "", ""])) * (vkvak(["नदी", "स्त्रीलिङ्गम्", "सप्तमी", "बहुवचनम्", "", "", "", ""]) == vkvak(["nadī", "strīliṅgam", "saptamī", "bahuvacanam", "", "", "", ""])) * (vkvak(["सरस्", "नपुंसकलिङ्गम्", "प्रथमा", "बहुवचनम्", "", "", "", ""]) == vkvak(["saras", "napuṃsakaliṅgam", "prathamā", "bahuvacanam", "", "", "", ""]))
+R9_P91_OK = (R9_LATA_CNT == 24) * (R9_NADI_CNT == 24) * (R9_SARA_CNT == 24) * R9_NATVA_OK * R9_VKV_STRI
+
+-- ---- P9.2: Upasarga-Prefixed Verb Generation (12/12 Pāṇinian forms)
+r9_ul(u, r) = toiast(upaj(fromiast(u), pform(fromiast(r), 1, 0, 0)))
+r9_um(u, r) = toiast(upaj(fromiast(u), mform(fromiast(r), 1, 3, 0, 0)))
+R9_UP_CNT = (r9_ul("ud", "sthā") == "uttiṣṭhati") + (r9_um("ud", "sthā") == "udatiṣṭhat") + (r9_ul("ud", "pat") == "utpatati") + (r9_um("ud", "pat") == "udapatat") + (r9_ul("ā", "gam") == "āgacchati") + (r9_um("ā", "gam") == "āgacchat") + (r9_ul("ava", "ruh") == "avarohati") + (r9_um("ava", "ruh") == "avārohat") + (r9_ul("ā", "ruh") == "ārohati") + (r9_um("ā", "ruh") == "ārohat") + (r9_um("ni", "pat") == "nyapatat") + (r9_ul("sam", "car") == "saṃcarati")
+R9_P92_OK = R9_UP_CNT == 12
+
+-- ---- P9.3: Exhaustive 196/196 Compiled Pāṇini Vowel-Sandhi Sūtra Chain vs vjn(..., pd=0)
+-- Compiled from Devanagari sūtras
+SD_77  = vkr(["इकः", "यण्", "अचि", "", "", "", "", ""])
+SD_78  = vkr(["एचः", "अय्", "अव्", "आय्", "आव्", "अचि", "", ""])
+SD_87  = vkr(["आत्", "गुणः", "अचि", "", "", "", "", ""])
+SD_88  = vkcy(vkr(["वृद्धिः", "एचि", "", "", "", "", "", ""]), SD_87)
+SD_101 = vkr(["अकः", "सवर्णे", "दीर्घः", "", "", "", "", ""])
+SD_109 = vkr(["एङः", "पूर्वरूपम्", "अति", "", "", "", "", ""])
+
+-- Compiled from IAST sūtras
+SI_77  = vkr(["ikaḥ", "yaṇ", "aci", "", "", "", "", ""])
+SI_78  = vkr(["ecaḥ", "ay", "av", "āy", "āv", "aci", "", ""])
+SI_87  = vkr(["āt", "guṇaḥ", "aci", "", "", "", "", ""])
+SI_88  = vkcy(vkr(["vṛddhiḥ", "eci", "", "", "", "", "", ""]), SI_87)
+SI_101 = vkr(["akaḥ", "savarṇe", "dīrghaḥ", "", "", "", "", ""])
+SI_109 = vkr(["eṅaḥ", "pūrvarūpam", "ati", "", "", "", "", ""])
+
+-- Apply 5-sūtra internal vowel-sandhi chain by 1.4.2 priority (later rule overrides earlier)
+r9_run5(R77, R78, R87, R88, R101, A, B) = r9_ap(R101, A, B, r9_ap(R88, A, B, r9_ap(R87, A, B, r9_ap(R78, A, B, r9_ap(R77, A, B, "")))))
+r9_ap(R, A, B, prev) = [prev, vout(R, A, B)] at vfires(R, A, B)
+r9_vjn0(x, y) = vjn(text([sb(14), sb(x)]), text([sb(y), sb(29)]), x, y, sb(14), sb(29), 0)
+
+r9_vs_s(q, md, mi) = r9_vs_b(q, md, mi, q div 14, q mod 14)
+r9_vs_b(q, md, mi, x, y) = [q + 1, md + (r9_run5(SD_77, SD_78, SD_87, SD_88, SD_101, text([sb(14), sb(x)]), text([sb(y), sb(29)])) == r9_vjn0(x, y)), mi + (r9_run5(SI_77, SI_78, SI_87, SI_88, SI_101, text([sb(14), sb(x)]), text([sb(y), sb(29)])) == r9_vjn0(x, y))]
+r9_vs_d(q, md, mi) = q >= 196
+R9_VS_RES = until(r9_vs_s(0, 0, 0), r9_vs_d)
+R9_VS_DEVA = R9_VS_RES at 1
+R9_VS_IAST = R9_VS_RES at 2
+
+-- 6.1.109 pūrvarūpa check: e+a -> e', o+a -> o' (and e+i does NOT trigger 6.1.109!)
+R9_109_OK = (toiast(r9_ap(SD_109, fromiast("ke"), fromiast("at"), "")) == "ke't") * (toiast(r9_ap(SD_109, fromiast("ko"), fromiast("at"), "")) == "ko't") * (toiast(r9_ap(SI_109, fromiast("ke"), fromiast("at"), "")) == "ke't") * (vfires(SD_109, fromiast("ke"), fromiast("it")) == 0) * (vfires(SD_109, fromiast("kai"), fromiast("at")) == 0)
+R9_SUTRA_BAD = (vkr(["इकः", "अकः", "यण्", "अचि", "", "", "", ""]) at 13) > 0
+R9_P93_OK = (R9_VS_DEVA == 196) * (R9_VS_IAST == 196) * R9_109_OK * R9_SUTRA_BAD
+
+-- ---- P9.4: Expanded Layer 4 scene/tour + Layer 5 480x270 RGB Script Invariance + 3 Planted Faults
+r9_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+r9_eq8(a, b) = r9_eq7(a, b) * ((a at 7) == (b at 7))
+r9_rgb_eq(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2))
+r9_rgb_len(a) = (length(a at 0) == 259201) * (length(a at 1) == 259201) * (length(a at 2) == 259201)
+
+SC1_D = scene(["हंसः", "सरसः", "नभः", "उत्पतति", "", "", "", ""])
+SC1_I = scene(["haṃsaḥ", "sarasaḥ", "nabhaḥ", "utpatati", "", "", "", ""])
+SC2_D = scene(["सीता", "नद्याः", "ग्रामम्", "आगच्छति", "", "", "", ""])
+SC2_I = scene(["sītā", "nadyāḥ", "grāmam", "āgacchati", "", "", "", ""])
+SC3_D = scene(["सूर्यः", "पर्वतात्", "समुद्रम्", "उत्तिष्ठति", "", "", "", ""])
+SC3_I = scene(["sūryaḥ", "parvatāt", "samudram", "uttiṣṭhati", "", "", "", ""])
+SC4_D = scene(["रामः", "पर्वतात्", "वनम्", "अवरोहति", "", "", "", ""])
+SC4_I = scene(["rāmaḥ", "parvatāt", "vanam", "avarohati", "", "", "", ""])
+R9_SC_OK = r9_eq7(SC1_D, [9, 0, 17, 14, 0, 7, 0]) * r9_eq7(SC1_D, SC1_I) * r9_eq7(SC2_D, [16, 0, 5, 15, 0, 8, 0]) * r9_eq7(SC2_D, SC2_I) * r9_eq7(SC3_D, [1, 0, 13, 3, 0, 6, 0]) * r9_eq7(SC3_D, SC3_I) * r9_eq7(SC4_D, [8, 0, 4, 3, 0, 9, 0]) * r9_eq7(SC4_D, SC4_I)
+
+TU1_D = tour(["अहम्", "नद्याम्", "तिष्ठामि", "", "", "", "", ""])
+TU1_I = tour(["aham", "nadyām", "tiṣṭhāmi", "", "", "", "", ""])
+TU2_D = tour(["अहम्", "सरसः", "पर्वतम्", "आगच्छामि", "", "", "", ""])
+TU2_I = tour(["aham", "sarasaḥ", "parvatam", "āgacchāmi", "", "", "", ""])
+TU3_D = tour(["अहम्", "लतायाः", "वनम्", "अवरोहामि", "", "", "", ""])
+TU3_I = tour(["aham", "latāyāḥ", "vanam", "avarohāmi", "", "", "", ""])
+R9_TU_OK = r9_eq8(TU1_D, [0, 0, 0, 0, 14, 5, 2, 0]) * r9_eq8(TU1_D, TU1_I) * r9_eq8(TU2_D, [0, 0, 3, 13, 0, 6, 2, 0]) * r9_eq8(TU2_D, TU2_I) * r9_eq8(TU3_D, [0, 0, 4, 15, 0, 7, 2, 0]) * r9_eq8(TU3_D, TU3_I)
+
+-- Layer 5 480x270 RGB script invariance on new nouns + upasarga verbs
+F9_D = [SC1_D, SC2_D]
+F9_I = [SC1_I, SC2_I]
+F9_RGBD0 = film_rgb_hex(film_state(F9_D, 2, 36), 36)
+F9_RGBI0 = film_rgb_hex(film_state(F9_I, 2, 36), 36)
+F9_RGBD1 = film_rgb_hex(film_state(F9_D, 2, 100), 100)
+F9_RGBI1 = film_rgb_hex(film_state(F9_I, 2, 100), 100)
+R9_FILM_OK = r9_rgb_len(F9_RGBD0) * r9_rgb_eq(F9_RGBD0, F9_RGBI0) * r9_rgb_len(F9_RGBD1) * r9_rgb_eq(F9_RGBD1, F9_RGBI1)
+
+-- 3 Planted Faults
+PF1_F = [scene(["हंसः", "पर्वतात्", "नभः", "उत्पतति", "", "", "", ""]), SC2_D]
+PF1_OK = 1 - r9_rgb_eq(F9_RGBD0, film_rgb_hex(film_state(PF1_F, 2, 36), 36))
+PF2_F = [scene(["हंसः", "सरसः", "नभः", "उदपतत्", "", "", "", ""]), SC2_D]
+PF2_OK = 1 - r9_rgb_eq(F9_RGBD0, film_rgb_hex(film_state(PF2_F, 2, 36), 36))
+PF3_OK = scene_check(["सीता", "ग्रामम्", "आगच्छन्ति", "", "", "", "", ""]) == "a wall: subject-verb number disagreement (1.4.21-22)"
+R9_PF_OK = PF1_OK * PF2_OK * PF3_OK
+
+R9_ALL_OK = R9_P91_OK * R9_P92_OK * R9_P93_OK * R9_SC_OK * R9_TU_OK * R9_FILM_OK * R9_PF_OK
+
+ask ["P91_NOUNS_72_NATVA_VKV", R9_LATA_CNT, R9_NADI_CNT, R9_SARA_CNT, R9_NATVA_OK, R9_VKV_STRI]
+ask ["P92_UPASARGA_12", R9_UP_CNT]
+ask ["P93_SUTRA_196_DEVA_IAST_109_BAD", R9_VS_DEVA, R9_VS_IAST, R9_109_OK, R9_SUTRA_BAD]
+ask ["P94_SC_TU_FILM_PF", R9_SC_OK, R9_TU_OK, R9_FILM_OK, PF1_OK, PF2_OK, PF3_OK]
+ask ["R9_ALL_PASS", R9_ALL_OK]

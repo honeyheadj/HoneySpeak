@@ -1,0 +1,163 @@
+-- ROUND 31 AGENT 1 STANDALONE TEST SUITE: Library #33 (`src/unified/im_plane_search.hny`)
+-- Verifies:
+--   Part A: `HPLANE` zero-walk plane jump search (`ip_text_bytes_hld`, `ip_plane_hits`, `ip_plane_count`,
+--           `ip_prefix_sums`, `ip_prefix_at`, `ip_plane_find_first`, `ip_plane_find_all`) cross-checked
+--           against an independent brute-force byte-walk oracle on multi-occurrence ASCII & Sanskrit texts,
+--           overlapping matches, wrap-around guard, planted edit caught, edge cases, and `ip_sanskrit_find`
+--           (`Deva == IAST` + cross-script invariance).
+--   Part B: 1-pass parallel scatter-add histogram (`ip_hist_scatter` vs brute-force counter + sentinel clamp
+--           + edge cases) and sort-free parallel O(log N) `ip_argmin` (ties, negatives, boundaries, empty).
+--   Part C: Packed 64-bit `(count * 2^32 + sum)` O(log N) halving tree reduction (`ip_pack64`,
+--           `ip_unpack_cnt`, `ip_unpack_sum`, `ip_tree_reduce`, `ip_tree_sum_cnt` on power-of-2 & padded lists).
+--   Part D: Bilingual Sanskrit dispatch (`अन्वेषणम्`/`anveṣaṇam`, `सङ्कलनम्`/`saṅkalanam`, `न्यूनतमम्`/`nyūnatamam`).
+
+-- =============================================================================
+-- INDEPENDENT BRUTE-FORCE ORACLES (FOR CROSS-VERIFICATION)
+-- =============================================================================
+-- Brute-force substring matcher: walks byte-by-byte and checks slice equality.
+t_ip_bf_match(txt, nd, p, l, ln) = (p + ln <= l) * ((txt at [p * (p + ln <= l), (p + ln) * (p + ln <= l)]) == nd)
+t_ip_bf_cnt_s(txt, nd, p, l, ln, c) = [txt, nd, p + 1, l, ln, c + t_ip_bf_match(txt, nd, p, l, ln)]
+t_ip_bf_cnt_d(txt, nd, p, l, ln, c) = p >= l
+t_ip_bf_cnt(txt, nd) = until(t_ip_bf_cnt_s(txt, nd, 0, length(txt), length(nd), 0), t_ip_bf_cnt_d) at 5
+
+t_ip_bf_all_s(txt, nd, p, l, ln, j, ord, acc, hit) = [txt, nd, p + 1, l, ln, j + hit, ord, acc + hit * p * (holding(ord, [1]) after (j * (j < ord)))]
+t_ip_bf_all_s0(txt, nd, p, l, ln, j, ord, acc) = t_ip_bf_all_s(txt, nd, p, l, ln, j, ord, acc, t_ip_bf_match(txt, nd, p, l, ln))
+t_ip_bf_all_d(txt, nd, p, l, ln, j, ord, acc) = p >= l
+t_ip_bf_all_vec(txt, nd, k) = (until(t_ip_bf_all_s0(txt, nd, 0, length(txt), length(nd), 0, ip_max2(k, 2), holding(ip_max2(k, 2), [0])), t_ip_bf_all_d) at 7) at "steps"
+t_ip_bf_first_s(txt, nd, p, l, ln, f) = [txt, nd, p + 1, l, ln, [f, p] at ((f < 0) * t_ip_bf_match(txt, nd, p, l, ln))]
+t_ip_bf_first_d(txt, nd, p, l, ln, f) = p >= l
+t_ip_bf_first(txt, nd) = until(t_ip_bf_first_s(txt, nd, 0, length(txt), length(nd), 0 - 1), t_ip_bf_first_d) at 5
+t_ip_bf_all_2(txt, nd, k) = [[[], [t_ip_bf_first(txt, nd)]] at [(k == 1)], t_ip_bf_all_vec(txt, nd, k)] at [(k >= 2)]
+t_ip_bf_all(txt, nd) = t_ip_bf_all_2(txt, nd, t_ip_bf_cnt(txt, nd))
+
+-- Brute-force histogram counter for bin b in list xs.
+t_ip_bh_s(xs, n, b, i, c) = [xs, n, b, i + 1, c + ((xs at [i]) == b)]
+t_ip_bh_d(xs, n, b, i, c) = i >= n
+t_ip_bh_cnt(xs, n, b) = until(t_ip_bh_s(xs, n, b, 0, 0), t_ip_bh_d) at 4
+
+-- Brute-force sequential argmin.
+t_ip_bam_s(xs, n, i, bi, bv) = [xs, n, i + 1, [bi, i] at ((xs at [i]) < bv), [bv, xs at [i]] at ((xs at [i]) < bv)]
+t_ip_bam_d(xs, n, i, bi, bv) = i >= n
+t_ip_bf_argmin(xs) = until(t_ip_bam_s(xs, length(xs), 1, 0, xs at [0]), t_ip_bam_d) at 3
+
+-- Brute-force sequential masked (count, sum).
+t_ip_bsc_s(vs, ms, n, i, c, s) = [vs, ms, n, i + 1, c + (ms at [i]), s + (ms at [i]) * (vs at [i])]
+t_ip_bsc_d(vs, ms, n, i, c, s) = i >= n
+t_ip_bf_sc_fin(r) = [r at 4, r at 5]
+t_ip_bf_sc(vs, ms) = t_ip_bf_sc_fin(until(t_ip_bsc_s(vs, ms, length(vs), 0, 0, 0), t_ip_bsc_d))
+
+-- =============================================================================
+-- PART A: HPLANE ZERO-WALK PLANE SEARCH & SINGLE-PRODUCT PREFIX SUMS
+-- =============================================================================
+T_IP_BH = ip_text_bytes_hld("Honey")
+t_ip_bytes_ok = (T_IP_BH at [0, 0] == 72) * (T_IP_BH at [1, 0] == 111) * (T_IP_BH at [2, 0] == 110) * (T_IP_BH at [3, 0] == 101) * (T_IP_BH at [4, 0] == 121)
+
+-- Prefix sum exact verification on a 5-place holding [0, 1, 0, 1, 0] -> R = [2, 2, 1, 1, 0]
+T_IP_H5 = holding(square(2), [5, 1], [0, 1, 0, 1, 0])
+T_IP_RS5 = ip_prefix_sums(T_IP_H5, 5)
+t_ip_prefix_ok = (length(T_IP_RS5) == 11) * (ip_prefix_at(T_IP_RS5, 0) == 2) * (ip_prefix_at(T_IP_RS5, 1) == 2) * (ip_prefix_at(T_IP_RS5, 2) == 1) * (ip_prefix_at(T_IP_RS5, 3) == 1) * (ip_prefix_at(T_IP_RS5, 4) == 0)
+
+-- Multi-occurrence ASCII search vs brute-force oracle
+T_IP_AB = "abracadabra abracadabra"
+T_IP_ENG = "the cat sat on the mat while the cat watched the hat"
+t_ip_ascii_abra = (ip_plane_count(T_IP_AB, "abra") == 4) * (ip_plane_find_first(T_IP_AB, "abra") == 0) * ip_list_eq(ip_plane_find_all(T_IP_AB, "abra"), [0, 7, 12, 19]) * ip_list_eq(ip_plane_find_all(T_IP_AB, "abra"), t_ip_bf_all(T_IP_AB, "abra"))
+t_ip_ascii_eng = ip_list_eq(ip_plane_find_all(T_IP_ENG, "the"), t_ip_bf_all(T_IP_ENG, "the")) * ip_list_eq(ip_plane_find_all(T_IP_ENG, "at"), t_ip_bf_all(T_IP_ENG, "at")) * ip_list_eq(ip_plane_find_all(T_IP_ENG, "cat"), t_ip_bf_all(T_IP_ENG, "cat")) * (ip_plane_find_first(T_IP_ENG, "mat") == t_ip_bf_first(T_IP_ENG, "mat"))
+
+-- Overlapping matches ("aa" inside "aaaaaa" -> [0, 1, 2, 3, 4])
+t_ip_overlap = (ip_plane_count("aaaaaa", "aa") == 5) * ip_list_eq(ip_plane_find_all("aaaaaa", "aa"), [0, 1, 2, 3, 4]) * ip_list_eq(ip_plane_find_all("aaaaaa", "aa"), t_ip_bf_all("aaaaaa", "aa"))
+
+-- Multi-occurrence UTF-8 Sanskrit (Devanagari & IAST) exact match vs brute-force oracle
+T_IP_BG_D = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+T_IP_BG_I = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+t_ip_utf8_skt = (ip_plane_count(T_IP_BG_D, "क्षेत्रे") == 2) * ip_list_eq(ip_plane_find_all(T_IP_BG_D, "क्षेत्रे"), t_ip_bf_all(T_IP_BG_D, "क्षेत्रे")) * (ip_plane_count(T_IP_BG_I, "kṣetre") == 2) * ip_list_eq(ip_plane_find_all(T_IP_BG_I, "kṣetre"), t_ip_bf_all(T_IP_BG_I, "kṣetre"))
+
+-- Planted edit caught: corrupting one match reduces hit count & alters offset list
+T_IP_AB_MUT = "abracadXbra"
+T_IP_BG_MUT = "धर्मक्षेत्रे कुरुमन्त्रे समवेता युयुत्सवः"
+t_ip_planted = (ip_plane_count("abracadabra", "abra") == 2) * (ip_plane_count(T_IP_AB_MUT, "abra") == 1) * ip_list_eq(ip_plane_find_all(T_IP_AB_MUT, "abra"), [0]) * (ip_plane_count(T_IP_BG_MUT, "क्षेत्रे") == 1) * (ip_sanskrit_count(T_IP_BG_MUT, "kṣetre") == 1)
+
+-- Wrap-around guard & edge cases (not found, needle > haystack, empty needle/haystack, 1-char, full match)
+t_ip_edges = (ip_plane_count("abc", "ca") == 0) * (ip_plane_find_first("abc", "ca") == (0 - 1)) * ip_list_eq(ip_plane_find_all("abc", "ca"), []) * (ip_plane_find_first("abc", "abcd") == (0 - 1)) * (ip_plane_find_first("abc", "") == (0 - 1)) * (ip_plane_find_first("", "a") == (0 - 1)) * ip_list_eq(ip_plane_find_all("", "a"), []) * (ip_plane_find_first("a", "a") == 0) * ip_list_eq(ip_plane_find_all("a", "a"), [0]) * (ip_plane_find_first("honey", "honey") == 0) * ip_list_eq(ip_plane_find_all("honey", "honey"), [0]) * (ip_plane_find_first("xyz", "z") == 2) * ip_list_eq(ip_plane_find_all("xyz", "z"), [2])
+
+-- Script-invariant `ip_sanskrit_find` / `ip_sanskrit_find_all` (`Deva == IAST` + cross-script!)
+T_IP_SF_DD = ip_sanskrit_find(T_IP_BG_D, "क्षेत्रे")
+T_IP_SF_II = ip_sanskrit_find(T_IP_BG_I, "kṣetre")
+T_IP_SF_DI = ip_sanskrit_find(T_IP_BG_D, "kṣetre")
+T_IP_SF_ID = ip_sanskrit_find(T_IP_BG_I, "क्षेत्रे")
+T_IP_SA_DD = ip_sanskrit_find_all(T_IP_BG_D, "क्षेत्रे")
+T_IP_SA_II = ip_sanskrit_find_all(T_IP_BG_I, "kṣetre")
+T_IP_SA_DI = ip_sanskrit_find_all(T_IP_BG_D, "kṣetre")
+t_ip_skt_find = (T_IP_SF_DD >= 0) * (T_IP_SF_DD == T_IP_SF_II) * (T_IP_SF_DD == T_IP_SF_DI) * (T_IP_SF_DD == T_IP_SF_ID) * (length(T_IP_SA_DD) == 2) * ip_list_eq(T_IP_SA_DD, T_IP_SA_II) * ip_list_eq(T_IP_SA_DD, T_IP_SA_DI) * ((T_IP_SA_DD at [0]) == T_IP_SF_DD) * ((T_IP_SA_DD at [1]) > (T_IP_SA_DD at [0])) * (ip_sanskrit_find(T_IP_BG_D, "रामः") == (0 - 1)) * (ip_sanskrit_find(T_IP_BG_I, "rāmaḥ") == (0 - 1))
+
+T_IP_PART_A = t_ip_bytes_ok * t_ip_prefix_ok * t_ip_ascii_abra * t_ip_ascii_eng * t_ip_overlap * t_ip_utf8_skt * t_ip_planted * t_ip_edges * t_ip_skt_find
+
+-- =============================================================================
+-- PART B: 1-PASS PARALLEL SCATTER-ADD HISTOGRAM & SORT-FREE PARALLEL ARGMIN
+-- =============================================================================
+T_IP_HV1 = [2, 0, 2, 1, 2, 0, 3, 0]
+T_IP_HS1 = ip_hist_scatter(T_IP_HV1, 8, 4)
+t_ip_hist1 = ip_list_eq(T_IP_HS1, [3, 1, 3, 1]) * ((T_IP_HS1 at [0]) == t_ip_bh_cnt(T_IP_HV1, 8, 0)) * ((T_IP_HS1 at [1]) == t_ip_bh_cnt(T_IP_HV1, 8, 1)) * ((T_IP_HS1 at [2]) == t_ip_bh_cnt(T_IP_HV1, 8, 2)) * ((T_IP_HS1 at [3]) == t_ip_bh_cnt(T_IP_HV1, 8, 3))
+
+T_IP_HV2 = [7, 3, 0, 5, 3, 7, 7, 1, 4, 2, 6, 3, 0, 5, 1, 7]
+T_IP_HS2 = ip_hist_scatter(T_IP_HV2, 16, 8)
+t_ip_hist2 = ip_list_eq(T_IP_HS2, [2, 2, 1, 3, 1, 2, 1, 4])
+
+-- Histogram edge cases: r=1, n=0, r=0, and out-of-range sentinel clamping
+t_ip_hist_edge = ip_list_eq(ip_hist_scatter([0, 0, 0], 3, 1), [3]) * ip_list_eq(ip_hist_scatter([], 0, 4), [0, 0, 0, 0]) * ip_list_eq(ip_hist_scatter([0, 1], 2, 0), []) * ip_list_eq(ip_hist_scatter([1, 99, 0, 0 - 5, 1], 5, 3), [1, 2, 0])
+
+-- Parallel O(log N) argmin: unique, ties (first index), negatives, boundaries, empty, cross-oracle
+T_IP_AM1 = [7, 3, 9, 3, 5]
+T_IP_AM2 = [5, 0 - 2, 0 - 10, 4, 0 - 10, 0]
+T_IP_AM3 = [10, 9, 8, 7, 6, 5, 4]
+T_IP_AM4 = [11, 22, 33, 4, 55, 66, 77, 88, 99, 4, 10]
+t_ip_argmin_ok = (ip_argmin(T_IP_AM1) == 1) * (ip_argmin(T_IP_AM1) == t_ip_bf_argmin(T_IP_AM1)) * (ip_argmin(T_IP_AM2) == 2) * (ip_argmin(T_IP_AM2) == t_ip_bf_argmin(T_IP_AM2)) * (ip_min_val(T_IP_AM2) == (0 - 10)) * (ip_argmin(T_IP_AM3) == 6) * (ip_argmin(T_IP_AM3) == t_ip_bf_argmin(T_IP_AM3)) * (ip_argmin(T_IP_AM4) == 3) * (ip_argmin(T_IP_AM4) == t_ip_bf_argmin(T_IP_AM4)) * (ip_argmin([1, 2, 3, 4]) == 0) * (ip_argmin([42]) == 0) * (ip_argmin([]) == (0 - 1))
+
+T_IP_PART_B = t_ip_hist1 * t_ip_hist2 * t_ip_hist_edge * t_ip_argmin_ok
+
+-- =============================================================================
+-- PART C: PACKED 64-BIT (COUNT * 2^32 + SUM) O(LOG N) HALVING TREE REDUCTION
+-- =============================================================================
+T_IP_PK = ip_pack64(12345, 987654321)
+t_ip_pack_ok = (ip_unpack_cnt(T_IP_PK) == 12345) * (ip_unpack_sum(T_IP_PK) == 987654321) * ip_list_eq(ip_unpack_pair(T_IP_PK), [12345, 987654321]) * (ip_pack64(0, 0) == 0)
+
+-- Direct `ip_tree_reduce` on power-of-2 holdings (n = 1, 2, 4, 8)
+T_IP_H8 = holding(square(2), [8, 1], [ip_pack64(1, 10), ip_pack64(0, 0), ip_pack64(1, 30), ip_pack64(1, 40), ip_pack64(0, 0), ip_pack64(1, 60), ip_pack64(1, 70), ip_pack64(1, 80)])
+T_IP_TR8 = ip_tree_reduce(T_IP_H8, 8)
+t_ip_tr_direct = (ip_unpack_cnt(T_IP_TR8) == 6) * (ip_unpack_sum(T_IP_TR8) == 290) * (ip_tree_reduce(holding(square(2), [1, 1], [ip_pack64(1, 77)]), 1) == ip_pack64(1, 77)) * (ip_tree_reduce(holding(square(2), [2, 1], [ip_pack64(1, 12), ip_pack64(1, 34)]), 2) == ip_pack64(2, 46))
+
+-- `ip_tree_sum_cnt` on power-of-2 AND non-power-of-2 padded lists vs brute-force oracle
+T_IP_V4 = [10, 20, 30, 40]
+T_IP_M4 = [1, 0, 1, 1]
+T_IP_V5 = [5, 7, 11, 13, 17]
+T_IP_M5 = [1, 1, 0, 1, 1]
+T_IP_V9 = [100, 200, 300, 400, 500, 600, 700, 800, 900]
+T_IP_M9 = [1, 0, 1, 0, 1, 1, 0, 0, 1]
+T_IP_M9_MUT = [1, 0, 1, 0, 0, 1, 0, 0, 1]
+
+t_ip_tsc_ok = ip_list_eq(ip_tree_sum_cnt(T_IP_V4, T_IP_M4), [3, 80]) * ip_list_eq(ip_tree_sum_cnt(T_IP_V4, T_IP_M4), t_ip_bf_sc(T_IP_V4, T_IP_M4)) * ip_list_eq(ip_tree_sum_cnt(T_IP_V5, T_IP_M5), [4, 42]) * ip_list_eq(ip_tree_sum_cnt(T_IP_V5, T_IP_M5), t_ip_bf_sc(T_IP_V5, T_IP_M5)) * ip_list_eq(ip_tree_sum_cnt(T_IP_V9, T_IP_M9), [5, 2400]) * ip_list_eq(ip_tree_sum_cnt(T_IP_V9, T_IP_M9), t_ip_bf_sc(T_IP_V9, T_IP_M9)) * ip_list_eq(ip_tree_sum_cnt(T_IP_V9, T_IP_M9_MUT), [4, 1900]) * ip_list_eq(ip_tree_sum_cnt([99], [1]), [1, 99]) * ip_list_eq(ip_tree_sum_cnt([9, 8, 7], [0, 0, 0]), [0, 0]) * ip_list_eq(ip_tree_sum_cnt([], []), [0, 0])
+
+T_IP_PART_C = t_ip_pack_ok * t_ip_tr_direct * t_ip_tsc_ok
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` VIA `nsa_sounds`)
+-- =============================================================================
+t_ip_tid_ok = (ip_term_id("अन्वेषणम्") == 1) * (ip_term_id("anveṣaṇam") == 1) * (ip_term_id("सङ्कलनम्") == 2) * (ip_term_id("saṅkalanam") == 2) * (ip_term_id("न्यूनतमम्") == 3) * (ip_term_id("nyūnatamam") == 3) * (ip_term_id("अन्यत्") == 0) * ip_bilingual_eq(ip_term_deva(1), ip_term_iast(1)) * ip_bilingual_eq(ip_term_deva(2), ip_term_iast(2)) * ip_bilingual_eq(ip_term_deva(3), ip_term_iast(3))
+
+t_ip_disp1 = (ip_dispatch("अन्वेषणम्", T_IP_AB, "cad") == 4) * (ip_dispatch("अन्वेषणम्", T_IP_AB, "cad") == ip_dispatch("anveṣaṇam", T_IP_AB, "cad")) * ip_list_eq(ip_dispatch_pair("अन्वेषणम्", T_IP_AB, "abra"), [4, 0]) * ip_list_eq(ip_dispatch_pair("अन्वेषणम्", T_IP_AB, "abra"), ip_dispatch_pair("anveṣaṇam", T_IP_AB, "abra"))
+
+t_ip_disp2 = (ip_dispatch("सङ्कलनम्", T_IP_V5, T_IP_M5) == 42) * (ip_dispatch("सङ्कलनम्", T_IP_V5, T_IP_M5) == ip_dispatch("saṅkalanam", T_IP_V5, T_IP_M5)) * ip_list_eq(ip_dispatch_pair("सङ्कलनम्", T_IP_V5, T_IP_M5), [4, 42]) * ip_list_eq(ip_dispatch_pair("सङ्कलनम्", T_IP_V5, T_IP_M5), ip_dispatch_pair("saṅkalanam", T_IP_V5, T_IP_M5))
+
+t_ip_disp3 = (ip_dispatch("न्यूनतमम्", T_IP_AM2, 0) == 2) * (ip_dispatch("न्यूनतमम्", T_IP_AM2, 0) == ip_dispatch("nyūnatamam", T_IP_AM2, 0)) * ip_list_eq(ip_dispatch_pair("न्यूनतमम्", T_IP_AM2, 0), [2, 0 - 10]) * ip_list_eq(ip_dispatch_pair("न्यूनतमम्", T_IP_AM2, 0), ip_dispatch_pair("nyūnatamam", T_IP_AM2, 0))
+
+T_IP_PART_D = t_ip_tid_ok * t_ip_disp1 * t_ip_disp2 * t_ip_disp3
+
+-- =============================================================================
+-- MASTER VERDICT
+-- =============================================================================
+A1_IP_PASS = T_IP_PART_A * T_IP_PART_B * T_IP_PART_C * T_IP_PART_D
+
+ask T_IP_PART_A
+ask T_IP_PART_B
+ask T_IP_PART_C
+ask T_IP_PART_D
+ask A1_IP_PASS

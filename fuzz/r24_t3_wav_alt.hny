@@ -1,0 +1,20 @@
+-- HoneySpeak Round 24 Track 3 WAV Generator (Planted Fault — Distinct Sanskrit Input):
+-- Uses an oṣṭha-dominant Sanskrit word ("पुष्पम्" -> [4, 12], distinct Chandas scale & phase).
+-- Must produce a strictly distinct .wav SHA-256 from r24_t3_wav_deva.hny.
+
+T3W_IN = "पुष्पम्"
+T3W_F = nsa_orders(T3W_IN)
+T3W_AF = nsa_audible_orders(T3W_IN)
+T3W_PH = nsa_phase(T3W_IN)
+
+state nsa_wav_engine on T3W_F
+know nsa_wav_engine at (T3W_F at 0) = (T3W_PH mod (T3W_F at 0))
+know nsa_wav_engine at (T3W_F at 1) = (T3W_PH mod (T3W_F at 1))
+
+state nsa_wav_voice on T3W_AF
+know nsa_wav_voice at (T3W_AF at 0) = (T3W_PH mod (T3W_AF at 0))
+know nsa_wav_voice at (T3W_AF at 1) = (T3W_PH mod (T3W_AF at 1))
+
+ask nsa_wav_engine
+ask nsa_wav_voice
+ask nsa_wave_sample(T3W_IN, NSA_TICK)

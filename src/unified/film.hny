@@ -1,0 +1,97 @@
+-- HONEYSPEAK UNIFIED LAYER 5b: FILM PLACE-RULE RENDERER (AGDEV/honeyspeak/src/unified/film.hny, 20 Dec 2026).
+-- Joins after src/unified/{core,sandhi_tools,rupa_engine}.hny, src/{vcheck,speak,scene,tour}.hny, and src/unified/gfx.hny.
+-- Resolves the 2 symbol collisions with the 7-library stack (hs -> fl_hs; pr/pg/pb -> fl_pr/fl_pg/fl_pb),
+-- removes hardcoded top-level ask lines so films compose cleanly as library calls, and exports:
+--   - film_state(SHOTS, NSHOT, FRAME): [SHOT, TAU, KID, KN, VB, PX, PY, SUNX, SUNY, MOONX, MOONY, CLX, CLY, DL, WM, WSUN, WMOON, WMTN, WFOR, WVIL, WLAKE, WTREE, WSEA, WCL]
+--   - film_pixel(ST, FRAME, x, y): packed RGB colour at (x, y) (0..255 per channel)
+--   - film_render_hex(SHOTS, NSHOT, FRAME): [G_hex, B_hex, R_hex] rendered at once over the 480x270 plane via square(2) place rule!
+
+FL_SW = 480
+FL_SH = 270
+FL_HZ = 180
+FL_SL = 72
+FL_ANX = [240, 110, 380, 110, 370, 240, 240, 60, 240, 300, 430, 230, 240, 240, 240, 60, 240, 60, 60, 60]
+FL_ANY = [60, 60, 172, 206, 206, 235, 70, 210, 235, 60, 228, 206, 235, 235, 228, 210, 70, 210, 210, 210]
+
+fl_ax(n) = FL_ANX at g_clamp(n, 0, 19)
+fl_ay(n) = FL_ANY at g_clamp(n, 0, 19)
+fl_wh_s(sh, ns, n, i, f) = [sh, ns, n, i + 1, f + (((sh at i) at 0) == n + 1) + (((sh at i) at 2) == n + 1) + (((sh at i) at 3) == n + 1) + (((sh at i) at 4) == n + 1)]
+fl_wh_d(sh, ns, n, i, f) = i >= ns
+fl_wh(sh, ns, n) = (until(fl_wh_s(sh, ns, n, 0, 0), fl_wh_d) at 4) > 0
+
+fl_stx(s, sx) = [[[40, fl_ax((s at 4) - 1)] at ((s at 4) > 0), sx] at ((s at 0) == 1), fl_ax((s at 3) - 1)] at ((s at 3) > 0)
+fl_sty(s, sy) = [[[206, fl_ay((s at 4) - 1)] at ((s at 4) > 0), sy] at ((s at 0) == 1), fl_ay((s at 3) - 1) + 30 * ((((s at 5) == 5) + ((s at 5) == 6) + ((s at 5) == 10)) > 0)] at ((s at 3) > 0)
+fl_glx(s, sx) = [[fl_stx(s, sx), fl_ax((s at 4) - 1)] at ((s at 4) > 0), fl_ax((s at 2) - 1)] at ((s at 2) > 0)
+fl_gly(s, sy) = [[fl_sty(s, sy), fl_ay((s at 4) - 1)] at ((s at 4) > 0), fl_ay((s at 2) - 1)] at ((s at 2) > 0)
+
+fl_su_s(sh, shot, i, x, y) = [sh, shot, i + 1, [x, fl_glx((sh at i), x)] at (((sh at i) at 0) == 1), [y, fl_gly((sh at i), y)] at (((sh at i) at 0) == 1)]
+fl_su_d(sh, shot, i, x, y) = i >= shot
+fl_su0(sh, shot) = until(fl_su_s(sh, shot, 0, 380, 230), fl_su_d)
+
+fl_lerp(a, b, t) = a + (((b - a) * t) div 256)
+
+-- Compute full shot & lighting state for (SHOTS, NSHOT, FRAME)
+film_state(sh, ns, fr) = fl_st1(sh, ns, fr, g_clamp(fr div FL_SL, 0, g_top(0, ns - 1)))
+fl_st1(sh, ns, fr, shot) = fl_st2(sh, ns, fr, shot, sh at shot, g_clamp(((fr - FL_SL * shot) * 256) div (FL_SL - 1), 0, 256), fl_su0(sh, shot))
+fl_st2(sh, ns, fr, shot, s, tau0, su) = fl_st3(sh, ns, fr, shot, s, [tau0, 256] at (s at 6), (s at 0) - 1, s at 1, s at 5, su at 3, su at 4, fl_wh(sh, ns, 0))
+fl_st3(sh, ns, fr, shot, s, tau, kid, kn, vb, susx, susy, wsun) = fl_st4(sh, ns, fr, shot, tau, kid, kn, vb, susx, susy, wsun, fl_lerp(fl_stx(s, susx), fl_glx(s, susx), tau) + (vb == 3) * ((g_arc((2 * fr) + 64, 160) * 40) div 40), fl_lerp(fl_sty(s, susy), fl_gly(s, susy), tau) + ((((vb == 4) + (vb == 7)) > 0) * ((g_arc(tau, 512) * 60) div 128)))
+fl_st4(sh, ns, fr, shot, tau, kid, kn, vb, susx, susy, wsun, px, py) = fl_st5(sh, ns, fr, shot, tau, kid, kn, vb, px, py, [susx, px] at (kid == 0), [susy, py] at (kid == 0), [fl_ax(1), px] at (kid == 1), [fl_ay(1), py] at (kid == 1), [fl_ax(9) + (fr div 6), px] at (kid == 9), [fl_ay(9), py] at (kid == 9), wsun)
+fl_st5(sh, ns, fr, shot, tau, kid, kn, vb, px, py, sunx, suny, moonx, moony, clx, cly, wsun) = [shot, tau, kid, kn, vb, px, py, sunx, suny, moonx, moony, clx, cly, [256, g_ramp(FL_HZ + 10 - suny, 0, 110)] at wsun, g_ramp(48 - g_abs(suny - 176), 0, 48), wsun, fl_wh(sh, ns, 1), fl_wh(sh, ns, 2), fl_wh(sh, ns, 3), fl_wh(sh, ns, 4), (fl_wh(sh, ns, 5) + fl_wh(sh, ns, 13) + fl_wh(sh, ns, 14)) > 0, fl_wh(sh, ns, 11), fl_wh(sh, ns, 12), fl_wh(sh, ns, 9)]
+
+-- Pure pixel colour rule at (x, y) given state ST and FRAME
+fl_skyc(dl, wm, y) = g_mixrgb(g_mixrgb(g_rgb(10, 14, 40), g_rgb(62, 118, 205), dl), g_mixrgb(g_mixrgb(g_rgb(46, 42, 92), g_rgb(186, 214, 240), dl), g_rgb(252, 150, 84), wm), g_ramp(y, 0, FL_HZ))
+fl_glow(sx, sy, x, y) = g_ramp(140 - g_dist(x - sx, y - sy), 0, 140)
+fl_star(x, y) = (((x * 7919) + (y * 104729)) mod 1009) == 0
+fl_sky(dl, wm, sx, sy, x, y) = g_pick(fl_star(x, y) * (dl < 90), g_rgb(230, 230, 255), g_mixrgb(fl_skyc(dl, wm, y), g_rgb(255, 214, 150), (fl_glow(sx, sy, x, y) * (64 + wm)) div 320))
+fl_ms(x) = g_top(g_top(g_cone(g_abs(x - 332), 92, 74), g_cone(g_abs(x - 395), 118, 104)), g_cone(g_abs(x - 455), 84, 66))
+fl_mh(x) = fl_ms(x) + ((3 * g_arc(3 * x, 46)) div 46)
+fl_onmt(wmtn, x, y) = wmtn * (y < FL_HZ) * (y >= FL_HZ - fl_mh(x))
+fl_mtc(dl, sx, x, y) = g_lit(g_pick((FL_HZ - y) > 82, g_rgb(236, 238, 246), g_mixrgb(g_rgb(118, 128, 160), g_rgb(70, 78, 110), g_ramp(y, FL_HZ - 100, FL_HZ))), 60 + ((dl * 3) div 4) + g_clamp(12 * (fl_ms(x + 3) - fl_ms(x - 3)) * (2 * (sx > x) - 1), 0 - 30, 70))
+fl_gndc(dl, x, y) = g_dim(g_mixrgb(g_mixrgb(g_rgb(118, 160, 72), g_rgb(46, 98, 44), g_ramp(y, FL_HZ, FL_SH)), g_rgb(70, 120, 52), 40 * g_stripe((5 * y) + ((g_arc(3 * x, 90) * 4) div 45), 9)), 50 + ((dl * 206) div 256))
+fl_watc(dl, wm, fr, x, y) = g_mixrgb(g_dim(fl_skyc(dl, wm, FL_HZ - (y - FL_HZ)), 200), g_rgb(16, 40, 80), 90 + 50 * g_stripe(y * 3 + ((g_arc(x + (2 * fr), 40) * 3) div 10), 5))
+fl_road(wsun, sx, sy, fr, x, y) = wsun * (sy > FL_HZ - 70) * (sy < FL_HZ + 8) * (g_abs(x - sx) < 6 + ((y - FL_HZ) div 8)) * g_stripe(y * 2 + fr, 3)
+fl_onlake(wlake, x, y) = wlake * (((((x - 240) * (x - 240)) * 324) + (((y - 235) * (y - 235)) * 14400)) <= 14400 * 324)
+fl_tri(x, y, cx, byy, hw, th) = (y <= byy) * (y >= byy - th) * ((th * g_abs(x - cx)) <= (hw * (y - byy + th)))
+fl_tr1(x, y, k) = fl_tri(x, y, 14 + g_place8(k, 15), 202 + (k mod 3) * 4, 13 + (k mod 4), 46 + (g_depth8(k) div 2))
+fl_tk1(x, y, k) = g_box(x - 14 - g_place8(k, 15), y - 206 - (k mod 3) * 4, 2, 4)
+fl_intrunks(wfor, x, y) = wfor * ((fl_tk1(x, y, 0) + fl_tk1(x, y, 1) + fl_tk1(x, y, 2) + fl_tk1(x, y, 3) + fl_tk1(x, y, 4) + fl_tk1(x, y, 5) + fl_tk1(x, y, 6) + fl_tk1(x, y, 7) + fl_tk1(x, y, 8) + fl_tk1(x, y, 9)) > 0)
+fl_intrees(wfor, x, y) = wfor * ((fl_tr1(x, y, 0) + fl_tr1(x, y, 1) + fl_tr1(x, y, 2) + fl_tr1(x, y, 3) + fl_tr1(x, y, 4) + fl_tr1(x, y, 5) + fl_tr1(x, y, 6) + fl_tr1(x, y, 7) + fl_tr1(x, y, 8) + fl_tr1(x, y, 9)) > 0)
+fl_treec(dl, x, y) = g_dim(g_mixrgb(g_rgb(34, 110, 52), g_rgb(18, 64, 36), g_ramp(x mod 23, 0, 23)), 70 + ((dl * 186) div 256))
+fl_bigtree(wtree, x, y) = wtree * ((g_within(x - 230, y - 168, 20) + g_within(x - 216, y - 176, 13) + g_within(x - 244, y - 177, 13)) > 0)
+fl_trunk(wtree, x, y) = wtree * g_box(x - 230, y - 194, 3, 12)
+fl_hs(x, y, cx) = g_box(x - cx, y - 199, 11, 7)
+fl_rf(x, y, cx) = fl_tri(x, y, cx, 191, 14, 12)
+fl_win(x, y, cx) = g_box(x - cx, y - 199, 3, 3)
+fl_onwall(wvil, x, y) = wvil * ((fl_hs(x, y, 334) + fl_hs(x, y, 362) + fl_hs(x, y, 392) + fl_hs(x, y, 420)) > 0)
+fl_onroof(wvil, x, y) = wvil * ((fl_rf(x, y, 334) + fl_rf(x, y, 362) + fl_rf(x, y, 392) + fl_rf(x, y, 420)) > 0)
+fl_onwin(wvil, x, y) = wvil * ((fl_win(x, y, 334) + fl_win(x, y, 362) + fl_win(x, y, 392) + fl_win(x, y, 420)) > 0)
+fl_rama1(x, y, px, py, stp) = g_within(x - px, y - (py - 36), 5) + g_box(x - px, y - (py - 20), 4, 11) + g_box(x - px - (stp div 5), y - (py - 5), 2, 5) + g_box(x - px + (stp div 5), y - (py - 5), 2, 5)
+fl_ramahead(x, y, px, py) = g_within(x - px, y - (py - 36), 5)
+fl_onrama(kid, kn, px, py, stp, x, y) = (((kid == 7) + (kid == 15) + (kid >= 17)) > 0) * ((fl_rama1(x, y, px, py, stp) + (kn >= 1) * fl_rama1(x, y, px - 22, py, stp) + (kn >= 2) * fl_rama1(x, y, px - 44, py, stp) + (kn >= 3) * fl_rama1(x, y, px + 22, py, stp) + (kn >= 4) * fl_rama1(x, y, px + 44, py, stp)) > 0)
+fl_onhead(kid, kn, px, py, x, y) = (((kid == 7) + (kid == 15) + (kid >= 17)) > 0) * ((fl_ramahead(x, y, px, py) + (kn >= 1) * fl_ramahead(x, y, px - 22, py) + (kn >= 2) * fl_ramahead(x, y, px - 44, py) + (kn >= 3) * fl_ramahead(x, y, px + 22, py) + (kn >= 4) * fl_ramahead(x, y, px + 44, py)) > 0)
+fl_swan1(x, y, px, py) = ((((x - px) * (x - px)) + 4 * ((y - py) * (y - py))) <= 100) + g_box(x - px - 7, y - py + 9, 1, 6) + g_within(x - px - 8, y - py + 15, 2)
+fl_beak(x, y, px, py) = g_box(x - px - 11, y - py + 15, 2, 1)
+fl_onswan(kid, kn, px, py, x, y) = (kid == 8) * ((fl_swan1(x, y, px, py) + (kn >= 1) * fl_swan1(x, y, px - 34, py + 6) + (kn >= 2) * fl_swan1(x, y, px + 30, py + 9) + (kn >= 3) * fl_swan1(x, y, px - 64, py + 12) + (kn >= 4) * fl_swan1(x, y, px + 60, py + 15)) > 0)
+fl_onbeak(kid, kn, px, py, x, y) = (kid == 8) * ((fl_beak(x, y, px, py) + (kn >= 1) * fl_beak(x, y, px - 34, py + 6) + (kn >= 2) * fl_beak(x, y, px + 30, py + 9) + (kn >= 3) * fl_beak(x, y, px - 64, py + 12) + (kn >= 4) * fl_beak(x, y, px + 60, py + 15)) > 0)
+
+fl_back_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wcl, x, y) = g_pick(wsu * g_within(x - sx, y - sy, 14) * (1 - fl_onmt(wmt, x, y)) * (y < FL_HZ), g_mixrgb(g_rgb(255, 236, 170), g_rgb(255, 120, 50), wm), g_pick(wmo * (dl < 150) * g_within(x - mx, y - my, 11) * (1 - g_within(x - mx - 5, y - my - 2, 9)), g_rgb(238, 236, 214), g_pick(wcl * ((g_within(x - cx, y - cy, 12) + g_within(x - cx - 14, y - cy + 3, 10) + g_within(x - cx + 13, y - cy + 4, 9)) > 0), g_mixrgb(g_mixrgb(g_rgb(90, 90, 120), g_rgb(250, 250, 252), dl), g_rgb(255, 170, 140), wm div 2), g_pick(fl_onmt(wmt, x, y), fl_mtc(dl, sx, x, y), fl_sky(dl, wm, sx, sy, x, y)))))
+fl_low_s(sx, sy, dl, wm, wsu, wla, wse, fr, x, y) = g_pick(fl_onlake(wla, x, y), g_pick(fl_road(wsu, sx, sy, fr, x, y), g_rgb(255, 200, 120), fl_watc(dl, wm, fr, x, y)), g_pick(wse, fl_watc(dl, wm, fr, x, y), fl_gndc(dl, x, y)))
+fl_lnd_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, fr, x, y) = g_pick(y >= FL_HZ, fl_low_s(sx, sy, dl, wm, wsu, wla, wse, fr, x, y), fl_back_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wcl, x, y))
+fl_things_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, x, y) = g_pick(fl_intrees(wfo, x, y), fl_treec(dl, x, y), g_pick(fl_intrunks(wfo, x, y), g_rgb(70, 46, 28), g_pick(fl_bigtree(wtr, x, y), fl_treec(dl, x, y), g_pick(fl_trunk(wtr, x, y), g_rgb(92, 60, 34), g_pick(fl_onwin(wvi, x, y), g_pick(dl < 120, g_rgb(255, 210, 110), g_rgb(70, 50, 40)), g_pick(fl_onroof(wvi, x, y), g_dim(g_rgb(168, 64, 44), 90 + ((dl * 166) div 256)), g_pick(fl_onwall(wvi, x, y), g_dim(g_rgb(226, 196, 150), 80 + ((dl * 176) div 256)), fl_lnd_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, fr, x, y))))))))
+film_pixel_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, x, y) = g_pick(fl_onhead(kid, kn, px, py, x, y), g_rgb(214, 160, 116), g_pick(fl_onrama(kid, kn, px, py, stp, x, y), g_dim(g_rgb(236, 136, 36), 90 + ((dl * 166) div 256)), g_pick(fl_onbeak(kid, kn, px, py, x, y), g_rgb(240, 140, 40), g_pick(fl_onswan(kid, kn, px, py, x, y), g_dim(g_rgb(250, 250, 250), 120 + ((dl * 136) div 256)), fl_things_s(sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, x, y)))))
+film_pixel(st, fr, x, y) = film_pixel_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr, x, y)
+
+-- Place-rule full-plane renderer (480x270 at once, pure scalar fast path)
+fl_sq = square(2)
+fl_zs = holding(fl_sq, [FL_SW, FL_SH], 0)
+fl_xyw(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+fl_ps = fl_xyw(fl_zs, fl_zs) after 1
+fl_pr(k) = [g_red(k)]
+fl_pg(k) = [g_green(k)]
+fl_pb(k) = [g_blue(k)]
+fl_hex(pl) = text(text([text([1]), text(read(pl, 2, 8))]) + 0, 16)
+fl_col_p(x, y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = [film_pixel_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, x, y), y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr]
+fl_plane_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = (fl_col_p(fl_ps at 0, fl_ps at 1, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) after 1) at 0
+film_plane(st, fr) = fl_plane_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr)
+film_rgb_hex(st, fr) = fl_rgb_h(film_plane(st, fr))
+fl_rgb_h(pk) = [fl_hex((fl_pr(pk) after 1) at 0), fl_hex((fl_pg(pk) after 1) at 0), fl_hex((fl_pb(pk) after 1) at 0)]

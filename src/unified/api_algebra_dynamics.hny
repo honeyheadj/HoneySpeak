@@ -1,0 +1,246 @@
+-- HONEYSPEAK UNIFIED API LIBRARY #18: ALGEBRAIC RINGS, GLUING, TORUS DYNAMICS & QUANTUM/RELATIVISTIC OPERATORS
+-- Path: /home/kingchipo/AGDEV/honeyspeak/src/unified/api_algebra_dynamics.hny
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers strictly use the `aa_` / `AA_` prefix (zero collisions with Libraries 1-17).
+-- Depends on Library #13 (`src/unified/native_sound_agent.hny`: `nsa_sounds`) for Part D bilingual Sanskrit dispatch.
+
+-- ============================================================================
+-- PART A: CYCLOTOMIC RINGS, GLUING & LOCAL-TO-GLOBAL OBSTRUCTIONS
+-- ============================================================================
+
+-- Cyclotomic fibre-product engine Z[t]/(prod Phi_d), parts, gluing index, idempotents & coprime pieces
+aa_engine(ords) = engine(ords)
+aa_parts(ords) = parts(ords)
+aa_parts_index(ords) = parts(ords) at "index"
+aa_parts_glued(ords) = parts(ords) at "glued"
+aa_parts_defect(ords) = parts(ords) at "defect"
+
+aa_gluing(ords) = gluing(engine(ords))
+aa_idempotents(ords) = idempotents(engine(ords))
+aa_pieces(ords) = pieces(engine(ords))
+
+-- Local-to-global obstructions: seams (on an orders family or a holding), three grades, spare memory, joins
+aa_seams(h) = seams(h)
+aa_seams_lines(h) = seams(h) at "lines"
+
+aa_grades(ms) = grades(ms)
+aa_grades_clocks(ms) = grades(ms) at "clock states"
+aa_grades_wholes(ms) = grades(ms) at "wholes"
+aa_grades_pairwise(ms) = grades(ms) at "pairwise"
+
+aa_spare(m) = spare(square(2), m)
+aa_spare_family(m) = spare(square(2), m) at "family"
+aa_spare_wholes(m) = spare(square(2), m) at "wholes"
+aa_spare_clocks(m) = spare(square(2), m) at "clock states"
+
+aa_meets(a, b) = meets(a, b)
+
+aa_agree(r, s) = agree(r, s)
+aa_agree_mod(r, s) = agree(r, s) at "agreement"
+
+aa_closes(m, n) = closes(m, n)
+aa_closes_b(m, n) = closes(m, n) at "B"
+aa_closes_ok(m, n) = closes(m, n) at "closes"
+aa_closes_dist2(m, n) = closes(m, n) at "distance squared"
+
+-- Clocks across square & hexagonal seeds, seed-parameterized square clock
+aa_clocks(p) = clocks(p)
+aa_clocks_sq(p) = clocks(p) at "square"
+aa_clocks_hx(p) = clocks(p) at "hexagonal"
+aa_clocks_agree(p) = clocks(p) at "agreement"
+
+aa_clock(c, m) = clock(square(c), m)
+
+-- Space neighbour readings (canonical space holding helper + readings operator) & additive observation
+AA_E4 = holding(4, [0, 0, 0, 0])
+AA_E6 = holding(6, [0, 0, 0, 0, 0, 0])
+AA_SPACE_UNIT = holding([holding(4, [0, 1, 0, 0]), AA_E4, AA_E4], [AA_E6, AA_E6, AA_E6, AA_E6])
+
+aa_readings(sp, p) = readings(sp, p)
+aa_readings_count(sp, p) = readings(sp, p) at "count"
+aa_readings_list(sp, p) = readings(sp, p) at "readings"
+aa_readings_plane(sp, p, pl) = readings(sp, p, pl)
+
+aa_observe(m, p1, p2) = observe(square(2), m, p1, p2)
+aa_observe_same(m, p1, p2) = observe(square(2), m, p1, p2) at "same"
+aa_observe_x(m, p1, p2) = observe(square(2), m, p1, p2) at "x"
+aa_observe_y(m, p1, p2) = observe(square(2), m, p1, p2) at "y"
+
+-- ============================================================================
+-- PART B: MATRICES, HOLONOMY & TORUS DYNAMICS
+-- ============================================================================
+
+-- SL(2, Z) holonomy classification (rotation / shear / boost), canonical invariant form & conjugacy
+aa_holonomy(mat) = holonomy(mat)
+aa_holonomy_tau(mat) = holonomy(mat) at "tau"
+aa_holonomy_measure2(mat) = holonomy(mat) at "measure squared"
+
+aa_mat_order(mat) = order(mat)
+aa_mat_order_n(mat) = order(mat) at "order"
+aa_mat_order_canonical(mat) = order(mat) at "canonical"
+aa_mat_order_form(mat) = order(mat) at "form"
+
+aa_same(m1, m2) = same(m1, m2)
+aa_same_ok(m1, m2) = same(m1, m2) at "same"
+
+-- Torus fixed points & quotient towers Z^2 / (A^k - I)
+aa_periods(mat, p, ks) = periods(mat, p, ks)
+aa_periods_count(mat, p, ks) = periods(mat, p, ks) at "count"
+aa_periods_quotient(mat, p, ks) = periods(mat, p, ks) at "quotient"
+
+aa_tower(mat, p) = tower(mat, p)
+aa_tower_size(mat, p) = tower(mat, p) at "size"
+aa_tower_quotient(mat, p) = tower(mat, p) at "quotient"
+
+-- Orbit period of doubling map x -> 2x on truncated p-adic stage Z/p^k via `period`
+aa_orbit_step(x) = x + x
+aa_orbit_period(x, p, k) = period(aa_orbit_step(read(x, p, k)))
+aa_orbit_period_n(x, p, k) = aa_orbit_period(x, p, k) at "period"
+aa_orbit_rule_period(x, p, k) = aa_orbit_period(x, p, k) at "rule period"
+
+-- Whole-trace crystallographic turn (1/6 turn: 2 cos(2pi/6) = 1) & equidistribution landings
+AA_SIXTH = turn 1/6
+aa_whole_trace_sixth = whole_trace(AA_SIXTH)
+
+aa_survives(n) = survives(n)
+aa_survives_clock(n) = survives(n) at "clock"
+aa_survives_landings(n) = survives(n) at "landings"
+
+-- ============================================================================
+-- PART C: QUANTUM, RELATIVISTIC, QUATERNIONIC & SELF-SIMILAR OPERATORS
+-- ============================================================================
+
+-- Hofstadter-Harper band polynomial & TKNN Hall conductance integers
+aa_harper(p, q) = harper(p, q)
+aa_harper_poly(p, q) = harper(p, q) at "polynomial"
+aa_harper_whole(p, q) = harper(p, q) at "whole"
+
+aa_hall(p, q) = hall(p, q)
+aa_hall_ints(p, q) = hall(p, q) at "integers"
+
+-- Exact relativistic Lorentz factor & eight-fold block invariant mass, joins, boost dials, ticks
+aa_factor(u, v) = factor(u, v)
+aa_factor_gamma(u, v) = factor(u, v) at "factor"
+aa_factor_v2(u, v) = factor(u, v) at "speed squared"
+
+aa_mass_eight(pts) = mass(eight(2), pts)
+aa_mass_eight_val(pts) = mass(eight(2), pts) at "mass"
+aa_mass_eight_sq(pts) = mass(eight(2), pts) at "mass squared"
+
+aa_join_eight(k, a, b) = join(eight(2), k, a, b)
+aa_join_eight_sq(k, a, b) = join(eight(2), k, a, b) at "mass squared"
+aa_join_eight_cross(k, a, b) = join(eight(2), k, a, b) at "cross"
+aa_join_eight_clock(k, a, b) = join(eight(2), k, a, b) at "clock"
+aa_join_eight_one_frame(k, a, b) = join(eight(2), k, a, b) at "one frame"
+
+aa_dial_eight(name) = dial(eight(2), name)
+aa_dial_eight_c2(name) = dial(eight(2), name) at "speed squared"
+aa_dial_eight_gamma2(name) = dial(eight(2), name) at "gamma squared"
+
+-- Canonical base-(t-2) digits, crystal ball growth, propagation & ticks
+aa_digit_ten(v) = digit(ten(2), v)
+aa_digit_ten_res(v) = digit(ten(2), v) at "residue"
+aa_digit_ten_vec(v) = digit(ten(2), v) at "digit"
+
+aa_digits_eight(v) = digits(eight(2), v)
+aa_digits_eight_list(v) = digits(eight(2), v) at "digits"
+aa_digits_eight_depth(v) = digits(eight(2), v) at "depth"
+aa_digits_eight_ends(v) = digits(eight(2), v) at "ends"
+
+aa_grown_eight(r) = grown(eight(2), r)
+aa_grown_eight_masses2(r) = grown(eight(2), r) at "masses squared"
+
+aa_grows_hx(m) = grows(hexagonal(2), m)
+
+aa_ticks_eight(m, pts) = ticks(eight(2), m, pts)
+aa_ticks_eight_clock(m, pts) = ticks(eight(2), m, pts) at "clock"
+
+-- Joint ellipsoid cut (sums of 6 squares) & quaternionic PGL2(F_q) word / image / joint operators
+aa_joint_cut(n) = joint_cut(n)
+aa_joint_cut_points(n) = joint_cut(n) at "points"
+
+aa_apart(p, a, b) = apart(p, a, b)
+aa_apart_ok(p, a, b) = apart(p, a, b) at "apart"
+
+aa_word(p, ws) = word(p, ws)
+aa_word_state(p, ws) = word(p, ws) at "word"
+
+aa_image(p, q) = image(p, q)
+aa_image_size(p, q) = image(p, q) at "size"
+
+aa_joint(p, qs) = joint(p, qs)
+aa_joint_size(p, qs) = joint(p, qs) at "joint"
+aa_joint_product(p, qs) = joint(p, qs) at "product"
+
+-- Twelve-fold quasiperiodic cut-and-project pattern: `twelve(2)` is strictly isolated in its own helper
+-- so HE-LDG-07 Choice is never triggered unless `aa_pattern_12*` is explicitly called.
+aa_pattern_12(a, b) = pattern(twelve(2), a, b)
+aa_pattern_12_points(a, b) = pattern(twelve(2), a, b) at "points"
+aa_pattern_12_turned(a, b) = pattern(twelve(2), a, b) at "turned"
+
+-- ============================================================================
+-- PART D: BILINGUAL SANSKRIT PHYSICS & ALGEBRA DISPATCHER (DEVA == IAST)
+-- ============================================================================
+-- Canonical varṇamālā sound keys via `nsa_sounds` (script-invariant: Devanagari == IAST):
+--   1 सन्धि     / sandhi     -> gluing of [4, 6]
+--   2 विभाग     / vibhāga    -> pieces of [4, 9]
+--   3 चुम्बक    / cumbaka    -> harper(1, 3) & hall(3, 8)
+--   4 वेग       / vega       -> factor([1, 0, 1], [2, 1, 1])
+--   5 द्रव्यमान / dravyamāna -> mass(eight(2), [[1, 0, 0, 0], [0, 1, 0, 0]])
+--   6 भ्रमण     / bhramaṇa   -> holonomy([[0, -1], [1, 0]])
+
+AA_S_SANDHI     = nsa_sounds("sandhi")
+AA_S_VIBHAGA    = nsa_sounds("vibhāga")
+AA_S_CUMBAKA    = nsa_sounds("cumbaka")
+AA_S_VEGA       = nsa_sounds("vega")
+AA_S_DRAVYAMANA = nsa_sounds("dravyamāna")
+AA_S_BHRAMANA   = nsa_sounds("bhramaṇa")
+
+aa_concept_id_s(s) = (s == AA_S_SANDHI) + 2 * (s == AA_S_VIBHAGA) + 3 * (s == AA_S_CUMBAKA) + 4 * (s == AA_S_VEGA) + 5 * (s == AA_S_DRAVYAMANA) + 6 * (s == AA_S_BHRAMANA)
+aa_concept_id(w) = aa_concept_id_s(nsa_sounds(w))
+
+-- Lazy `until` dispatch for native Honey answer objects (avoids eager evaluation of unselected branches)
+aa_dp1_s(id, r) = [0, aa_gluing([4, 6])]
+aa_dp1_d(id, r) = id != 1
+aa_dp2_s(id, r) = [0, aa_pieces([4, 9])]
+aa_dp2_d(id, r) = id != 2
+aa_dp3_s(id, r) = [0, aa_harper(1, 3)]
+aa_dp3_d(id, r) = id != 3
+aa_dp4_s(id, r) = [0, aa_factor([1, 0, 1], [2, 1, 1])]
+aa_dp4_d(id, r) = id != 4
+aa_dp5_s(id, r) = [0, aa_mass_eight([[1, 0, 0, 0], [0, 1, 0, 0]])]
+aa_dp5_d(id, r) = id != 5
+aa_dp6_s(id, r) = [0, aa_holonomy([[0, -1], [1, 0]])]
+aa_dp6_d(id, r) = id != 6
+
+aa_dispatch_id(id) = until(aa_dp6_s(id, until(aa_dp5_s(id, until(aa_dp4_s(id, until(aa_dp3_s(id, until(aa_dp2_s(id, until(aa_dp1_s(id, 0), aa_dp1_d) at 1), aa_dp2_d) at 1), aa_dp3_d) at 1), aa_dp4_d) at 1), aa_dp5_d) at 1), aa_dp6_d) at 1
+aa_dispatch(w) = aa_dispatch_id(aa_concept_id(w))
+
+-- Primary scalar invariant per concept (exact rational/integer, directly comparable via `==`):
+--   1 sandhi -> 1 (gluing index), 2 vibhāga -> 2 (piece count), 3 cumbaka -> 3 (hall(3,8) gap-1 integer),
+--   4 vega -> 3/2 (Lorentz factor), 5 dravyamāna -> 2 (mass M), 6 bhramaṇa -> 1 (holonomy measure squared)
+aa_dv1_s(id, r) = [0, aa_gluing([4, 6])]
+aa_dv2_s(id, r) = [0, length(aa_pieces([4, 9]))]
+aa_dv3_s(id, r) = [0, aa_hall_ints(3, 8) at 0]
+aa_dv4_s(id, r) = [0, aa_factor_gamma([1, 0, 1], [2, 1, 1])]
+aa_dv5_s(id, r) = [0, aa_mass_eight_val([[1, 0, 0, 0], [0, 1, 0, 0]])]
+aa_dv6_s(id, r) = [0, aa_holonomy_measure2([[0, -1], [1, 0]])]
+
+aa_dispatch_val_id(id) = until(aa_dv6_s(id, until(aa_dv5_s(id, until(aa_dv4_s(id, until(aa_dv3_s(id, until(aa_dv2_s(id, until(aa_dv1_s(id, 0), aa_dp1_d) at 1), aa_dp2_d) at 1), aa_dp3_d) at 1), aa_dp4_d) at 1), aa_dp5_d) at 1), aa_dp6_d) at 1
+aa_dispatch_val(w) = aa_dispatch_val_id(aa_concept_id(w))
+
+-- Secondary scalar invariant per concept (includes harper(1,3) E^1 coeff = -6 for cumbaka):
+--   1 sandhi -> 1 (parts index), 2 vibhāga -> 4 (first piece order), 3 cumbaka -> -6 (harper(1,3) E^1 coeff),
+--   4 vega -> 5/9 (speed squared), 5 dravyamāna -> 4 (mass squared), 6 bhramaṇa -> 0 (tau real part)
+aa_da1_s(id, r) = [0, aa_parts_index([4, 6])]
+aa_da2_s(id, r) = [0, (aa_pieces([4, 9]) at 0) at 0]
+aa_da3_s(id, r) = [0, (aa_harper_poly(1, 3) at 1) at 0]
+aa_da4_s(id, r) = [0, aa_factor_v2([1, 0, 1], [2, 1, 1])]
+aa_da5_s(id, r) = [0, aa_mass_eight_sq([[1, 0, 0, 0], [0, 1, 0, 0]])]
+aa_da6_s(id, r) = [0, aa_holonomy_tau([[0, -1], [1, 0]]) at 0]
+
+aa_dispatch_aux_id(id) = until(aa_da6_s(id, until(aa_da5_s(id, until(aa_da4_s(id, until(aa_da3_s(id, until(aa_da2_s(id, until(aa_da1_s(id, 0), aa_dp1_d) at 1), aa_dp2_d) at 1), aa_dp3_d) at 1), aa_dp4_d) at 1), aa_dp5_d) at 1), aa_dp6_d) at 1
+aa_dispatch_aux(w) = aa_dispatch_aux_id(aa_concept_id(w))
+
+-- Bilingual script-invariance predicate: checks id, primary scalar & secondary scalar agreement
+aa_dispatch_agree(w1, w2) = (aa_concept_id(w1) > 0) * (aa_concept_id(w1) == aa_concept_id(w2)) * (aa_dispatch_val(w1) == aa_dispatch_val(w2)) * (aa_dispatch_aux(w1) == aa_dispatch_aux(w2))

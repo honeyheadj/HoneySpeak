@@ -1,0 +1,64 @@
+-- Round 15 Verification Suite: All 10 Classical Lakāras (āśīrliṅ + lṛṅ) & Multi-Lakāra Reverse Analysis (paricaya_all)
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+
+ck_lrn(r, g, v, k, ex) = eq_t(lrn(fromiast(r), g, v, k), fromiast(ex))
+ck_lrn_c(r, g, v, k, ex) = eq_t(lrn_caus(fromiast(r), g, v, k), fromiast(ex))
+ck_asl(r, g, v, k, ex) = eq_t(asl(fromiast(r), g, v, k), fromiast(ex))
+ck_asl_c(r, g, v, k, ex) = eq_t(asl_caus(fromiast(r), g, v, k), fromiast(ex))
+
+-- ============================================================================
+-- P15.1: lṛṅ CONDITIONAL (30/30: 12 distinct roots + 9 bhū active + 9 labh middle)
+-- ============================================================================
+LRN_12 = ck_lrn("bhū", 1, 0, 0, "abhaviṣyat") + ck_lrn("kṛ", 8, 0, 0, "akariṣyat") + ck_lrn("kṛ", 8, 1, 0, "akariṣyata") + ck_lrn("gam", 1, 0, 0, "agamiṣyat") + ck_lrn("dṛś", 1, 0, 0, "adrakṣyat") + ck_lrn("nī", 1, 0, 0, "aneṣyat") + ck_lrn("vac", 2, 0, 0, "avakṣyat") + ck_lrn("dah", 1, 0, 0, "adhakṣyat") + ck_lrn("edh", 1, 1, 0, "aidhiṣyata") + ck_lrn("āp", 5, 0, 0, "āpsyat") + ck_lrn("cur", 10, 0, 0, "acorayiṣyat") + ck_lrn_c("bhū", 1, 0, 0, "abhāvayiṣyat")
+
+LRN_BHU9 = ck_lrn("bhū", 1, 0, 0, "abhaviṣyat") + ck_lrn("bhū", 1, 0, 1, "abhaviṣyatām") + ck_lrn("bhū", 1, 0, 2, "abhaviṣyan") + ck_lrn("bhū", 1, 0, 3, "abhaviṣyaḥ") + ck_lrn("bhū", 1, 0, 4, "abhaviṣyatam") + ck_lrn("bhū", 1, 0, 5, "abhaviṣyata") + ck_lrn("bhū", 1, 0, 6, "abhaviṣyam") + ck_lrn("bhū", 1, 0, 7, "abhaviṣyāva") + ck_lrn("bhū", 1, 0, 8, "abhaviṣyāma")
+
+LRN_LABH9 = ck_lrn("labh", 1, 1, 0, "alapsyata") + ck_lrn("labh", 1, 1, 1, "alapsyetām") + ck_lrn("labh", 1, 1, 2, "alapsyanta") + ck_lrn("labh", 1, 1, 3, "alapsyathāḥ") + ck_lrn("labh", 1, 1, 4, "alapsyethām") + ck_lrn("labh", 1, 1, 5, "alapsyadhvam") + ck_lrn("labh", 1, 1, 6, "alapsye") + ck_lrn("labh", 1, 1, 7, "alapsyāvahi") + ck_lrn("labh", 1, 1, 8, "alapsyāmahi")
+
+-- ============================================================================
+-- P15.2: āśīrliṅ BENEDICTIVE (54/54: 22 active + 9 bhū active + 14 middle + 9 bhū middle)
+-- ============================================================================
+ASL_A22 = ck_asl("bhū", 1, 0, 0, "bhūyāt") + ck_asl("kṛ", 8, 0, 0, "kriyāt") + ck_asl("smṛ", 1, 0, 0, "smaryāt") + ck_asl("dā", 3, 0, 0, "deyāt") + ck_asl("dhā", 3, 0, 0, "dheyāt") + ck_asl("sthā", 1, 0, 0, "stheyāt") + ck_asl("pā", 1, 0, 0, "peyāt") + ck_asl("yā", 2, 0, 0, "yāyāt") + ck_asl("ji", 1, 0, 0, "jīyāt") + ck_asl("nī", 1, 0, 0, "nīyāt") + ck_asl("śru", 5, 0, 0, "śrūyāt") + ck_asl("stu", 2, 0, 0, "stūyāt") + ck_asl("pū", 9, 0, 0, "pūyāt") + ck_asl("vac", 2, 0, 0, "ucyāt") + ck_asl("svap", 2, 0, 0, "supyāt") + ck_asl("yaj", 1, 0, 0, "ijyāt") + ck_asl("grah", 9, 0, 0, "gṛhyāt") + ck_asl("vas", 1, 0, 0, "uṣyāt") + ck_asl("gam", 1, 0, 0, "gamyāt") + ck_asl("han", 2, 0, 0, "vadhyāt") + ck_asl("cur", 10, 0, 0, "coryāt") + ck_asl_c("bhū", 1, 0, 0, "bhāvyāt")
+
+ASL_AP9 = ck_asl("bhū", 1, 0, 0, "bhūyāt") + ck_asl("bhū", 1, 0, 1, "bhūyāstām") + ck_asl("bhū", 1, 0, 2, "bhūyāsuḥ") + ck_asl("bhū", 1, 0, 3, "bhūyāḥ") + ck_asl("bhū", 1, 0, 4, "bhūyāstam") + ck_asl("bhū", 1, 0, 5, "bhūyāsta") + ck_asl("bhū", 1, 0, 6, "bhūyāsam") + ck_asl("bhū", 1, 0, 7, "bhūyāsva") + ck_asl("bhū", 1, 0, 8, "bhūyāsma")
+
+ASL_M14 = ck_asl("bhū", 1, 1, 0, "bhaviṣīṣṭa") + ck_asl("edh", 1, 1, 0, "edhiṣīṣṭa") + ck_asl("edh", 1, 1, 5, "edhiṣīḍhvam") + ck_asl("sev", 1, 1, 0, "seviṣīṣṭa") + ck_asl("jan", 4, 1, 0, "janiṣīṣṭa") + ck_asl("cur", 10, 1, 0, "corayiṣīṣṭa") + ck_asl_c("bhū", 1, 1, 0, "bhāvayiṣīṣṭa") + ck_asl("kṛ", 8, 1, 0, "kṛṣīṣṭa") + ck_asl("kṛ", 8, 1, 5, "kṛṣīḍhvam") + ck_asl("dā", 3, 1, 0, "dāsīṣṭa") + ck_asl("nī", 1, 1, 0, "neṣīṣṭa") + ck_asl("labh", 1, 1, 0, "lapsīṣṭa") + ck_asl("pac", 1, 1, 0, "pakṣīṣṭa") + ck_asl("diś", 6, 1, 0, "dikṣīṣṭa")
+
+ASL_AM9 = ck_asl("bhū", 1, 1, 0, "bhaviṣīṣṭa") + ck_asl("bhū", 1, 1, 1, "bhaviṣīyāstām") + ck_asl("bhū", 1, 1, 2, "bhaviṣīran") + ck_asl("bhū", 1, 1, 3, "bhaviṣīṣṭhāḥ") + ck_asl("bhū", 1, 1, 4, "bhaviṣīyāsthām") + ck_asl("bhū", 1, 1, 5, "bhaviṣīḍhvam") + ck_asl("bhū", 1, 1, 6, "bhaviṣīya") + ck_asl("bhū", 1, 1, 7, "bhaviṣīvahi") + ck_asl("bhū", 1, 1, 8, "bhaviṣīmahi")
+
+-- ============================================================================
+-- P15.3: ALL 10/10 CLASSICAL LAKĀRAS IN BILINGUAL vkvak + DUPLICATE REFUSAL
+-- ============================================================================
+BHU_R = fromany("भू")
+VK_ALL10_BHU = eq_t(vkf(BHU_R, 1, 0, 0, 0, 0), "भवति") + eq_t(vkf(BHU_R, 1, 1, 0, 0, 0), "भवेत्") + eq_t(vkf(BHU_R, 1, 2, 0, 0, 0), "भवतु") + eq_t(vkf(BHU_R, 1, 3, 0, 0, 0), "अभवत्") + eq_t(vkf(BHU_R, 1, 4, 0, 0, 0), "भविष्यति") + eq_t(vkf(BHU_R, 1, 5, 0, 0, 0), "बभूव") + eq_t(vkf(BHU_R, 1, 6, 0, 0, 0), "भविता") + eq_t(vkf(BHU_R, 1, 7, 0, 0, 0), "अभूत्") + eq_t(vkf(BHU_R, 1, 8, 0, 0, 0), "भूयात्") + eq_t(vkf(BHU_R, 1, 9, 0, 0, 0), "अभविष्यत्")
+
+VK_ASL_BI = eq_t(vkvak(["भू", "भ्वादिः", "आशीर्लिङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["bhū", "bhvādiḥ", "āśīrliṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkvak(["दा", "जुहोत्यादिः", "आशीर्लिङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["dā", "juhotyādiḥ", "āśīrliṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("दा"), 3, 8, 0, 0, 0), "देयात्") * eq_t(vkf(fromany("कृ"), 8, 8, 0, 0, 0), "क्रियात्")
+VK_LRN_BI = eq_t(vkvak(["भू", "भ्वादिः", "लृङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["bhū", "bhvādiḥ", "lṛṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkvak(["दृश्", "भ्वादिः", "लृङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["dṛś", "bhvādiḥ", "lṛṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("दृश्"), 1, 9, 0, 0, 0), "अद्रक्ष्यत्")
+VK_DUP15 = eq_t(vkvak(["भू", "आशीर्लिङ्", "लृङ्", "", "", "", "", ""]), "refused: duplicate specifier\n")
+
+-- ============================================================================
+-- P15.4: MULTI-LAKĀRA REVERSE ANALYSIS (paricaya_all) — ALL 10 LAKĀRAS + BILINGUAL + 2 PLANTED FAULTS
+-- ============================================================================
+ck_pa(w, rt, lk) = pa_chk_r(paricaya_all(w), rt, lk)
+pa_chk_r(res, rt, lk) = contains(res, rt) * contains(res, lk)
+
+PA_AKAR = paricaya_all("अकार्षीत्")
+PA_CAK = paricaya_all("चकार")
+PA_12 = ck_pa("भवति", "भू (भ्वादिः)", "लट्") + ck_pa("भवेत्", "भू (भ्वादिः)", "विधिलिङ्") + ck_pa("भवतु", "भू (भ्वादिः)", "लोट्") + ck_pa("अभवत्", "भू (भ्वादिः)", "लङ्") + ck_pa("भविष्यति", "भू (भ्वादिः)", "लृट्") + pa_chk_r(PA_CAK, "कृ (तनादिः)", "लिट्") + ck_pa("कर्ता", "कृ (तनादिः)", "लुट्") + pa_chk_r(PA_AKAR, "कृ (तनादिः)", "लुङ्") + ck_pa("भूयात्", "भू (भ्वादिः)", "आशीर्लिङ्") + ck_pa("अभविष्यत्", "भू (भ्वादिः)", "लृङ्") + ck_pa("अदिक्षत्", "दिश् (तुदादिः)", "लुङ्") + ck_pa("अधुक्षत्", "दुह् (अदादिः)", "लुङ्")
+
+PA_BI = eq_t(PA_AKAR, paricaya_all("akārṣīt")) * eq_t(PA_CAK, paricaya_all("cakāra"))
+PF1_NONWORD = eq_t(paricaya_all("अखगत्"), "readings 0\n")
+PF2_WRONGLK = contains(PA_AKAR, "लुङ्") * (1 - contains(PA_AKAR, "लट्"))
+
+R15_ALL_OK = (LRN_12 == 12) * (LRN_BHU9 == 9) * (LRN_LABH9 == 9) * (ASL_A22 == 22) * (ASL_AP9 == 9) * (ASL_M14 == 14) * (ASL_AM9 == 9) * (VK_ALL10_BHU == 10) * VK_ASL_BI * VK_LRN_BI * VK_DUP15 * (PA_12 == 12) * PA_BI * PF1_NONWORD * PF2_WRONGLK
+
+ask ["P151_LRN_12_BHU9_LABH9", LRN_12, LRN_BHU9, LRN_LABH9]
+ask ["P152_ASL_A22_AP9_M14_AM9", ASL_A22, ASL_AP9, ASL_M14, ASL_AM9]
+ask ["P153_VKV_ALL10_ASL_LRN_DUP", VK_ALL10_BHU, VK_ASL_BI, VK_LRN_BI, VK_DUP15]
+ask ["P154_PARICAYA_ALL_12_BI_PF2", PA_12, PA_BI, PF1_NONWORD, PF2_WRONGLK]
+ask ["R15_ALL_PASS", R15_ALL_OK]

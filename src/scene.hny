@@ -1,0 +1,200 @@
+-- A SENTENCE IS A SCENE (patched reference in AGDEV/honeyspeak/src/scene.hny, 20 Dec 2026).
+-- Joined after AGDEV/honeyspeak/src/rupa.hny and AGDEV/honeyspeak/src/speak.hny.
+-- Fixes F5.2-F5.5 (grounded in HE-1/HE-HGA-04, HE-OPN-02, HE-RTR-01):
+--   - Accepts both Devanagari and IAST via vw (fromany)
+--   - Reads all 8 slots W at 0..7 (never drops slots 6-7)
+--   - Rejects duplicate roles and duplicate verbs (no additive ID corruption / scsay wall)
+--   - Permits neuter nominative as kartṛ (वनम् तिष्ठति)
+--   - Checks 1.4.21-22 subject-verb number agreement explicitly
+--   - Surfaces syncretic ambiguity (e.g. वने) as `a choice` via scene_check(W)
+
+SCN = ["sūrya", "candra", "parvata", "vana", "grāma", "taḍāga", "ākāśa", "rāma", "haṃsa", "megha", "asta", "vṛkṣa", "samudra", "saras", "nadī", "sītā", "nabhas", "muni", "guru", "pitṛ"]
+SCG = [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 1, 0, 0, 0]
+SCU = ["", "", "", "", "", "ud", "ud", "ā", "ava", "ā"]
+SCV = ["gam", "sthā", "car", "pat", "ruh", "sthā", "pat", "gam", "ruh", "ruh"]
+scm(f) = [f, text([sl(f, 0, length(f) - 1), sb(47)])] at ((length(f) > 0) * (by(f, length(f) - 1) == 86))
+scmatch(w, f) = (length(w) > 0) * (((w == f) + (w == scm(f))) > 0)
+
+-- Collect ALL matching readings of word w across the 20 nouns (24 forms each = 480):
+-- Returns [w, q, nid1, nom_mask, acc_ok, abl_ok, loc_ok]
+-- If not a simple base noun, dynamically resolves Pāṇinian tatpuruṣa compounds (2.1.22 + 2.4.26 + 8.2.7 + sam_join) over SCN heads.
+SCP = ["hima", "deva", "rājan", "vana", "parvata", "grāma", "samudra", "sūrya", "nadī"]
+sc_pm1(w, p) = sc_pm2(w, sam_n(p))
+sc_pm2(w, pn) = (length(w) > length(pn)) * (sl(w, 0, cl(length(pn) - 1, length(w))) == sl(pn, 0, cl(length(pn) - 1, length(pn))))
+sc_pf_s(w, i, fd) = [w, i + 1, [fd, i] at ((fd == 9) * sc_pm1(w, fromiast(SCP at i)))]
+sc_pf_d(w, i, fd) = (i >= 9) + (fd < 9) > 0
+sc_pfind(w) = until(sc_pf_s(w, [9, 0] at (length(w) >= 6), 9), sc_pf_d) at 2
+snc_k_s(w, st, g, nid, k, id, nm, ac, ab, lo) = snc_k_b(w, st, g, nid, k, id, nm, ac, ab, lo, scmatch(w, nn(st, k, g)), k div 3, k mod 3)
+snc_k_b(w, st, g, nid, k, id, nm, ac, ab, lo, hit, cs, nu) = [w, st, g, nid, k + 1, [id, nid] at (hit * (id == 0)), nm + hit * (cs == 0) * ([1, 2, 4] at nu) * (((nm div ([1, 2, 4] at nu)) mod 2) == 0), (ac + hit * (cs == 1)) > 0, (ab + hit * (cs == 4)) > 0, (lo + hit * (cs == 6)) > 0]
+snc_k_d(w, st, g, nid, k, id, nm, ac, ab, lo) = k >= 24
+snc_join(pn, h) = [text([pn, h]), vjn(pn, h, lst(pn), by(h, 0) - 48, sl(pn, 0, length(pn) - 1), sl(h, 1, length(h)), 0)] at ((by(h, 0) - 48) < 14)
+snc_s(w, p, ni, id, nm, ac, ab, lo) = snc_b(w, p, ni, snc_join(p, fromiast(SCN at ni)), SCG at ni, id, nm, ac, ab, lo)
+snc_b(w, p, ni, st, g, id, nm, ac, ab, lo) = snc_c(w, p, ni, until(snc_k_s(w, st, g, ni + 1, [24, 0] at ((length(w) >= cl(length(st) - 2, length(st))) * (sl(w, 0, cl(length(st) - 2, length(w))) == sl(st, 0, cl(length(st) - 2, length(st))))), id, nm, ac, ab, lo), snc_k_d))
+snc_c(w, p, ni, R) = [w, p, ni + 1, R at 5, R at 6, R at 7, R at 8, R at 9]
+snc_d(w, p, ni, id, nm, ac, ab, lo) = ni >= 20
+sninfo_b(w) = until(snm_s(w, [0, 480] at (length(w) == 0), 0, 0, 0, 0, 0), snm_d)
+sninfo_c(w, I, pi) = sninfo_c2(I, until(snc_s(w, sam_n(fromiast(SCP at cl(pi, 8))), [20, 0] at (((I at 2) == 0) * (pi < 9)), 0, 0, 0, 0, 0), snc_d))
+sninfo_c2(I, C) = [I, [C at 0, 480, C at 3, C at 4, C at 5, C at 6, C at 7]] at ((I at 2 == 0) * ((C at 3) > 0))
+snm_s(w, q, id, nm, ac, ab, lo) = snm_b(w, q, id, nm, ac, ab, lo, scmatch(w, nn(fromiast((SCN at (q div 24))), (q mod 24), (SCG at (q div 24)))), (q div 24) + 1, ((q mod 24) div 3), (q mod 3))
+snm_b(w, q, id, nm, ac, ab, lo, hit, nid, cs, nu) = [w, q + 1, [id, nid] at (hit * (id == 0)), nm + hit * (cs == 0) * ([1, 2, 4] at nu) * (((nm div ([1, 2, 4] at nu)) mod 2) == 0), (ac + hit * (cs == 1)) > 0, (ab + hit * (cs == 4)) > 0, (lo + hit * (cs == 6)) > 0]
+snm_d(w, q, id, nm, ac, ab, lo) = q >= 480
+sninfo(w) = sninfo_go(w, sninfo_b(w))
+sninfo_go(w, I) = sninfo_c(w, I, [9, sc_pfind(w)] at ((I at 2) == 0))
+-- Single-code compatibility helper for scword
+sn_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, nn(fromiast((SCN at (q div 24))), (q mod 24), (SCG at (q div 24)))))]
+sn_d(w, q, fd) = q >= 480
+snoun(w) = until(sn_s(w, [0, 480] at (length(w) == 0), 0), sn_d) at 2
+
+-- Verb matching across 10 verbs (5 base + 5 upasarga-prefixed) x 2 tenses x 3 numbers = 60 forms
+svf(v, t, k) = upaj(["", fromiast((SCU at v))] at (length((SCU at v)) > 0), [pform(fromiast((SCV at v)), 1, 0, k), mform(fromiast((SCV at v)), 1, 3, 0, k)] at t)
+sv_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, svf((q div 6), ((q mod 6) div 3), (q mod 3))))]
+sv_d(w, q, fd) = q >= 60
+sverb(w) = until(sv_s(w, [0, 60] at (length(w) == 0), 0), sv_d) at 2
+
+scid(c) = (c - 1) div 24
+sccase(c) = ((c - 1) mod 24) div 3
+scnum(c) = (c - 1) mod 3
+
+-- Per-word role classification given verb number vn (-1 if no verb) and whether another unmistakable masculine nominative exists
+-- info = [w, q, id, nm, ac, ab, lo]
+si_id(I) = I at 2
+si_nm(I) = I at 3
+si_ac(I) = I at 4
+si_ab(I) = I at 5
+si_lo(I) = I at 6
+-- Does word match nominative agreeing with verb number vn (or any nom if vn < 0)?
+si_nbit(nm, vn) = [(nm > 0), ((nm div ([1, 2, 4] at cl(vn, 2))) mod 2) == 1] at (vn >= 0)
+si_nag(I, vn) = (si_id(I) > 0) * si_nbit(si_nm(I), vn)
+-- Any nominative that FAILS verb number agreement (and has no other role like acc/abl/loc)
+si_badag(I, vn) = (vn >= 0) * (si_id(I) > 0) * (si_nm(I) > 0) * (1 - si_nbit(si_nm(I), vn)) * (1 - si_ac(I)) * (1 - si_ab(I)) * (1 - si_lo(I))
+-- Pure nominative (nom agreeing with vn, NOT also acc/loc — e.g. रामः, सूर्यः)
+si_pnom(I, vn) = si_nag(I, vn) * (1 - si_ac(I)) * (1 - si_lo(I))
+-- Ambiguous word (e.g. वने: both acc and loc, or both nom and acc when no pure nom settles it)
+si_amb_al(I) = (si_id(I) > 0) * si_ac(I) * si_lo(I)
+-- Role assignment per slot (given vn and has_pnom: whether a pure nom already claims kartṛ):
+--   kartṛ: pure nom agreeing with vn, OR neuter nom agreeing with vn when no pure nom exists (and not loc)
+--   karman: acc (not taken as kartṛ, and not preferring loc when both acc & loc hold)
+--   apādāna: abl
+--   adhikaraṇa: loc
+si_isk(I, vn, hp) = (si_pnom(I, vn) + (1 - hp) * si_nag(I, vn) * (1 - si_lo(I))) > 0
+si_iso(I, vn, hp) = si_ac(I) * (1 - si_isk(I, vn, hp)) * (1 - si_lo(I))
+si_isa(I) = si_ab(I)
+si_isl(I) = si_lo(I)
+-- Number of kartṛ (0 sg, 1 du, 2 pl)
+si_knum(nm, vn) = [[0, [1, 2] at ((nm div 4) > 0)] at (((nm mod 2) == 0) * (nm > 0)), vn] at (vn >= 0)
+
+-- O(1) nominative cardinal numeral recognition (saṃkhyā 1..10; 1.4.21-22 & 1.2.51 number/gender agreement)
+SC_N1M = numeral(1, 0, 0)
+SC_N1N = numeral(1, 0, 1)
+SC_N1F = numeral(1, 0, 2)
+SC_N2M = numeral(2, 0, 0)
+SC_N2NF = numeral(2, 0, 1)
+SC_N3M = numeral(3, 0, 0)
+SC_N3N = numeral(3, 0, 1)
+SC_N3F = numeral(3, 0, 2)
+SC_N4M = numeral(4, 0, 0)
+SC_N4N = numeral(4, 0, 1)
+SC_N4F = numeral(4, 0, 2)
+SC_N5 = numeral(5, 0, 0)
+SC_N6 = numeral(6, 0, 0)
+SC_N7 = numeral(7, 0, 0)
+SC_N8 = numeral(8, 0, 0)
+SC_N9 = numeral(9, 0, 0)
+SC_N10 = numeral(10, 0, 0)
+sc_nmv1(w) = (((w == SC_N1M) + (w == SC_N1N) + (w == SC_N1F)) > 0) + 2 * (((w == SC_N2M) + (w == SC_N2NF)) > 0) + 3 * (((w == SC_N3M) + (w == SC_N3N) + (w == SC_N3F)) > 0) + 4 * (((w == SC_N4M) + (w == SC_N4N) + (w == SC_N4F)) > 0) + 5 * (w == SC_N5) + 6 * (w == SC_N6) + 7 * (w == SC_N7) + 8 * (w == SC_N8) + 9 * (w == SC_N9) + 10 * (w == SC_N10)
+sc_nmg1(w) = (((w == SC_N1M) + (w == SC_N2M) + (w == SC_N3M) + (w == SC_N4M)) > 0) + 2 * (((w == SC_N1N) + (w == SC_N3N) + (w == SC_N4N)) > 0) + 4 * (((w == SC_N1F) + (w == SC_N3F) + (w == SC_N4F)) > 0) + 6 * (w == SC_N2NF) + 7 * (((w == SC_N5) + (w == SC_N6) + (w == SC_N7) + (w == SC_N8) + (w == SC_N9) + (w == SC_N10)) > 0)
+sc_nmc(W) = (sc_nmv1(vw(W, 0)) > 0) + (sc_nmv1(vw(W, 1)) > 0) + (sc_nmv1(vw(W, 2)) > 0) + (sc_nmv1(vw(W, 3)) > 0) + (sc_nmv1(vw(W, 4)) > 0) + (sc_nmv1(vw(W, 5)) > 0) + (sc_nmv1(vw(W, 6)) > 0) + (sc_nmv1(vw(W, 7)) > 0)
+sc_nmv(W) = sc_nmv1(vw(W, 0)) + sc_nmv1(vw(W, 1)) + sc_nmv1(vw(W, 2)) + sc_nmv1(vw(W, 3)) + sc_nmv1(vw(W, 4)) + sc_nmv1(vw(W, 5)) + sc_nmv1(vw(W, 6)) + sc_nmv1(vw(W, 7))
+sc_nmg(W) = sc_nmg1(vw(W, 0)) + sc_nmg1(vw(W, 1)) + sc_nmg1(vw(W, 2)) + sc_nmg1(vw(W, 3)) + sc_nmg1(vw(W, 4)) + sc_nmg1(vw(W, 5)) + sc_nmg1(vw(W, 6)) + sc_nmg1(vw(W, 7))
+sc_nmexp(v) = (v >= 2) + (v >= 3)
+
+-- All 8 slots W at 0..7 analyzed once
+sc_all(W) = sc_eval([sninfo(vw(W, 0)), sninfo(vw(W, 1)), sninfo(vw(W, 2)), sninfo(vw(W, 3)), sninfo(vw(W, 4)), sninfo(vw(W, 5)), sninfo(vw(W, 6)), sninfo(vw(W, 7))], [sverb(vw(W, 0)), sverb(vw(W, 1)), sverb(vw(W, 2)), sverb(vw(W, 3)), sverb(vw(W, 4)), sverb(vw(W, 5)), sverb(vw(W, 6)), sverb(vw(W, 7))], sc_nmc(W), sc_nmv(W), sc_nmg(W))
+
+sc_vcnt(V) = ((V at 0) > 0) + ((V at 1) > 0) + ((V at 2) > 0) + ((V at 3) > 0) + ((V at 4) > 0) + ((V at 5) > 0) + ((V at 6) > 0) + ((V at 7) > 0)
+sc_vsum(V) = (V at 0) + (V at 1) + (V at 2) + (V at 3) + (V at 4) + (V at 5) + (V at 6) + (V at 7)
+sc_eval(N, V, nmc, nmv, nmg) = sc_e2(N, V, sc_vcnt(V), [0, sc_vsum(V)] at (sc_vcnt(V) == 1), nmc, nmv, nmg)
+sc_e2(N, V, vc, v, nmc, nmv, nmg) = sc_e3(N, vc, v, [0 - 1, (v - 1) mod 3] at (v > 0), nmc, nmv, nmg)
+sc_e3(N, vc, v, vn, nmc, nmv, nmg) = sc_e4(N, vc, v, vn, (si_pnom(N at 0, vn) + si_pnom(N at 1, vn) + si_pnom(N at 2, vn) + si_pnom(N at 3, vn) + si_pnom(N at 4, vn) + si_pnom(N at 5, vn) + si_pnom(N at 6, vn) + si_pnom(N at 7, vn)) > 0, nmc, nmv, nmg)
+
+sc_cntk(N, vn, hp) = si_isk(N at 0, vn, hp) + si_isk(N at 1, vn, hp) + si_isk(N at 2, vn, hp) + si_isk(N at 3, vn, hp) + si_isk(N at 4, vn, hp) + si_isk(N at 5, vn, hp) + si_isk(N at 6, vn, hp) + si_isk(N at 7, vn, hp)
+sc_sumk(N, vn, hp) = si_isk(N at 0, vn, hp) * si_id(N at 0) + si_isk(N at 1, vn, hp) * si_id(N at 1) + si_isk(N at 2, vn, hp) * si_id(N at 2) + si_isk(N at 3, vn, hp) * si_id(N at 3) + si_isk(N at 4, vn, hp) * si_id(N at 4) + si_isk(N at 5, vn, hp) * si_id(N at 5) + si_isk(N at 6, vn, hp) * si_id(N at 6) + si_isk(N at 7, vn, hp) * si_id(N at 7)
+sc_numk(N, vn, hp) = si_isk(N at 0, vn, hp) * si_knum(si_nm(N at 0), vn) + si_isk(N at 1, vn, hp) * si_knum(si_nm(N at 1), vn) + si_isk(N at 2, vn, hp) * si_knum(si_nm(N at 2), vn) + si_isk(N at 3, vn, hp) * si_knum(si_nm(N at 3), vn) + si_isk(N at 4, vn, hp) * si_knum(si_nm(N at 4), vn) + si_isk(N at 5, vn, hp) * si_knum(si_nm(N at 5), vn) + si_isk(N at 6, vn, hp) * si_knum(si_nm(N at 6), vn) + si_isk(N at 7, vn, hp) * si_knum(si_nm(N at 7), vn)
+sc_cnto(N, vn, hp) = si_iso(N at 0, vn, hp) + si_iso(N at 1, vn, hp) + si_iso(N at 2, vn, hp) + si_iso(N at 3, vn, hp) + si_iso(N at 4, vn, hp) + si_iso(N at 5, vn, hp) + si_iso(N at 6, vn, hp) + si_iso(N at 7, vn, hp)
+sc_sumo(N, vn, hp) = si_iso(N at 0, vn, hp) * si_id(N at 0) + si_iso(N at 1, vn, hp) * si_id(N at 1) + si_iso(N at 2, vn, hp) * si_id(N at 2) + si_iso(N at 3, vn, hp) * si_id(N at 3) + si_iso(N at 4, vn, hp) * si_id(N at 4) + si_iso(N at 5, vn, hp) * si_id(N at 5) + si_iso(N at 6, vn, hp) * si_id(N at 6) + si_iso(N at 7, vn, hp) * si_id(N at 7)
+sc_cnta(N) = si_isa(N at 0) + si_isa(N at 1) + si_isa(N at 2) + si_isa(N at 3) + si_isa(N at 4) + si_isa(N at 5) + si_isa(N at 6) + si_isa(N at 7)
+sc_suma(N) = si_isa(N at 0) * si_id(N at 0) + si_isa(N at 1) * si_id(N at 1) + si_isa(N at 2) * si_id(N at 2) + si_isa(N at 3) * si_id(N at 3) + si_isa(N at 4) * si_id(N at 4) + si_isa(N at 5) * si_id(N at 5) + si_isa(N at 6) * si_id(N at 6) + si_isa(N at 7) * si_id(N at 7)
+sc_cntl(N) = si_isl(N at 0) + si_isl(N at 1) + si_isl(N at 2) + si_isl(N at 3) + si_isl(N at 4) + si_isl(N at 5) + si_isl(N at 6) + si_isl(N at 7)
+sc_suml(N) = si_isl(N at 0) * si_id(N at 0) + si_isl(N at 1) * si_id(N at 1) + si_isl(N at 2) * si_id(N at 2) + si_isl(N at 3) * si_id(N at 3) + si_isl(N at 4) * si_id(N at 4) + si_isl(N at 5) * si_id(N at 5) + si_isl(N at 6) * si_id(N at 6) + si_isl(N at 7) * si_id(N at 7)
+sc_badag(N, vn) = (si_badag(N at 0, vn) + si_badag(N at 1, vn) + si_badag(N at 2, vn) + si_badag(N at 3, vn) + si_badag(N at 4, vn) + si_badag(N at 5, vn) + si_badag(N at 6, vn) + si_badag(N at 7, vn)) > 0
+sc_amb(N) = (si_amb_al(N at 0) + si_amb_al(N at 1) + si_amb_al(N at 2) + si_amb_al(N at 3) + si_amb_al(N at 4) + si_amb_al(N at 5) + si_amb_al(N at 6) + si_amb_al(N at 7)) > 0
+
+-- Internal evaluation tuple: [k, kn, o, a, l, root, tense, status]
+-- status: 0=decided, 1=choice (syncretic acc/loc), 2=wall (duplicate role/verb/numeral), 3=wall (1.4.21-22 disagreement), 4=wall (numeral agreement)
+sc_e4(N, vc, v, vn, hp, nmc, nmv, nmg) = sc_e5(sc_cntk(N, vn, hp), sc_sumk(N, vn, hp), sc_numk(N, vn, hp), sc_cnto(N, vn, hp), sc_sumo(N, vn, hp), sc_cnta(N), sc_suma(N), sc_cntl(N), sc_suml(N), vc, v, vn, sc_badag(N, vn), sc_amb(N), nmc, nmv, nmg)
+sc_e5(ck, sk, nk, co, so, ca, sa, cln, sln, vc, v, vn, bag, amb, nmc, nmv, nmg) = sc_e6(ck, sk, [nk, nmv - 1] at (nmc == 1), co, so, ca, sa, cln, sln, vc, v, bag, amb, ((ck > 1) + (co > 1) + (ca > 1) + (cln > 1) + (vc > 1) + (nmc > 1)) > 0, (nmc == 1) * (((vn >= 0) * (sc_nmexp(nmv) != vn)) + ((ck == 1) * (nk != sc_nmexp(nmv))) + ((ck == 1) * (((nmg div ([1, 2, 4] at (SCG at cl(sk - 1, 19)))) mod 2) == 0)) > 0))
+sc_e6(ck, sk, nk, co, so, ca, sa, cln, sln, vc, v, bag, amb, dup, nmb) = [[0, sk] at (ck == 1), [0 - 1, nk] at (ck == 1), [0, so] at (co == 1), [0, sa] at (ca == 1), [0, sln] at (cln == 1), [0, ((v - 1) div 6) + 1] at (v > 0), [0, ((v - 1) mod 6) div 3] at (v > 0), [[[[0, 1] at amb, 3] at bag, 4] at nmb, 2] at dup]
+
+-- Film-compatible 7-element scene tuple (returns [0, -1, 0, 0, 0, 0, 0] on wall so scsay never crashes out of bounds)
+sc_trim(E) = [[E at 0, E at 1, E at 2, E at 3, E at 4, E at 5, E at 6], [0, 0 - 1, 0, 0, 0, 0, 0]] at ((E at 7) >= 2)
+scene(W) = sc_trim(sc_all(W))
+
+-- Standing-aware HoneySpeak scene reader (HE-OPN-02, HE-RTR-01)
+SCT = ["", "सूर्यः", "चन्द्रः", "पर्वतः", "वनम्", "ग्रामः", "तडागः", "आकाशः", "रामः", "हंसः", "मेघः", "अस्तः", "वृक्षः", "समुद्रः", "सरः", "नदी", "सीता", "नभः", "मुनिः", "गुरुः", "पिता"]
+scsay(S) = text(["kartā ", (SCT at cl(S at 0, 20)), " (", text((S at 1), 10), ") · karma ", (SCT at cl(S at 2, 20)), " · apādānam ", (SCT at cl(S at 3, 20)), " · adhikaraṇam ", (SCT at cl(S at 4, 20)), " · dhātuḥ ", text((S at 5), 10), " · ", ["laṭ", "laṅ"] at cl(S at 6, 1)])
+scene_check(W) = scc2(sc_all(W))
+scc2(E) = [text(["decided: ", scsay(E)]), text(["a choice (2 readings: acc dual karman or loc sg adhikaraṇa): ", scsay(E)]), "a wall: duplicate kāraka role or duplicate verb", "a wall: subject-verb number disagreement (1.4.21-22)", "a wall: numeral-subject agreement error (1.4.21-22)"] at cl(E at 7, 4)
+
+-- Single-word inspector (accepts both scripts)
+SCSTEM = ["सूर्य", "चन्द्र", "पर्वत", "वन", "ग्राम", "तडाग", "आकाश", "राम", "हंस", "मेघ", "अस्त", "वृक्ष", "समुद्र", "सरस्", "नदी", "सीता", "नभस्", "मुनि", "गुरु", "पितृ"]
+SCCASE = ["nominative", "accusative", "instrumental", "dative", "ablative", "genitive", "locative", "vocative"]
+SCROLE = ["who acts (kartṛ)", "to where (karman)", "with what (karaṇa)", "for whom (sampradāna)", "from where (apādāna)", "whose", "where (adhikaraṇa)", "who is called"]
+SCNUM = ["one", "two", "many"]
+SCROOT = ["गम्", "स्था", "चर्", "पत्", "रुह्", "उत्+स्था", "उत्+पत्", "आ+गम्", "अव+रुह्", "आ+रुह्"]
+SCMOVE = ["goes", "stands", "wanders", "flies", "climbs", "rises", "flies up", "comes", "descends", "ascends"]
+scnw(c) = text([(SCSTEM at scid(c)), " · ", (SCCASE at sccase(c)), " · ", (SCNUM at scnum(c)), " · ", (SCROLE at sccase(c))])
+scvw(c) = text([(SCROOT at ((c - 1) div 6)), " · ", (["present (laṭ): happening", "imperfect (laṅ): done"] at (((c - 1) mod 6) div 3)), " · ", (SCNUM at ((c - 1) mod 3)), " · the motion: ", (SCMOVE at ((c - 1) div 6))])
+scword(t) = scw2(snoun(fromany(t)), sverb(fromany(t)))
+scw2(n, v) = [[text(["not in this vocabulary"]), scvw(v)] at (v > 0), scnw(n)] at (n > 0)
+
+-- Multi-clause Layer 4 Discourse: relative-correlative anaphora (यः...सः / या...सा / यत्...तत् / यौ...तौ)
+-- and temporal subordination (यदा...तदा), feeding directly into Layer 5 film_state / film_rgb_hex.
+-- Correlative pronoun number-bit mask (bit0=sg 1, bit1=du 2, bit2=pl 4):
+sc_corm1(w) = 1 * (((w == fromiast("saḥ")) + (w == fromiast("sā")) + (w == fromiast("tat"))) > 0) + 2 * ((w == fromiast("tau")) > 0) + 6 * ((w == fromiast("te")) > 0) + 4 * (((w == fromiast("tāḥ")) + (w == fromiast("tāni"))) > 0)
+sc_corm(W) = sc_corm1(vw(W, 0)) + sc_corm1(vw(W, 1)) + sc_corm1(vw(W, 2)) + sc_corm1(vw(W, 3)) + sc_corm1(vw(W, 4)) + sc_corm1(vw(W, 5)) + sc_corm1(vw(W, 6)) + sc_corm1(vw(W, 7))
+sc_vnum(W) = sc_vn2(sverb(vw(W, 0)) + sverb(vw(W, 1)) + sverb(vw(W, 2)) + sverb(vw(W, 3)) + sverb(vw(W, 4)) + sverb(vw(W, 5)) + sverb(vw(W, 6)) + sverb(vw(W, 7)))
+sc_vn2(v) = [0 - 1, (v - 1) mod 3] at (v > 0)
+-- Resolve W2's correlative pronoun against W1's antecedent kartṛ:
+-- Returns [S1, S2_resolved, status]: 0=decided, 1=wall (missing antecedent in W1), 2=wall (correlative pronoun-verb number disagreement 1.4.21-22), 3=wall (clause wall)
+sc_rel_eval(W1, W2) = sc_re2(sc_all(W1), sc_all(W2), sc_corm(W2), sc_vnum(W2))
+sc_re2(E1, E2, cm, vn2) = sc_re3(E1, E2, cm, vn2, (cm > 0) * ((E2 at 0) == 0), (vn2 >= 0) * (((cm div ([1, 2, 4] at cl(vn2, 2))) mod 2) == 1))
+sc_re3(E1, E2, cm, vn2, usec, agok) = [[sc_trim(E1), sc_trim(E2), 3], [[sc_trim(E1), sc_trim(E2), 0], [[sc_trim(E1), sc_trim(E2), [1, 2] at ((E1 at 0) > 0)], [sc_trim(E1), [E1 at 0, vn2, E2 at 2, E2 at 3, E2 at 4, E2 at 5, E2 at 6], 0]] at (((E1 at 0) > 0) * agok)] at usec] at (((E1 at 7) < 2) * ((E2 at 7) < 2))
+scene_rel(W1, W2) = sc_rel_out(sc_rel_eval(W1, W2))
+sc_rel_out(R) = [R at 0, R at 1]
+scene_rel_check(W1, W2) = sc_rc2(sc_rel_eval(W1, W2))
+sc_rc2(R) = [text(["decided: ", scsay(R at 0), " || ", scsay(R at 1)]), "a wall: missing antecedent in relative clause", "a wall: correlative pronoun-verb number disagreement (1.4.21-22)", "a wall: malformed clause"] at cl(R at 2, 3)
+
+-- Temporal / sequential multi-clause pair (यदा...तदा / अथ...ततः)
+scene_when(W1, W2) = [scene(W1), scene(W2)]
+
+-- Gerundial Action Chaining (3.4.21 samānakartṛkayoḥ pūrvakāle: ktvā / lyap -> 2-shot Layer 5 film sequence)
+sgf(v) = [ktva(fromiast(SCV at v), 1), lyap(fromiast(SCU at v), fromiast(SCV at v), 1)] at (length(SCU at v) > 0)
+sg_s(w, q, fd) = [w, q + 1, [fd, 1 + q] at ((fd == 0) * scmatch(w, sgf(q)))]
+sg_d(w, q, fd) = q >= 10
+sger(w) = until(sg_s(w, [0, 10] at (length(w) == 0), 0), sg_d) at 2
+sc_wpost(W, gp) = [["", W at 0] at (0 > gp), ["", W at 1] at (1 > gp), ["", W at 2] at (2 > gp), ["", W at 3] at (3 > gp), ["", W at 4] at (4 > gp), ["", W at 5] at (5 > gp), ["", W at 6] at (6 > gp), ["", W at 7] at (7 > gp)]
+sc_vpok(W, gp, j) = (j > gp) * (sverb(vw(W, j)) > 0)
+sc_kpok(W, gp, vn, j) = (j > gp) * si_pnom(sninfo(vw(W, j)), vn)
+sc_wpre(W, gp, wv, kpc, kpi) = [[["", W at 0] at ((0 < gp) + (kpc == 1) * (0 == kpi) > 0), wv] at (0 == gp), [["", W at 1] at ((1 < gp) + (kpc == 1) * (1 == kpi) > 0), wv] at (1 == gp), [["", W at 2] at ((2 < gp) + (kpc == 1) * (2 == kpi) > 0), wv] at (2 == gp), [["", W at 3] at ((3 < gp) + (kpc == 1) * (3 == kpi) > 0), wv] at (3 == gp), [["", W at 4] at ((4 < gp) + (kpc == 1) * (4 == kpi) > 0), wv] at (4 == gp), [["", W at 5] at ((5 < gp) + (kpc == 1) * (5 == kpi) > 0), wv] at (5 == gp), [["", W at 6] at ((6 < gp) + (kpc == 1) * (6 == kpi) > 0), wv] at (6 == gp), [["", W at 7] at ((7 < gp) + (kpc == 1) * (7 == kpi) > 0), wv] at (7 == gp)]
+sc_sq_eval(W) = sc_sq1(W, [sger(vw(W, 0)), sger(vw(W, 1)), sger(vw(W, 2)), sger(vw(W, 3)), sger(vw(W, 4)), sger(vw(W, 5)), sger(vw(W, 6)), sger(vw(W, 7))])
+sc_sq1(W, G) = sc_sq2(W, ((G at 0) > 0) + ((G at 1) > 0) + ((G at 2) > 0) + ((G at 3) > 0) + ((G at 4) > 0) + ((G at 5) > 0) + ((G at 6) > 0) + ((G at 7) > 0), ((G at 1) > 0) + 2 * ((G at 2) > 0) + 3 * ((G at 3) > 0) + 4 * ((G at 4) > 0) + 5 * ((G at 5) > 0) + 6 * ((G at 6) > 0) + 7 * ((G at 7) > 0), (G at 0) + (G at 1) + (G at 2) + (G at 3) + (G at 4) + (G at 5) + (G at 6) + (G at 7))
+sc_sq2(W, gc, gp, gr) = sc_sq3(W, gc, gp, gr, sc_vpok(W, gp, 0) + sc_vpok(W, gp, 1) + sc_vpok(W, gp, 2) + sc_vpok(W, gp, 3) + sc_vpok(W, gp, 4) + sc_vpok(W, gp, 5) + sc_vpok(W, gp, 6) + sc_vpok(W, gp, 7), sc_vpok(W, gp, 1) + 2 * sc_vpok(W, gp, 2) + 3 * sc_vpok(W, gp, 3) + 4 * sc_vpok(W, gp, 4) + 5 * sc_vpok(W, gp, 5) + 6 * sc_vpok(W, gp, 6) + 7 * sc_vpok(W, gp, 7))
+sc_sq3(W, gc, gp, gr, vpc, vpi) = sc_sq4(W, gc, gp, gr, vpc, ["", W at cl(vpi, 7)] at (vpc == 1), [0 - 1, (sverb(vw(W, cl(vpi, 7))) - 1) mod 3] at (vpc == 1))
+sc_sq4(W, gc, gp, gr, vpc, wv, vn) = sc_sq5(W, gc, gp, gr, vpc, wv, sc_kpok(W, gp, vn, 0) + sc_kpok(W, gp, vn, 1) + sc_kpok(W, gp, vn, 2) + sc_kpok(W, gp, vn, 3) + sc_kpok(W, gp, vn, 4) + sc_kpok(W, gp, vn, 5) + sc_kpok(W, gp, vn, 6) + sc_kpok(W, gp, vn, 7), sc_kpok(W, gp, vn, 1) + 2 * sc_kpok(W, gp, vn, 2) + 3 * sc_kpok(W, gp, vn, 3) + 4 * sc_kpok(W, gp, vn, 4) + 5 * sc_kpok(W, gp, vn, 5) + 6 * sc_kpok(W, gp, vn, 6) + 7 * sc_kpok(W, gp, vn, 7))
+sc_sq5(W, gc, gp, gr, vpc, wv, kpc, kpi) = sc_sq6(gc, gr, vpc, sc_all(sc_wpre(W, gp, wv, kpc, kpi)), sc_all(sc_wpost(W, gp)))
+sc_sq6(gc, gr, vpc, E1, E2) = sc_sq7(gc, gr, vpc, E1, E2, [E1 at 0, E2 at 0] at ((E2 at 0) > 0), [E1 at 1, E2 at 1] at ((E2 at 0) > 0), ((((E1 at 7) == 3) + ((E2 at 7) == 3)) > 0), (((vpc > 1) + ((E1 at 7) == 2) + ((E2 at 7) == 2) + ((E1 at 0) > 0) * ((E2 at 0) > 0) * ((E1 at 0) != (E2 at 0))) > 0))
+sc_sq7(gc, gr, vpc, E1, E2, k, kn, bag, bad) = [[k, kn, E1 at 2, E1 at 3, E1 at 4, gr, 1], [k, kn, E2 at 2, E2 at 3, E2 at 4, E2 at 5, E2 at 6], [[[[0, 4] at bad, 3] at bag, 2] at (vpc == 0), 1] at (gc > 1)]
+scene_seq(W) = sc_sq_out(sc_sq_eval(W))
+sc_sq_out(R) = [R at 0, R at 1]
+scene_seq_check(W) = sc_sq_chk(sc_sq_eval(W))
+sc_sq_chk(R) = [text(["decided: ", scsay(R at 0), " || ", scsay(R at 1)]), "a wall: duplicate gerund (ktvā/lyap)", "a wall: gerund without main finite verb (3.4.21)", "a wall: subject-verb number disagreement (1.4.21-22)", "a wall: malformed gerundial clause"] at cl(R at 2, 4)

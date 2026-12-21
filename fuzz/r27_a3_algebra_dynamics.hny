@@ -1,0 +1,119 @@
+-- ROUND 27 AGENT 3 TEST SUITE: Library #18 (`src/unified/api_algebra_dynamics.hny`)
+-- Merged after Libraries 1-15 + Library #18 (`api_algebra_dynamics.hny`).
+-- Verifies every operator in Parts A, B, C, and D (bilingual Sanskrit Deva == IAST invariance)
+-- and terminates with `ask A3_ALL_PASS` (`decided 1`).
+
+-- ============================================================================
+-- PART A: CYCLOTOMIC RINGS, GLUING & LOCAL-TO-GLOBAL OBSTRUCTIONS
+-- ============================================================================
+a3_p_1248 = aa_parts([1, 2, 4, 8])
+a3_p_glued = a3_p_1248 at "glued"
+a3_p_def = a3_p_1248 at "defect"
+a3_pieces_49 = aa_pieces([4, 9])
+a3_h_seam = holding(12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 2)
+a3_sp_fam = aa_spare_family(138)
+a3_obs_x = aa_observe_x(5, [3, 1], [1, 0])
+a3_obs_y = aa_observe_y(5, [3, 1], [1, 0])
+
+A3_A_ENGINE = (gluing(aa_engine([4, 6])) == 1) * ((parts(aa_engine([4, 6])) at "index") == 1)
+A3_A_PARTS = ((a3_p_1248 at "index") == 128) * ((a3_p_glued at 0) == 2) * ((a3_p_glued at 1) == 2) * ((a3_p_glued at 2) == 4) * ((a3_p_glued at 3) == 8) * ((a3_p_def at 0) == 2) * ((a3_p_def at 1) == 4) * (aa_parts_index([4, 6]) == 1)
+A3_A_GLUING = (aa_gluing([4, 6]) == 1) * (aa_gluing([1, 2, 4, 8]) == 128)
+A3_A_IDEMP = (length(aa_idempotents([4, 9])) == 2) * (length(aa_idempotents([4, 12])) == 1)
+A3_A_PIECES = (length(a3_pieces_49) == 2) * (((a3_pieces_49 at 0) at 0) == 4) * (((a3_pieces_49 at 1) at 0) == 9)
+A3_A_SEAMS = (decided(aa_seams([2, 4, 8])) == 1) * (length(aa_seams_lines(a3_h_seam)) == 1)
+A3_A_GRADES = (aa_grades_clocks([2, 4, 8, 3]) == 48) * (aa_grades_wholes([2, 4, 8, 3]) == 96) * (aa_grades_pairwise([2, 4, 8, 3]) == 192)
+A3_A_SPARE = (length(a3_sp_fam) == 3) * ((a3_sp_fam at 0) == 1) * ((a3_sp_fam at 1) == 4) * ((a3_sp_fam at 2) == 24) * (aa_spare_wholes(138) == 192) * (aa_spare_clocks(138) == 48)
+A3_A_MEETS = (decided(aa_meets([4, 8], [6, 12])) == 1)
+A3_A_AGREE = (aa_agree_mod(4, 12) == 4)
+A3_A_CLOSES = (aa_closes_b(13, 6) == 44) * (aa_closes_ok(13, 6) == 0)
+A3_A_CLOCKS = (aa_clocks_sq(23) == 24) * (aa_clocks_hx(23) == 8) * (aa_clocks_agree(23) == 8)
+A3_A_CLOCK = (aa_clock(3, 16) == 4)
+A3_A_READINGS = (aa_readings_count(AA_SPACE_UNIT, 7) == 6) * (length(aa_readings_list(AA_SPACE_UNIT, 7)) == 6) * (decided(aa_readings_plane(AA_SPACE_UNIT, 7, 4)) == 1)
+A3_A_OBSERVE = (aa_observe_same(5, [3, 1], [1, 0]) == 0) * ((a3_obs_x at 0) == 0) * ((a3_obs_x at 1) == 1) * ((a3_obs_y at 0) == 1) * ((a3_obs_y at 1) == 1)
+
+A3_PART_A = A3_A_ENGINE * A3_A_PARTS * A3_A_GLUING * A3_A_IDEMP * A3_A_PIECES * A3_A_SEAMS * A3_A_GRADES * A3_A_SPARE * A3_A_MEETS * A3_A_AGREE * A3_A_CLOSES * A3_A_CLOCKS * A3_A_CLOCK * A3_A_READINGS * A3_A_OBSERVE
+
+ask A3_PART_A
+
+-- ============================================================================
+-- PART B: MATRICES, HOLONOMY & TORUS DYNAMICS
+-- ============================================================================
+a3_rot = [[0, -1], [1, 0]]
+a3_shr = [[1, 1], [0, 1]]
+a3_bst = [[2, 1], [1, 1]]
+a3_fib = [[1, 1], [1, 0]]
+
+a3_ht_rot = aa_holonomy_tau(a3_rot)
+a3_ht_shr = aa_holonomy_tau(a3_shr)
+a3_ht_bst = aa_holonomy_tau(a3_bst)
+a3_per_q = aa_periods_quotient(a3_fib, 5, [11, 2])
+a3_tow_q = aa_tower_quotient(a3_fib, 5)
+a3_surv_l = aa_survives_landings(9)
+
+A3_B_HOLONOMY = ((a3_ht_rot at 0) == 0) * (aa_holonomy_measure2(a3_rot) == 1) * ((a3_ht_shr at 0) == 4) * (aa_holonomy_measure2(a3_shr) == 0) * ((a3_ht_bst at 0) == 9) * (aa_holonomy_measure2(a3_bst) == ratio(25, 16))
+A3_B_MAT_ORDER = (aa_mat_order_n(a3_rot) == 4) * (aa_mat_order_canonical(a3_rot) == 1) * (length(aa_mat_order_form(a3_rot)) == 2)
+A3_B_SAME = (aa_same_ok([[1, 0], [0, 1]], [[0, 1], [1, 0]]) == 0) * (aa_same_ok(a3_rot, a3_rot) == 1)
+A3_B_PERIODS = (aa_periods_count(a3_fib, 5, [11, 2]) == 11) * (length(a3_per_q) == 1) * ((a3_per_q at 0) == 11)
+A3_B_TOWER = (aa_tower_size(a3_fib, 5) == 11) * (length(a3_tow_q) == 1) * ((a3_tow_q at 0) == 11)
+A3_B_ORBIT = (aa_orbit_period_n(1, 7, 3) == 147) * (aa_orbit_rule_period(1, 7, 3) == 147)
+A3_B_TRACE = (aa_whole_trace_sixth == 1)
+A3_B_SURVIVES = (aa_survives_clock(9) == 12) * (length(a3_surv_l) == 12) * ((a3_surv_l at 0) == 48) * ((a3_surv_l at 7) == 7) * ((a3_surv_l at 11) == 95)
+
+A3_PART_B = A3_B_HOLONOMY * A3_B_MAT_ORDER * A3_B_SAME * A3_B_PERIODS * A3_B_TOWER * A3_B_ORBIT * A3_B_TRACE * A3_B_SURVIVES
+
+ask A3_PART_B
+
+-- ============================================================================
+-- PART C: QUANTUM, RELATIVISTIC, QUATERNIONIC & SELF-SIMILAR OPERATORS
+-- ============================================================================
+a3_hp = aa_harper_poly(1, 3)
+a3_hl = aa_hall_ints(3, 8)
+a3_dg10 = aa_digit_ten_vec([1, 0, 0, 0])
+a3_gr8 = aa_grown_eight_masses2(3)
+a3_wd = aa_word_state(13, [[1, 2, 0, 0], [1, 0, 2, 0]])
+
+A3_C_HARPER = (aa_harper_whole(1, 3) == 1) * (length(a3_hp) == 4) * (((a3_hp at 0) at 0) == 0) * (((a3_hp at 1) at 0) == -6) * (((a3_hp at 2) at 0) == 0) * (((a3_hp at 3) at 0) == 1)
+A3_C_HALL = (length(a3_hl) == 6) * ((a3_hl at 0) == 3) * ((a3_hl at 1) == -2) * ((a3_hl at 2) == 1) * ((a3_hl at 3) == -1) * ((a3_hl at 4) == 2) * ((a3_hl at 5) == -3)
+A3_C_FACTOR = (aa_factor_gamma([1, 0, 1], [2, 1, 1]) == ratio(3, 2)) * (aa_factor_v2([1, 0, 1], [2, 1, 1]) == ratio(5, 9))
+A3_C_MASS8 = (aa_mass_eight_val([[1, 0, 0, 0], [0, 1, 0, 0]]) == 2) * (aa_mass_eight_sq([[1, 0, 0, 0], [0, 1, 0, 0]]) == 4)
+A3_C_JOIN8 = (aa_join_eight_sq(3, [[1, 0, 0, 0]], [[0, 1, 0, 0]]) == 4) * (aa_join_eight_cross(3, [[1, 0, 0, 0]], [[0, 1, 0, 0]]) == 2) * (aa_join_eight_clock(3, [[1, 0, 0, 0]], [[0, 1, 0, 0]]) == 8) * (aa_join_eight_one_frame(3, [[1, 0, 0, 0]], [[0, 1, 0, 0]]) == 1)
+A3_C_DIAL8 = (aa_dial_eight_c2("N2") == ratio(2, 9)) * (aa_dial_eight_gamma2("N2") == 1)
+A3_C_DIGIT10 = (aa_digit_ten_res([1, 0, 0, 0]) == 1) * ((a3_dg10 at 0) == 1) * ((a3_dg10 at 1) == 0) * ((a3_dg10 at 2) == 0) * ((a3_dg10 at 3) == 0)
+A3_C_DIGITS8 = (aa_digits_eight_depth([5, -3, 2, 7]) == 5) * (aa_digits_eight_ends([5, -3, 2, 7]) == 1) * (length(aa_digits_eight_list([5, -3, 2, 7])) == 5)
+A3_C_GROWN8 = (length(a3_gr8) == 3) * ((a3_gr8 at 0) == 64) * ((a3_gr8 at 1) == 7744) * ((a3_gr8 at 2) == 246016)
+A3_C_GROWS_HX = (aa_grows_hx(12) == 1)
+A3_C_TICKS8 = (aa_ticks_eight_clock(24, [[1, 0, 0, 0]]) == 8)
+A3_C_JCUT = (aa_joint_cut_points(10) == 5757)
+A3_C_APART = (aa_apart_ok(5, [[2, 1, 0, 0]], [[1, 2, 0, 0]]) == 1)
+A3_C_WORD = (length(a3_wd) == 4) * ((a3_wd at 0) == 1) * ((a3_wd at 1) == 2) * ((a3_wd at 2) == 2) * ((a3_wd at 3) == 4)
+A3_C_IMAGE = (aa_image_size(5, 3) == 24)
+A3_C_JOINT = (aa_joint_size(5, [3, 7]) == 4032) * (aa_joint_product(5, [3, 7]) == 8064)
+
+-- Isolated twelve(2) check (`aa_pattern_12*` only evaluates twelve(2) here)
+A3_C_PAT12 = (aa_pattern_12_points(3, 2) == 133) * (aa_pattern_12_turned(3, 2) == 1)
+
+A3_PART_C = A3_C_HARPER * A3_C_HALL * A3_C_FACTOR * A3_C_MASS8 * A3_C_JOIN8 * A3_C_DIAL8 * A3_C_DIGIT10 * A3_C_DIGITS8 * A3_C_GROWN8 * A3_C_GROWS_HX * A3_C_TICKS8 * A3_C_JCUT * A3_C_APART * A3_C_WORD * A3_C_IMAGE * A3_C_JOINT * A3_C_PAT12
+
+ask A3_PART_C
+
+-- ============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCHER (DEVA == IAST VIA `nsa_sounds`)
+-- ============================================================================
+A3_D_SANDHI = aa_dispatch_agree("सन्धि", "sandhi") * (aa_dispatch_val("सन्धि") == 1) * (aa_dispatch_aux("sandhi") == 1) * (aa_dispatch("सन्धि") == 1) * (aa_dispatch("sandhi") == 1)
+A3_D_VIBHAGA = aa_dispatch_agree("विभाग", "vibhāga") * (aa_dispatch_val("विभाग") == 2) * (aa_dispatch_aux("vibhāga") == 4) * (length(aa_dispatch("विभाग")) == 2) * (((aa_dispatch("vibhāga") at 1) at 0) == 9)
+A3_D_CUMBAKA = aa_dispatch_agree("चुम्बक", "cumbaka") * (aa_dispatch_val("चुम्बक") == 3) * (aa_dispatch_aux("cumbaka") == -6) * (decided(aa_dispatch("चुम्बक")) == 1) * ((aa_dispatch("cumbaka") at "whole") == 1)
+A3_D_VEGA = aa_dispatch_agree("वेग", "vega") * (aa_dispatch_val("वेग") == ratio(3, 2)) * (aa_dispatch_aux("vega") == ratio(5, 9)) * (decided(aa_dispatch("वेग")) == 1) * ((aa_dispatch("vega") at "factor") == ratio(3, 2))
+A3_D_DRAVYAMANA = aa_dispatch_agree("द्रव्यमान", "dravyamāna") * (aa_dispatch_val("द्रव्यमान") == 2) * (aa_dispatch_aux("dravyamāna") == 4) * (decided(aa_dispatch("द्रव्यमान")) == 1) * ((aa_dispatch("dravyamāna") at "mass") == 2)
+A3_D_BHRAMANA = aa_dispatch_agree("भ्रमण", "bhramaṇa") * (aa_dispatch_val("भ्रमण") == 1) * (aa_dispatch_aux("bhramaṇa") == 0) * (decided(aa_dispatch("भ्रमण")) == 1) * ((aa_dispatch("bhramaṇa") at "measure squared") == 1)
+A3_D_UNKNOWN = (aa_concept_id("ajñāta") == 0) * (aa_dispatch_val("ajñāta") == 0)
+
+A3_PART_D = A3_D_SANDHI * A3_D_VIBHAGA * A3_D_CUMBAKA * A3_D_VEGA * A3_D_DRAVYAMANA * A3_D_BHRAMANA * A3_D_UNKNOWN
+
+ask A3_PART_D
+
+-- ============================================================================
+-- FINAL AGGREGATE VERDICT
+-- ============================================================================
+A3_ALL_PASS = A3_PART_A * A3_PART_B * A3_PART_C * A3_PART_D
+
+ask A3_ALL_PASS

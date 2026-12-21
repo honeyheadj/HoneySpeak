@@ -1,0 +1,94 @@
+-- Round 22 Verification Suite: Unified Bilingual Reverse Analyzer (paricaya_any) & Numeral-Quantified Layer 4->5 Rendering
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+eq_l7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+eq_l8(a, b) = eq_l7(a, b) * ((a at 7) == (b at 7))
+
+ck_pa(wd, wi, p1, p2) = ck_pa2(paricaya_any(wd), paricaya_any(wi), p1, p2)
+ck_pa2(rd, ri, p1, p2) = eq_t(rd, ri) * contains(rd, p1) * contains(rd, p2)
+
+-- ============================================================================
+-- P22.1: paricaya_any ACROSS ALL 7 GRAMMATICAL STRATA (12/12 Deva == IAST + 1 PLANTED NON-WORD)
+-- ============================================================================
+PA_FIN2 = ck_pa("बभूव", "babhūva", "  भू (", "लिट्") + ck_pa("अकार्षीत्", "akārṣīt", "  कृ (", "लुङ्")
+PA_DER2 = ck_pa("चिकीर्षति", "cikīrṣati", "  कृ (", "सन्") + ck_pa("बोभूयते", "bobhūyate", "  भू (", "यङ्")
+PA_KRD2 = ck_pa("कर्तुम्", "kartum", "  कृ (", "तुमुन्") + ck_pa("करणीय", "karaṇīya", "  कृ (", "अनीयर्")
+PA_PRN2 = ck_pa("वयम्", "vayam", "अस्मद् (सर्वनाम)", "प्रथमा, बहुवचनम्") + ck_pa("तस्यै", "tasyai", "तद् (सर्वनाम · स्त्रीलिङ्गम्)", "चतुर्थी, एकवचनम्")
+PA_NUM2 = ck_pa("तिस्रः", "tisraḥ", "3 (संख्या · स्त्रीलिङ्गम्)", "प्रथमा, बहुवचनम्") + ck_pa("षड्भिः", "ṣaḍbhiḥ", "6 (संख्या)", "तृतीया, बहुवचनम्")
+PA_NOM2 = ck_pa("राज्ञा", "rājñā", "राजन् (सुबन्त · पुंलिङ्गम्)", "तृतीया, एकवचनम्") + ck_pa("हिमपर्वतात्", "himaparvatāt", "हिम+पर्वत (समास · पुंलिङ्गम्)", "पञ्चमी, एकवचनम्")
+PA_ANY12 = PA_FIN2 + PA_DER2 + PA_KRD2 + PA_PRN2 + PA_NUM2 + PA_NOM2
+PA_PLT1 = contains(paricaya_any("कखगघ"), "readings 0")
+
+-- ============================================================================
+-- P22.2: NUMERAL-QUANTIFIED 2D scene + 480x270 film_rgb_hex (5 VALID + 4 WALLS + RGB INVARIANCE & COUNT DIFF)
+-- ============================================================================
+SN_1D = ["एकः", "हंसः", "सरः", "गच्छति", "", "", "", ""]
+SN_1I = ["ekaḥ", "haṃsaḥ", "saraḥ", "gacchati", "", "", "", ""]
+SN_2D = ["द्वौ", "हंसौ", "सरः", "गच्छतः", "", "", "", ""]
+SN_2I = ["dvau", "haṃsau", "saraḥ", "gacchataḥ", "", "", "", ""]
+SN_3D = ["तिस्रः", "नद्यः", "समुद्रम्", "गच्छन्ति", "", "", "", ""]
+SN_3I = ["tisraḥ", "nadyaḥ", "samudram", "gacchanti", "", "", "", ""]
+SN_4D = ["चत्वारः", "मुनयः", "ग्रामम्", "गच्छन्ति", "", "", "", ""]
+SN_4I = ["catvāraḥ", "munayaḥ", "grāmam", "gacchanti", "", "", "", ""]
+SN_5D = ["पञ्च", "हंसाः", "आकाशम्", "पतन्ति", "", "", "", ""]
+SN_5I = ["pañca", "haṃsāḥ", "ākāśam", "patanti", "", "", "", ""]
+
+S_N1D = scene(SN_1D)
+S_N2D = scene(SN_2D)
+S_N3D = scene(SN_3D)
+S_N4D = scene(SN_4D)
+S_N4I = scene(SN_4I)
+S_N5D = scene(SN_5D)
+
+SC_NM5 = (eq_l7(S_N1D, [9, 0, 14, 0, 0, 1, 0]) * eq_l7(S_N1D, scene(SN_1I)) * contains(scene_check(SN_1D), "decided:")) + (eq_l7(S_N2D, [9, 1, 14, 0, 0, 1, 0]) * eq_l7(S_N2D, scene(SN_2I)) * contains(scene_check(SN_2D), "decided:")) + (eq_l7(S_N3D, [15, 2, 13, 0, 0, 1, 0]) * eq_l7(S_N3D, scene(SN_3I)) * contains(scene_check(SN_3D), "decided:")) + (eq_l7(S_N4D, [18, 3, 5, 0, 0, 1, 0]) * eq_l7(S_N4D, S_N4I) * contains(scene_check(SN_4D), "decided:")) + (eq_l7(S_N5D, [9, 4, 7, 0, 0, 4, 0]) * eq_l7(S_N5D, scene(SN_5I)) * contains(scene_check(SN_5D), "decided:"))
+
+SC_NMW4 = contains(scene_check(["एकः", "हंसाः", "गच्छन्ति", "", "", "", "", ""]), "a wall: numeral-subject") + contains(scene_check(["द्वौ", "हंसाः", "गच्छन्ति", "", "", "", "", ""]), "a wall: numeral-subject") + contains(scene_check(["त्रयः", "हंसः", "गच्छति", "", "", "", "", ""]), "a wall: numeral-subject") + contains(scene_check(["तिस्रः", "मुनयः", "गच्छन्ति", "", "", "", "", ""]), "a wall: numeral-subject")
+
+-- 2D 480x270 RGB: 4 sages Deva == IAST, 3 sages != 4 sages, 4 swans != 5 swans
+F2_4D = film_rgb_hex(film_state([S_N4D], 1, 36), 36)
+F2_4I = film_rgb_hex(film_state([S_N4I], 1, 36), 36)
+F2_3M = film_rgb_hex(film_state([scene(["त्रयः", "मुनयः", "ग्रामम्", "गच्छन्ति", "", "", "", ""])], 1, 36), 36)
+F2_4S = film_rgb_hex(film_state([scene(["चत्वारः", "हंसाः", "आकाशम्", "पतन्ति", "", "", "", ""])], 1, 36), 36)
+F2_5S = film_rgb_hex(film_state([S_N5D], 1, 36), 36)
+F2_EQ = eq_t(F2_4D at 0, F2_4I at 0) * eq_t(F2_4D at 1, F2_4I at 1) * eq_t(F2_4D at 2, F2_4I at 2) * (length(F2_4D at 0) == 259201)
+F2_DIF2 = (((1 - eq_t(F2_4D at 0, F2_3M at 0)) + (1 - eq_t(F2_4D at 1, F2_3M at 1)) + (1 - eq_t(F2_4D at 2, F2_3M at 2))) > 0) + (((1 - eq_t(F2_4S at 0, F2_5S at 0)) + (1 - eq_t(F2_4S at 1, F2_5S at 1)) + (1 - eq_t(F2_4S at 2, F2_5S at 2))) > 0)
+
+-- ============================================================================
+-- P22.3: NUMERAL-QUANTIFIED 3D tour + 320x180 tour3d_rgb_hex (3 VALID + 3 WALLS + RGB INVARIANCE & COUNT DIFF)
+-- ============================================================================
+TN_1D = ["द्वौ", "पर्वतौ", "स्तः", "", "", "", "", ""]
+TN_1I = ["dvau", "parvatau", "staḥ", "", "", "", "", ""]
+TN_2D = ["चत्वारि", "गृहाणि", "सन्ति", "", "", "", "", ""]
+TN_2I = ["catvāri", "gṛhāṇi", "santi", "", "", "", "", ""]
+TN_3D = ["पञ्च", "वृक्षाः", "सन्ति", "", "", "", "", ""]
+TN_3I = ["pañca", "vṛkṣāḥ", "santi", "", "", "", "", ""]
+
+T_N1D = tour(TN_1D)
+T_N2D = tour(TN_2D)
+T_N2I = tour(TN_2I)
+T_N3D = tour(TN_3D)
+T_N3I = tour(TN_3I)
+
+TU_NM3 = (eq_l8(T_N1D, [3, 1, 0, 0, 0, 4, 0, 1]) * eq_l8(T_N1D, tour(TN_1I)) * eq_t(tour_check(TN_1D), "decided")) + (eq_l8(T_N2D, [9, 3, 0, 0, 0, 4, 0, 2]) * eq_l8(T_N2D, T_N2I) * eq_t(tour_check(TN_2D), "decided")) + (eq_l8(T_N3D, [8, 4, 0, 0, 0, 4, 0, 2]) * eq_l8(T_N3D, T_N3I) * eq_t(tour_check(TN_3D), "decided"))
+
+TU_NMW3 = contains(tour_check(["चत्वारः", "गृहाणि", "सन्ति", "", "", "", "", ""]), "a wall: numeral-subject") + contains(tour_check(["द्वौ", "वृक्षाः", "सन्ति", "", "", "", "", ""]), "a wall: numeral-subject") + contains(tour_check(["त्रयः", "पर्वतः", "अस्ति", "", "", "", "", ""]), "a wall: numeral-subject")
+
+-- 3D 320x180 RGB: 4 houses + 5 trees (Deva == IAST) != 3 houses + 3 trees!
+T3_ISL = tour(["द्वीपः", "अस्ति", "", "", "", "", "", ""])
+T3_CAM = tour(["अहम्", "ग्रामम्", "पश्यामि", "", "", "", "", ""])
+F3_4D = tour3d_rgb_hex(tour3d_state([T3_ISL, T_N2D, T_N3D], 3, [T3_CAM], 1, 48))
+F3_4I = tour3d_rgb_hex(tour3d_state([tour(["dvīpaḥ", "asti", "", "", "", "", "", ""]), T_N2I, T_N3I], 3, [tour(["aham", "grāmam", "paśyāmi", "", "", "", "", ""])], 1, 48))
+F3_3D = tour3d_rgb_hex(tour3d_state([T3_ISL, tour(["त्रीणि", "गृहाणि", "सन्ति", "", "", "", "", ""]), tour(["त्रयः", "वृक्षाः", "सन्ति", "", "", "", "", ""])], 3, [T3_CAM], 1, 48))
+F3_EQ = eq_t(F3_4D at 0, F3_4I at 0) * eq_t(F3_4D at 1, F3_4I at 1) * eq_t(F3_4D at 2, F3_4I at 2) * (length(F3_4D at 0) == 115201)
+F3_DIF = ((1 - eq_t(F3_4D at 0, F3_3D at 0)) + (1 - eq_t(F3_4D at 1, F3_3D at 1)) + (1 - eq_t(F3_4D at 2, F3_3D at 2))) > 0
+
+R22_ALL_OK = (PA_ANY12 == 12) * PA_PLT1 * (SC_NM5 == 5) * (SC_NMW4 == 4) * F2_EQ * (F2_DIF2 == 2) * (TU_NM3 == 3) * (TU_NMW3 == 3) * F3_EQ * F3_DIF
+
+ask ["P221_PARICAYA_ANY_12_PLT1", PA_ANY12, PA_PLT1]
+ask ["P222_2D_NUMERAL_FILM", SC_NM5, SC_NMW4, F2_EQ, F2_DIF2]
+ask ["P223_3D_NUMERAL_TOUR", TU_NM3, TU_NMW3, F3_EQ, F3_DIF]
+ask ["R22_ALL_PASS", R22_ALL_OK]

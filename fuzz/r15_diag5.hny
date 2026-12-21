@@ -1,0 +1,5 @@
+F = fromany("अभविष्यत्")
+J0 = mj(text([pa_prop(F), "!!"]), 0)
+FLG = pa_flg(F, pa_scan(F))
+ask ["STEP0", pa_l_s(0, J0, rr(J0), gcl(rr(J0), rg(J0)), rv(J0), F, FLG, is_an_rec(J0), is_ud_rec(J0), "", 0)]
+ask ["STEP9", pa_l_s(9, J0, rr(J0), gcl(rr(J0), rg(J0)), rv(J0), F, FLG, is_an_rec(J0), is_ud_rec(J0), "", 0)]

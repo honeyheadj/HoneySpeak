@@ -1,0 +1,16 @@
+-- Round 7 Order-Invariance Probe (all 7 HoneySpeak libraries merged, --orders 12)
+-- Joins: src/unified/core.hny src/unified/sandhi_tools.hny src/unified/rupa_engine.hny src/vcheck.hny src/speak.hny src/scene.hny src/tour.hny
+
+u_v = pform(fromany("gam"), 1, 0, 0)
+ask onemessage(todeva(u_v), toiast(u_v))
+ask onemessage("क्ह", msg_to_iast("क्ह"))
+ask bytes(undo1("dadhyatra"))
+ask vreal(mform(fromany("śru"), 5, 2, 0, 6))
+ask bytes(paricaya("santi"))
+ask length(parse3("रामः", "ग्रामम्", "गच्छति")) > 0
+ask bytes(vkvak(["गम्", "णिच्", "आत्मनेपदम्", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(vkroles(["अकः", "सवर्णे", "दीर्घः", "", "", "", "", ""]))
+ask bytes(scene_check(["रामः", "वने", "चरति", "", "", "", "", ""]))
+ask bytes(tour_check(["वने", "गच्छामि", "", "", "", "", "", ""]))
+ask onemessage("रामः", "māraḥ")
+ask vreal(fromany("kṭp"))

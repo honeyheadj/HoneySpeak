@@ -1,0 +1,232 @@
+-- HONEYSPEAK UNIFIED LIBRARY #32: STAGE-2 BIT-PACKED GF(2) BOOLEAN ALGEBRA,
+-- PARALLEL CSP CONSTRAINT PROPAGATION & RFC-4180 3-CLOSURE CROSS-AUDIT JUDGE
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/bp_save_audit.hny
+--
+-- Transferred from HoneyDev/HoneySound (`compute/save/save.hny`, `light_engine/search_lanes.hny`,
+-- `compute/puzzles/make_bits.sh`, `auditor_whirlpool/p5_honey/p5_{forward,backward,counts,join}.hny`).
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `bp_` or `BP_` (100% collision-free with Libraries 1-28 & siblings).
+-- Depends only on Library #1 (`core.hny`: `cl`) and Library #13 (`native_sound_agent.hny`: `nsa_sounds`).
+--
+-- Parts:
+--   A. Stage-2 Bit-Packed 64-Cases-Per-Word GF(2) Boolean Algebra (`HE-EPO-03`, `HE-SIL-29`, `HE-SAR-04`, `HE-JON-02`):
+--      `bp_yes`, `bp_both`, `bp_either`, `bp_differ`, `bp_not`, `bp_unless`, `bp_choose`,
+--      `bp_all3`, `bp_any3`, `bp_one3`, `bp_none3`, `bp_equiv`, `bp_how_many`, `bp_bit_at`,
+--      `bp_lane`, `bp_hold_eq`, `bp_lane_eq`, `bp_lane_to_list`, `bp_lanes2d`, `bp_mod_sols_mask`, `bp_count_mod_sols`.
+--   B. Bit-Packed Parallel CSP Constraint Propagation Primitives (`compute/puzzles/`):
+--      `bp_csp_alive`, `bp_csp_contradiction`, `bp_csp_decided`, `bp_csp_open`, `bp_csp_forced`,
+--      `bp_csp_eliminated`, `bp_csp_propagate_pair`, `bp_csp_stand`, `bp_csp_pair_decided`, `bp_csp_pair_walls`,
+--      plus 4-value CSP primitives `bp_csp4_alive`, `bp_csp4_contradiction`, `bp_csp4_decided`.
+--   C. Pure-Honey Forward & Backward RFC-4180 CSV/TSV Parsers + 3-Closure Cross-Audit Judge (`p5_honey`):
+--      `bp_csv_fwd`, `bp_csv_bwd`, `bp_tsv_counts`, `bp_tsv_cols`, `bp_tsv_uniform`,
+--      `bp_byte_count`, `bp_line_count`, `bp_audit3`, `bp_csv_audit3`, `bp_audit_label`, `bp_audit_deva`, `bp_audit_iast`.
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `द्व्यङ्कः`/`dvyaṅkaḥ` (stage-2 GF(2) count), `शोधनम्`/`śodhanam` (CSP propagation),
+--      `साक्ष्यत्रयम्`/`sākṣyatrayam` (3-closure audit code).
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+BP_LIFT_MOD  = 268435456
+BP_AUDIT_MOD = 65521
+BP_HASH_BASE = 259
+BP_TOK_COMMA = 257
+BP_TOK_ROW   = 258
+
+-- Canonical sound keys (Devanagari == IAST via `nsa_sounds`)
+BP_S_DVYANKA = nsa_sounds("dvyaṅkaḥ")
+BP_S_SODHANA = nsa_sounds("śodhanam")
+BP_S_SAKSYA  = nsa_sounds("sākṣyatrayam")
+
+BP_TERMS_DEVA = ["", "द्व्यङ्कः", "शोधनम्", "साक्ष्यत्रयम्"]
+BP_TERMS_IAST = ["", "dvyaṅkaḥ", "śodhanam", "sākṣyatrayam"]
+
+BP_AUDIT_LABELS_EN   = ["agree", "record conflict", "reader bug", "three-way split"]
+BP_AUDIT_LABELS_DEVA = ["समम्", "लेखविरोधः", "पाठकदोषः", "त्रिधाभेदः"]
+BP_AUDIT_LABELS_IAST = ["samam", "lekhavirodhaḥ", "pāṭhakadoṣaḥ", "tridhābhedaḥ"]
+
+bp_min2(a, b) = [a, b] at (b < a)
+bp_max2(a, b) = [a, b] at (b > a)
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/texts, not nested lists)
+bp_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at [i]) == (b at [i]))]
+bp_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+bp_list_eq(a, b) = (length(a) == length(b)) * (until(bp_leq_s(a, b, 0, bp_min2(length(a), length(b)), 1), bp_leq_d) at 4)
+
+-- =============================================================================
+-- PART A: STAGE-2 BIT-PACKED 64-CASES-PER-WORD GF(2) BOOLEAN ALGEBRA
+-- =============================================================================
+-- Lifts a 0/1 integer holding to stage-2 (64 cases per machine word, HE-EPO-03, HE-SIL-29).
+bp_yes(h) = read(h, 2, 1)
+
+-- Exact GF(2) combinators on stage-2 bit-packed holdings (1 + x is NOT, x + y is XOR, x * y is AND).
+bp_both(a, b)      = a * b
+bp_either(a, b)    = a + b + a * b
+bp_differ(a, b)    = a + b
+bp_not(a)          = 1 + a
+bp_unless(a, b)    = a * (1 + b)
+bp_choose(c, a, b) = c * a + (1 + c) * b
+bp_all3(a, b, c)   = a * b * c
+bp_any3(a, b, c)   = 1 + (1 + a) * (1 + b) * (1 + c)
+bp_one3(a, b, c)   = a * (1 + b) * (1 + c) + (1 + a) * b * (1 + c) + (1 + a) * (1 + b) * c
+bp_none3(a, b, c)  = (1 + a) * (1 + b) * (1 + c)
+bp_equiv(a, b)     = 1 + a + b
+
+-- Exact plain whole-number count of 1-lanes in a stage-2 holding (up to 2^28 - 1 cases).
+bp_how_many(h) = whole([[BP_LIFT_MOD, total(lift(h, 27))]]) at "number"
+
+-- Plain 0/1 integer readout of lane i in a 1D [n, 1] stage-2 bit-packed holding.
+bp_bit_at(h, i) = whole([[2, h at [i, 0]]]) at "number"
+
+-- Constructs a 1D [length(vs), 1] stage-2 bit-packed holding from a 0/1 list `vs`.
+bp_lane(vs) = bp_yes(holding(square(2), [length(vs), 1], vs))
+
+-- Exact stage-2 holding equality (1 iff every lane agrees) and lane-vs-list check.
+bp_hold_eq(a, b) = bp_how_many(bp_differ(a, b)) == 0
+bp_lane_eq(h, vs) = bp_hold_eq(h, bp_lane(vs))
+
+-- Extracts a plain 0/1 integer list of length `n` from a 1D [n, 1] stage-2 holding.
+bp_ll_s(h, n, ord, i, acc) = [h, n, ord, i + 1, acc + bp_bit_at(h, i) * (holding(ord, [1]) after i)]
+bp_ll_d(h, n, ord, i, acc) = i >= n
+bp_ll_vec(h, n) = (until(bp_ll_s(h, n * (n >= 2), bp_max2(n, 2), 0, holding(bp_max2(n, 2), [0])), bp_ll_d) at 4) at "steps"
+bp_lane_to_list(h, n) = [[[], [bp_bit_at(h, 0)]] at [(n == 1)], bp_ll_vec(h, n)] at [(n >= 2)]
+
+-- 2D parallel coordinate lanes (save.hny) and parallel modular circle counter (search_lanes.hny).
+bp_lxy(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+bp_lanes2d(w, h) = bp_lxy(holding(square(2), [w, h], 0), holding(square(2), [w, h], 0)) after 1
+
+bp_ms_r(u, p, target) = [((((here at 0) * (here at 0) + (here at 1) * (here at 1)) mod p) == target) + 0 * u, p, target]
+bp_mod_sols_mask(n, p, target) = bp_yes((bp_ms_r(holding(square(2), [n, n], 0), p, target) after 1) at 0)
+bp_count_mod_sols(n, p, target) = bp_how_many(bp_mod_sols_mask(n, p, target))
+
+-- =============================================================================
+-- PART B: BIT-PACKED PARALLEL CSP CONSTRAINT PROPAGATION (`compute/puzzles/`)
+-- =============================================================================
+-- Each cell holds K stage-2 bit-lanes (one per candidate value) across N parallel instances at once.
+bp_csp_alive(c0, c1, c2)          = bp_any3(c0, c1, c2)
+bp_csp_contradiction(c0, c1, c2)  = bp_not(bp_any3(c0, c1, c2))
+bp_csp_decided(c0, c1, c2)        = bp_one3(c0, c1, c2)
+bp_csp_open(c0, c1, c2)           = bp_unless(bp_csp_alive(c0, c1, c2), bp_csp_decided(c0, c1, c2))
+bp_csp_forced(c_val, o1, o2)      = bp_both(c_val, bp_both(bp_not(o1), bp_not(o2)))
+bp_csp_eliminated(c_val, forced)  = bp_unless(c_val, forced)
+
+-- Single-step bidirectional peer elimination (A != B) across all N parallel instances simultaneously.
+-- Returns flat 6-element list [a0', a1', a2', b0', b1', b2'].
+bp_csp_pp(a0, a1, a2, b0, b1, b2, fa0, fa1, fa2, fb0, fb1, fb2) = [bp_csp_eliminated(a0, fb0), bp_csp_eliminated(a1, fb1), bp_csp_eliminated(a2, fb2), bp_csp_eliminated(b0, fa0), bp_csp_eliminated(b1, fa1), bp_csp_eliminated(b2, fa2)]
+bp_csp_propagate_pair(a0, a1, a2, b0, b1, b2) = bp_csp_pp(a0, a1, a2, b0, b1, b2, bp_csp_forced(a0, a1, a2), bp_csp_forced(a1, a0, a2), bp_csp_forced(a2, a0, a1), bp_csp_forced(b0, b1, b2), bp_csp_forced(b1, b0, b2), bp_csp_forced(b2, b0, b1))
+
+-- Parallel standing counts [decided, contradictions, open] for a 3-value cell, and pair aggregates.
+bp_csp_stand(c0, c1, c2) = [bp_how_many(bp_csp_decided(c0, c1, c2)), bp_how_many(bp_csp_contradiction(c0, c1, c2)), bp_how_many(bp_csp_open(c0, c1, c2))]
+bp_csp_pair_decided(pr)  = bp_how_many(bp_both(bp_csp_decided(pr at 0, pr at 1, pr at 2), bp_csp_decided(pr at 3, pr at 4, pr at 5)))
+bp_csp_pair_walls(pr)    = bp_how_many(bp_either(bp_csp_contradiction(pr at 0, pr at 1, pr at 2), bp_csp_contradiction(pr at 3, pr at 4, pr at 5)))
+
+-- 4-value parallel CSP primitives (all N instances in 1 stage-2 evaluation).
+bp_csp4_contradiction(c0, c1, c2, c3) = bp_both(bp_both(bp_not(c0), bp_not(c1)), bp_both(bp_not(c2), bp_not(c3)))
+bp_csp4_alive(c0, c1, c2, c3)         = bp_not(bp_csp4_contradiction(c0, c1, c2, c3))
+bp_csp4_decided(c0, c1, c2, c3)       = bp_both(c0, bp_none3(c1, c2, c3)) + bp_both(c1, bp_none3(c0, c2, c3)) + bp_both(c2, bp_none3(c0, c1, c3)) + bp_both(c3, bp_none3(c0, c1, c2))
+
+-- =============================================================================
+-- PART C: FORWARD & BACKWARD RFC-4180 CSV/TSV PARSERS + 3-CLOSURE AUDIT JUDGE
+-- =============================================================================
+bp_byte(t, p) = (text([t, " "]) at (p * (p >= 0) * (p < length(t)))) * (p >= 0) * (p < length(t))
+bp_trim_lf(t, n)   = n - ((n > 0) * (bp_byte(t, n - 1) == 10))
+bp_trim_crlf(t, n) = n - ((n > 0) * (bp_byte(t, n - 1) == 13))
+bp_eff_len(t)      = bp_trim_crlf(t, bp_trim_lf(t, length(t)))
+
+-- 1. Forward RFC-4180 CSV parser (left-to-right, Horner polynomial checksum mod BP_AUDIT_MOD).
+--    Handles quoted fields `"a,b"`, escaped `""` -> literal `"`, CRLF/LF, and multi-byte UTF-8.
+--    Returns [rows, total_fields, checksum].
+bp_cf_upd(t, n, p, q, r, f, h, b, is_q, is_esc, is_open, is_close, is_sep, is_nl, is_data) = bp_cf_upd2(t, n, p, q, r, f, h, is_esc, is_open, is_close, is_sep, is_nl, is_esc + is_sep + is_nl + is_data, is_esc * 34 + is_sep * BP_TOK_COMMA + is_nl * BP_TOK_ROW + is_data * b)
+bp_cf_upd2(t, n, p, q, r, f, h, is_esc, is_open, is_close, is_sep, is_nl, em, tok) = [t, n, p + 1 + is_esc, q + is_open - is_close, r + is_nl, f + is_sep + is_nl, (1 - em) * h + em * ((h * BP_HASH_BASE + tok) mod BP_AUDIT_MOD)]
+bp_cf_cls(t, n, p, q, r, f, h, b, b2, is_q, is_esc) = bp_cf_upd(t, n, p, q, r, f, h, b, is_q, is_esc, (1 - q) * is_q, q * is_q * (1 - is_esc), (1 - q) * (b == 44), (1 - q) * (b == 10), (1 - is_q) * (1 - (1 - q) * (b == 44)) * (1 - (1 - q) * (b == 10)) * (1 - (1 - q) * (b == 13)))
+bp_cf_s2(t, n, p, q, r, f, h, b, b2) = bp_cf_cls(t, n, p, q, r, f, h, b, b2, b == 34, q * (b == 34) * (p + 1 < n) * (b2 == 34))
+bp_cf_s(t, n, p, q, r, f, h) = bp_cf_s2(t, n, p, q, r, f, h, bp_byte(t, p), bp_byte(t, p + 1))
+bp_cf_d(t, n, p, q, r, f, h) = p >= n
+bp_cf_fin(st) = [st at 4, st at 5, st at 6]
+bp_csv_fwd2(t, n) = bp_cf_fin(until(bp_cf_s(t, n, 0, 0, n > 0, n > 0, 0), bp_cf_d))
+bp_csv_fwd(txt) = bp_csv_fwd2(txt, bp_eff_len(txt))
+
+-- 2. Independent Backward RFC-4180 CSV parser (right-to-left, rising-power checksum mod BP_AUDIT_MOD).
+--    Scans independently from eff_len - 1 down to 0, returning [rows, total_fields, checksum].
+bp_cb_upd(t, p, q, r, f, h, pw, b, is_q, is_esc, is_open, is_close, is_sep, is_nl, is_data) = bp_cb_upd2(t, p, q, r, f, h, pw, is_esc, is_open, is_close, is_sep, is_nl, is_esc + is_sep + is_nl + is_data, is_esc * 34 + is_sep * BP_TOK_COMMA + is_nl * BP_TOK_ROW + is_data * b)
+bp_cb_upd2(t, p, q, r, f, h, pw, is_esc, is_open, is_close, is_sep, is_nl, em, tok) = [t, p - 1 - is_esc, q + is_open - is_close, r + is_nl, f + is_sep + is_nl, (1 - em) * h + em * ((h + tok * pw) mod BP_AUDIT_MOD), (1 - em) * pw + em * ((pw * BP_HASH_BASE) mod BP_AUDIT_MOD)]
+bp_cb_cls(t, p, q, r, f, h, pw, b, b0, is_q, is_esc) = bp_cb_upd(t, p, q, r, f, h, pw, b, is_q, is_esc, (1 - q) * is_q, q * is_q * (1 - is_esc), (1 - q) * (b == 44), (1 - q) * (b == 10), (1 - is_q) * (1 - (1 - q) * (b == 44)) * (1 - (1 - q) * (b == 10)) * (1 - (1 - q) * (b == 13)))
+bp_cb_s2(t, p, q, r, f, h, pw, b, b0) = bp_cb_cls(t, p, q, r, f, h, pw, b, b0, b == 34, q * (b == 34) * (p > 0) * (b0 == 34))
+bp_cb_s(t, p, q, r, f, h, pw) = bp_cb_s2(t, p, q, r, f, h, pw, bp_byte(t, p), bp_byte(t, p - 1))
+bp_cb_d(t, p, q, r, f, h, pw) = p < 0
+bp_cb_fin(st) = [st at 3, st at 4, st at 5]
+bp_csv_bwd2(t, n) = bp_cb_fin(until(bp_cb_s(t, n - 1, 0, n > 0, n > 0, 0, 1), bp_cb_d))
+bp_csv_bwd(txt) = bp_csv_bwd2(txt, bp_eff_len(txt))
+
+-- 3. 16-byte-tower byte counter & TSV line/column counter (`p5_counts.hny`, `HE-SAR-04`).
+bp_n2(x, b)  = zero((x div 256) - b) + zero((x mod 256) - b)
+bp_n4(x, b)  = bp_n2(x div 65536, b) + bp_n2(x mod 65536, b)
+bp_n8(x, b)  = bp_n4(x div 4294967296, b) + bp_n4(x mod 4294967296, b)
+bp_n16(x, b) = bp_n8(x div 18446744073709551616, b) + bp_n8(x mod 18446744073709551616, b)
+
+bp_bc_two(t, n, p, b, c, w, x, y) = [t, n, p + 16 * w + (1 - w), b, c + w * bp_n16(x, b) + (1 - w) * zero(y - b)]
+bp_bc_s(t, n, p, b, c) = bp_bc_two(t, n, p, b, c, p + 16 <= n, t at [p * (p + 16 <= n), (p + 16) * (p + 16 <= n)], bp_byte(t, p))
+bp_bc_d(t, n, p, b, c) = p >= n
+bp_byte_count2(t, n, b) = until(bp_bc_s(t, n, 0, b, 0), bp_bc_d) at 4
+bp_byte_count(txt, b)   = bp_byte_count2(txt, bp_eff_len(txt), b)
+
+-- Independent 3rd closure (Reader C) row count via 16-byte-tower newline count.
+bp_line_count2(t, n) = (n > 0) * (bp_byte_count2(t, n, 10) + 1)
+bp_line_count(txt)   = bp_line_count2(txt, bp_eff_len(txt))
+
+-- Pure-Honey TSV line & column counter (16 bytes per step): returns [rows, total_fields, tabs].
+bp_tc_two(t, n, p, nl, tb, w, x, y) = [t, n, p + 16 * w + (1 - w), nl + w * bp_n16(x, 10) + (1 - w) * zero(y - 10), tb + w * bp_n16(x, 9) + (1 - w) * zero(y - 9)]
+bp_tc_s(t, n, p, nl, tb) = bp_tc_two(t, n, p, nl, tb, p + 16 <= n, t at [p * (p + 16 <= n), (p + 16) * (p + 16 <= n)], bp_byte(t, p))
+bp_tc_d(t, n, p, nl, tb) = p >= n
+bp_tc_fin(n, st) = [(n > 0) * ((st at 3) + 1), (n > 0) * ((st at 3) + 1) + (st at 4), st at 4]
+bp_tsv_counts2(t, n) = bp_tc_fin(n, until(bp_tc_s(t, n, 0, 0, 0), bp_tc_d))
+bp_tsv_counts(txt)   = bp_tsv_counts2(txt, bp_eff_len(txt))
+
+bp_tsv_cols2(rc)    = ((rc at 0) > 0) * ((rc at 1) div bp_max2(rc at 0, 1))
+bp_tsv_cols(txt)    = bp_tsv_cols2(bp_tsv_counts(txt))
+bp_tsv_uniform2(rc) = ((rc at 0) > 0) * (((rc at 1) mod bp_max2(rc at 0, 1)) == 0)
+bp_tsv_uniform(txt) = bp_tsv_uniform2(bp_tsv_counts(txt))
+
+-- 4. 3-Closure Cross-Audit Judge (`p5_join.hny`, `HE-JON-02`, `HE-RJW-01`, `HE-MEM-04`, `HE-MEM-05`).
+--    Uses Honey's native `whole([[m, f], [m, b], [m, c]])` & pairwise closures to classify:
+--      0 = all 3 closures agree (f == b == c)
+--      1 = record/data conflict (f == b, f != c)
+--      2 = reader bug (f != b, one matches c)
+--      3 = 3-way split (f != b, b != c, f != c)
+bp_agree2(a, b, m)    = (decided(whole([[m, a], [m, b]])) == (0 == 0)) * (a == b)
+bp_agree3(f, b, c, m) = (decided(whole([[m, f], [m, b], [m, c]])) == (0 == 0)) * (f == b) * (b == c)
+bp_audit3_c(a3, fb, fc, bc) = (1 - a3) * (fb + 2 * (1 - fb) * ((fc + bc) > 0) + 3 * (1 - fb) * (1 - fc) * (1 - bc))
+bp_audit3(f, b, c, m) = bp_audit3_c(bp_agree3(f, b, c, m), bp_agree2(f, b, m), bp_agree2(f, c, m), bp_agree2(b, c, m))
+
+bp_audit_label(code) = BP_AUDIT_LABELS_EN at cl(code, 3)
+bp_audit_deva(code)  = BP_AUDIT_LABELS_DEVA at cl(code, 3)
+bp_audit_iast(code)  = BP_AUDIT_LABELS_IAST at cl(code, 3)
+
+-- Live 3-closure CSV audit: compares Reader F rows, Reader B rows, and Reader C 16-byte-tower line count.
+bp_csv_audit3(txt, m) = bp_audit3(bp_csv_fwd(txt) at 0, bp_csv_bwd(txt) at 0, bp_line_count(txt), m)
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = द्व्यङ्कः     / dvyaṅkaḥ     (stage-2 GF(2) count)
+--   2 = शोधनम्       / śodhanam     (CSP propagation)
+--   3 = साक्ष्यत्रयम् / sākṣyatrayam (3-closure audit code)
+bp_term_id_s(s) = (s == BP_S_DVYANKA) + 2 * (s == BP_S_SODHANA) + 3 * (s == BP_S_SAKSYA)
+bp_term_id(w)   = bp_term_id_s(nsa_sounds(w))
+bp_term_deva(k) = BP_TERMS_DEVA at cl(k, 3)
+bp_term_iast(k) = BP_TERMS_IAST at cl(k, 3)
+
+-- Unified bilingual scalar query dispatch:
+--   द्व्यङ्कः/dvyaṅkaḥ         -> bp_how_many(h)
+--   शोधनम्/śodhanam           -> bp_csp_pair_decided(pr)
+--   साक्ष्यत्रयम्/sākṣyatrayam -> bp_audit3(f, b, c, m)
+bp_q2(id, h, pr, f, b, c, m) = [0, bp_how_many(h), bp_csp_pair_decided(pr), bp_audit3(f, b, c, m)] at id
+bp_query(w, h, pr, f, b, c, m) = bp_q2(bp_term_id(w), h, pr, f, b, c, m)
+
+-- Live CSV & CSP bilingual query dispatch:
+--   द्व्यङ्कः/dvyaṅkaḥ         -> bp_how_many(h)
+--   शोधनम्/śodhanam           -> bp_csp_pair_walls(pr)
+--   साक्ष्यत्रयम्/sākṣyatrayam -> bp_csv_audit3(txt, m)
+bp_qc2(id, h, pr, txt, m) = [0, bp_how_many(h), bp_csp_pair_walls(pr), bp_csv_audit3(txt, m)] at id
+bp_query_csv(w, h, pr, txt, m) = bp_qc2(bp_term_id(w), h, pr, txt, m)

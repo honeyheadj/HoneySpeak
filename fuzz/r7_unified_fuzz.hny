@@ -1,0 +1,66 @@
+-- Round 7: Unified Single-Stack Cross-Layer Fuzz (all 7 HoneySpeak libraries merged!)
+-- Joins: src/unified/core.hny src/unified/sandhi_tools.hny src/unified/rupa_engine.hny src/vcheck.hny src/speak.hny src/scene.hny src/tour.hny
+
+fz_nx(z) = (z * 75 + 74) mod 65537
+fz_snd(z) = z mod 50
+fz_w2(z) = fz_w3(fz_nx(z), fz_nx(fz_nx(z)), fz_nx(fz_nx(fz_nx(z))), fz_nx(fz_nx(fz_nx(fz_nx(z)))), fz_nx(fz_nx(fz_nx(fz_nx(fz_nx(z))))), 2 + (z mod 4))
+fz_w3(z1, z2, z3, z4, z5, n) = [text([sb(fz_snd(z1)), sb(fz_snd(z2))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4))]), text([sb(fz_snd(z1)), sb(fz_snd(z2)), sb(fz_snd(z3)), sb(fz_snd(z4)), sb(fz_snd(z5))])] at (n - 2)
+fz_word(i) = fz_w2(fz_nx(1001 + i * 97))
+
+-- 1. Cross-Codec Differential Oracle (64 seeded words: word codec vs message codec)
+-- Check: onemessage(todeva(w), toiast(w)), msg_to_iast(todeva(w)) == toiast(w), todevanagari(toiast(w)) == todeva(w), fromany(iast(w)) == w
+-- Use sw(t) / wl(s) where fast, plus onemessage via sw for speed? No, test real sounds()/onemessage() on 16 seeds + sw/wl on all 64!
+-- Actually 64 words x 4 msg calls = 256 calls -> ~18s, totally fast! Let's run full real sounds/msg_to_iast/todevanagari/onemessage on 32 seeds + all 12 colliding digraph pairs!
+fz_cc_s(i, n, ok1, ok2, ok3, ok4, ff) = fz_cc_b(i, n, ok1, ok2, ok3, ok4, ff, fz_word(i))
+fz_cc_b(i, n, ok1, ok2, ok3, ok4, ff, w) = fz_cc_c(i, n, ok1, ok2, ok3, ok4, ff, w, todeva(w), toiast(w))
+fz_cc_c(i, n, ok1, ok2, ok3, ok4, ff, w, dv, ia) = fz_cc_d(i, n, ok1, ok2, ok3, ok4, ff, onemessage(dv, ia), msg_to_iast(dv) == ia, todevanagari(ia) == dv, fromany(iast(w)) == w)
+fz_cc_d(i, n, ok1, ok2, ok3, ok4, ff, c1, c2, c3, c4) = [i + 1, n, ok1 + c1, ok2 + c2, ok3 + c3, ok4 + c4, [ff, i] at ((ff < 0) * ((c1 * c2 * c3 * c4) == 0))]
+fz_cc_dn(i, n, ok1, ok2, ok3, ok4, ff) = i >= n
+ask until(fz_cc_s(0, 32, 0, 0, 0, 0, -1), fz_cc_dn)
+
+-- All 12 colliding digraph pairs: (a,i), (a,u), and 10 (unaspirated stop, h)
+FZ_D1 = [0, 0, 14, 16, 19, 21, 24, 26, 29, 31, 34, 36]
+FZ_D2 = [2, 4, 46, 46, 46, 46, 46, 46, 46, 46, 46, 46]
+fz_dg_s(i, ok, ff) = fz_dg_b(i, ok, ff, text([sb(FZ_D1 at i), sb(FZ_D2 at i)]))
+fz_dg_b(i, ok, ff, w) = fz_dg_c(i, ok, ff, (onemessage(todeva(w), toiast(w))) * (msg_to_iast(todeva(w)) == toiast(w)) * (fromany(toiast(w)) == w) * (fromany(devanagari(w)) == w))
+fz_dg_c(i, ok, ff, c) = [i + 1, ok + c, [ff, i] at ((ff < 0) * (c == 0))]
+fz_dg_dn(i, ok, ff) = i >= 12
+ask until(fz_dg_s(0, 0, -1), fz_dg_dn)
+
+-- 2. Cross-Layer 30-Root Dhātupāṭha Oracle: rupa_engine -> vcheck + onemessage + jn/decomp
+fz_pick(i) = fz_nx(3001 + i * 131) mod ND
+FZ_RAMAH = nn(fromany("rāma"), 0, 0)
+fz_sp_s(J, i, fd) = [J, i + 1, [fd, i] at ((fd < 0) * (((by(J, i) == 32) + (by(J, i) == 97)) > 0))]
+fz_sp_d(J, i, fd) = (i >= length(J)) + (fd >= 0)
+fz_split(J) = until(fz_sp_s(J, 0, -1), fz_sp_d) at 2
+fz_sA(J, p) = sl(J, 0, p)
+fz_sB(J, p) = [sl(J, p + 1, length(J)), sl(J, p, length(J))] at (by(J, p) == 97)
+fz_sdec_ok(L, R) = fz_sdec2(L, R, jn(L, R, 1))
+fz_sdec2(L, R, J) = fz_sdec3(L, R, J, fz_split(J))
+fz_sdec3(L, R, J, p) = [1, occ(decomp([L, fz_sA(J, p)] at (p >= 0), [R, fz_sB(J, p)] at (p >= 0)), text(["|", L, " ", R, "|"])) > 0] at (p >= 0)
+
+-- Tally over 30 seeded roots: [i, total, built, ok_om_p, ok_om_i, ok_vr_p, ok_vr_i, ok_dec, first_fail_j]
+fz_cl_s(i, n, bt, omp, omi, vrp, vri, dck, ff) = fz_cl_b(i, n, bt, omp, omi, vrp, vri, dck, ff, fz_pick(i))
+fz_cl_b(i, n, bt, omp, omi, vrp, vri, dck, ff, j) = fz_cl_c(i, n, bt, omp, omi, vrp, vri, dck, ff, j, rr(j), gcl(rr(j), rg(j)), [0, 1] at (rv(j) == 1))
+fz_cl_c(i, n, bt, omp, omi, vrp, vri, dck, ff, j, r, g, vv) = fz_cl_d(i, n, bt, omp, omi, vrp, vri, dck, ff, j, built(r, g), pform(r, g, vv, 0), mform(r, g, 2, 0, 6))
+fz_cl_d(i, n, bt, omp, omi, vrp, vri, dck, ff, j, b, fp, fi) = fz_cl_e(i, n, bt, omp, omi, vrp, vri, dck, ff, j, b, b * onemessage(todeva(fp), toiast(fp)), b * onemessage(todeva(fi), toiast(fi)), b * (vreal(fp) > 0), b * (vreal(fi) > 0), b * fz_sdec_ok(FZ_RAMAH, [FZ_RAMAH, fp] at b))
+fz_cl_e(i, n, bt, omp, omi, vrp, vri, dck, ff, j, b, c1, c2, c3, c4, c5) = [i + 1, n, bt + b, omp + c1, omi + c2, vrp + c3, vri + c4, dck + c5, [ff, j] at ((ff < 0) * b * ((c1 * c2 * c3 * c4 * c5) == 0))]
+fz_cl_dn(i, n, bt, omp, omi, vrp, vri, dck, ff) = i >= n
+ask until(fz_cl_s(0, 30, 0, 0, 0, 0, 0, 0, -1), fz_cl_dn)
+
+-- 3. Cross-Layer Bilingual Parity (Devanagari == IAST across all layers)
+fz_eq7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+fz_eq8(a, b) = fz_eq7(a, b) * ((a at 7) == (b at 7))
+ask fz_eq7(scene(["रामः", "वनात्", "ग्रामं", "गच्छति", "", "", "", ""]), scene(["rāmaḥ", "vanāt", "grāmaṃ", "gacchati", "", "", "", ""]))
+ask fz_eq8(tour(["वने", "गच्छामि", "", "", "", "", "", ""]), tour(["vane", "gacchāmi", "", "", "", "", "", ""]))
+ask parse3("रामः", "ग्रामम्", "गच्छति") == parse3("rāmaḥ", "grāmam", "gacchati")
+ask vkvak(["गम्", "भ्वादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]) == vkvak(["gam", "bhvādiḥ", "laṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])
+ask paricaya("सन्ति") == paricaya("santi")
+ask onemessage("रामः वनात् ग्रामं गच्छति", "rāmaḥ vanāt grāmaṃ gacchati")
+
+-- 4. Planted Faults (must ALL be caught in the unified stack)
+ask onemessage("रामः", "māraḥ")
+ask vreal(fromany("kṭp"))
+ask bytes(scene_check(["सूर्यः", "चन्द्रः", "गच्छति", "", "", "", "", ""]))
+ask bytes(vkvak(["गम्", "भ्वादिः", "अदादिः", "लट्", "प्रथमपुरुषः", "एकवचनम्", "", ""]))
+ask bytes(tour_check(["वृक्षाः", "अस्ति", "", "", "", "", "", ""]))

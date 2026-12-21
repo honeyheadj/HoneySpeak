@@ -1,0 +1,245 @@
+-- HONEYSPEAK UNIFIED LIBRARY #29: PURE-HONEY PCM AUDIO OSCILLATOR, RIFF/WAVE ENCODER,
+-- CLOSED-FORM ACOUSTIC SOUND DICTIONARY & 16-SYLLABLE ANUṢṬUBH METRICAL ANALYZER
+-- File: /home/kingchipo/AGDEV/honeyspeak/src/unified/snd_pcm_dict.hny
+--
+-- Grounded in HoneyExtract (`lib/honey_sound.hny`, `lib/light_sound.hny`),
+-- HoneySound (`HE-SDC`, `HE-DMP`, `HE-MCH`, `HE-PRM`, `HE-DIA`, `HE-ADB`),
+-- and Sanskrit Chandas research (`turn_of_16.hny`: `HE-LGR-01`, `HE-OLN-01`, `HE-OLN-05`).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- Strict symbol prefix: ALL top-level identifiers use `sd_` or `SD_` (0 collisions with Libraries 1-28).
+-- Depends only on Library #1 (`core.hny`: `by`, `cl`, `inr`) and Library #13 (`native_sound_agent.hny`:
+-- `nsa_sounds`, `nsa_sthana_counts`, `nsa_matra`); output WAV streams interoperate directly with
+-- `bytes(...)` / `hny run --bytes` and Library #12 `nm_sha256_hex(...)`.
+--
+-- Parts:
+--   A. Pure-Honey PCM Audio Oscillator & Binary RIFF/WAVE Encoder (`sd_wheel`, `sd_le2`, `sd_le4`,
+--      `sd_wav_header`, `sd_peak`, `sd_peak_norm`, `sd_wav_encode`, `sd_tone_holding`, `sd_tone_wav`,
+--      `sd_sanskrit_period`, `sd_sanskrit_holding`, `sd_sanskrit_tone_wav`).
+--   B. Closed-Form Acoustic Sound Dictionary (`sd_lpf`, `sd_phi`, `sd_kind`, `sd_kept_chars`,
+--      `sd_cut_count`, `sd_sound_pairs`, `sd_has_heat`, `sd_dir_order`, `sd_c2_even`, `sd_r2_even`,
+--      `sd_r_rest_even`, `sd_gamma_even`, `sd_exchanges`, `sd_kept_qty`, `sd_two_suffice`,
+--      `sd_frozen_shear`, `sd_prime_poly3`, `sd_prime_poly5`, `sd_dial_c2`, `sd_dial_isotropic`,
+--      `sd_dial_twoway`, `sd_f3_kept_len`, `sd_dict_row`).
+--   C. 16-Syllable Anuṣṭubh Śloka Metrical Wall & Word-Order Wall Analyzer (`sd_anustubh_weights`,
+--      `sd_anustubh_count`, `sd_anustubh_cadence`, `sd_anustubh_wall`, `sd_anustubh_ok`).
+--   D. Bilingual Sanskrit Dispatch (`Deva == IAST` via `nsa_sounds`):
+--      `स्वरः`/`svaraḥ`, `नादकोशः`/`nādakośaḥ`, `छन्दः`/`chandaḥ`, `तरङ्गध्वनिः`/`taraṅgadhvaniḥ`.
+
+-- =============================================================================
+-- CONSTANTS & CORE HELPERS
+-- =============================================================================
+SD_MAX_AMP     = 32767
+SD_Q28         = 268435456
+SD_HALF_Q28    = 134217728
+SD_PI_HALF_Q28 = 421657428
+
+SD_RIFF        = text("RIFF") + 0
+SD_WAVEFMT     = text("WAVEfmt ") + 0
+SD_DATA        = text("data") + 0
+
+SD_S_SVARA     = nsa_sounds("svaraḥ")
+SD_S_NADAKOS   = nsa_sounds("nādakośaḥ")
+SD_S_CHANDAS   = nsa_sounds("chandaḥ")
+SD_S_TARANGA   = nsa_sounds("taraṅgadhvaniḥ")
+
+SD_TERMS_DEVA  = ["", "स्वरः", "नादकोशः", "छन्दः", "तरङ्गध्वनिः"]
+SD_TERMS_IAST  = ["", "svaraḥ", "nādakośaḥ", "chandaḥ", "taraṅgadhvaniḥ"]
+
+sd_min2(a, b) = [a, b] at (b < a)
+sd_max2(a, b) = [a, b] at (b > a)
+sd_pos(n) = [1, n] at (n > 0)
+
+-- Element-wise scalar list equality (Honey V1 `==` compares scalars/rationals/texts, not nested lists)
+sd_leq_s(a, b, i, n, ok) = [a, b, i + 1, n, ok * ((a at [i]) == (b at [i]))]
+sd_leq_d(a, b, i, n, ok) = (i >= n) + (ok == 0)
+sd_list_eq(a, b) = (length(a) == length(b)) * (until(sd_leq_s(a, b, 0, sd_min2(length(a), length(b)), 1), sd_leq_d) at 4)
+
+-- =============================================================================
+-- PART A: PURE-HONEY PCM OSCILLATOR & BINARY RIFF/WAVE ENCODER
+-- =============================================================================
+-- 1. Exact whole-number cosine oscillator `sd_wheel(n, r)` (HE-TON-02, `honey_sound.hny`):
+--    Quarter-turn Horner cosine in Q28 fixed point; output in [-32767, 32767], error <= 1 LSB.
+--    Evaluates at ANY arbitrary tick `n` in O(1) via Euclidean `n mod r`.
+sd_wheel_5(y, c, k) = SD_Q28 - (((y * c) div SD_Q28) div k)
+sd_wheel_4(y) = (sd_wheel_5(y, sd_wheel_5(y, sd_wheel_5(y, sd_wheel_5(y, sd_wheel_5(y, sd_wheel_5(y, SD_Q28, 132), 90), 56), 30), 12), 2) * SD_MAX_AMP + SD_HALF_Q28) div SD_Q28
+sd_wheel_3(s, x) = s * sd_wheel_4((x * x) div SD_Q28)
+sd_wheel_2(q, w, r) = sd_wheel_3((q == 0) + (q == 3) - (q == 1) - (q == 2), (SD_PI_HALF_Q28 * (w + ((q mod 2) == 1) * (r - (2 * w)))) div r)
+sd_wheel_p(n, r) = sd_wheel_2((4 * (n mod r)) div r, (4 * (n mod r)) mod r, r)
+sd_wheel(n, r) = sd_wheel_p(n, sd_pos(r))
+
+-- 2. Little-endian 16-bit & 32-bit binary encoders and 44-byte RIFF/WAVE mono 16-bit PCM header.
+--    Each returns a big-endian-stored byte integer whose bytes are the exact LE representation.
+sd_le2_u(u) = (u mod 256) * 256 + (u div 256)
+sd_le2(v) = sd_le2_u(v mod 65536)
+sd_le4_u(u) = sd_le2_u(u mod 65536) * 65536 + sd_le2_u(u div 65536)
+sd_le4(v) = sd_le4_u(v mod 4294967296)
+sd_app2(h, v) = h * 65536 + sd_le2(v)
+sd_app4(h, v) = h * 4294967296 + sd_le4(v)
+
+sd_wh1(n) = sd_app4(SD_RIFF, 36 + 2 * n)
+sd_wh2(h, r) = sd_app2(sd_app2(sd_app4(sd_app4(sd_app2(sd_app2(sd_app4(h, 16), 1), 1), r), 2 * r), 2), 16)
+sd_wav_header(n_samples, rate) = sd_app4(sd_wh2(sd_wh1(n_samples) * (256 ^ 8) + SD_WAVEFMT, rate) * (256 ^ 4) + SD_DATA, 2 * n_samples)
+
+-- 3. Parallel O(log n) binary-tree peak finder & anti-clipping normalizer (`light_sound.hny`, HE-TIM-01).
+--    Operates on any [n, 1] placed holding of signed integer samples with zero clipping and zero div-by-0.
+sd_abs_u(u) = u * (u > 0) - u * (u < 0)
+sd_sh0(a) = along(a, 0)
+sd_max_p(a, b) = [a + (b > a) * (b - a), b]
+sd_pk_step(m, k, n) = [(sd_max_p(m, sd_sh0(m) after k) after 1) at 0, 2 * k, n]
+sd_pk_done(m, k, n) = k >= n
+sd_peak(h, n) = (until(sd_pk_step(sd_abs_u(h) after 1, 1, sd_pos(n)), sd_pk_done) at 0) at [0, 0]
+
+sd_scale_r(u, tgt, pk) = [(u > 0) * ((u * tgt) div pk) - (u < 0) * (((0 - u) * tgt) div pk), tgt, pk]
+sd_peak_norm_2(h, tgt, pk) = (sd_scale_r(h, tgt, pk + (pk == 0)) after 1) at 0
+sd_peak_norm(h, n, target) = sd_peak_norm_2(h, target + (target <= 0) * (SD_MAX_AMP - target), sd_peak(h, n))
+
+-- 4. Pure-Honey RIFF/WAVE binary stream encoder (`44 + 2*n` exact bytes, zero-byte preserving).
+--    Because `sd_wav_header` begins with 'R' (0x52 != 0), shifting left by `256 ^ (2 * n)` and adding
+--    `text(read(le_samples, 2, 16))` preserves every leading and internal 0x00 PCM byte.
+sd_le2_r(u) = sd_le2(u)
+sd_wav_encode_n(h, n, rate) = sd_wav_header(n, rate) * (256 ^ (2 * n)) + text(read(sd_le2_r(h) after 1, 2, 16))
+sd_wav_encode(h, n_samples, rate) = sd_wav_encode_n(h, sd_pos(n_samples), sd_pos(rate))
+
+-- 5. Pure cosine tone & script-invariant Sanskrit 5-sthāna harmonic WAV synthesis (`Deva == IAST`).
+sd_tone_r(u, p) = [0 * u + sd_wheel(here at 0, p), p]
+sd_tone_holding(period, n_samples) = (sd_tone_r(holding(square(2), [sd_pos(n_samples), 1], 0), sd_pos(period)) after 1) at 0
+sd_tone_wav(period, n_samples, rate) = sd_wav_encode(sd_peak_norm(sd_tone_holding(period, n_samples), n_samples, SD_MAX_AMP), n_samples, rate)
+
+sd_sanskrit_period_c(c) = 16 + ((3 * (c at [0]) + 5 * (c at [1]) + 7 * (c at [2]) + 11 * (c at [3]) + 13 * (c at [4])) mod 48)
+sd_sanskrit_period(t) = sd_sanskrit_period_c(nsa_sthana_counts(t))
+
+sd_sthana_r(u, c0, c1, c2, c3, c4, p0, fb) = [0 * u + c0 * sd_wheel(here at 0, p0) + c1 * sd_wheel(2 * (here at 0), p0) + c2 * sd_wheel(3 * (here at 0), p0) + c3 * sd_wheel(4 * (here at 0), p0) + c4 * sd_wheel(5 * (here at 0), p0) + fb * sd_wheel(here at 0, p0), c0, c1, c2, c3, c4, p0, fb]
+sd_sthana_h2(c, n, p0, fb) = (sd_sthana_r(holding(square(2), [sd_pos(n), 1], 0), c at [0], c at [1], c at [2], c at [3], c at [4], p0, fb) after 1) at 0
+sd_sthana_h1(c, n) = sd_peak_norm(sd_sthana_h2(c, n, sd_sanskrit_period_c(c), ((c at [0]) + (c at [1]) + (c at [2]) + (c at [3]) + (c at [4])) == 0), n, SD_MAX_AMP)
+sd_sanskrit_holding(t, n_samples) = sd_sthana_h1(nsa_sthana_counts(t), n_samples)
+sd_sanskrit_tone_wav(t, n_samples, rate) = sd_wav_encode(sd_sanskrit_holding(t, n_samples), n_samples, rate)
+
+-- =============================================================================
+-- PART B: CLOSED-FORM ACOUSTIC SOUND DICTIONARY (HE-SDC/DMP/MCH/PRM/DIA/ADB)
+-- =============================================================================
+-- 1. Arithmetic foundation: least prime factor `sd_lpf(n)` and Euler totient `sd_phi(n)`.
+sd_lpf_s(n, d) = [n, d + 1]
+sd_lpf_d(n, d) = (d * d > n) + ((n mod d) == 0)
+sd_lpf_fin(n, d) = [n, d] at ((n mod d) == 0)
+sd_lpf_r(r) = sd_lpf_fin(r at 0, r at 1)
+sd_lpf(n) = [1, sd_lpf_r(until(sd_lpf_s(n, 2), sd_lpf_d))] at (n >= 2)
+
+sd_phi_s(m, d, prev, res) = [[m, d + 1, prev, res], [m div d, d, d, res - (d != prev) * (res div d)]] at ((m mod d) == 0)
+sd_phi_d(m, d, prev, res) = (d * d) > m
+sd_phi_fin(m, prev, res) = res - ((m > 1) * (m != prev)) * (res div m)
+sd_phi_r(r) = sd_phi_fin(r at 0, r at 2, r at 3)
+sd_phi(n) = [0, sd_phi_r(until(sd_phi_s(n, 2, 0, n), sd_phi_d))] at (n >= 1)
+
+-- 2. HE-SDC-02 Sound Dictionary table (kind, kept, cut c, sound pairs, heat, direction order k^{c+1}).
+--    sd_kind(n): 0 = even, 1 = odd composite, 2 = odd prime.
+sd_kind(n) = [((n >= 3) * (sd_lpf(n) == n)) + 1, 0] at ((n mod 2) == 0)
+sd_kept_chars(n) = [sd_phi(n) + 1, [(n div 2) + 1, (n div 3) + 1] at ((n mod 6) == 0)] at ((n mod 2) == 0)
+sd_cut_count(n) = [0, n - sd_kept_chars(n)] at (n >= 2)
+sd_sound_pairs(n) = [1, (sd_lpf(n) - 1) div 2, 0] at sd_kind(n)
+sd_has_heat(n) = (sd_kind(n) == 1)
+sd_dir_order(n) = sd_cut_count(n) + 1
+
+-- 3. HE-DMP-03..06 Exact rational viscosity & character rates on even orders.
+sd_c2_even(n) = ratio(n, 2 * (n + 1))
+sd_r2_even(n) = [ratio(n + 2, n + 1), ratio(n + 6, n + 1)] at ((n mod 6) == 0)
+sd_r_rest_even(n) = [2, 3] at ((n mod 6) == 0)
+sd_gamma_even(n) = [ratio(1, 8) * (ratio(n + 1, n + 2) + ratio(1, n + 1)), ratio(1, 8) * (ratio(n + 1, n + 6) + ratio(2, 3 * (n + 1)))] at ((n mod 6) == 0)
+
+-- 4. HE-MCH-02..06 Two-unit machine exchanges, kept quantities, sufficiency & frozen shear (with rest).
+sd_exchanges_e(h, n) = ((h * (h + 1)) div 2) + n * ((n mod 6) == 0)
+sd_exchanges(n) = [0, sd_exchanges_e(n div 2, n)] at ((n > 0) * ((n mod 2) == 0))
+sd_kept_qty(n) = [n + 1, [(n div 2) + 1, (n div 3) + 1] at ((n mod 6) == 0)] at ((n mod 2) == 0)
+sd_two_suffice(n) = ((n > 0) * ((n mod 2) == 0)) * (sd_kept_qty(n) == (sd_phi(n) + 1))
+sd_frozen_shear(n) = ((n > 0) * ((n mod 2) == 0)) * ((n mod 6) != 0)
+
+-- 5. HE-PRM-02 Prime-order speed polynomials P_3(s) = 16s^3 - 10s, P_5(s) = 96s^5 - 112s^3 + 26s.
+sd_prime_poly3(s) = 16 * s * s * s - 10 * s
+sd_prime_poly5(s) = 96 * s * s * s * s * s - 112 * s * s * s + 26 * s
+
+-- 6. HE-DIA-03..04 Full-space dial speed c^2, N2 isotropy (a == 1/2), and two-way sign criterion.
+sd_dial_c2(n, a, cos2) = ratio(n, 2 * (n + 1)) * (a * cos2 + (1 - a) * (1 - cos2))
+sd_dial_isotropic(a) = (a == ratio(1, 2))
+sd_dial_twoway(n) = (n > 0) * ((n mod 2) == 0)
+
+-- 7. HE-ADB-03 Hexagonal kept-length F_3 ramified-prime conservation (6 | n).
+sd_f3_kept_len(n) = (n > 0) * ((n mod 6) == 0)
+
+-- Complete 8-field dictionary summary row for engine order `n`:
+-- [kind, lpf, kept_chars, cut_count, sound_pairs, dir_order, frozen_shear, f3_kept_len]
+sd_dict_row(n) = [sd_kind(n), sd_lpf(n), sd_kept_chars(n), sd_cut_count(n), sd_sound_pairs(n), sd_dir_order(n), sd_frozen_shear(n), sd_f3_kept_len(n)]
+
+-- =============================================================================
+-- PART C: 16-SYLLABLE ANUṢṬUBH ŚLOKA METRICAL & WORD-ORDER WALL ANALYZER
+-- =============================================================================
+-- Script-invariant (`Deva == IAST`) scanner over `nsa_sounds(t)` implementing `HE-LGR-01`,
+-- `HE-OLN-01`, and `HE-OLN-05` (`turn_of_16.hny`).
+-- Syllable weight: L = 0, G = 1 (guru by inherent long vowel/diphthong, anusvāra/visarga,
+-- conjunct following consonant `kcon >= 2`, or pāda-final `pādānta` at indices 7 and 15).
+-- Decided śloka cadence (0-indexed): pos 12 = L(0), pos 13 = G(1), pos 14 = L(0).
+-- Wall codes (`sd_anustubh_wall(t)`):
+--   0 = valid 16-syllable anuṣṭubh half-verse
+--   1 = wrong syllable count (`count != 16`)
+--   2 = cadence position 12 (13th syllable) violation (expected L=0)
+--   3 = cadence position 13 (14th syllable) violation (expected G=1)
+--   4 = cadence position 14 (15th syllable) violation (expected L=0)
+--   5 = vowel-less token (`HE-OLN-05`)
+
+sd_syl_wt(pend, kcon, yv, q) = ((pend == 2) + yv + (kcon >= 2) + (q == 7) + (q == 15)) > 0
+
+sd_an_next(s, i, pend, kcon, yv, q, bits, ts, tv, bt, iv, ic, im, isp, m_new, emit) = [s, i + 1, [pend, m_new] at iv, [kcon + ic * (pend > 0), 0] at iv, [(yv + im * (pend > 0)) > 0, 0] at iv, q + emit, bits + emit * sd_syl_wt(pend, kcon, yv, q) * (2 ^ q), [(ts + ((iv + ic + im) > 0)) > 0, 0] at isp, [(tv + iv) > 0, 0] at isp, (bt + isp * ts * (1 - tv)) > 0]
+sd_an_byte(s, i, pend, kcon, yv, q, bits, ts, tv, bt, b, sk) = sd_an_next(s, i, pend, kcon, yv, q, bits, ts, tv, bt, (1 - sk) * (b >= 48) * (b < 62), (1 - sk) * (b >= 62) * (b <= 94), (1 - sk) * ((b == 95) + (b == 96)), (1 - sk) * (b == 32), nsa_matra(b - 48), (1 - sk) * (b >= 48) * (b < 62) * (pend > 0))
+sd_an_step(s, i, pend, kcon, yv, q, bits, ts, tv, bt) = sd_an_byte(s, i, pend, kcon, yv, q, bits, ts, tv, bt, by(s, i), inr(s, i))
+sd_an_done(s, i, pend, kcon, yv, q, bits, ts, tv, bt) = i >= length(s)
+
+sd_an_fin2(pend, kcon, yv, q, bits, ts, tv, bt) = [q + (pend > 0), bits + (pend > 0) * sd_syl_wt(pend, kcon, yv, q) * (2 ^ q), (bt + ts * (1 - tv)) > 0]
+sd_an_fin(r) = sd_an_fin2(r at 2, r at 3, r at 4, r at 5, r at 6, r at 7, r at 8, r at 9)
+sd_an_scan(s) = sd_an_fin(until(sd_an_step(s, 0, 0, 0, 0, 0, 0, 0, 0, 0), sd_an_done))
+
+sd_bit_at(bits, q) = (bits div (2 ^ q)) mod 2
+sd_bl_s(bits, n, ord, i, acc) = [bits, n, ord, i + 1, acc + sd_bit_at(bits, i) * (holding(ord, [1]) after i)]
+sd_bl_d(bits, n, ord, i, acc) = i >= n
+sd_bits_to_list(bits, n) = [[[], [bits mod 2]] at (n == 1), (until(sd_bl_s(bits, n, sd_max2(n, 2), 0, holding(sd_max2(n, 2), [0])), sd_bl_d) at 4) at "steps"] at (n >= 2)
+
+sd_anustubh_weights_r(r) = sd_bits_to_list(r at [1], r at [0])
+sd_anustubh_weights(t) = sd_anustubh_weights_r(sd_an_scan(nsa_sounds(t)))
+sd_anustubh_count(t) = sd_an_scan(nsa_sounds(t)) at [0]
+sd_anustubh_cadence_r(r) = [[0, 0, 0], [sd_bit_at(r at [1], 12), sd_bit_at(r at [1], 13), sd_bit_at(r at [1], 14)]] at ((r at [0]) >= 15)
+sd_anustubh_cadence(t) = sd_anustubh_cadence_r(sd_an_scan(nsa_sounds(t)))
+
+sd_an_wall2(cnt, bits, bt) = [[[[[0, 4] at (sd_bit_at(bits, 14) != 0), 3] at (sd_bit_at(bits, 13) != 1), 2] at (sd_bit_at(bits, 12) != 0), 5] at (bt > 0), 1] at (cnt != 16)
+sd_anustubh_wall_r(r) = sd_an_wall2(r at [0], r at [1], r at [2])
+sd_anustubh_wall(t) = sd_anustubh_wall_r(sd_an_scan(nsa_sounds(t)))
+sd_anustubh_ok(t) = (sd_anustubh_wall(t) == 0)
+
+-- =============================================================================
+-- PART D: BILINGUAL SANSKRIT DISPATCH (Deva == IAST via `nsa_sounds`)
+-- =============================================================================
+-- Terms:
+--   1 = स्वरः      / svaraḥ          (oscillator `sd_wheel`)
+--   2 = नादकोशः    / nādakośaḥ       (sound dictionary kind / frozen-shear)
+--   3 = छन्दः      / chandaḥ         (anuṣṭubh meter ok)
+--   4 = तरङ्गध्वनिः / taraṅgadhvaniḥ  (wav byte length)
+sd_term_id_s(s) = (s == SD_S_SVARA) + 2 * (s == SD_S_NADAKOS) + 3 * (s == SD_S_CHANDAS) + 4 * (s == SD_S_TARANGA)
+sd_term_id(w) = sd_term_id_s(nsa_sounds(w))
+sd_term_deva(k) = SD_TERMS_DEVA at [cl(k, 4)]
+sd_term_iast(k) = SD_TERMS_IAST at [cl(k, 4)]
+
+sd_tone_len_if(id, r, n, rate) = [0, length(sd_tone_wav(r, [1, n] at (id == 4), rate))] at (id == 4)
+sd_sanskrit_len_if(id, t, n, rate) = [0, length(sd_sanskrit_tone_wav(t, [1, n] at (id == 4), rate))] at (id == 4)
+
+-- Unified bilingual scalar dispatch (`sd_query`):
+--   स्वरः/svaraḥ          -> sd_wheel(n, r)
+--   नादकोशः/nādakośaḥ    -> sd_kind(n)
+--   छन्दः/chandaḥ        -> sd_anustubh_ok(t)
+--   तरङ्गध्वनिः/taraṅgadhvaniḥ -> length(sd_tone_wav(r, n, 8000))
+sd_q2(id, n, r, t) = [0, sd_wheel(n, r), sd_kind(n), sd_anustubh_ok(t), sd_tone_len_if(id, r, n, 8000)] at [id]
+sd_query(w, n, r, t) = sd_q2(sd_term_id(w), n, r, t)
+
+-- Bilingual sound-physics dispatch (`sd_query_sound`):
+--   स्वरः/svaraḥ          -> sd_wheel(n, r)
+--   नादकोशः/nādakośaḥ    -> sd_frozen_shear(n)
+--   छन्दः/chandaḥ        -> sd_anustubh_ok(t)
+--   तरङ्गध्वनिः/taraṅgadhvaniḥ -> length(sd_sanskrit_tone_wav(t, n, rate))
+sd_qs2(id, n, r, t, rate) = [0, sd_wheel(n, r), sd_frozen_shear(n), sd_anustubh_ok(t), sd_sanskrit_len_if(id, t, n, rate)] at [id]
+sd_query_sound(w, n, r, t, rate) = sd_qs2(sd_term_id(w), n, r, t, rate)

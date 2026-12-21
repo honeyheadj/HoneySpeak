@@ -1,0 +1,106 @@
+-- Round 14 Verification Suite: Pāṇinian luṅ Aorist (7 Formations + ciṇ), luṭ Periphrastic Future & 3D Multi-Clause Discourse
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+ck_lut(r, g, v, k, ex) = eq_t(lut(fromiast(r), g, v, k), fromiast(ex))
+ck_lut_c(r, g, v, k, ex) = eq_t(lut_caus(fromiast(r), g, v, k), fromiast(ex))
+ck_lun(r, g, v, k, ex) = eq_t(lun(fromiast(r), g, v, k), fromiast(ex))
+ck_lun_c(r, g, v, k, ex) = eq_t(lun_caus(fromiast(r), g, v, k), fromiast(ex))
+ck_lun_p(r, g, k, ex) = eq_t(lun_pas(fromiast(r), g, k), fromiast(ex))
+
+-- ============================================================================
+-- P14.1: luṭ PERIPHRASTIC FUTURE (38/38: 20 distinct roots + 9 bhū active + 9 edh middle)
+-- ============================================================================
+LUT_20 = ck_lut("bhū", 1, 0, 0, "bhavitā") + ck_lut("paṭh", 1, 0, 0, "paṭhitā") + ck_lut("edh", 1, 1, 0, "edhitā") + ck_lut("cur", 10, 0, 0, "corayitā") + ck_lut_c("bhū", 1, 0, 0, "bhāvayitā") + ck_lut("nī", 1, 0, 0, "netā") + ck_lut("kṛ", 8, 0, 0, "kartā") + ck_lut("śru", 5, 0, 0, "śrotā") + ck_lut("ji", 1, 0, 0, "jetā") + ck_lut("dā", 3, 0, 0, "dātā") + ck_lut("vac", 2, 0, 0, "vaktā") + ck_lut("budh", 4, 1, 0, "boddhā") + ck_lut("dah", 1, 0, 0, "dagdhā") + ck_lut("labh", 1, 1, 0, "labdhā") + ck_lut("dṛś", 1, 0, 0, "draṣṭā") + ck_lut("sṛj", 6, 0, 0, "sraṣṭā") + ck_lut("yaj", 1, 0, 0, "yaṣṭā") + ck_lut("tyaj", 1, 0, 0, "tyaktā") + ck_lut("gam", 1, 0, 0, "gantā") + ck_lut("han", 2, 0, 0, "hantā")
+
+LUT_BHU9 = ck_lut("bhū", 1, 0, 0, "bhavitā") + ck_lut("bhū", 1, 0, 1, "bhavitārau") + ck_lut("bhū", 1, 0, 2, "bhavitāraḥ") + ck_lut("bhū", 1, 0, 3, "bhavitāsi") + ck_lut("bhū", 1, 0, 4, "bhavitāsthaḥ") + ck_lut("bhū", 1, 0, 5, "bhavitāstha") + ck_lut("bhū", 1, 0, 6, "bhavitāsmi") + ck_lut("bhū", 1, 0, 7, "bhavitāsvaḥ") + ck_lut("bhū", 1, 0, 8, "bhavitāsmaḥ")
+
+LUT_EDH9 = ck_lut("edh", 1, 1, 0, "edhitā") + ck_lut("edh", 1, 1, 1, "edhitārau") + ck_lut("edh", 1, 1, 2, "edhitāraḥ") + ck_lut("edh", 1, 1, 3, "edhitāse") + ck_lut("edh", 1, 1, 4, "edhitāsāthe") + ck_lut("edh", 1, 1, 5, "edhitādhve") + ck_lut("edh", 1, 1, 6, "edhitāhe") + ck_lut("edh", 1, 1, 7, "edhitāsvahe") + ck_lut("edh", 1, 1, 8, "edhitāsmahe")
+
+-- ============================================================================
+-- P14.2: luṅ AORIST — ALL 7 PĀṆINIAN FORMATIONS + ciṇ PASSIVE (104/104)
+-- ============================================================================
+-- F1: Root aorist (15/15)
+LN_F1 = ck_lun("dā", 3, 0, 0, "adāt") + ck_lun("dā", 3, 0, 2, "aduḥ") + ck_lun("dhā", 3, 0, 0, "adhāt") + ck_lun("sthā", 1, 0, 0, "asthāt") + ck_lun("pā", 1, 0, 0, "apāt") + ck_lun("i", 2, 0, 0, "agāt") + ck_lun("bhū", 1, 0, 0, "abhūt") + ck_lun("bhū", 1, 0, 1, "abhūtām") + ck_lun("bhū", 1, 0, 2, "abhūvan") + ck_lun("bhū", 1, 0, 3, "abhūḥ") + ck_lun("bhū", 1, 0, 4, "abhūtam") + ck_lun("bhū", 1, 0, 5, "abhūta") + ck_lun("bhū", 1, 0, 6, "abhūvam") + ck_lun("bhū", 1, 0, 7, "abhūva") + ck_lun("bhū", 1, 0, 8, "abhūma")
+
+-- F2: Thematic a-aorist (14/14)
+LN_F2 = ck_lun("gam", 1, 0, 0, "agamat") + ck_lun("gam", 1, 0, 2, "agaman") + ck_lun("śak", 5, 0, 0, "aśakat") + ck_lun("vac", 2, 0, 0, "avocat") + ck_lun("vac", 2, 0, 2, "avocan") + ck_lun("vac", 2, 1, 0, "avocata") + ck_lun("pat", 1, 0, 0, "apaptat") + ck_lun("sic", 6, 0, 0, "asicat") + ck_lun("muc", 6, 0, 0, "amucat") + ck_lun("dṛś", 1, 0, 0, "adarśat") + ck_lun("sṛ", 1, 0, 0, "asarat") + ck_lun("sad", 1, 0, 0, "asadat") + ck_lun("āp", 5, 0, 0, "āpat") + ck_lun("as", 4, 0, 0, "āsthat")
+
+-- F3: Reduplicated caṅ-aorist (11/11)
+LN_F3 = ck_lun("cur", 10, 0, 0, "acūcurat") + ck_lun("cur", 10, 0, 2, "acūcuran") + ck_lun_c("bhū", 1, 0, 0, "abībhavat") + ck_lun_c("kṛ", 8, 0, 0, "acīkarat") + ck_lun_c("gam", 1, 0, 0, "ajīgamat") + ck_lun_c("jan", 4, 0, 0, "ajījanat") + ck_lun_c("pat", 1, 0, 0, "apīpatat") + ck_lun_c("paṭh", 1, 0, 0, "apīpaṭhat") + ck_lun_c("sthā", 1, 0, 0, "atiṣṭhipat") + ck_lun("śri", 1, 0, 0, "aśiśriyat") + ck_lun("dru", 1, 0, 0, "adudruvat")
+
+-- F4: s-aorist active (16) + middle (8) = 24/24
+LN_F4 = ck_lun("nī", 1, 0, 0, "anaiṣīt") + ck_lun("nī", 1, 0, 1, "anaiṣṭām") + ck_lun("nī", 1, 0, 2, "anaiṣuḥ") + ck_lun("kṛ", 8, 0, 0, "akārṣīt") + ck_lun("kṛ", 8, 0, 1, "akārṣṭām") + ck_lun("kṛ", 8, 0, 2, "akārṣuḥ") + ck_lun("hṛ", 1, 0, 0, "ahārṣīt") + ck_lun("śru", 5, 0, 0, "aśrauṣīt") + ck_lun("ji", 1, 0, 0, "ajaiṣīt") + ck_lun("pac", 1, 0, 0, "apākṣīt") + ck_lun("dah", 1, 0, 0, "adhākṣīt") + ck_lun("bhid", 7, 0, 0, "abhaitsīt") + ck_lun("rudh", 7, 0, 0, "arautsīt") + ck_lun("tyaj", 1, 0, 0, "atyākṣīt") + ck_lun("yaj", 1, 0, 0, "ayākṣīt") + ck_lun("vas", 1, 0, 0, "avātsīt") + ck_lun("kṛ", 8, 1, 0, "akṛta") + ck_lun("kṛ", 8, 1, 2, "akṛṣata") + ck_lun("nī", 1, 1, 0, "aneṣṭa") + ck_lun("nī", 1, 1, 2, "aneṣata") + ck_lun("labh", 1, 1, 0, "alabdha") + ck_lun("labh", 1, 1, 2, "alapsata") + ck_lun("dā", 3, 1, 0, "adita") + ck_lun("dā", 3, 1, 2, "adiṣata")
+
+-- F5: iṣ-aorist active (10) + middle (5) = 15/15
+LN_F5 = ck_lun("pū", 9, 0, 0, "apāvīt") + ck_lun("lū", 9, 0, 0, "alāvīt") + ck_lun("vad", 1, 0, 0, "avādīt") + ck_lun("car", 1, 0, 0, "acārīt") + ck_lun("paṭh", 1, 0, 0, "apaṭhīt") + ck_lun("paṭh", 1, 0, 2, "apaṭhiṣuḥ") + ck_lun("rakṣ", 1, 0, 0, "arakṣīt") + ck_lun("jīv", 1, 0, 0, "ajīvīt") + ck_lun("budh", 1, 0, 0, "abodhīt") + ck_lun("grah", 9, 0, 0, "agrahīt") + ck_lun("edh", 1, 1, 0, "aidhiṣṭa") + ck_lun("edh", 1, 1, 5, "aidhiḍhvam") + ck_lun("sev", 1, 1, 0, "aseviṣṭa") + ck_lun("bhāṣ", 1, 1, 0, "abhāṣiṣṭa") + ck_lun("jan", 4, 1, 0, "ajaniṣṭa")
+
+-- F6: siṣ-aorist (7/7)
+LN_F6 = ck_lun("yā", 2, 0, 0, "ayāsīt") + ck_lun("yā", 2, 0, 2, "ayāsiṣuḥ") + ck_lun("jñā", 9, 0, 0, "ajñāsīt") + ck_lun("gai", 1, 0, 0, "agāsīt") + ck_lun("nam", 1, 0, 0, "anaṃsīt") + ck_lun("yam", 1, 0, 0, "ayaṃsīt") + ck_lun("ram", 1, 0, 0, "araṃsīt")
+
+-- F7: sa-aorist (3.1.45 purely structural, 10/10)
+LN_F7 = ck_lun("diś", 6, 0, 0, "adikṣat") + ck_lun("diś", 6, 0, 2, "adikṣan") + ck_lun("diś", 6, 1, 0, "adikṣata") + ck_lun("dviṣ", 2, 0, 0, "advikṣat") + ck_lun("duh", 2, 0, 0, "adhukṣat") + ck_lun("lih", 2, 0, 0, "alikṣat") + ck_lun("guh", 1, 0, 0, "aghukṣat") + ck_lun("spṛś", 6, 0, 0, "aspṛkṣat") + ck_lun("kṛṣ", 1, 0, 0, "akṛkṣat") + ck_lun("viś", 6, 0, 0, "avikṣat")
+
+-- ciṇ Passive 3sg (8/8)
+LN_CIN = ck_lun_p("kṛ", 8, 0, "akāri") + ck_lun_p("bhū", 1, 0, "abhāvi") + ck_lun_p("dā", 3, 0, "adāyi") + ck_lun_p("nī", 1, 0, "anāyi") + ck_lun_p("gam", 1, 0, "agāmi") + ck_lun_p("vac", 2, 0, "avāci") + ck_lun_p("pac", 1, 0, "apāci") + ck_lun_p("dṛś", 1, 0, "adarśi")
+
+-- ============================================================================
+-- P14.3: BILINGUAL vkvak "लुट्" & "लुङ्" + DUPLICATE LAKĀRA REFUSAL
+-- ============================================================================
+VK_LUT_KR = eq_t(vkvak(["कृ", "तनादिः", "लुट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["kṛ", "tanādiḥ", "luṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("कृ"), 8, 6, 0, 0, 0), "कर्ता")
+VK_LUT_BHU = eq_t(vkvak(["भू", "भ्वादिः", "लुट्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["bhū", "bhvādiḥ", "luṭ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("भू"), 1, 6, 0, 0, 0), "भविता")
+VK_LUN_KR = eq_t(vkvak(["कृ", "तनादिः", "लुङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["kṛ", "tanādiḥ", "luṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("कृ"), 8, 7, 0, 0, 0), "अकार्षीत्")
+VK_LUN_BHU = eq_t(vkvak(["भू", "भ्वादिः", "लुङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["bhū", "bhvādiḥ", "luṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("भू"), 1, 7, 0, 0, 0), "अभूत्")
+VK_LUN_DIS = eq_t(vkvak(["दिश्", "तुदादिः", "लुङ्", "प्रथमपुरुषः", "एकवचनम्", "", "", ""]), vkvak(["diś", "tudādiḥ", "luṅ", "prathamapuruṣaḥ", "ekavacanam", "", "", ""])) * eq_t(vkf(fromany("दिश्"), 6, 7, 0, 0, 0), "अदिक्षत्")
+VK_DUP14 = eq_t(vkvak(["भू", "लुट्", "लुङ्", "", "", "", "", ""]), "refused: duplicate specifier\n")
+
+-- ============================================================================
+-- P14.4: MULTI-CLAUSE 3D DISCOURSE (tour_rel, tour_when -> tour3d_rgb_hex) + 3 PLANTED FAULTS
+-- ============================================================================
+-- World-building sentences (Devanagari & IAST)
+WLD_D = [tour(["समुद्रे", "द्वीपः", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "पर्वताः", "सन्ति", "", "", "", "", ""]), tour(["पर्वते", "हिमम्", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "वनम्", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "ग्रामः", "अस्ति", "", "", "", "", ""]), tour(["ग्रामे", "देवालयः", "अस्ति", "", "", "", "", ""]), tour(["वने", "तडागः", "अस्ति", "", "", "", "", ""]), tour(["द्वीपे", "नदी", "अस्ति", "", "", "", "", ""])]
+WLD_I = [tour(["samudre", "dvīpaḥ", "asti", "", "", "", "", ""]), tour(["dvīpe", "parvatāḥ", "santi", "", "", "", "", ""]), tour(["parvate", "himam", "asti", "", "", "", "", ""]), tour(["dvīpe", "vanam", "asti", "", "", "", "", ""]), tour(["dvīpe", "grāmaḥ", "asti", "", "", "", "", ""]), tour(["grāme", "devālayaḥ", "asti", "", "", "", "", ""]), tour(["vane", "taḍāgaḥ", "asti", "", "", "", "", ""]), tour(["dvīpe", "nadī", "asti", "", "", "", "", ""])]
+
+-- 1. Goal anaphora (यः देवालयः ग्रामे अस्ति || तम् अहम् गच्छामि -> goal=6 devālaya)
+TR1_D = tour_rel(["यः", "देवालयः", "ग्रामे", "अस्ति", "", "", "", ""], ["तम्", "अहम्", "गच्छामि", "", "", "", "", ""])
+TR1_I = tour_rel(["yaḥ", "devālayaḥ", "grāme", "asti", "", "", "", ""], ["tam", "aham", "gacchāmi", "", "", "", "", ""])
+-- 2. Locative anaphora (तत्र अहम् तिष्ठामि -> place=6)
+TR2_D = tour_rel(["यः", "देवालयः", "ग्रामे", "अस्ति", "", "", "", ""], ["तत्र", "अहम्", "तिष्ठामि", "", "", "", "", ""])
+-- 3. Ablative anaphora (तस्मात् अहम् ग्रामम् अवरोहामि -> start=3, goal=5)
+TR3_D = tour_rel(["यः", "पर्वतः", "द्वीपे", "अस्ति", "", "", "", ""], ["तस्मात्", "अहम्", "ग्रामम्", "अवरोहामि", "", "", "", ""])
+-- 4. Subject anaphora (यः सूर्यः द्वीपे अस्ति || सः अस्तम् गच्छति -> actor=11, goal=12)
+TR4_D = tour_rel(["यः", "सूर्यः", "द्वीपे", "अस्ति", "", "", "", ""], ["सः", "अस्तम्", "गच्छति", "", "", "", "", ""])
+TR4_I = tour_rel(["yaḥ", "sūryaḥ", "dvīpe", "asti", "", "", "", ""], ["saḥ", "astam", "gacchati", "", "", "", "", ""])
+-- 5. Temporal tour_when (यदा अहम् पर्वतम् रोहामि || तदा सूर्यः अस्तम् गच्छति)
+TW_D = tour_when(["यदा", "अहम्", "पर्वतम्", "रोहामि", "", "", "", ""], ["तदा", "सूर्यः", "अस्तम्", "गच्छति", "", "", "", ""])
+TW_I = tour_when(["yadā", "aham", "parvatam", "rohāmi", "", "", "", ""], ["tadā", "sūryaḥ", "astam", "gacchati", "", "", "", ""])
+
+eq_tu(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6)) * ((a at 7) == (b at 7))
+T3_DISC_PAR = eq_tu(TR1_D at 1, TR1_I at 1) * (((TR1_D at 1) at 2) == 6) * (((TR2_D at 1) at 4) == 6) * (((TR3_D at 1) at 3) == 3) * (((TR3_D at 1) at 2) == 5) * eq_tu(TR4_D at 1, TR4_I at 1) * (((TR4_D at 1) at 0) == 11) * (((TR4_D at 1) at 2) == 12) * eq_tu(TW_D at 0, TW_I at 0) * eq_tu(TW_D at 1, TW_I at 1)
+
+-- Render 320x180 3D ray-marched RGB hex planes for discourse shots (Devanagari vs IAST)
+SH_D = [TR1_D at 1, TR4_D at 1]
+SH_I = [TR1_I at 1, TR4_I at 1]
+ST_D0 = tour3d_state(WLD_D, 8, SH_D, 2, 71)
+ST_I0 = tour3d_state(WLD_I, 8, SH_I, 2, 71)
+RGB_D0 = tour3d_rgb_hex(ST_D0)
+RGB_I0 = tour3d_rgb_hex(ST_I0)
+T3_DISC_RGB = eq_t(RGB_D0 at 0, RGB_I0 at 0) * eq_t(RGB_D0 at 1, RGB_I0 at 1) * eq_t(RGB_D0 at 2, RGB_I0 at 2) * (length(RGB_D0 at 0) == 115201)
+
+-- 3 Planted Faults
+-- PF1: correlative nominative number mismatch (ते pl + गच्छति sg)
+PF1_AGR = eq_t(tour_rel_check(["यः", "सूर्यः", "द्वीपे", "अस्ति", "", "", "", ""], ["ते", "अस्तम्", "गच्छति", "", "", "", "", ""]), "a wall: correlative pronoun-verb number disagreement (1.4.21-22)")
+-- PF2: missing antecedent in W1
+PF2_ANT = eq_t(tour_rel_check(["द्वीपे", "अस्ति", "", "", "", "", "", ""], ["तम्", "अहम्", "गच्छामि", "", "", "", "", ""]), "a wall: missing antecedent in relative clause")
+-- PF3: swap W1 antecedent (देवालयः -> तडागः) while keeping W2 ("तम् अहम् गच्छामि") IDENTICAL -> 3D RGB pixels MUST differ!
+TR1_SWAP = tour_rel(["यः", "तडागः", "वने", "अस्ति", "", "", "", ""], ["तम्", "अहम्", "गच्छामि", "", "", "", "", ""])
+RGB_SWAP = tour3d_rgb_hex(tour3d_state(WLD_D, 8, [TR1_SWAP at 1, TR4_D at 1], 2, 71))
+PF3_3DPIX = (1 - eq_t(RGB_D0 at 0, RGB_SWAP at 0)) + (1 - eq_t(RGB_D0 at 1, RGB_SWAP at 1)) + (1 - eq_t(RGB_D0 at 2, RGB_SWAP at 2)) > 0
+
+R14_ALL_OK = (LUT_20 == 20) * (LUT_BHU9 == 9) * (LUT_EDH9 == 9) * (LN_F1 == 15) * (LN_F2 == 14) * (LN_F3 == 11) * (LN_F4 == 24) * (LN_F5 == 15) * (LN_F6 == 7) * (LN_F7 == 10) * (LN_CIN == 8) * VK_LUT_KR * VK_LUT_BHU * VK_LUN_KR * VK_LUN_BHU * VK_LUN_DIS * VK_DUP14 * T3_DISC_PAR * T3_DISC_RGB * PF1_AGR * PF2_ANT * PF3_3DPIX
+
+ask ["P141_LUT_20_BHU9_EDH9", LUT_20, LUT_BHU9, LUT_EDH9]
+ask ["P142_LUN_F1_TO_F7_CIN", LN_F1, LN_F2, LN_F3, LN_F4, LN_F5, LN_F6, LN_F7, LN_CIN]
+ask ["P143_VKV_LUT_LUN_DUP", VK_LUT_KR, VK_LUT_BHU, VK_LUN_KR, VK_LUN_BHU, VK_LUN_DIS, VK_DUP14]
+ask ["P144_T3DISC_PAR_RGB_PF3", T3_DISC_PAR, T3_DISC_RGB, PF1_AGR, PF2_ANT, PF3_3DPIX]
+ask ["R14_ALL_PASS", R14_ALL_OK]

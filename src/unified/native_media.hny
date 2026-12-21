@@ -1,0 +1,85 @@
+-- HONEYSPEAK UNIFIED LAYER 6b: NATIVE BINARY MEDIA & SHA-256 DIGEST ENGINE (AGDEV/honeyspeak/src/unified/native_media.hny).
+-- Joins as library #12 after core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, and tour3d.
+-- Pure library (ZERO top-level ask statements; all symbols prefixed nm_ / NM2_; zero collisions with Libraries 1-10 or nm_s/nm_d).
+-- Grounded in HE-NLM-02 (base-256 text & native SHA-256 digest), HE-SAR-04 / HE-EPO-01 (placed holding 24-bit RGB read),
+-- and HE-1 / HE-HGA-04 (Devanagari == IAST byte-for-byte & digest-for-digest media invariance).
+--
+-- Key Honey V1 native binary serialization insight:
+--   g_rgb(r, g, b) = r*65536 + g*256 + b is a packed 24-bit big-endian RGB word.
+--   text(read(plane, 2, 24)) reads the entire [W, H] plane in row-major order (y outer, x inner) at 3 bytes per pixel
+--   (R, G, B, first byte highest) in ONE single place-rule pass (3x faster than a [3*W, H] plane!).
+--   nm_join_raw(hdr, raw, n) multiplies the non-zero PPM P6 header by 256^(n - length(raw)) whenever leading 0x00 pixel
+--   bytes are stripped by base-256 normalization, guaranteeing exact byte length (15 + 3*W*H) even on pure-black frames.
+--
+-- Exports:
+--   - nm_ppm_header(w, h), nm_plane_ppm(pl, w, h): general binary P6 PPM serialization
+--   - nm_film_ppm(st, fr):       2D 480x270 binary P6 PPM (15 + 388,800 = 388,815 bytes)
+--   - nm_tour3d_ppm(st):         3D 320x180 binary P6 PPM (15 + 172,800 = 172,815 bytes)
+--   - nm_film_pixel_hd(st, fr, x, y), nm_film_plane_hd(st, fr), nm_film_ppm_hd(st, fr):
+--                                2D 640x360 HD binary P6 PPM (15 + 691,200 = 691,215 bytes)
+--   - nm_tour3d_pixel_hd(st, x, y), nm_tour3d_plane_hd(st), nm_tour3d_ppm_hd(st):
+--                                3D 640x360 HD ray-marched binary P6 PPM (15 + 691,200 = 691,215 bytes)
+--   - nm_digest_hex(d), nm_sha256_hex(t): 64-char zero-padded lowercase SHA-256 hex digest
+--   - nm_film_digest(st, fr), nm_tour3d_digest(st), nm_film_digest_hd(st, fr), nm_tour3d_digest_hd(st)
+
+NM2_2D_W = 480
+NM2_2D_H = 270
+NM2_2D_BYTES = 388800
+NM2_3D_W = 320
+NM2_3D_H = 180
+NM2_3D_BYTES = 172800
+NM2_HD_W = 640
+NM2_HD_H = 360
+NM2_HD_BYTES = 691200
+
+NM2_NL = text([10])
+NM2_HDR_2D = text(["P6", NM2_NL, "480 270", NM2_NL, "255", NM2_NL])
+NM2_HDR_3D = text(["P6", NM2_NL, "320 180", NM2_NL, "255", NM2_NL])
+NM2_HDR_HD = text(["P6", NM2_NL, "640 360", NM2_NL, "255", NM2_NL])
+
+-- ---- 1. EXACT BASE-256 ZERO-BYTE-PRESERVING PPM SERIALIZATION
+nm_p256_s(e, b, acc) = [e div 2, b * b, [acc, acc * b] at (e mod 2)]
+nm_p256_d(e, b, acc) = e <= 0
+nm_shl256(v, k) = [v, v * (until(nm_p256_s(k, 256, 1), nm_p256_d) at 2)] at (k > 0)
+nm_join_raw(hdr, raw, n) = text([nm_shl256(hdr, g_pos(n - length(raw))), raw])
+nm_ppm_header(w, h) = text(["P6", NM2_NL, text(w, 10), " ", text(h, 10), NM2_NL, "255", NM2_NL])
+nm_plane_ppm(pl, w, h) = nm_join_raw(nm_ppm_header(w, h), text(read(pl, 2, 24)), 3 * w * h)
+
+-- ---- 2. NATIVE IN-LANGUAGE SHA-256 HEX FORMATTING (HE-NLM-02, 64 LOWERCASE HEX CHARS, ZERO-PADDED)
+nm_zhex_s(rem, blk, acc) = [rem div 2, text([blk, blk]), [acc, text([blk, acc])] at (rem mod 2)]
+nm_zhex_d(rem, blk, acc) = rem <= 0
+nm_zhex(k) = ["", until(nm_zhex_s(k, "0", ""), nm_zhex_d) at 2] at (k > 0)
+nm_hex64(h) = [h, text([nm_zhex(64 - length(h)), h])] at (length(h) < 64)
+nm_digest_hex(d) = nm_hex64(text(d, 16))
+nm_sha256_hex(t) = nm_digest_hex(digest(t))
+
+-- ---- 3. STANDARD-RESOLUTION NATIVE BINARY PPM P6 BUILDERS (2D 480x270 & 3D 320x180)
+nm_film_ppm(st, fr) = nm_join_raw(NM2_HDR_2D, text(read(film_plane(st, fr), 2, 24)), NM2_2D_BYTES)
+nm_tour3d_ppm(st) = nm_join_raw(NM2_HDR_3D, text(read(tour3d_plane(st), 2, 24)), NM2_3D_BYTES)
+
+-- ---- 4. SHARED HD 640x360 COORDINATE PLANE (PURE SCALAR FAST PATH)
+nm_sq = square(2)
+nm_xyw(a, b) = [(here at 0) + 0 * a, (here at 1) + 0 * b]
+nm_zs_hd = holding(nm_sq, [NM2_HD_W, NM2_HD_H], 0)
+nm_ps_hd = nm_xyw(nm_zs_hd, nm_zs_hd) after 1
+
+-- ---- 5. HD 2D FILM RENDERER (640x360, LOGICAL COORDINATE SCALING (px*480) div 640, (y*270) div 360)
+nm_film_pixel_hd(st, fr, x, y) = film_pixel_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr, (x * 480) div 640, (y * 270) div 360)
+nm_fl_col_hd(x, y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = [film_pixel_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr, (x * 480) div 640, (y * 270) div 360), y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr]
+nm_fl_plane_hd_s(kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) = (nm_fl_col_hd(nm_ps_hd at 0, nm_ps_hd at 1, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, fr) after 1) at 0
+nm_film_plane_hd(st, fr) = nm_fl_plane_hd_s(st at 2, st at 3, st at 5, st at 6, g_arc(6 * fr, 48), st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, fr)
+nm_film_ppm_hd(st, fr) = nm_join_raw(NM2_HDR_HD, text(read(nm_film_plane_hd(st, fr), 2, 24)), NM2_HD_BYTES)
+
+-- ---- 6. HD 3D RAY-MARCHED TOUR RENDERER (640x360, EXACT ASPECT-PRESERVING FOCAL LENGTH 320, CENTER (320, 180))
+nm_tour3d_pixel_hd_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y) = t3_ray(ex, ey, ez, fx + ((rx * (x - (NM2_HD_W div 2))) div 320) + ((ux * ((NM2_HD_H div 2) - y)) div 320), fy + ((ry * (x - (NM2_HD_W div 2))) div 320) + ((uy * ((NM2_HD_H div 2) - y)) div 320), fz + ((rz * (x - (NM2_HD_W div 2))) div 320) + ((uz * ((NM2_HD_H div 2) - y)) div 320), pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata)
+nm_tour3d_pixel_hd(st, x, y) = nm_tour3d_pixel_hd_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26, x, y)
+nm_t3_col_hd(x, y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = [nm_tour3d_pixel_hd_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata, x, y), y, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata]
+nm_t3_plane_hd_s(ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) = (nm_t3_col_hd(nm_ps_hd at 0, nm_ps_hd at 1, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, pi, pj, pk, plen, wisl, wmtn, whima, wtree, wvil, wtmp, wlake, wriver, wlata) after 1) at 0
+nm_tour3d_plane_hd(st) = nm_t3_plane_hd_s(st at 2, st at 3, st at 4, st at 5, st at 6, st at 7, st at 8, st at 9, st at 10, st at 11, st at 12, st at 13, st at 14, st at 15, st at 16, st at 17, st at 18, st at 19, st at 20, st at 21, st at 22, st at 23, st at 24, st at 25, st at 26)
+nm_tour3d_ppm_hd(st) = nm_join_raw(NM2_HDR_HD, text(read(nm_tour3d_plane_hd(st), 2, 24)), NM2_HD_BYTES)
+
+-- ---- 7. IN-LANGUAGE SHA-256 MEDIA DIGEST CONVENIENCE WRAPPERS
+nm_film_digest(st, fr) = digest(nm_film_ppm(st, fr))
+nm_tour3d_digest(st) = digest(nm_tour3d_ppm(st))
+nm_film_digest_hd(st, fr) = digest(nm_film_ppm_hd(st, fr))
+nm_tour3d_digest_hd(st) = digest(nm_tour3d_ppm_hd(st))

@@ -1,0 +1,20 @@
+-- HoneySpeak Round 24 Track 3 WAV Generator (IAST):
+-- Synthesizes decided Honey V1 clock-state wholes directly from Sanskrit IAST via `hny sound`.
+-- Must produce a byte-for-byte identical .wav to r24_t3_wav_deva.hny (HE-1 / HE-HGA-04).
+
+T3W_IN = "dharmakṣetre kurukṣetre"
+T3W_F = nsa_orders(T3W_IN)
+T3W_AF = nsa_audible_orders(T3W_IN)
+T3W_PH = nsa_phase(T3W_IN)
+
+state nsa_wav_engine on T3W_F
+know nsa_wav_engine at (T3W_F at 0) = (T3W_PH mod (T3W_F at 0))
+know nsa_wav_engine at (T3W_F at 1) = (T3W_PH mod (T3W_F at 1))
+
+state nsa_wav_voice on T3W_AF
+know nsa_wav_voice at (T3W_AF at 0) = (T3W_PH mod (T3W_AF at 0))
+know nsa_wav_voice at (T3W_AF at 1) = (T3W_PH mod (T3W_AF at 1))
+
+ask nsa_wav_engine
+ask nsa_wav_voice
+ask nsa_wave_sample(T3W_IN, NSA_TICK)

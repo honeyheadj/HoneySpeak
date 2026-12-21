@@ -1,0 +1,148 @@
+-- HONEYSPEAK UNIFIED LAYER 7d: PRIME SIEVE, MIRROR-MEETING, CLOCKS-VS-MACHINES & HIGH-MACHINE SPECTRAL ANALYSIS
+-- (AGDEV/honeyspeak/src/unified/api_primes_spectral.hny, Library #19).
+-- Transferred from HoneyDev/honeyapi (`mirror.hny`, `inside_100.hny`, `honey.goldbach.clocks.hny`,
+-- `honey.goldbach.closure.hny`, `THE_HIGH_MACHINES.md`, `g_32768.hny`, `k_32768.hny`).
+--
+-- Pure library: ZERO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- All top-level identifiers use the `ap_` / `AP_` prefix (zero collisions with Libraries 1-15 or siblings).
+-- Depends only on Library #1 (`core.hny`: `by`, `cl`, `inr`) and Library #13 (`native_sound_agent.hny`:
+-- `nsa_sounds`, `nsa_is_snd_b`, `nsa_sthana`).
+--
+-- EPISTEMIC HONESTY (`CLOSURE.md`, `THE_CONJECTURE_PROBLEM.md`, `THE_HIGH_MACHINES.md`):
+--   NOTHING in this library proves Goldbach's conjecture across all depths.
+--   Every prime-sum reading below is explicitly scoped as DECIDED AT FINITE DEPTH N (here N = 128 or 256;
+--   Law 9: any depth stands alone). Across every depth, the sentence remains OPEN (`a choice`, HE-GLD-06 / C3).
+
+-- ---- 0. SHARED GEOMETRY & ORDER-256 ENGINE BASE
+AP_SQ = square(2)
+ap_coords(a, b) = [here at 0, here at 1]
+AP_UNIT_256 = holding(256, [1])
+AP_LINE_256 = holding(AP_SQ, [256, 1], 0)
+AP_NUMS_256 = (ap_coords(AP_LINE_256, AP_LINE_256) after 1) at 0
+
+-- ---- PART A: ZERO-LOOP PLACE-RULE PRIME SIEVE (`mirror.hny`)
+-- Every composite below N is marked simultaneously via `prod = (x+2)*(y+2)`, `total(unit after ...)`, `zero(marks)`.
+-- Depth 128: x in 0..10 (2..12), y in 0..62 (2..64) covers all composites < 128 (since 13*13 = 169 > 128).
+AP_PAIRS_128 = holding(AP_SQ, [11, 63], 0)
+AP_XY_128 = ap_coords(AP_PAIRS_128, AP_PAIRS_128) after 1
+AP_PROD_128 = ((AP_XY_128 at 0) + 2) * ((AP_XY_128 at 1) + 2)
+AP_COMP_128 = total(AP_UNIT_256 after (AP_PROD_128 * (AP_PROD_128 < 128)))
+AP_MARKS_128 = holding(AP_SQ, [256, 1], AP_COMP_128 at "steps")
+AP_IS_PRIME_128 = zero(AP_MARKS_128) * (AP_NUMS_256 > 1) * (AP_NUMS_256 < 128)
+AP_PRIME_COUNT_128 = total(AP_IS_PRIME_128)
+AP_PRIME_COUNT_100 = total(AP_IS_PRIME_128 * (AP_NUMS_256 < 100))
+
+-- Depth 256: x in 0..14 (2..16), y in 0..126 (2..128) covers all composites < 256 (since 17*17 = 289 > 256).
+AP_PAIRS_256 = holding(AP_SQ, [15, 127], 0)
+AP_XY_256 = ap_coords(AP_PAIRS_256, AP_PAIRS_256) after 1
+AP_PROD_256 = ((AP_XY_256 at 0) + 2) * ((AP_XY_256 at 1) + 2)
+AP_COMP_256 = total(AP_UNIT_256 after (AP_PROD_256 * (AP_PROD_256 < 256)))
+AP_MARKS_256 = holding(AP_SQ, [256, 1], AP_COMP_256 at "steps")
+AP_IS_PRIME_256 = zero(AP_MARKS_256) * (AP_NUMS_256 > 1) * (AP_NUMS_256 < 256)
+AP_PRIME_COUNT_256 = total(AP_IS_PRIME_256)
+
+-- ---- PART B: THE MIRROR & CHORD (`mirror.hny`, DECIDED AT FINITE DEPTH 128 ONLY)
+-- Reflects the prime chord below 128 about n/2 on an engine of order 256 via a zero-loop place rule:
+--   `at 1` = ordered prime-sum ways of n (decided at depth 128: 12 at n=100, 0 at n=11)
+--   `at 2` = order-2 machine parity sum (-12 at n=100 since all 12 primes are odd, 0 at n=11, 1 at n=4)
+ap_mc_rule(num, ip, n) = [(n - num) * ip * (num < n), ip * (num < n), n]
+ap_mc_from(res) = holding(AP_SQ, [256, 1], (total(AP_UNIT_256 after (res at 0)) - (256 - total(res at 1)) * AP_UNIT_256) at "steps")
+ap_mirror_chord_128(n) = ap_mc_from(ap_mc_rule(AP_NUMS_256, AP_IS_PRIME_128, n) after 1)
+ap_meet_with_128(m) = total(AP_UNIT_256 after (AP_NUMS_256 * AP_IS_PRIME_128 * m)) - (256 - total(AP_IS_PRIME_128 * m)) * AP_UNIT_256
+ap_mirror_meet_128(n) = ap_meet_with_128(ap_mirror_chord_128(n))
+ap_goldbach_ways_128(n) = ap_mirror_meet_128(n) at 1
+ap_goldbach_parity_128(n) = ap_mirror_meet_128(n) at 2
+
+-- Prime chord & convolution square at finite depth 128 (Closure Laws 6, 9, 10 at depth 128; NOT a proof of all depths)
+AP_PRIME_CHORD_128 = total(AP_UNIT_256 after (AP_NUMS_256 * AP_IS_PRIME_128)) - (256 - AP_PRIME_COUNT_128) * AP_UNIT_256
+AP_SUMS_128 = holding(AP_SQ, [256, 1], (AP_PRIME_CHORD_128 * AP_PRIME_CHORD_128) at "steps")
+AP_EVEN_128 = zero(AP_NUMS_256 mod 2) * (AP_NUMS_256 > 2) * (AP_NUMS_256 <= 128)
+AP_MISSING_EVEN_128 = total(zero(AP_SUMS_128) * AP_EVEN_128)
+AP_SINGLE_WITNESS_128 = total((AP_SUMS_128 < 3) * AP_EVEN_128)
+AP_LAW10_TOTAL_128 = total(AP_SUMS_128)
+
+-- ---- PART C: TWO ROADS / LAW 8 EQUIVALENCE (CLOCKS VS MACHINES, `inside_100.hny` & C1-C2)
+-- Step-by-step clock elimination (clocks 2, 3, 5, 7) for n = 100: [25, 24, 14, 13, 12] -> 12 == ap_mirror_meet_128(100) at 1.
+AP_MIRROR_100 = (100 - AP_NUMS_256) * (AP_NUMS_256 < 100)
+AP_LEFT0_100 = AP_IS_PRIME_128 * (AP_NUMS_256 < 100) * (AP_MIRROR_100 > 1)
+AP_LEFT1_100 = AP_LEFT0_100 * (1 - zero(AP_MIRROR_100 mod 2) * (AP_MIRROR_100 > 2))
+AP_LEFT2_100 = AP_LEFT1_100 * (1 - zero(AP_MIRROR_100 mod 3) * (AP_MIRROR_100 > 3))
+AP_LEFT3_100 = AP_LEFT2_100 * (1 - zero(AP_MIRROR_100 mod 5) * (AP_MIRROR_100 > 5))
+AP_LEFT4_100 = AP_LEFT3_100 * (1 - zero(AP_MIRROR_100 mod 7) * (AP_MIRROR_100 > 7))
+ap_clock_sieve_100 = total(AP_LEFT4_100)
+AP_CLOCK_SIEVE_100_STEPS = [total(AP_LEFT0_100), total(AP_LEFT1_100), total(AP_LEFT2_100), total(AP_LEFT3_100), total(AP_LEFT4_100)]
+
+-- General depth-128 clock sieve (clocks 2, 3, 5, 7, 11; Law 8 match with ap_mirror_meet_128(n) at 1 for even n <= 128)
+ap_cs128_ok(num, ip, n, m) = ip * (num < n) * (m > 1) * (1 - zero(m mod 2) * (m > 2)) * (1 - zero(m mod 3) * (m > 3)) * (1 - zero(m mod 5) * (m > 5)) * (1 - zero(m mod 7) * (m > 7)) * (1 - zero(m mod 11) * (m > 11))
+ap_cs128_rule(num, ip, n) = [ap_cs128_ok(num, ip, n, (n - num) * (num < n)), ip, n]
+ap_clock_sieve_128(n) = total((ap_cs128_rule(AP_NUMS_256, AP_IS_PRIME_128, n) after 1) at 0)
+
+-- C1 exact CRT completions below Q = 30,030 on prime tower [2, 3, 5, 7, 11, 13] (`THE_CONJECTURE_PROBLEM.md` C1):
+--   zero(n mod 2) * prod_{r in {3,5,7,11,13}} (r - 2 + [r | n])
+--   At n = 256: 1*1*3*5*9*11 = 1485; at n = 210: 1*2*4*6*9*11 = 4752.
+ap_crt_factor(n, r) = r - 2 + zero(n mod r)
+ap_crt_completions(n) = zero(n mod 2) * ap_crt_factor(n, 3) * ap_crt_factor(n, 5) * ap_crt_factor(n, 7) * ap_crt_factor(n, 11) * ap_crt_factor(n, 13)
+
+-- C2 true-size band completions below 256 (both primes above 13; `honey.goldbach.clocks.hny`: 14 at n=256, 34 at n=210)
+ap_c2_ok(p, n, d) = (p mod 2) * (1 - zero(p mod 3)) * (1 - zero(d mod 3)) * (1 - zero(p mod 5)) * (1 - zero(d mod 5)) * (1 - zero(p mod 7)) * (1 - zero(d mod 7)) * (1 - zero(p mod 11)) * (1 - zero(d mod 11)) * (1 - zero(p mod 13)) * (1 - zero(d mod 13)) * (p * p > n) * (p < n) * (d * d > n)
+ap_c2_rule(p, n) = [ap_c2_ok(p, n, (n - p) * (p < n)), n]
+ap_c2_clock_ways_256(n) = total((ap_c2_rule(AP_NUMS_256, n) after 1) at 0)
+
+-- ---- PART D: HIGH-MACHINE EXACT PARSEVAL ENERGY E(r), 4TH-MOMENT F4(r) & SANSKRIT SOUND-CHORD SPECTRA
+-- Exact Parseval energy E(r) = r * sum_b c(b)^2 - c^2 and 4th-moment F4(r) = r * Q(r) - c^4 (`THE_HIGH_MACHINES.md` H1, R1, R2).
+ap_mod_rule(num, ip, r) = [(num mod r) * ip, ((r - (num mod r)) mod r) * ip, r]
+ap_prime_gather_128_u(r, u) = total(u after ((ap_mod_rule(AP_NUMS_256, AP_IS_PRIME_128, r) after 1) at 0)) - (256 - AP_PRIME_COUNT_128) * u
+ap_prime_gather_128(r) = ap_prime_gather_128_u(r, holding(r, [1]))
+ap_prime_cls_128(r) = holding(AP_SQ, [r, 1], ap_prime_gather_128(r) at "steps")
+ap_prime_energy_128_c(r, cls) = r * total(cls * cls) - AP_PRIME_COUNT_128 * AP_PRIME_COUNT_128
+ap_prime_energy_128(r) = ap_prime_energy_128_c(r, ap_prime_cls_128(r))
+
+-- Independent H1 Parseval verification via differences p - q (chord times its reversed mirror on order r)
+ap_prime_energy_128_diff_rm(r, u, res) = r * ((((total(u after (res at 0)) - (256 - AP_PRIME_COUNT_128) * u) * (total(u after (res at 1)) - (256 - AP_PRIME_COUNT_128) * u)) at "steps") at 0) - AP_PRIME_COUNT_128 * AP_PRIME_COUNT_128
+ap_prime_energy_128_diff(r) = ap_prime_energy_128_diff_rm(r, holding(r, [1]), ap_mod_rule(AP_NUMS_256, AP_IS_PRIME_128, r) after 1)
+
+-- 4th-moment F4(r) (R2), peakedness K(r) in thousandths, and non-zero-class noise G(r) in thousandths (R1, prime r < 128)
+ap_prime_sq_128_g(r, g) = holding(AP_SQ, [r, 1], (g * g) at "steps")
+ap_prime_f4_128_a(r, a) = r * total(a * a) - AP_PRIME_COUNT_128 * AP_PRIME_COUNT_128 * AP_PRIME_COUNT_128 * AP_PRIME_COUNT_128
+ap_prime_f4_128(r) = ap_prime_f4_128_a(r, ap_prime_sq_128_g(r, ap_prime_gather_128(r)))
+ap_peakedness_ef(r, e, f4) = ((1000 * (r - 1) * f4) div (e * e + (e == 0))) * (e > 0)
+ap_prime_peakedness_128_g(r, g) = ap_peakedness_ef(r, ap_prime_energy_128_c(r, holding(AP_SQ, [r, 1], g at "steps")), ap_prime_f4_128_a(r, ap_prime_sq_128_g(r, g)))
+ap_prime_peakedness_128(r) = ap_prime_peakedness_128_g(r, ap_prime_gather_128(r))
+ap_prime_noise_128_c(r, cls) = (1000 * ((r - 1) * (total(cls * cls) - 1) - (AP_PRIME_COUNT_128 - 1) * (AP_PRIME_COUNT_128 - 1))) div ((r - 1) * (AP_PRIME_COUNT_128 - 1))
+ap_prime_noise_128(r) = ap_prime_noise_128_c(r, ap_prime_cls_128(r))
+
+-- Sanskrit Sound-Chord Spectral Energy & 4th-Moment (`Deva == IAST` via `nsa_sounds(t)`)
+-- Gathers each canonical varṇamālā sound code (0..49) mod r onto an engine of prime order r, then computes exact
+-- integer Parseval unevenness E(r) = r * sum_b c(b)^2 - c^2 and 4th-moment F4(r) = r * Q(r) - c^4.
+ap_gc_energy_c(r, cls, cnt) = r * total(cls * cls) - cnt * cnt
+ap_gc_energy(r, g, cnt) = ap_gc_energy_c(r, holding(AP_SQ, [r, 1], g at "steps"), cnt)
+ap_gc_f4_a(r, a, cnt) = r * total(a * a) - cnt * cnt * cnt * cnt
+ap_gc_f4(r, g, cnt) = ap_gc_f4_a(r, holding(AP_SQ, [r, 1], (g * g) at "steps"), cnt)
+
+ap_sg_st(s, i, r, u, g, cnt, ok) = [s, i + 1, r, u, g + ok * (u after (((by(s, i) - 48) * ok) mod r)), cnt + ok]
+ap_sg_s(s, i, r, u, g, cnt) = ap_sg_st(s, i, r, u, g, cnt, nsa_is_snd_b(by(s, i)) * (1 - inr(s, i)))
+ap_sg_d(s, i, r, u, g, cnt) = i >= length(s)
+ap_sg_of_u(s, r, u) = until(ap_sg_s(s, 0, r, u, 0 * u, 0), ap_sg_d)
+ap_sound_gather_s(s, r) = ap_sg_of_u(s, r, holding(r, [1]))
+ap_sound_chord(t, r) = ap_sound_gather_s(nsa_sounds(t), r) at 4
+ap_sound_count(t) = ap_sound_gather_s(nsa_sounds(t), 5) at 5
+
+ap_se_res(r, res) = ap_gc_energy(r, res at 4, res at 5)
+ap_sf4_res(r, res) = ap_gc_f4(r, res at 4, res at 5)
+ap_sp_res(r, res) = ap_peakedness_ef(r, ap_gc_energy(r, res at 4, res at 5), ap_gc_f4(r, res at 4, res at 5))
+ap_sound_energy_s(s, r) = ap_se_res(r, ap_sound_gather_s(s, r))
+ap_sound_f4_s(s, r) = ap_sf4_res(r, ap_sound_gather_s(s, r))
+ap_sound_energy(t, r) = ap_sound_energy_s(nsa_sounds(t), r)
+ap_sound_f4(t, r) = ap_sound_f4_s(nsa_sounds(t), r)
+ap_sound_peakedness(t, r) = ap_sp_res(r, ap_sound_gather_s(nsa_sounds(t), r))
+
+-- Pāṇinian 5-sthāna engine chord (r = 5: kaṇṭha, tālu, mūrdhan, danta, oṣṭha; `Deva == IAST`)
+ap_stg_st(s, i, u, g, cnt, ok) = [s, i + 1, u, g + ok * (u after nsa_sthana(cl((by(s, i) - 48) * ok, 49))), cnt + ok]
+ap_stg_s(s, i, u, g, cnt) = ap_stg_st(s, i, u, g, cnt, nsa_is_snd_b(by(s, i)) * (1 - inr(s, i)))
+ap_stg_d(s, i, u, g, cnt) = i >= length(s)
+ap_stg_of_u(s, u) = until(ap_stg_s(s, 0, u, 0 * u, 0), ap_stg_d)
+ap_sthana_gather(t) = ap_stg_of_u(nsa_sounds(t), holding(5, [1]))
+ap_ste_res(res) = ap_gc_energy(5, res at 3, res at 4)
+ap_stf4_res(res) = ap_gc_f4(5, res at 3, res at 4)
+ap_sthana_energy(t) = ap_ste_res(ap_sthana_gather(t))
+ap_sthana_f4(t) = ap_stf4_res(ap_sthana_gather(t))

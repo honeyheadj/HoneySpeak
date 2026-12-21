@@ -1,0 +1,6 @@
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+ck_lrn(r, g, v, k, ex) = eq_t(lrn(fromiast(r), g, v, k), fromiast(ex))
+ck_asl(r, g, v, k, ex) = eq_t(asl(fromiast(r), g, v, k), fromiast(ex))
+ask ["QUICK_LRN_ASL", ck_lrn("bhū", 1, 0, 0, "abhaviṣyat"), ck_asl("bhū", 1, 0, 0, "bhūyāt"), ck_asl("bhū", 1, 1, 0, "bhaviṣīṣṭa"), ck_asl("dā", 3, 0, 0, "deyāt"), ck_asl("kṛ", 8, 1, 5, "kṛṣīḍhvam")]
+ask ["PA_PROP_LEN", length(pa_prop(fromany("भवति"))) div 2, length(pa_prop(fromany("अकार्षीत्"))) div 2, length(pa_prop(fromany("अभविष्यत्"))) div 2]
+ask bytes(paricaya_all("अभविष्यत्"))

@@ -1,0 +1,107 @@
+-- ROUND 29 AGENT 1 VERIFICATION SUITE: Library #26 (`src/unified/mem_geom_ntt.hny`)
+-- Tests Geometric RAM Blocks, Turn-Key Views, CRT Prime-Split Isolation,
+-- O(N log N) Halving NTT, Fermat HE-SIL-22 Key-Invertibility Judge, & Bilingual Sanskrit Dispatch.
+-- Exact fast parameters: N = 16, p = 17, primitive 16th root w = 3, second prime pb = 19.
+
+-- =============================================================================
+-- 1. BLOCK CONSTRUCTION, PUT/GET, DUMP, UNTURN, NEG, & 1-PASS DIFFER
+-- =============================================================================
+a1_v0 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+a1_h0 = mg_lay(16, 17, a1_v0)
+a1_hz = mg_hold(16, 17)
+a1_h1 = mg_put(a1_h0, 16, 17, 5, 12)
+a1_h2 = mg_put(a1_h1, 16, 17, 11, 3)
+
+a1_chk_root = (mg_mpow(3, 8, 17) == 16) * (mg_mpow(3, 16, 17) == 1)
+a1_chk_basic = (mg_get(a1_hz, 7) == 0) * (mg_get(a1_h0, 5) == 6) * (mg_get(a1_h1, 5) == 12) * (mg_get(a1_h1, 4) == 5) * ((mg_dump(a1_h1) at 5) == 12)
+a1_chk_differ = (mg_differ(a1_h0, a1_h0, 16, 17) == 0) * (mg_differ(a1_h0, a1_h1, 16, 17) == 1) * (mg_differ(a1_h0, a1_h2, 16, 17) == 2) * (mg_differ(a1_h0, mg_unturn(mg_turn(a1_h0, 7), 16, 7), 16, 17) == 0)
+a1_chk_neg = (mg_differ(mg_neg(mg_neg(a1_h0)), a1_h0, 16, 17) == 0) * (mg_get(mg_neg(a1_h0), 0) == 16)
+
+-- =============================================================================
+-- 2. TURN-KEY VIEWS, COMPOSITION t^a * t^b = t^(a+b), UNDO, & TICK (ALL 16 PLACES)
+-- =============================================================================
+a1_ka = mg_km_turn(5, 16)
+a1_kb = mg_km_negturn(9, 16)
+a1_kab = mg_km_compose(a1_ka, a1_kb, 16)
+a1_kundo = mg_km_compose(a1_kb, mg_km_undo(a1_kb, 16), 16)
+a1_ktick = mg_km_tick(a1_ka, 6, 16)
+
+a1_va = mg_km_view(a1_h0, a1_ka)
+a1_vab_seq = mg_km_view(a1_va, a1_kb)
+a1_vab_cmp = mg_km_view(a1_h0, a1_kab)
+
+a1_km_s(h, k, vw, i, ok) = [h, k, vw, i + 1, ok * (mg_km_get(h, k, 16, 17, i) == mg_get(vw, i))]
+a1_km_d(h, k, vw, i, ok) = (i >= 16) + (ok == 0)
+a1_km_all_match(h, k) = until(a1_km_s(h, k, mg_km_view(h, k), 0, 1), a1_km_d) at 4
+
+a1_chk_km = (mg_differ(a1_vab_seq, a1_vab_cmp, 16, 17) == 0) * ((a1_kundo at 0) == 1) * ((a1_kundo at 1) == 0) * ((a1_ktick at 1) == 11) * a1_km_all_match(a1_h0, a1_ka) * a1_km_all_match(a1_h0, a1_kb) * a1_km_all_match(a1_h0, a1_kab)
+
+-- =============================================================================
+-- 3. CRT PRIME-SPLIT MULTI-DATASET ISOLATION (pa = 17, pb = 19)
+-- =============================================================================
+a1_idem_17_19 = mg_idem(17, 19)
+a1_idem_19_17 = mg_idem(19, 17)
+a1_crt_u0 = holding(16, [0])
+a1_crt_u1 = mg_put_on(a1_crt_u0, 16, 4, 17, 19, 13)
+a1_crt_u2 = mg_put_on(a1_crt_u1, 16, 9, 19, 17, 15)
+
+a1_chk_crt = ((a1_idem_17_19 mod 17) == 1) * ((a1_idem_17_19 mod 19) == 0) * ((a1_idem_19_17 mod 19) == 1) * ((a1_idem_19_17 mod 17) == 0) * (mg_differ(mg_on(a1_crt_u0, 17), mg_on(a1_crt_u1, 17), 16, 17) == 1) * (mg_differ(mg_on(a1_crt_u0, 19), mg_on(a1_crt_u1, 19), 16, 19) == 0) * (mg_differ(mg_on(a1_crt_u1, 17), mg_on(a1_crt_u2, 17), 16, 17) == 0) * (mg_differ(mg_on(a1_crt_u1, 19), mg_on(a1_crt_u2, 19), 16, 19) == 1) * (mg_get(mg_on(a1_crt_u2, 17), 4) == 13) * (mg_get(mg_on(a1_crt_u2, 19), 9) == 15)
+
+-- =============================================================================
+-- 4. O(N log N) HALVING NTT ROUND-TRIP, POINT READINGS, RAY, & NTT KEY PRODUCT
+-- =============================================================================
+a1_r0 = mg_readings(a1_h0, 16, 17, 3)
+a1_r0_row = mg_readings_row(mg_place(a1_h0, 16, 17), 16, 17, 3)
+a1_u0 = mg_unreadings(a1_r0, 16, 17, 3)
+a1_p0 = mg_place(a1_h0, 16, 17)
+
+-- Verify mg_reading_at(r0, 16, j) == mg_reading(h0, 16, 17, 3^j mod 17) for all j = 0..15
+a1_rd_s(h, r, j, ok) = [h, r, j + 1, ok * mg_eq_int(mg_reading_at(r, 16, j), mg_reading(h, 16, 17, mg_mpow(3, j, 17)))]
+a1_rd_d(h, r, j, ok) = (j >= 16) + (ok == 0)
+a1_chk_all_readings = until(a1_rd_s(a1_h0, a1_r0, 0, 1), a1_rd_d) at 3
+
+-- Verify ray agrees with mg_reading, and mg_row_eq catches mod-17 sum-of-squares cancellation (1^2 + 4^2 = 17 == 0)
+a1_chk_ray = mg_get(a1_h0 * mg_ray(16, 17, 3), 0) == mg_reading(a1_h0, 16, 17, 3)
+a1_row_trap = mg_row(16, 17, [2, 6, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+a1_chk_row_eq_exact = mg_row_eq(a1_u0, a1_p0, 16) * mg_row_eq(a1_r0, a1_r0_row, 16) * (mg_row_eq(a1_p0, a1_row_trap, 16) == 0)
+
+-- Verify NTT-domain key product matches direct ring multiplication mg_key(h, k) at all 16 places
+a1_k_good = mg_lay(16, 17, [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+a1_k_good2 = mg_lay(16, 17, [2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+a1_k_bad = mg_lay(16, 17, [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+a1_chk_rkey = mg_row_eq(mg_rkey(a1_h0, a1_k_good, 16, 17, 3), mg_place(mg_key(a1_h0, a1_k_good), 16, 17), 16)
+
+-- =============================================================================
+-- 5. FERMAT `HE-SIL-22` KEY-INVERTIBILITY JUDGE (`geom_keyman.hny` §2)
+-- =============================================================================
+-- For p=17, N=16: 1 + x + x^2 has NO roots mod 17 (since 3 does not divide 16 -> 0 zero readings -> invertible = 1).
+-- 1 + x has root x = 16 mod 17 -> 1 zero reading -> invertible = 0.
+-- 2 + x + x^2: disc = 1 - 8 = -7 = 10 mod 17; 10^8 = (-7)^8 = 49^4 = (-2)^4 = 16 = -1 mod 17 (non-residue!) -> 0 zero readings -> invertible = 1.
+a1_k_issued = mg_km_issue(a1_k_good, 16, 17, 3)
+a1_k_comp = mg_km_composek(a1_k_issued, mg_km_issue(a1_k_good2, 16, 17, 3))
+
+a1_chk_fermat = (mg_km_invertible(a1_k_good, 16, 17, 3) == 1) * (mg_km_zeros_int(a1_k_good, 16, 17, 3) == 0) * (mg_km_invertible(a1_k_bad, 16, 17, 3) == 0) * (mg_km_zeros_int(a1_k_bad, 16, 17, 3) == 1) * (mg_km_invertible(a1_k_comp, 16, 17, 3) == 1) * (mg_differ(a1_k_issued, a1_k_good, 16, 17) == 0)
+
+-- =============================================================================
+-- 6. BILINGUAL SANSKRIT DISPATCH (`Deva == IAST` via `nsa_sounds`)
+-- =============================================================================
+a1_chk_biling_ids = mg_bilingual_eq("कोशः", "kośaḥ") * mg_bilingual_eq("कुञ्चिका", "kuñcikā") * mg_bilingual_eq("भेदनम्", "bhedanam") * mg_bilingual_eq("परिवर्तनम्", "parivartanam") * (mg_cmd_id("कोशः") == 1) * (mg_cmd_id("कुञ्चिका") == 2) * (mg_cmd_id("भेदनम्") == 3) * (mg_cmd_id("परिवर्तनम्") == 4)
+
+a1_chk_biling_disp = (mg_dispatch("कोशः", a1_h0, 16, 17, 5, 0) == mg_dispatch("kośaḥ", a1_h0, 16, 17, 5, 0)) * (mg_dispatch("कोशः", a1_h0, 16, 17, 5, 0) == 6) * (mg_dispatch("कुञ्चिका", a1_h0, 16, 17, 5, 2) == mg_dispatch("kuñcikā", a1_h0, 16, 17, 5, 2)) * (mg_dispatch("कुञ्चिका", a1_h0, 16, 17, 5, 2) == mg_km_get(a1_h0, a1_ka, 16, 17, 2)) * (mg_dispatch("भेदनम्", a1_h0, 16, 17, 1, 19) == mg_dispatch("bhedanam", a1_h0, 16, 17, 1, 19)) * (mg_dispatch("भेदनम्", a1_h0, 16, 17, 1, 19) == 171) * (mg_dispatch("परिवर्तनम्", a1_h0, 16, 17, 3, 2) == mg_dispatch("parivartanam", a1_h0, 16, 17, 3, 2)) * (mg_dispatch("परिवर्तनम्", a1_h0, 16, 17, 3, 2) == mg_reading(a1_h0, 16, 17, mg_mpow(3, 2, 17)))
+
+A1_MG_PASS = a1_chk_root * a1_chk_basic * a1_chk_differ * a1_chk_neg * a1_chk_km * a1_chk_crt * a1_chk_all_readings * a1_chk_ray * a1_chk_row_eq_exact * a1_chk_rkey * a1_chk_fermat * a1_chk_biling_ids * a1_chk_biling_disp
+
+ask a1_chk_root
+ask a1_chk_basic
+ask a1_chk_differ
+ask a1_chk_neg
+ask a1_chk_km
+ask a1_chk_crt
+ask a1_chk_all_readings
+ask a1_chk_ray
+ask a1_chk_row_eq_exact
+ask a1_chk_rkey
+ask a1_chk_fermat
+ask a1_chk_biling_ids
+ask a1_chk_biling_disp
+ask A1_MG_PASS

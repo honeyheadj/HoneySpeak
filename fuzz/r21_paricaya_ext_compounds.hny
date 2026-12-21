@@ -1,0 +1,97 @@
+-- Round 21 Verification Suite: Extended Reverse Analysis (paricaya_ext) & Compound/Pronoun-Aware Layer 4->5 Scenes & Tours
+-- Run on ALL 10 unified libraries: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d.
+
+eq_t(a, b) = (length(a) == length(b)) * zero(a - b)
+has_s(i, s, p, f) = [i + 1, s, p, f + eq_t(sl(s, i, i + length(p)), p)]
+has_d(i, s, p, f) = (f > 0) + (i + length(p) > length(s)) > 0
+contains(s, p) = [0, (until(has_s(0, s, p, 0), has_d) at 3) > 0] at (length(p) <= length(s))
+eq_l7(a, b) = ((a at 0) == (b at 0)) * ((a at 1) == (b at 1)) * ((a at 2) == (b at 2)) * ((a at 3) == (b at 3)) * ((a at 4) == (b at 4)) * ((a at 5) == (b at 5)) * ((a at 6) == (b at 6))
+eq_l8(a, b) = eq_l7(a, b) * ((a at 7) == (b at 7))
+
+ck_pe(wd, wi, rt, cat) = ck_pe2(paricaya_ext(wd), paricaya_ext(wi), rt, cat)
+ck_pe2(rd, ri, rt, cat) = eq_t(rd, ri) * contains(rd, rt) * contains(rd, cat)
+
+-- ============================================================================
+-- P21.1: paricaya_ext ACROSS ALL 4 DERIVED FINITE laṭ CATEGORIES (12/12, Deva == IAST)
+-- ============================================================================
+PE_PAS3 = ck_pe("क्रियते", "kriyate", "  कृ (", "कर्मणि") + ck_pe("भूयते", "bhūyate", "  भू (", "कर्मणि") + ck_pe("दीयते", "dīyate", "  दा (", "कर्मणि")
+PE_NIC3 = ck_pe("भावयति", "bhāvayati", "  भू (", "णिच्") + ck_pe("कारयति", "kārayati", "  कृ (", "णिच्") + ck_pe("गमयति", "gamayati", "  गम् (", "णिच्")
+PE_SAN3 = ck_pe("बुभूषति", "bubhūṣati", "  भू (", "सन्") + ck_pe("चिकीर्षति", "cikīrṣati", "  कृ (", "सन्") + ck_pe("जिगमिषति", "jigamiṣati", "  गम् (", "सन्")
+PE_YAN3 = ck_pe("बोभूयते", "bobhūyate", "  भू (", "यङ्") + ck_pe("चेक्रीयते", "cekrīyate", "  कृ (", "यङ्") + ck_pe("जङ्गम्यते", "jaṅgamyate", "  गम् (", "यङ्")
+
+-- ============================================================================
+-- P21.2: paricaya_ext ACROSS ALL 9 KṚDANTA & KṚTYA CATEGORIES (12/12 + 2 PLANTED FAULTS)
+-- ============================================================================
+PE_KRD12 = ck_pe("कर्तुम्", "kartum", "  कृ (", "तुमुन्") + ck_pe("गन्तुम्", "gantum", "  गम् (", "तुमुन्") + ck_pe("भूतः", "bhūtaḥ", "  भू (", "क्त") + ck_pe("दृष्टः", "dṛṣṭaḥ", "  दृश् (", "क्त") + ck_pe("कृतवान्", "kṛtavān", "  कृ (", "क्तवतु") + ck_pe("गत्वा", "gatvā", "  गम् (", "क्त्वा") + ck_pe("दृष्ट्वा", "dṛṣṭvā", "  दृश् (", "क्त्वा") + ck_pe("गच्छन्", "gacchan", "  गम् (", "शतृ") + ck_pe("लभमान", "labhamāna", "  लभ् (", "शानच्") + ck_pe("कर्तव्य", "kartavya", "  कृ (", "तव्य") + ck_pe("करणीय", "karaṇīya", "  कृ (", "अनीयर्") + ck_pe("कार्य", "kārya", "  कृ (", "कृत्य")
+PE_PLT2 = contains(paricaya_ext("कखगघ"), "readings 0") + (1 - contains(paricaya_ext("कर्तुम्"), "  गम् ("))
+
+-- ============================================================================
+-- P21.3: LAYER 4 -> LAYER 5 2D samāsa COMPOUNDS IN scene + 480x270 film_rgb_hex
+-- ============================================================================
+W2D_1D = ["राजमुनिः", "हिमपर्वतात्", "देवग्रामम्", "गच्छति", "", "", "", ""]
+W2D_1I = ["rājamuniḥ", "himaparvatāt", "devagrāmam", "gacchati", "", "", "", ""]
+W2D_2D = ["वननदी", "पर्वतवने", "चरति", "", "", "", "", ""]
+W2D_2I = ["vananadī", "parvatavane", "carati", "", "", "", "", ""]
+W2D_3D = ["वनवृक्षाः", "पर्वततडागे", "तिष्ठन्ति", "", "", "", "", ""]
+W2D_3I = ["vanavṛkṣāḥ", "parvatataḍāge", "tiṣṭhanti", "", "", "", "", ""]
+W2D_P1 = ["राजमुनिः", "हिमपर्वतात्", "पर्वतवनम्", "गच्छति", "", "", "", ""]
+
+S2D_1D = scene(W2D_1D)
+S2D_1I = scene(W2D_1I)
+S2D_2D = scene(W2D_2D)
+S2D_2I = scene(W2D_2I)
+S2D_3D = scene(W2D_3D)
+S2D_3I = scene(W2D_3I)
+
+SC_CMP3 = (eq_l7(S2D_1D, [18, 0, 5, 3, 0, 1, 0]) * eq_l7(S2D_1D, S2D_1I) * contains(scene_check(W2D_1D), "decided:")) + (eq_l7(S2D_2D, [15, 0, 0, 0, 4, 3, 0]) * eq_l7(S2D_2D, S2D_2I) * contains(scene_check(W2D_2D), "a choice")) + (eq_l7(S2D_3D, [12, 2, 0, 0, 6, 2, 0]) * eq_l7(S2D_3D, S2D_3I) * contains(scene_check(W2D_3D), "decided:"))
+
+F2D_D = film_rgb_hex(film_state([S2D_1D], 1, 36), 36)
+F2D_I = film_rgb_hex(film_state([S2D_1I], 1, 36), 36)
+F2D_P = film_rgb_hex(film_state([scene(W2D_P1)], 1, 36), 36)
+F2D_EQ = eq_t(F2D_D at 0, F2D_I at 0) * eq_t(F2D_D at 1, F2D_I at 1) * eq_t(F2D_D at 2, F2D_I at 2) * (length(F2D_D at 0) == 259201)
+F2D_PLT = (1 - eq_t(F2D_D at 0, F2D_P at 0)) + (1 - eq_t(F2D_D at 1, F2D_P at 1)) + (1 - eq_t(F2D_D at 2, F2D_P at 2)) > 0
+
+-- ============================================================================
+-- P21.4: LAYER 4 -> LAYER 5c 3D samāsa COMPOUNDS & asmad/yuṣmad PRONOUN AGREEMENT IN tour + 320x180 tour3d_rgb_hex
+-- ============================================================================
+T3_W1D = ["समुद्रद्वीपे", "हिमपर्वतः", "अस्ति", "", "", "", "", ""]
+T3_W1I = ["samudradvīpe", "himaparvataḥ", "asti", "", "", "", "", ""]
+T3_W2D = ["अहम्", "ग्रामदेवालयम्", "पश्यामि", "", "", "", "", ""]
+T3_W2I = ["aham", "grāmadevālayam", "paśyāmi", "", "", "", "", ""]
+T3_W3D = ["वयम्", "हिमपर्वतम्", "गच्छामः", "", "", "", "", ""]
+T3_W3I = ["vayam", "himaparvatam", "gacchāmaḥ", "", "", "", "", ""]
+T3_W4D = ["त्वम्", "पर्वतनदीम्", "पश्यसि", "", "", "", "", ""]
+T3_W4I = ["tvam", "parvatanadīm", "paśyasi", "", "", "", "", ""]
+
+TU_1D = tour(T3_W1D)
+TU_1I = tour(T3_W1I)
+TU_2D = tour(T3_W2D)
+TU_2I = tour(T3_W2I)
+TU_3D = tour(T3_W3D)
+TU_3I = tour(T3_W3I)
+TU_4D = tour(T3_W4D)
+TU_4I = tour(T3_W4I)
+
+TU_CMP4 = (eq_l8(TU_1D, [3, 0, 0, 0, 2, 4, 0, 0]) * eq_l8(TU_1D, TU_1I) * eq_t(tour_check(T3_W1D), "decided")) + (eq_l8(TU_2D, [0, 0, 6, 0, 0, 2, 2, 0]) * eq_l8(TU_2D, TU_2I) * eq_t(tour_check(T3_W2D), "decided")) + (eq_l8(TU_3D, [0, 0, 3, 0, 0, 1, 2, 2]) * eq_l8(TU_3D, TU_3I) * eq_t(tour_check(T3_W3D), "decided")) + (eq_l8(TU_4D, [0, 0, 14, 0, 0, 2, 1, 0]) * eq_l8(TU_4D, TU_4I) * eq_t(tour_check(T3_W4D), "decided"))
+
+-- 4 planted pronoun-verb agreement walls (1.4.105-107, 1.4.21-22, duplicate kartṛ)
+TU_W1 = contains(tour_check(["अहम्", "पर्वतम्", "गच्छति", "", "", "", "", ""]), "a wall: pronoun-verb")
+TU_W2 = contains(tour_check(["वयम्", "पर्वतम्", "गच्छामि", "", "", "", "", ""]), "a wall: pronoun-verb")
+TU_W3 = contains(tour_check(["त्वम्", "पर्वतम्", "गच्छामि", "", "", "", "", ""]), "a wall: pronoun-verb")
+TU_W4 = contains(tour_check(["अहम्", "पर्वतः", "गच्छामि", "", "", "", "", ""]), "a wall: duplicate") * contains(tour_check(["अहम्", "त्वम्", "पर्वतम्", "गच्छामि", "", "", "", ""]), "a wall: duplicate")
+TU_WALL4 = TU_W1 + TU_W2 + TU_W3 + TU_W4
+
+-- 3D script-to-pixel invariance (320x180, 115,201 hex bytes/channel) from compound + pronoun sentences
+W3_D = [tour(["द्वीपः", "अस्ति", "", "", "", "", "", ""]), TU_1D, tour(["ग्रामदेवालयः", "अस्ति", "", "", "", "", "", ""])]
+W3_I = [tour(["dvīpaḥ", "asti", "", "", "", "", "", ""]), TU_1I, tour(["grāmadevālayaḥ", "asti", "", "", "", "", "", ""])]
+F3D_D = tour3d_rgb_hex(tour3d_state(W3_D, 3, [TU_2D, TU_3D], 2, 48))
+F3D_I = tour3d_rgb_hex(tour3d_state(W3_I, 3, [TU_2I, TU_3I], 2, 48))
+F3D_EQ = eq_t(F3D_D at 0, F3D_I at 0) * eq_t(F3D_D at 1, F3D_I at 1) * eq_t(F3D_D at 2, F3D_I at 2) * (length(F3D_D at 0) == 115201)
+
+R21_ALL_OK = (PE_PAS3 == 3) * (PE_NIC3 == 3) * (PE_SAN3 == 3) * (PE_YAN3 == 3) * (PE_KRD12 == 12) * (PE_PLT2 == 2) * (SC_CMP3 == 3) * F2D_EQ * F2D_PLT * (TU_CMP4 == 4) * (TU_WALL4 == 4) * F3D_EQ
+
+ask ["P211_PARICAYA_EXT_FIN12", PE_PAS3, PE_NIC3, PE_SAN3, PE_YAN3]
+ask ["P212_PARICAYA_EXT_KRD12_PLT2", PE_KRD12, PE_PLT2]
+ask ["P213_2D_COMPOUND_FILM", SC_CMP3, F2D_EQ, F2D_PLT]
+ask ["P214_3D_COMPOUND_PRON_TOUR", TU_CMP4, TU_WALL4, F3D_EQ]
+ask ["R21_ALL_PASS", R21_ALL_OK]
