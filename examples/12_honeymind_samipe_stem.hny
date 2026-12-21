@@ -1,0 +1,6 @@
+-- Example 12 (Layer 11c): HoneyMind `समीपे`/`samīpe` Proximity, Phonetic Kinship & Sanskrit Stemmer
+-- Honors circular modular proximity `samīpe`, 7-bit Pāṇinian kinship, and foreign-to-Sanskrit stemming.
+ex12_sm = (in_query_num("समीपे", 2, 99, 100, "धर्म", "dharma", "Isaac") == 3) * (in_query_num("समीपे", 2, 99, 100, "धर्म", "dharma", "Isaac") == in_query_num("samīpe", 2, 99, 100, "धर्म", "dharma", "Isaac"))
+ex12_bn = (in_query_num("बन्धुत्वम्", 0, 0, 10, "धर्मक्षेत्रे", "dharmakṣetre", "Isaac") == 1) * (in_query_num("bandhutvam", 0, 0, 10, "कुरुक्षेत्रे", "पवनम्", "Isaac") == 0)
+ex12_pr = (in_dispatch("प्रातिपदिकम्", 0, 0, 10, "धर्म", "dharma", "Isaac") == "isāka") * (in_dispatch("prātipadikam", 0, 0, 10, "धर्म", "dharma", "Honey") == "honeya")
+ask ["EX12_SAMIPE_STEM_OK", ex12_sm * ex12_bn * ex12_pr]

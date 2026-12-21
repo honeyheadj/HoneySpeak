@@ -1,0 +1,9 @@
+-- Example 01 (Layers 1-3): Pure Sanskrit Declarative Builder (`vkvak`) & Reverse Analysis
+-- Demonstrates Deva == IAST script invariance (HE-1 / HE-HGA-04) across verbs, nouns, and sandhi.
+ex01_v_d = vkvak(["गम्", "भ्वादिः", "लट्", "परस्मैपदम्", "प्रथमपुरुषः", "एकवचनम्", "", ""])
+ex01_v_i = vkvak(["gam", "bhvādiḥ", "laṭ", "parasmaipadam", "prathamapuruṣaḥ", "ekavacanam", "", ""])
+ex01_n_d = vkvak(["राम", "पुंलिङ्गम्", "द्वितीया", "एकवचनम्", "", "", "", ""])
+ex01_n_i = vkvak(["rāma", "puṃliṅgam", "dvitīyā", "ekavacanam", "", "", "", ""])
+ex01_snd = todeva(jn(fromany("इति"), fromany("अपि"), 1)) == todeva(jn(fromany("iti"), fromany("api"), 1))
+ex01_rev = paricaya_any("गच्छति") == paricaya_any("gacchati")
+ask ["EX01_GRAMMAR_OK", (ex01_v_d == ex01_v_i) * (ex01_n_d == ex01_n_i) * ex01_snd * ex01_rev]

@@ -1,0 +1,47 @@
+-- Round 34 Blind LLM Test: Multi-layer HoneySpeak v1.0 Program (Devanagari == IAST)
+-- Combines Layers 1-3 (Sandhi & vkvak), Layer 10 (Anustubh chanda), Layer 9 (Sthana Top-K),
+-- Layer 11 (samipe & pratipadikam), and Layer 8 (pratyasa expectation contract).
+
+-- 1. Paninian Sandhi ("surya" + "udayah" -> "suryodayah") & Morphology (root "path", lat, 3sg active)
+bl_snd_d = todeva(jn(fromany("सूर्य"), fromany("उदयः"), 1))
+bl_snd_i = todeva(jn(fromany("sūrya"), fromany("udayaḥ"), 1))
+bl_snd_iast_d = toiast(jn(fromany("सूर्य"), fromany("उदयः"), 1))
+bl_snd_iast_i = toiast(jn(fromany("sūrya"), fromany("udayaḥ"), 1))
+bl_snd_ok = (bl_snd_d == "सूर्योदयः") * (bl_snd_d == bl_snd_i) * (bl_snd_iast_d == "sūryodayaḥ") * (bl_snd_iast_d == bl_snd_iast_i)
+
+bl_v_d = vkvak(["पठ्", "भ्वादिः", "लट्", "परस्मैपदम्", "प्रथमपुरुषः", "एकवचनम्", "", ""])
+bl_v_i = vkvak(["paṭh", "bhvādiḥ", "laṭ", "parasmaipadam", "prathamapuruṣaḥ", "ekavacanam", "", ""])
+bl_v_ok = (bl_v_d == bl_v_i) * (paricaya_any("पठति") == paricaya_any("paṭhati"))
+bl_c1 = bl_snd_ok * bl_v_ok
+
+-- 2. Anustubh Sloka Meter (BG 1.1 second half-verse, 16 syllables)
+bl_verse_d = "मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय"
+bl_verse_i = "māmakāḥ pāṇḍavāścaiva kimakurvata sañjaya"
+bl_c2 = (sd_query("छन्दः", 16, 400, bl_verse_d) == 1) * (sd_query("chandaḥ", 16, 400, bl_verse_i) == 1)
+
+-- 3. Sanskrit Sthana Top-2 Ranking (kramah / mr_sthana_topk)
+-- mr_sthana_topk(txt, k) returns a 5-bit mask over the 5 Sanskrit sthanas with k bits set.
+bl_topk_d = mr_sthana_topk(bl_verse_d, 2)
+bl_topk_i = mr_sthana_topk(bl_verse_i, 2)
+bl_topk_sum = (bl_topk_d at [0]) + (bl_topk_d at [1]) + (bl_topk_d at [2]) + (bl_topk_d at [3]) + (bl_topk_d at [4])
+bl_plan_d = mr_query_plan("क्रमः", bl_verse_d, 8, [3, 1, 3, 0, 2, 3, 1, 2], 2, [1, 1, 0, 1, 1, 0, 0, 1])
+bl_plan_i = mr_query_plan("kramaḥ", bl_verse_i, 8, [3, 1, 3, 0, 2, 3, 1, 2], 2, [1, 1, 0, 1, 1, 0, 0, 1])
+bl_c3 = mr_list_eq(bl_topk_d, bl_topk_i) * (length(bl_topk_d) == 5) * (bl_topk_sum == 2) * mr_list_eq(bl_plan_d, bl_plan_i)
+
+-- 4. Circular Proximity (samipe) for (4, 97, 100) == 7 & Foreign Stemmer (pratipadikam) for "David"
+bl_dist_d = in_query_num("समीपे", 4, 97, 100, "सूर्य", "sūrya", "David")
+bl_dist_i = in_query_num("samīpe", 4, 97, 100, "सूर्य", "sūrya", "David")
+bl_stem_d = in_dispatch("प्रातिपदिकम्", 0, 0, 10, "सूर्य", "sūrya", "David")
+bl_stem_i = in_dispatch("prātipadikam", 0, 0, 10, "सूर्य", "sūrya", "David")
+bl_c4 = (bl_dist_d == 7) * (bl_dist_d == bl_dist_i) * (bl_stem_d == "davida") * (bl_stem_d == bl_stem_i)
+
+-- 5. Expectation Contract (pratyasa / ht_expect_deva)
+bl_core = bl_c1 * bl_c2 * bl_c3 * bl_c4
+bl_c5 = (ht_dispatch_scalar("प्रत्याशा", bl_core, 1, 0) == 1) * (ht_dispatch_scalar("pratyāśā", bl_core, 1, 0) == 1) * (ht_expect_deva(bl_core, 1) == "सिद्धम्") * (ht_expect_deva(0, 1) == "भग्नम्")
+BL_ALL_PASS = bl_core * bl_c5
+
+ask ["BL_CHECKS", bl_c1, bl_c2, bl_c3, bl_c4, bl_c5]
+ask ["BL_TOPK", bl_topk_d]
+ask ["BL_SAMIPE_STEM", bl_dist_d, bl_stem_d]
+ask ["BL_ALL_PASS", BL_ALL_PASS]
+ask ["BL_VERDICT", ht_expect_deva(BL_ALL_PASS, 1)]

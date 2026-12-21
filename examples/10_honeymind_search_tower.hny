@@ -1,0 +1,7 @@
+-- Example 10 (Layer 11a): HoneyMind Zero-Walk Plane Search (`अन्वेषणम्`) & 256-Adic Context Tower (`स्तम्भः`)
+-- Runs HPLANE plane jump search and 256-adic Sanskrit varṇa context prediction (note halanta `क्षेत्र्` == `kṣetr`).
+ex10_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+ex10_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+ex10_ip = (ip_sanskrit_count(ex10_bg_d, "क्षेत्रे") == 2) * (ip_sanskrit_find(ex10_bg_d, "क्षेत्रे") == ip_sanskrit_find(ex10_bg_i, "kṣetre")) * (ip_dispatch("अन्वेषणम्", "alpha beta gamma", "gamma") == ip_dispatch("anveṣaṇam", "alpha beta gamma", "gamma"))
+ex10_ic = (ic_dispatch("स्तम्भः", ex10_bg_d, "क्षेत्र्", 2, 0) == 2) * (ic_dispatch("अनुगामी", ex10_bg_d, "क्षेत्र्", 2, 0) == ic_dispatch("anugāmī", ex10_bg_i, "kṣetr", 2, 0))
+ask ["EX10_SEARCH_TOWER_OK", ex10_ip * ex10_ic]

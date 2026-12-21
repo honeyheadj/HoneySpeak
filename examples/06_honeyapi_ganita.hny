@@ -1,0 +1,7 @@
+-- Example 06 (Layer 7): `honeyapi` Bilingual Gaṇita Universal Proofs & Honey Object
+-- Runs all-places-at-once universal whole-number proofs by Sanskrit name (Deva == IAST).
+ex06_g1 = ag_ganita_holds_all("सम") * ag_ganita_holds_all("sama")
+ex06_g2 = ag_ganita_holds_all("षट्") * ag_ganita_holds_all("ṣaṭ")
+ex06_g3 = ag_ganita_holds_all("विषमवर्ग") * ag_ganita_holds_all("viṣamavarga")
+ex06_o  = (ao_obj_id("युग्म") == ao_obj_id("yugma")) * (ao_obj_id("षट्कोण") == ao_obj_id("ṣaṭkoṇa"))
+ask ["EX06_GANITA_OK", ex06_g1 * ex06_g2 * ex06_g3 * ex06_o]

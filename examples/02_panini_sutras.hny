@@ -1,0 +1,8 @@
+-- Example 02 (Layer 3): Pāṇinian Sūtra Compiler (`vkr`, `vkcy`, `vstep`)
+-- Compiles Aṣṭādhyāyī sūtras written directly in Sanskrit (6.1.77 iko yaṇ aci, 6.1.87 ād guṇaḥ).
+ex02_r77_d = vkr(["इको", "यण्", "अचि", "", "", "", "", ""])
+ex02_r77_i = vkr(["iko", "yaṇ", "aci", "", "", "", "", ""])
+ex02_r87   = vkr(["आत्", "गुणः", "अचि", "", "", "", "", ""])
+ex02_apply = vstep(ex02_r77_d, fromany("इ"), fromany("अ")) == vstep(ex02_r77_i, fromany("i"), fromany("a"))
+ex02_guna  = vstep(ex02_r87, fromany("अ"), fromany("इ")) == fromany("ए")
+ask ["EX02_SUTRAS_OK", ex02_apply * ex02_guna]

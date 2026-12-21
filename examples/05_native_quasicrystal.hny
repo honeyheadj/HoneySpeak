@@ -1,0 +1,6 @@
+-- Example 05 (Layer 6): Bilingual Quasicrystal Symmetry Blocks & Native Honey Standings
+-- Dispatches 4-, 5-, 6-, 8-, 10-, and 12-fold symmetry blocks directly by Sanskrit name (Deva == IAST).
+ex05_r5 = (nf_blk_rank("पञ्चकोण") == nf_blk_rank("pañcakoṇa")) * (length(nf_blk_rotations("पञ्चकोण")) == 10)
+ex05_r6 = (nf_blk_rank("षट्कोण") == nf_blk_rank("ṣaṭkoṇa")) * (length(nf_blk_rotations("षट्कोण")) == 6)
+ex05_r8 = (nf_blk_rank("अष्टकोण") == nf_blk_rank("aṣṭakoṇa")) * (length(nf_blk_rotations("अष्टकोण")) == 8)
+ask ["EX05_QUASICRYSTAL_OK", ex05_r5 * ex05_r6 * ex05_r8]

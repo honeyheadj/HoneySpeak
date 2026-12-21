@@ -1,0 +1,5 @@
+-- Example 07 (Layer 8): Honey Extract (`hx`) Sanskrit `प्रत्याशा` (`expect`) & 3D CSG Solids
+-- Demonstrates bilingual expectation contracts (`सिद्धम्`/`भग्नम्`) and exact CSG solid dispatch (`गोलः`/`तरङ्गः`).
+ex07_exp = (ht_dispatch_scalar("प्रत्याशा", 42, 42, 0) == 1) * (ht_dispatch_scalar("pratyāśā", 42, 42, 0) == 1) * (ht_expect_deva(42, 42) == "सिद्धम्") * (ht_expect_deva(41, 42) == "भग्नम्")
+ex07_csg = (hs_shape_id("गोलः") == hs_shape_id("golaḥ")) * (hs_shape_id("तरङ्गः") == hs_shape_id("taraṅgaḥ"))
+ask ["EX07_HX_PRATYASA_OK", ex07_exp * ex07_csg]

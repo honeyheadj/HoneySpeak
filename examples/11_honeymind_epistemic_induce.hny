@@ -1,0 +1,7 @@
+-- Example 11 (Layer 11b): HoneyMind Flow-Half Gate (`द्वारपरीक्षा`), Rule Induction (`अनुक्रमः`) & Fidelity (`मापनम्`)
+-- Exercises Law L1 gating, 4-form modular sequence induction, and HE-OLN-01 Sanskrit word-order invariance.
+ex11_ie = (ie_dispatch("द्वारपरीक्षा", [5, 5, 0, 0, 0], [3, 1, 1], [8, 1, 8, 0]) == 1) * (ie_dispatch("विश्रामः", [5, 5, 0, 0, 0], [2, 2, 1], [8, 1, 8, 0]) == ie_dispatch("viśrāmaḥ", [5, 5, 0, 0, 0], [2, 2, 1], [8, 1, 8, 0]))
+ex11_ir = (ir_query("अनुक्रमः", [1, 1, 2, 3, 5]) == 8) * (ir_query("अनुक्रमः", [1, 1, 2, 3, 5]) == ir_query("anukramaḥ", [1, 1, 2, 3, 5])) * (ir_query("आगामि", [1, 2, 4]) == "even")
+ex11_fh = im_fidelity_holding(3, 3, 0, 0, 0, 0, 0)
+ex11_im = (im_query("मापनम्", ex11_fh, ["रामः", "वनम्", "गच्छति"], ["vanam", "gacchati", "rāmaḥ"], ["रामः"], ["वनम्"], ["rāmaḥ"], ["vanam"]) == 0) * (im_query("भेदः", ex11_fh, ["रामः", "वनम्", "गच्छति"], ["vanam", "gacchati", "rāmaḥ"], ["रामः"], ["वनम्"], ["rāmaḥ"], ["vanam"]) == 0)
+ask ["EX11_EPISTEMIC_OK", ex11_ie * ex11_ir * ex11_im]

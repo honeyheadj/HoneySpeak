@@ -1,0 +1,8 @@
+-- Example 04 (Layers 4-5c): Pure Sanskrit 3D Existential World & 1st-Person Camera Tour
+-- Existential sentences build the 3D world; 1st-person Sanskrit verbs move the camera eye.
+ex04_e1_d = ["पर्वतः", "अस्ति", "", "", "", "", "", ""]
+ex04_e1_i = ["parvataḥ", "asti", "", "", "", "", "", ""]
+ex04_m1_d = ["अहम्", "देवालयम्", "पश्यामि", "", "", "", "", ""]
+ex04_m1_i = ["aham", "devālayam", "paśyāmi", "", "", "", "", ""]
+ex04_ok = (tour_check(ex04_e1_d) == tour_check(ex04_e1_i)) * (tour_check(ex04_m1_d) == tour_check(ex04_m1_i)) * (paricaya_vakya(ex04_m1_d) == paricaya_vakya(ex04_m1_i))
+ask ["EX04_TOUR_3D_OK", ex04_ok]

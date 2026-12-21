@@ -1,0 +1,10 @@
+-- Example 03 (Layers 4-5): Pure Sanskrit 2D Kāraka Scene, Gerund Chaining (`3.4.21`) & Film State
+-- Parses a Sanskrit sentence with ktvā gerund into a 2-shot sequence with Deva == IAST invariance.
+ex03_w_d = ["वनम्", "गत्वा", "मुनिः", "ग्रामम्", "आगच्छति", "", "", ""]
+ex03_w_i = ["vanam", "gatvā", "muniḥ", "grāmam", "āgacchati", "", "", ""]
+ex03_s_d = scene_seq(ex03_w_d)
+ex03_s_i = scene_seq(ex03_w_i)
+ex03_st_d = film_state(ex03_s_d, 2, 36)
+ex03_st_i = film_state(ex03_s_i, 2, 36)
+ex03_ok = (scene_seq_check(ex03_w_d) == scene_seq_check(ex03_w_i)) * ((ex03_st_d at [0]) == (ex03_st_i at [0])) * ((ex03_st_d at [5]) == (ex03_st_i at [5])) * ((ex03_st_d at [6]) == (ex03_st_i at [6]))
+ask ["EX03_SCENE_2D_OK", ex03_ok]

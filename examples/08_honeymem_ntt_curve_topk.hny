@@ -1,0 +1,9 @@
+-- Example 08 (Layer 9): HoneyMem Bilingual Geometric RAM/NTT, Interval Curves & Sort-Free Top-K
+-- Combines `कोशः`/`परिवर्तनम्`, `वक्रम्`/`छन्दनम्`, and `क्रमः` (BG 1.1 sthāna Top-K) in Deva & IAST.
+ex08_h  = mg_lay(16, 17, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+ex08_mg = (mg_dispatch("कोशः", ex08_h, 16, 17, 5, 0) == mg_dispatch("kośaḥ", ex08_h, 16, 17, 5, 0)) * (mg_dispatch("परिवर्तनम्", ex08_h, 16, 17, 3, 2) == mg_dispatch("parivartanam", ex08_h, 16, 17, 3, 2))
+ex08_mc = (mc_dispatch("वक्रम्", [2147483648, 2147454289]) == 11978) * (mc_dispatch("वक्रम्", [2147483648, 2147454289]) == mc_dispatch("vakram", [2147483648, 2147454289]))
+ex08_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+ex08_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+ex08_mr = mr_list_eq(mr_query_plan("क्रमः", ex08_bg_d, 8, [3, 1, 3, 0, 2, 3, 1, 2], 2, [1, 1, 0, 1, 1, 0, 0, 1]), mr_query_plan("kramaḥ", ex08_bg_i, 8, [3, 1, 3, 0, 2, 3, 1, 2], 2, [1, 1, 0, 1, 1, 0, 0, 1]))
+ask ["EX08_HONEYMEM_OK", ex08_mg * ex08_mc * ex08_mr]

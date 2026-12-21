@@ -1,0 +1,10 @@
+-- Example 09 (Layer 10): HoneySound Bilingual Meter (`छन्दः`), Phase Calculator (`कला`) & 3-Closure Audit
+-- Verifies BG 1.1 Anuṣṭubh meter, multi-clock phase addition mod 420, and 3-closure audit in Deva & IAST.
+ex09_bg_d = "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः"
+ex09_bg_i = "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ"
+ex09_sd = (sd_query("छन्दः", 16, 400, ex09_bg_d) == 1) * (sd_query("chandaḥ", 16, 400, ex09_bg_i) == 1)
+ex09_le = (le_dispatch("कालचक्रम्", 65537, 0, 0) == 4) * (le_dispatch("कालचक्रम्", 65537, 0, 0) == le_dispatch("kālacakram", 65537, 0, 0))
+ex09_ph = (ph_query("कला", 250, 311, [6, 10], 30) == 141) * (ph_query("कला", 250, 311, [6, 10], 30) == ph_query("kalā", 250, 311, [6, 10], 30))
+ex09_l  = bp_lane([1, 0, 1, 1, 0, 0, 1, 0])
+ex09_bp = (bp_query("साक्ष्यत्रयम्", ex09_l, [ex09_l, ex09_l, ex09_l, ex09_l, ex09_l, ex09_l], 10, 10, 10, 65521) == 0) * (bp_query("साक्ष्यत्रयम्", ex09_l, [ex09_l, ex09_l, ex09_l, ex09_l, ex09_l, ex09_l], 10, 10, 11, 65521) == bp_query("sākṣyatrayam", ex09_l, [ex09_l, ex09_l, ex09_l, ex09_l, ex09_l, ex09_l], 10, 10, 11, 65521))
+ask ["EX09_HONEYSOUND_OK", ex09_sd * ex09_le * ex09_ph * ex09_bp]
