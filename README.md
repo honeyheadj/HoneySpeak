@@ -34,12 +34,13 @@ HoneySpeak/
 ├── verify_all.sh                # Consolidated verification runner (--quick / --full: core + skills + gate + GPU)
 ├── RELEASE_v1.0.md              # v1.0 release notes
 ├── UPSTREAM_HANDOFF_MANIFEST.md # v1.6.0 upstream integration manifest (incl. honeymcp/post/ unification plan)
-├── src/                         # 45 collision-free unified pure-Honey libraries (12 layers, 9,922 lines)
-├── examples/                    # 21 verified natural-language Sanskrit programs (01..21)
-│   ├── 18_vessel_living_rainbow.hny   # The Vessel of the Living Rainbow (photorealistic 96-byte WGSL world)
+├── src/                         # 45 collision-free unified pure-Honey libraries (12 layers, 9,922 lines, 5,870 defs)
+├── examples/                    # 22 verified natural-language Sanskrit programs (01..22)
+│   ├── 18_vessel_living_rainbow.hny   # The Vessel of the Living Rainbow (32K lunar 96-byte WGSL world)
 │   ├── 19_realistic_water_pour.hny    # Sunlit stoneware pitcher pouring crystal-clear water (96B + 4D-ESFR)
 │   ├── 20_declarative_water_pour.hny  # 38-line zero-WGSL declarative N-node water pour (96B + 128B 4D-ESFR)
-│   └── 21_sanskrit_world_symphony.hny # Natural-language Sanskrit 5-node world -> WGSL/4D-ESFR/GLSL/USD + impact WAV
+│   ├── 21_sanskrit_world_symphony.hny # Natural-language Sanskrit 5-node world -> WGSL/4D-ESFR/GLSL/USD + impact WAV
+│   └── 22_alien_world_vista.hny       # 21mm ultra-wide alien world vista (16K 4x AA lossless PNG in 8.0 MiB VRAM)
 ├── viewer/                      # Zero-dependency WebGPU Studio: 4D-ESFR Stage-Front (<= 32 MiB) & Tiled 4K/8K/16K
 ├── spec/                        # HONEYSPEAK_SPEC.md & HONEYSPEAK_API_REFERENCE.md (v1.6.0, all 45 libs)
 ├── tests/                       # 42 pre-run prediction SHA-256 sheets + R40..R44 verification reports
@@ -47,7 +48,7 @@ HoneySpeak/
 ├── skills/                      # Complete Unified 6-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (16/16 checks)
-│   ├── honeyspeak/              # Primary workspace programming skill (v1.5.0)
+│   ├── honeyspeak/              # Primary workspace programming skill (v1.6.0)
 │   ├── honey-lang-2/            # Host runtime & low-level engine (+ LIGHT_ENGINE, GRAPHICS_METHODS, examples/)
 │   ├── honey-extract/           # Honey Extract (hx) page/DSL skill
 │   ├── honey-intelligence-model/# HoneyMind (Growth Line + Flow Half) skill
@@ -57,7 +58,7 @@ HoneySpeak/
     ├── README.md                # MCP server setup & verification guide
     ├── mcp_config.template.json # Portable .mcp.json template
     ├── honeymcp/                # Local `honey` MCP server (server.py, method.py, post/, tests)
-    ├── graphify/                # `graphify-local` prebuilt HoneySpeak code graph (4,744 nodes, 12,798 edges) + scripts
+    ├── graphify/                # `graphify-local` prebuilt HoneySpeak code graph (6,547 nodes, 18,399 edges) + scripts
     └── memory/                  # `memory` MCP server knowledge graph seeds (memory.jsonl & honeyspeak_seed.jsonl)
 ```
 
@@ -77,9 +78,10 @@ HoneySpeak/
 ## Quickstart
 
 ```bash
-# 1. Verify HoneySpeak core, CLI & unified 6-skill architecture
+# 1. Verify HoneySpeak core, CLI, Law-L1 gate & unified 6-skill architecture
 ./verify_all.sh --quick
 ./fuzz/test_cli.sh
+./fuzz/test_gate.sh
 ./skills/verify_skills.sh
 
 # 2. Natural-language Sanskrit programming (Devanagari or IAST — bit-for-bit identical)
@@ -94,15 +96,16 @@ HoneySpeak/
 ./honeyspeak_gate.sh examples/20_declarative_water_pour.hny --assert-pass
 ./honeyspeak.sh repl
 
-# 3. One-command native GPU rendering, 4D-ESFR video + coupled audio, validation & live players
+# 3. One-command native GPU rendering (up to 32K + 1:1 --crop), 4D-ESFR video + coupled audio, validation & live players
 ./honeyspeak.sh render examples/20_declarative_water_pour.hny pour_4k.png --4k --t 4.0
+./honeyspeak.sh render examples/22_alien_world_vista.hny alien_16k.png --16k --aa 4 --crop 9600,2400,1920,1080:macro.png
 ./honeyspeak.sh video examples/20_declarative_water_pour.hny pour.mp4 --1080p --dur 10 --with-pour-audio
 ./honeyspeak.sh validate-esfr examples/20_declarative_water_pour.hny
 ./honeyspeak.sh play examples/20_declarative_water_pour.hny               # native X11/Vulkan live player
 ./honeyspeak.sh studio examples/20_declarative_water_pour.hny             # live 4D-ESFR WebGPU Studio
 ./honeyspeak.sh pour-wav pour.wav                                         # pure-Honey Helmholtz pouring WAV
 ./honeyspeak.sh world-wav "आघातः" impact.wav 1 8000 128 160 440 1          # 8-mode bilingual Sanskrit world WAV
-./honeyspeak_gate.sh examples/21_sanskrit_world_symphony.hny --assert-pass # natural Sanskrit 5-node world -> 4 backends
+./honeyspeak_gate.sh examples/21_sanskrit_world_symphony.hny --assert-all # strict Law-L1 gate on 5-node Sanskrit world
 
 # 4. Install skills (Antigravity + Claude), CLI symlinks, and portable .mcp.json
 ./install.sh --dry-run

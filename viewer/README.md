@@ -2,8 +2,8 @@
 
 Zero-dependency, bounded-VRAM **Unified WebGPU Viewport** for HoneySpeak World Engine & Epistemic Stage-Front Resolution (ESFR) shaders — supporting **both**:
 
-1. **Uniform Raster Mode (Tiled 4K / 8K / 16K Capture)** — exact 96-byte `Uniforms` contract (`./honeyspeak.sh export wgsl`), strictly `<= 16 MiB` GPU VRAM even at 16K.
-2. **ESFR Stage-Front Mode (Native HoneySpeak, up to 16K–64K Effective Acuity)** — exact 128-byte `EsfrUniforms` 3-pass indirect contract (`./honeyspeak.sh export esfr-wgsl`), strictly `<= 32 MiB` GPU VRAM (`<= 24 MiB` active at 1080p!) with **zero CPU readback between refinement stages**.
+1. **Uniform Raster Mode (Tiled 4K / 8K / 16K / 32K Capture)** — exact 96-byte `Uniforms` contract (`./honeyspeak.sh export wgsl` or `./honeyspeak.sh render`), strictly `<= 16 MiB` GPU VRAM (`8.0 MiB` via native `hny_gpu`).
+2. **4D-ESFR Stage-Front Mode (Native HoneySpeak, up to 16K–64K Effective Acuity)** — exact 128-byte `EsfrUniforms` 3-pass indirect contract (`./honeyspeak.sh esfr` or `ef_compile_world_esfr`), strictly `<= 32 MiB` GPU VRAM (`<= 24 MiB` active at 1080p!) with **zero CPU readback between refinement stages** and 4D temporal reuse (`flags` bit 4 = `16`, `कालस्थैर्यम्`).
 
 - **Single self-contained HTML5/ES-module app:** [index.html](index.html) — zero external dependencies, zero CDN imports, zero build step, zero Python.
 - **Works out-of-the-box:** ships with embedded HoneySpeak PBR cinema shaders for **both** Uniform Raster and ESFR Stage-Front on the **exact same camera & scene**, so you can toggle live between modes and immediately see ray savings, CoC stage-capping, gaze fovea, and bounded VRAM.
@@ -15,15 +15,20 @@ Zero-dependency, bounded-VRAM **Unified WebGPU Viewport** for HoneySpeak World E
 
 ## Quick Start
 
-1. **Export a WGSL shader from HoneySpeak** (or launch immediately with the built-in scenes):
+1. **Launch directly via HoneySpeak Studio** (auto-emits `.wgsl` from any `.hny` world and serves `viewer/index.html` on `localhost`):
+   ```bash
+   ./honeyspeak.sh studio examples/20_declarative_water_pour.hny
+   ```
+   Or export standalone `.wgsl` files manually:
    ```bash
    # Uniform Raster (96-byte contract):
-   ./honeyspeak.sh export wgsl examples/15_world_camera.hny -o /tmp/world.wgsl
+   ./honeyspeak.sh export wgsl /tmp/world.wgsl
 
-   # ESFR Stage-Front (128-byte 3-pass indirect contract):
-   ./honeyspeak.sh export esfr-wgsl examples/15_world_camera.hny -o /tmp/world_esfr.wgsl
+   # 4D-ESFR Stage-Front (128-byte 3-pass indirect contract):
+   ./honeyspeak.sh esfr /tmp/world_esfr.wgsl
    ```
-2. **Open the viewer** from any local static HTTP server (so WebGPU runs in a secure `localhost` context):
+   *(For headless 16K/32K stills, 4D-ESFR MP4 videos, or a native X11/Vulkan live window without a browser, use `./honeyspeak.sh render`, `video`, `validate-esfr`, or `play` backed by `~/bin/hny_gpu`.)*
+2. **Or open the viewer manually** from any local static HTTP server (so WebGPU runs in a secure `localhost` context):
    ```bash
    npx serve /home/kingchipo/AGDEV/honeyspeak/viewer
    ```
@@ -52,6 +57,7 @@ Zero-dependency, bounded-VRAM **Unified WebGPU Viewport** for HoneySpeak World E
   - `k=4` → `960×544` (960p) · `k=5` → `1920×1088` (1080p) · `k=6` → `3840×2176` (**4K**) · `k=7` → `7680×4352` (**8K**) · `k=8` → `15360×8704` (**16K**) · `k=9` → `30720×17408` (**32K**) · `k=10` → `61440×34816` (**64K / 2.14 GP!**)
 - **Epistemic Standing Heatmap (`flags` bit 0):**
   - **Green** = `decided` coarse sky & smooth interiors (Cone-SDF early-out & 4-corner judge)
+  - **Cyan** = `decided_temporal` (`flags` bit 4 = `16`, 4D Temporal-ESFR Lipschitz reused cells across static camera frames)
   - **Blue** = `decided` CoC-capped out-of-focus regions
   - **Gold / Red** = high-stage `a choice` escalated fronts (silhouettes, specular edges, fine floor inlays)
   - **Magenta** = hard queue overflow-walled cells (if ever triggered; splatted cleanly with zero holes)

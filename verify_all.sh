@@ -137,7 +137,8 @@ for ex in \
   examples/18_vessel_living_rainbow.hny \
   examples/19_realistic_water_pour.hny \
   examples/20_declarative_water_pour.hny \
-  examples/21_sanskrit_world_symphony.hny; do
+  examples/21_sanskrit_world_symphony.hny \
+  examples/22_alien_world_vista.hny; do
   gate_out=$("$ROOT/honeyspeak_gate.sh" "$ex" --orders 4 --assert-pass 2>&1) || {
     echo "FAIL: Law-L1 gate refused $ex: $gate_out"
     exit 1

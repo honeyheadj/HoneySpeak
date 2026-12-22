@@ -280,7 +280,7 @@ emit_wgsl_from_hny() {
 
 print_help() {
   cat <<'EOF'
-HoneySpeak v1.5.0 Interactive CLI Wrapper (45 unified libraries, 12 layers, stock Honey V1 hny 1.0.0)
+HoneySpeak v1.6.0 Interactive CLI Wrapper (45 unified libraries via libs.list, 12 layers, stock Honey V1 hny)
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
@@ -295,6 +295,7 @@ Usage:
   ./honeyspeak.sh mat "<sentence>"                         PBR material & karaṇa/viśeṣaṇa check (Lib #40)
   ./honeyspeak.sh wav "<text>" <out.wav> [N=2000] [Hz=8000] Pure-Honey 16-bit PCM WAV export
   ./honeyspeak.sh pour-wav <out.wav> [dur_s=10] [hz=16000] [hits=1]  Pure-Honey physics-coupled water-pour WAV (Lib #45)
+  ./honeyspeak.sh world-wav <mode> <out.wav> [dur_s=2] [hz=8000] [p0..p3]  8-mode bilingual Sanskrit world WAV (Lib #45)
   ./honeyspeak.sh film "<sent>" <out.ppm> [--480p|--hd|--1080p] [frame=36]  2D Sanskrit film frame P6 PPM
   ./honeyspeak.sh shape <word> <out.ppm> [tick=0]          3D CSG solid or O(1) wave P6 PPM (गोलः/golaḥ/...)
   ./honeyspeak.sh world <shape> <material> <out.ppm> [t=0] Unified physics+PBR+shadow+reflection 3D P6 PPM
@@ -320,7 +321,8 @@ Usage:
 
 REPL colon commands:
   :ask <expr> | = <expr> | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
-  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text> | :pour-wav <out.wav> [dur_s] [hz] [hits]
+  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text>
+  :pour-wav <out.wav> [dur_s] [hz] [hits] | :world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]
   :film <out.ppm> <sent> | :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick]
   :cam <preset> <out.ppm> [tick] [--dof] | :export <fmt> <out> [shape] [mat] [preset] [tick]
   :esfr <out.wgsl> [shape] [mat] [preset] [tick] | :render <in> <out> [flags] | :video <in> <out.mp4> [flags]
@@ -1210,6 +1212,11 @@ run_repl() {
         local -a pwparts=()
         read -r -a pwparts <<< "${line#:pour-wav }"
         cmd_pour_wav "${pwparts[@]}" || true
+        ;;
+      ":world-wav "*)
+        local -a wwparts=()
+        read -r -a wwparts <<< "${line#:world-wav }"
+        cmd_world_wav "${wwparts[@]}" || true
         ;;
       ":film "*)
         local rest="${line#:film }"

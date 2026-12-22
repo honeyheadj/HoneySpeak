@@ -20,56 +20,21 @@ Script (Devanagari / IAST)
   ─[Layer 5: Pictures]▶ Place rule over 480×270 plane (film_lib + honey_gfx), 72 frames/shot, no step between pixels
 ```
 
-### Unified 43-Library Single-Stack Architecture (Layers 1–12 — Verified in Rounds 7–38)
+### Unified 45-Library Single-Stack Architecture (Layers 1–12 — Verified in Rounds 7–44)
 In `honeymcp/post/`, HoneySpeak was originally split across two non-joinable stacks (`RULE.md`: *"Do not join `rupa.hny` with `sounds.hny`"*), and `film_lib.hny.txt` collided with `rupa.hny` on `hs` and `pr`. Auditing all definitions showed ~90% verbatim duplication between Stacks A & B and only 9 total symbol collisions across all libraries.
 
-In `/home/kingchipo/AGDEV/honeyspeak/src/unified/`, the split is eliminated cleanly into a single joinable **43-library** stack with **zero symbol collisions** (`9,101` source lines / `5,418` top-level symbols; Rounds 7–38):
+In `/home/kingchipo/AGDEV/honeyspeak/src/unified/`, the split is eliminated cleanly into a single joinable **45-library** stack governed by canonical manifest `libs.list` with **zero symbol collisions** (`9,922` source lines / `5,870` top-level symbols; Rounds 7–44):
 ```bash
-hny merge \
-  src/unified/core.hny \
-  src/unified/sandhi_tools.hny \
-  src/unified/rupa_engine.hny \
-  src/vcheck.hny \
-  src/speak.hny \
-  src/scene.hny \
-  src/tour.hny \
-  src/unified/gfx.hny \
-  src/unified/film.hny \
-  src/unified/tour3d.hny \
-  src/unified/native_crystal.hny \
-  src/unified/native_media.hny \
-  src/unified/native_sound_agent.hny \
-  src/unified/native_frontier.hny \
-  src/unified/native_physics.hny \
-  src/unified/api_object_closure.hny \
-  src/unified/api_ganita_proofs.hny \
-  src/unified/api_algebra_dynamics.hny \
-  src/unified/api_primes_spectral.hny \
-  src/unified/api_panini_discover.hny \
-  src/unified/api_panini_compile.hny \
-  src/unified/hx_trust_laws.hny \
-  src/unified/hx_movers_exact.hny \
-  src/unified/hx_crystal_memory.hny \
-  src/unified/hx_solids_waves.hny \
-  src/unified/mem_geom_ntt.hny \
-  src/unified/mem_curve_interval.hny \
-  src/unified/mem_rank_plan.hny \
-  src/unified/snd_pcm_dict.hny \
-  src/unified/lt_engine_clocks.hny \
-  src/unified/pc_light_circuits.hny \
-  src/unified/bp_save_audit.hny \
-  src/unified/im_plane_search.hny \
-  src/unified/im_context_tower.hny \
-  src/unified/im_flow_epistemic.hny \
-  src/unified/im_rule_induce.hny \
-  src/unified/im_plant_measure.hny \
-  src/unified/im_memory_near.hny \
-  src/unified/world_physics.hny \
-  src/unified/world_pbr.hny \
-  src/unified/world_scene_graph.hny \
-  src/unified/world_camera.hny \
-  src/unified/world_export.hny \
-  your_program.hny
+hny merge $(grep -vE '^(#|$)' libs.list) your_program.hny
+# Expands in canonical order to all 45 libraries (#1..#45):
+#   #01..#10: core, sandhi_tools, rupa_engine, vcheck, speak, scene, tour, gfx, film, tour3d
+#   #11..#15: native_crystal, native_media, native_sound_agent, native_frontier, native_physics
+#   #16..#21: api_object_closure, api_ganita_proofs, api_algebra_dynamics, api_primes_spectral, api_panini_discover, api_panini_compile
+#   #22..#25: hx_trust_laws, hx_movers_exact, hx_crystal_memory, hx_solids_waves
+#   #26..#28: mem_geom_ntt, mem_curve_interval, mem_rank_plan
+#   #29..#32: snd_pcm_dict, lt_engine_clocks, pc_light_circuits, bp_save_audit
+#   #33..#38: im_plane_search, im_context_tower, im_flow_epistemic, im_rule_induce, im_plant_measure, im_memory_near
+#   #39..#45: world_physics, world_pbr, world_scene_graph, world_camera, world_export, world_esfr, world_audio
 ```
 - **`core.hny` (335 lines):** Shared varṇamālā, Śiva Sūtras, patched external sandhi, class-1 verb & **16-class** noun declension core (`a` masc/neut, `as` neut, `ā`/`ī` fem, `i`/`u`/`ṛ` masc & fem, plus consonant stems `-an` `rājan`/`ātman`/`karman`/`nāman`, `-vat`/`-mat`/`-at` `bhagavat`/`jagat`, and `-t`/`-d` `marut`/`suhṛd` with `6.4.134–137`, `8.2.7`, `8.2.39`, `8.4.2`, `8.4.37`, `8.4.40`, `8.4.55–56`), **8 Pāṇinian `sarvanāman` pronouns** (`asmad`, `yuṣmad`, `tad`, `yad`, `kim`, `sarva`, `eka`, `idam` across all 3 genders & 7×3 case-number forms wired directly into `nn` and bilingual `vkvak` with hoisted top-level constants), **cardinal numerals `saṃkhyā` 1–10** (`numeral(n, c, g)` with hoisted constants), upasarga verb sandhi `upaj(p, v)`, Pāṇinian **`samāsa`** compounding (`tatpurusa`, `dvandva`), **`taddhita`** nominal derivation (`tad_tva`, `tad_ta`, `tad_matup`/`tad_matup_m`, `adivrd`, `tad_an`, `tad_in`, `tad_dhak`, `tad_cha`), plus both strict word-level codecs (`fromiast`, `fromdeva`, `fromany`, `toiast`, `todeva`) and full `RULE.md` message-level codecs (`sounds`, `iast`, `devanagari`, `msg_to_iast`, `msg_to_deva`, `todevanagari`, `onemessage`) sharing the `·` separator.
 - **`sandhi_tools.hny` (134 lines):** `analyze`, `whatis`, `decomp`, `undo`, `decomp1`, `undo1`, `padapatha`, `words2/3/4`, `parse3`, `sent*`/`present*`/`decline*`/`join*`.
@@ -109,12 +74,14 @@ hny merge \
   - **`im_rule_induce.hny` (195 lines, Lib #36, `ir_`/`IR_`):** Exact 4-form modular sequence rule induction (`F1` linear, `F2` quadratic, `F3` affine recurrence, `F4` 2nd-order recurrence mod `1000003`), centered-residue small-integer filter (`ir_is_small`), honest multi-form consensus/rest adjudicator (`"lean"`/`"even"`/`"none"`), runnable `.hny` judge program emitter (`ir_emit_form_hny`), and bilingual dispatch (`अनुक्रमः`/`नियमः`/`आगामि`).
   - **`im_plant_measure.hny` (220 lines, Lib #37, `im_`/`IM_`):** 6-axis semantic fidelity holding (`im_fidelity_holding`, `im_fidelity_dist`, `im_kept_said_agree`), order-invariant set distance (`im_set_apart`, `im_skt_set_apart` `Deva == IAST`, `HE-OPN-02`), `HE-OLN-01` commuting-shadow vs ordered-side clause alignment (`im_commute_shadow`, `im_order_audit`), and bilingual dispatch (`मापनम्`/`भेदः`/`क्रमसमता`).
   - **`im_memory_near.hny` (227 lines, Lib #38, `in_`/`IN_`):** `MEM3` clock-2 firewall crystal layouts (`in_firewall_cols`, `in_firewall_isolated`), `MEM2` tick-as-time coordinates (`HE-TIM-02`), `समीपे`/`samīpe` circular modular proximity (`in_mod_dist`, `in_samipe_mask`, `in_nearest_idx`), 7-bit Pāṇinian phonetic kinship (`in_phon_near`, `Deva == IAST`), zero-walk foreign-to-Sanskrit stemmer (`in_skt_stem`), and bilingual dispatch (`समीपे`/`बन्धुत्वम्`/`प्रातिपदिकम्`).
-- **Layer 12 — Unified 3D World Engine: Physics, PBR, Scene Graph, Physical Cinema Camera & GPU/USD Export (Libraries #39–#43, Rounds 35–38, `1,397` lines / `811` symbols):**
-  - **`world_physics.hny` (160 lines, Lib #39, `wp_`/`WP_`):** Closes Gap 2 by wiring exact $O(1)$ kinematics (`wp_body`, `wp_body_pos`, `wp_body_eval`: static, linear jump, clock-folded 3D bounce, 360-clock XZ orbit, wave-buoyant), Law-L1 body standing checks (`wp_body_check`), analytic 3D & bouncing-wall collisions (`wp_bodies_meet_time`, `wp_bodies_meet_tick`), pure-scalar 3D CSG + ground heightfield ray-marching (`wp_scene_march_s`), finite-diff ground/body normals, 8-step shadow occlusion (`wp_occluded_s`), wave buoyancy & native engine physics bridges (`wp_wave_buoyancy_y`, `wp_fluid_info`, `wp_front_radius_word`), and bilingual Sanskrit dispatch (`wp_motion_id`, `wp_shape_id`, `wp_wmode_id`, `wp_body_sanskrit`).
-  - **`world_pbr.hny` (344 lines, Lib #40, `pm_`/`PM_`):** Closes Gap 3 with 12 canonical exact-integer Q8 PBR materials (`pm_mat`, `pm_mat_by_id`), bilingual Sanskrit *karaṇa* (instrumental) material & *viśeṣaṇa* surface-modifier grammar (`pm_mat_id`, `pm_mod_id`, `pm_apply_mod`, `pm_sentence_mat`, Law-L1 `pm_mat_check`), pure-scalar Schlick Fresnel (`pm_ior_to_f0`, `pm_fresnel_q8`) + GGX-inspired microfacet BRDF (`pm_spec_lobe`, `pm_brdf_light_s`), multi-light directional sun + 2 inverse-square point lights (`pm_pt_atten`), cast shadows (`pm_shadow_s`), 1-bounce reflections (`pm_refl_ray_s`), refracted glass/water transmission (`pm_trans_ray_s`), and pure-scalar 240×180 `after 1` place-rule P6 PPM + SHA-256 export (`pm_world_cfg`, `pm_world_pixel`, `pm_world_plane`, `pm_render_world_ppm`, `pm_render_world_digest`, `pm_render_world_sha256`).
-  - **`world_scene_graph.hny` (432 lines, Lib #41, `sg_`/`SG_`):** Closes Gap 1 with an unbounded composable 3D CSG SDF DAG (`sg_empty`, `sg_add`, `sg_node`, 7 exact Q4 primitives, 4 CSG combinators including polynomial smooth union `sg_smin_s`, 6 transforms/instancing ops), automatic AABB propagation (`sg_bounds`), $O(N - \text{idx})$ surgical editing (`sg_replace_node`, `sg_set_mat`, `sg_set_pos`), Law-L1 DAG validation (`sg_check`), explicit-stack iterative sphere tracing & PBR shading (`sg_eval_sdf`, `sg_sphere_trace`, `sg_pbr_shade_ray`), fast scalar-compiled 240×180 `after 1` P6 PPM + SHA-256 export (`sg_compile_fast`, `sg_render_fast_ppm`, `sg_render_fast_sha256`), and bilingual Sanskrit scene-graph builders (`sg_op_id`, `sg_prim_sanskrit`, `sg_add_inst_sanskrit`, `sg_add_op_sanskrit`).
-  - **`world_camera.hny` (272 lines, Lib #42, `cm_`/`CM_`):** Closes Gap 4 with a 20-parameter physical cinema camera rig (`cm_cam`), Law-L1 optical validator (`cm_check`), exact 360-clock Dutch roll basis (`cm_basis`), 5 projections (`0` perspective, `1` orthographic, `2` 180° fisheye, `3` 360×180 VR, `4` 2.39:1 anamorphic), exact frustum projection (`cm_project_point`) & 6-plane AABB culling (`cm_aabb_visible`, compatible with `sg_bounds`), thin-lens Circle of Confusion (`cm_coc_radius`), pure-scalar Bhāskara I trig, Brown-Conrady distortion, ACES Narkowicz filmic curve (`cm_tonemap_rgb_s`), radial vignetting (`cm_vignette_s`), $O(1)$ choreography (`cm_orbit_cam`, `cm_dolly_zoom`, `cm_spline_cam`, `cm_autofocus_body`), interactive camera algebra & Sanskrit dispatch (`cm_proj_id`, `cm_cmd_id`, `cm_apply_cmd`, `cm_preset_id`, `cm_lens_preset`), and single-ray + deterministic 4-tap thin-lens DoF `240×180` P6 PPM exports (`cm_render_world_ppm`, `cm_render_dof_ppm`).
-  - **`world_export.hny` (189 lines, Lib #43, `we_`/`WE_`):** Pure-Honey GPU compute shader & OpenUSD exporter (`we_emit_wgsl`, `we_emit_glsl`, `we_emit_usda`) gated by Law-L1 `we_export_check(G, cam)` with exact integer-to-decimal formatting (`we_f2`), shared 96-byte tiled WebGPU/GLSL 450 `Uniforms` contract for bounded-VRAM 4K/8K/16K rendering (`viewer/index.html`, `<= 16 MiB` GPU buffers), Pixar OpenUSD `#usda 1.0` (`UsdGeom*`, `UsdShadeMaterial`/`UsdPreviewSurface`, `UsdLux*`, physical `UsdGeomCamera`), and bilingual Sanskrit export dispatch (`we_format_id`, `we_export_word`, `we_export_sha256`: `जालचित्रम्` WGSL, `तेजःसूत्रम्` GLSL, `विश्वलेखः` USDA).
+- **Layer 12 — Unified 3D World Engine: Coupled Physics, PBR, Scene Graph, Physical Cinema Camera, Declarative Multi-Backend World Compiler, 4D-ESFR & 8-Mode Multimodal World Audio (Libraries #39–#45, Rounds 35–44, `2,218` lines / `1,263` symbols):**
+  - **`world_physics.hny` (227 lines, Lib #39, `wp_`/`WP_`/`ph_`):** Closes Gap 2 by wiring exact $O(1)$ kinematics (`wp_body`, `wp_body_pos`, `wp_body_eval`), Law-L1 body standing checks (`wp_body_check`), analytic 3D & bouncing-wall collisions (`wp_bodies_meet_time`, `wp_bodies_meet_tick`), pure-scalar 3D CSG + ground heightfield ray-marching (`wp_scene_march_s`), finite-diff normals, 8-step shadow occlusion (`wp_occluded_s`), wave buoyancy & native engine physics bridges, **Q4 coupled stream-to-vessel containment** (`ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`), and **general coupled mechanics** (`ph_impact_time_q4`, `ph_impact_vel_q4`, `ph_bounce_height_q4`, `ph_osc_pos_q4`, `ph_osc_vel_q4`, `ph_buoyancy_submerge_q4`).
+  - **`world_pbr.hny` (344 lines, Lib #40, `pm_`/`PM_`):** Closes Gap 3 with 12 canonical exact-integer Q8 PBR materials (`pm_mat`, `pm_mat_by_id`), bilingual Sanskrit *karaṇa*/*viśeṣaṇa* material grammar (`pm_mat_id`, `pm_mod_id`, `pm_sentence_mat`, Law-L1 `pm_mat_check`), pure-scalar Schlick Fresnel + GGX microfacet BRDF, multi-light directional sun + 2 point lights, cast shadows, 1-bounce reflections, refracted glass/water transmission, and 240×180 `after 1` P6 PPM + SHA-256 export (`pm_render_world_ppm`, `pm_render_world_sha256`).
+  - **`world_scene_graph.hny` (432 lines, Lib #41, `sg_`/`SG_`):** Closes Gap 1 with an unbounded composable 3D CSG SDF DAG (`sg_empty`, `sg_add`, 7 exact Q4 primitives, 4 CSG combinators including smooth union `sg_smin_s`, 6 transforms & instancing), automatic AABB propagation (`sg_bounds`), surgical editing (`sg_replace_node`, `sg_set_mat`, `sg_set_pos`), Law-L1 DAG validation (`sg_check`), iterative sphere tracing & PBR shading, fast scalar-compiled 240×180 PPM + SHA-256 export, and bilingual Sanskrit scene-graph builders.
+  - **`world_camera.hny` (284 lines, Lib #42, `cm_`/`CM_`):** Closes Gap 4 with a 20-parameter physical cinema camera rig (`cm_cam`), ergonomic 3-arg studio builders (`cm_look`, `cm_studio_cam`), Law-L1 validator (`cm_check`), 360-clock Dutch roll, 5 optical projections, 6-plane AABB frustum culling (`cm_aabb_visible`), thin-lens CoC, Bhāskara I trig, Brown-Conrady distortion, ACES Narkowicz filmic curve, vignetting, $O(1)$ choreography, 11 Sanskrit commands & 6 lens presets, and deterministic 4-tap DoF PPM exports (`cm_render_world_ppm`, `cm_render_dof_ppm`).
+  - **`world_export.hny` (464 lines, Lib #43, `we_`/`WE_`):** Pure-Honey **Declarative N-Node World & Sanskrit Sentence-to-World Compiler** (`we_floor`..`we_pool`, `we_world_from_list`, `we_clause_node`, `we_sentences_world`, 12 shapes, 18 procedural optical materials, auto-generated 4D dynamic envelopes) compiling to **WGSL** (`we_compile_world_wgsl`), **GLSL 450** (`we_compile_world_glsl`), **Pixar OpenUSD `#usda 1.0`** (`we_compile_world_usda`), and bilingual `we_compile_world_word`, alongside direct Scene-Graph DAG exporters (`we_emit_wgsl`, `we_emit_glsl`, `we_emit_usda`, `we_export_word`) under the shared 96-byte tiled `Uniforms` contract.
+  - **`world_esfr.hny` (309 lines, Lib #44, `ef_`/`EF_`):** **4D Temporal-Spatial Epistemic Stage-Front Resolution (4D-ESFR, `कालस्थैर्यम्`)** — sparse dyadic stage-tower (`ef_eval_tower`, `ef_eval_tower_4d`), exact integer 4D temporal Lipschitz reuse certificates (`ef_temp_decided`), optical CoC & gaze fovea stage caps, aperiodic 8-fold quasicrystal front AA, and 1-call-site 3-pass indirect 128-byte WebGPU WGSL compilers (`ef_emit_esfr_wgsl`, `ef_compile_world_esfr`, $\le 32\text{ MiB}$ VRAM, up to 64K virtual acuity).
+  - **`world_audio.hny` (158 lines, Lib #45, `wa_`/`WA_`):** **Unified 8-Mode Multimodal World Audio** — pure-scalar `after 1` physics-coupled 16-bit PCM RIFF/WAVE synthesis across 8 bilingual Sanskrit modes (`जलनादः`, `पूरणस्वरः`, `प्रवाहध्वनिः`, `स्थिरमौनम्`, `आघातः`, `पवननादः`, `दोलननादः`, `समवायः`; `wa_pour_wav`, `wa_impact_wav`, `wa_world_wav`, `Deva == IAST` bit-for-bit identical).
 
 ---
 
@@ -249,11 +216,11 @@ Layer 12 unifies dynamic $O(1)$ kinematics, analytic collisions, unbounded compo
 
 Every HoneySpeak operation maps cleanly onto Honey V1's six native standings rather than returning ambiguous `0`, silent `""`, or corrupted sums (Law L1: standings are carried, never raised; `learned` never masquerades as `decided`):
 
-| Outcome | HoneySpeak Standing | v1.0 Verification Status (Verified R6–R32) |
+| Outcome | HoneySpeak Standing | v1.6.0 Verification Status (Verified R6–R44) |
 |---|---|---|
-| Unique valid derivation, parse, scene, or proof | **`decided`** (with exact reading & cited Honey Model results) | Enforced across all 43 unified libraries; bounds walls eliminate silent truncation (F1.4, F3.2, F5.2) |
-| Multiple valid readings (syncretism, multiple sandhi sources, `HE-SIL-35` window tie, `twelve(2)`) | **`a choice`** (all readings named / counted with deciding premise) | Preserved across `whatis`, `parse3`, `scene_check`/`tour_check`, `native_crystal`, `mem_curve_interval` (`HE-SIL-35`) |
-| Conflicting specifiers, duplicate kārakas, illegal script/bounds, ungrammatical agreement, plane-sign clash, invalid body/material/DAG/camera/export | **`a wall`** (explicit reason naming the conflicting words/planes) | Enforced via refusal guards in `vkvak`, `vkr`, `scene`, `tour`, `fromany`, `native_crystal`, `native_physics` (`NP_ICO_WALL`), `im_flow_epistemic`, `world_physics` (`wp_body_check`), `world_pbr` (`pm_mat_check`), `world_scene_graph` (`sg_check`), `world_camera` (`cm_check`), and `world_export` (`we_export_check`, `we_export_word`) |
+| Unique valid derivation, parse, scene, or proof | **`decided`** (with exact reading & cited Honey Model results) | Enforced across all 45 unified libraries (`libs.list`); bounds walls eliminate silent truncation (F1.4, F3.2, F5.2) |
+| Multiple valid readings (syncretism, multiple sandhi sources, `HE-SIL-35` window tie, `twelve(2)`) | **`a choice`** (all readings named / counted with deciding premise) | Preserved across `whatis`, `parse3`, `scene_check`/`tour_check`, `native_crystal`, `mem_curve_interval` (`HE-SIL-35`), `world_esfr` active fronts |
+| Conflicting specifiers, duplicate kārakas, illegal script/bounds, ungrammatical agreement, plane-sign clash, invalid body/material/DAG/camera/export/audio | **`a wall`** (explicit reason naming the conflicting words/planes) | Enforced via refusal guards in `vkvak`, `vkr`, `scene`, `tour`, `fromany`, `native_crystal`, `native_physics` (`NP_ICO_WALL`), `im_flow_epistemic`, `world_physics` (`wp_body_check`), `world_pbr` (`pm_mat_check`), `world_scene_graph` (`sg_check`), `world_camera` (`cm_check`), `world_export` (`we_export_check`, `we_world_check`), `world_esfr` (`ef_check`), and `world_audio` (`wa_check`) |
 | Corpus-learned next sound or witness-counted inductive lean (`flow`/`next`, `im_flow_epistemic`, `im_rule_induce`) | **`learned`** (never promoted to `decided`) | Verified via `native_frontier` (`flow`/`next`), `im_flow_epistemic` (`HORDER1` holdings), and `im_rule_induce` |
 | Prompt / sequence absent from learned corpus (`next` on unseen halanta sound) | **`new`** | Verified natively in `native_frontier` (`r25_native_frontier.hny`) |
 | Out-of-lexicon word, unbuilt class (`built == 0`), or 24-step open fluid channel (`HE-TDV-10`) | **`silent`** (with explicit reason or native engine `silent`) | Enforced in `whatis` (`"not in lexicon"`), `pform`/`mform` (`built == 0`), `tour`, and natively in `native_physics` (`HE-TDV-10`) |
@@ -270,8 +237,11 @@ All **28 findings** from Rounds 1–5 and Round 8 plus all capabilities transfer
 3. `src/speak.hny`, `src/scene.hny`, `src/tour.hny`: Bilingual `fromany`, all 8 slots `W[0..7]` active, duplicate-specifier/role/verb refusal (zero additive ID corruption), decoupled causative `णिच्`, 6.1.101 `vkroles` (`"gln"`), neuter `kartṛ`, explicit 1.4.21–22 agreement wall, and `scene_check`/`tour_check` reporting Honey standings (`decided`, `a choice`, `a wall`).
 4. `src/unified/gfx.hny` & `src/unified/film.hny`: F8.1 `g_dim` RGB channel clamping, F8.2 pure-arithmetic div-by-zero guards, zero symbol collisions (`hs`→`fl_hs`, `pr`→`fl_pr`), and parameterized fast scalar place-rule renderer (`film_state`, `film_pixel`, `film_plane`, `film_rgb_hex`).
 
-### Release Status (`v1.3.0` — Complete in `/home/kingchipo/AGDEV/honeyspeak/`)
-- **Round 32 — HoneySpeak `v1.0` Release & Upstream Handoff Package COMPLETE:** One-command `./verify_all.sh` verification runner across 38 unified libraries / 11 layers, [HONEYSPEAK_API_REFERENCE.md](file:///home/kingchipo/AGDEV/honeyspeak/spec/HONEYSPEAK_API_REFERENCE.md), [RELEASE_v1.0.md](file:///home/kingchipo/AGDEV/honeyspeak/RELEASE_v1.0.md), and [UPSTREAM_HANDOFF_MANIFEST.md](file:///home/kingchipo/AGDEV/honeyspeak/UPSTREAM_HANDOFF_MANIFEST.md) — ready for founder review before any authorized write to `~/HoneyDev/`.
+### Release Status (`v1.6.0` — Complete in `/home/kingchipo/AGDEV/honeyspeak/`)
+- **Round 32 — HoneySpeak `v1.0` Release & Upstream Handoff Package COMPLETE:** One-command `./verify_all.sh` verification runner across 38 unified libraries / 11 layers, [HONEYSPEAK_API_REFERENCE.md](file:///home/kingchipo/AGDEV/honeyspeak/spec/HONEYSPEAK_API_REFERENCE.md), [RELEASE_v1.0.md](file:///home/kingchipo/AGDEV/honeyspeak/RELEASE_v1.0.md), and [UPSTREAM_HANDOFF_MANIFEST.md](file:///home/kingchipo/AGDEV/honeyspeak/UPSTREAM_HANDOFF_MANIFEST.md).
 - **Round 35 — HoneySpeak `v1.1.0` Layer 12a–12b Upgrade COMPLETE:** Added Libraries #39 (`world_physics.hny`) and #40 (`world_pbr.hny`) closing Gaps 2 & 3 plus `mat` and `world` CLI/REPL commands in `honeyspeak.sh`.
-- **Rounds 36–37 — HoneySpeak `v1.2.0` Layer 12c–12d Upgrade COMPLETE:** Added Libraries #41 (`world_scene_graph.hny`, closing Gap 1) and #42 (`world_camera.hny`, closing Gap 4) plus `cam` / `:cam` CLI/REPL command and verified examples `examples/14_world_scene_graph.hny` & `examples/15_world_camera.hny`.
-- **Round 38 — HoneySpeak `v1.3.0` Layer 12e GPU/USD Export & Tiled WebGPU Viewer COMPLETE:** Added Library #43 (`world_export.hny`, pure-Honey WGSL/GLSL 450/OpenUSD `#usda 1.0` exporter) + `viewer/index.html` (zero-dependency tiled 4K/8K/16K WebGPU viewer within `<= 16 MiB` VRAM), bringing the unified stack to `43` libraries, `12` layers, `9,101` lines, `5,418` symbols (`0` collisions, `0` Python files), plus `export` / `:export` CLI/REPL command and `examples/16_world_export.hny`.
+- **Rounds 36–37 — HoneySpeak `v1.2.0` Layer 12c–12d Upgrade COMPLETE:** Added Libraries #41 (`world_scene_graph.hny`, closing Gap 1) and #42 (`world_camera.hny`, closing Gap 4) plus `cam` / `:cam` CLI/REPL command and verified examples `14_world_scene_graph.hny` & `15_world_camera.hny`.
+- **Round 38 — HoneySpeak `v1.3.0` Layer 12e GPU/USD Export & Tiled WebGPU Viewer COMPLETE:** Added Library #43 (`world_export.hny`, pure-Honey WGSL/GLSL 450/OpenUSD `#usda 1.0` exporter) + `viewer/index.html` (zero-dependency tiled 4K/8K/16K WebGPU viewer within `<= 16 MiB` VRAM) + `export` / `:export` CLI/REPL command and `examples/16_world_export.hny`.
+- **Round 39 — HoneySpeak `v1.4.0` 4D-ESFR Stage-Front Resolution COMPLETE:** Added Library #44 (`world_esfr.hny`, sparse dyadic ESFR & 4D Temporal-Spatial `कालस्थैर्यम्`, 128-byte 3-pass indirect WGSL `<= 32 MiB` VRAM, up to 64K virtual acuity), unified ESFR WebGPU Studio (`viewer/index.html`), and showcase examples `17_world_esfr.hny`, `18_vessel_living_rainbow.hny` (32K lunar render), and `19_realistic_water_pour.hny` (10s 16K24 & 4K60 fill-to-overflow video).
+- **Rounds 40–41 — HoneySpeak `v1.5.0` Declarative World Compiler, Coupled Physics/Audio & Native `hny_gpu` CLI COMPLETE:** Added Library #45 (`world_audio.hny`, pure-Honey physics-coupled Helmholtz WAV), Declarative N-Node World-to-4D-ESFR Compiler (`world_export.hny` Part F + `examples/20_declarative_water_pour.hny`), Q4 stream-to-vessel containment physics (`world_physics.hny`), and first-class native GPU CLI (`honeyspeak.sh render | video | validate-esfr | play | studio | pour-wav` backed by `hny_gpu`).
+- **Rounds 42–44 — HoneySpeak `v1.6.0` Sanskrit Sentence-to-World Compiler, 8-Mode World Audio, Hardened Gate & 22 Verified Examples COMPLETE:** Added single canonical manifest `libs.list` (`45` libraries, `12` layers, `9,922` lines, `5,870` symbols, `0` collisions, `0` Python in core/skills), ergonomic builders & Sanskrit sentence-to-world compiler (`we_floor`..`we_pool`, `we_sentences_world`, `cm_look`, `cm_studio_cam`), unified N-node WGSL/4D-ESFR/GLSL/OpenUSD compilation, general coupled mechanics (`ph_bounce_height_q4`, `ph_osc_*`, `ph_buoyancy_*`), 8-mode bilingual world audio (`world-wav` / `wa_world_wav`), hardened Law-L1 gate (`--assert-all`, `--measure`, `fuzz/test_gate.sh`), portable `~/bin/hny_gpu` packaging, and showcase examples `21_sanskrit_world_symphony.hny` & `22_alien_world_vista.hny` (16K 4× AA lossless PNG in `8.0 MiB` GPU VRAM).

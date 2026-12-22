@@ -7,7 +7,7 @@
 ---
 
 ## 1. Canonical 45-Library Collision-Free Unified Stack (`libs.list`, 12 Layers)
-Single source of truth: [libs.list](file:///home/kingchipo/AGDEV/honeyspeak/libs.list) (`9,922` source lines, `0` collisions, `0` forbidden top-level statements in `#11–#45`, `--orders 12` verified across `5,963` active lines):
+Single source of truth: [libs.list](file:///home/kingchipo/AGDEV/honeyspeak/libs.list) (`9,922` source lines, `5,870` top-level definitions, `0` collisions, `0` forbidden top-level statements in `#11–#45`, `--orders 12` verified across `5,963` active lines):
 - **Layers 1–5 (`#1–#10`):** `core`, `sandhi_tools`, `rupa_engine`, `vcheck`, `speak`, `scene`, `tour`, `gfx`, `film`, `tour3d`.
 - **Layer 6 (`#11–#15`):** `native_crystal`, `native_media`, `native_sound_agent`, `native_frontier`, `native_physics`.
 - **Layer 7 (`#16–#21`):** `api_object_closure`, `api_ganita_proofs`, `api_algebra_dynamics`, `api_primes_spectral`, `api_panini_discover`, `api_panini_compile`.
@@ -21,9 +21,9 @@ Single source of truth: [libs.list](file:///home/kingchipo/AGDEV/honeyspeak/libs
 - `libs.list` — single canonical 45-library manifest sourced by `honeyspeak.sh`, `honeyspeak_gate.sh`, and `verify_all.sh`.
 - `honeyspeak.sh` — interactive CLI & REPL (`ask`, `run`, `word`, `parse`, `sandhi`, `meter`, `next`, `stem`, `mat`, `wav`, `pour-wav`, `world-wav`, `film`, `shape`, `world`, `cam`, `export`, `esfr`, `render`, `video`, `play`, `validate-esfr`, `studio`, `libs`), prioritizing portable `~/bin/hny_gpu`.
 - `honeyspeak_gate.sh` — hardened Law-L1 gate with `--orders 12`, `--pure-lib`, `--assert-pass`, strict `--assert-all`, and `--measure` (verified by `fuzz/test_gate.sh`: 7/7 PASS).
-- `verify_all.sh` — consolidated verification runner (`--quick` and `--full`) covering all 45 libraries, skills linter, hardened gate suite, pre-run `.pred.sha256` coverage (`>= R42`), Examples `18..21`, native `hny_gpu validate`, and `world-wav` Deva == IAST parity.
+- `verify_all.sh` — consolidated verification runner (`--quick` and `--full`) covering all 45 libraries, skills linter, hardened gate suite, pre-run `.pred.sha256` coverage (`>= R42`), Examples `18..22`, native `hny_gpu validate`, and `world-wav` Deva == IAST parity.
 - `install.sh` — non-destructive v1.6.0 installer (6 unified skills, `~/bin/honeyspeak`, `~/bin/honeyspeak-gate`, portable `~/bin/hny_gpu`, `.mcp.generated.json`, and `--verify`).
-- `spec/HONEYSPEAK_SPEC.md` (`v1.6.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (`v1.6.0`), `examples/01..21`, `tests/01..44` + immutable `.pred.md`/`.sha256` sheets, `mcp/graphify/` refreshed for all 45 libraries.
+- `spec/HONEYSPEAK_SPEC.md` (`v1.6.0`), `spec/HONEYSPEAK_API_REFERENCE.md` (`v1.6.0`), `examples/01..22`, `tests/01..44` + immutable `.pred.md`/`.sha256` sheets, `mcp/graphify/` refreshed for all 45 libraries.
 
 ## 3. Standalone Patched Legacy Compatibility Files & Upstream `honeymcp/post/` Unification Plan
 - `src/sounds.hny` & `src/rupa.hny` are preserved for drop-in compatibility with existing two-stack `honeymcp/post/` callers.

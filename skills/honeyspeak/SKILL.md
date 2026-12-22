@@ -53,8 +53,9 @@ cd /home/kingchipo/AGDEV/honeyspeak
 ./honeyspeak.sh export wgsl out.wgsl            # or glsl/usda; load .wgsl in viewer/index.html (4K/8K/16K)
 ./honeyspeak.sh esfr out_esfr.wgsl              # 3-pass indirect 4D-ESFR WebGPU WGSL (<= 32 MiB VRAM, 64K acuity)
 
-# Native hny_gpu GPU rendering, 4D-ESFR video + coupled audio, validation & live interactive players
+# Native hny_gpu GPU rendering (up to 32K + 1:1 --crop), 4D-ESFR video + coupled audio, validation & live players
 ./honeyspeak.sh render examples/20_declarative_water_pour.hny out.png --4k --t 4.0
+./honeyspeak.sh render examples/22_alien_world_vista.hny alien_16k.png --16k --aa 4 --crop 9600,2400,1920,1080:macro.png
 ./honeyspeak.sh video examples/20_declarative_water_pour.hny out.mp4 --1080p --dur 10 --with-pour-audio
 ./honeyspeak.sh validate-esfr examples/20_declarative_water_pour.hny
 ./honeyspeak.sh play examples/20_declarative_water_pour.hny        # native X11/Vulkan live player
@@ -67,7 +68,7 @@ cd /home/kingchipo/AGDEV/honeyspeak
 ./honeyspeak_gate.sh my_program.hny --orders 4 --assert-all
 ```
 
-**Workflow:** Read a matching template in `examples/01_*.hny`..`examples/20_*.hny` → write your program using Sanskrit natural-language calls → run `./honeyspeak_gate.sh my_program.hny` → if `REFUSED`, read the exact line/operator/wall message, fix, and re-gate until `ADMITTED`.
+**Workflow:** Read a matching template in `examples/01_*.hny`..`examples/22_*.hny` → write your program using Sanskrit natural-language calls → run `./honeyspeak_gate.sh my_program.hny` → if `REFUSED`, read the exact line/operator/wall message, fix, and re-gate until `ADMITTED`.
 
 ---
 
@@ -99,11 +100,11 @@ Every call below accepts **Devanagari or IAST identically**.
 
 ---
 
-## 4. Verified Pattern Bank (`examples/01..21`)
+## 4. Verified Pattern Bank (`examples/01..22`)
 
 Read any matching example before writing from scratch:
 - `examples/01_grammar_vkvak.hny` · `02_panini_sutras.hny` · `03_scene_film_2d.hny` · `04_tour_world_3d.hny`
 - `examples/05_native_quasicrystal.hny` · `06_honeyapi_ganita.hny` · `07_hx_pratyasa_csg.hny` · `08_honeymem_ntt_curve_topk.hny`
 - `examples/09_honeysound_meter_circuits.hny` · `10_honeymind_search_tower.hny` · `11_honeymind_epistemic_induce.hny` · `12_honeymind_samipe_stem.hny`
 - `examples/13_world_physics_pbr.hny` · `14_world_scene_graph.hny` · `15_world_camera.hny` · `16_world_export.hny` · `17_world_esfr.hny`
-- `examples/18_vessel_living_rainbow.hny` · `19_realistic_water_pour.hny` · `20_declarative_water_pour.hny` · `21_sanskrit_world_symphony.hny` *(natural-language Sanskrit 5-node world -> WGSL/4D-ESFR/GLSL/OpenUSD + coupled impact WAV)*
+- `examples/18_vessel_living_rainbow.hny` · `19_realistic_water_pour.hny` · `20_declarative_water_pour.hny` · `21_sanskrit_world_symphony.hny` *(natural-language Sanskrit 5-node world -> WGSL/4D-ESFR/GLSL/OpenUSD + coupled impact WAV)* · `22_alien_world_vista.hny` *(21mm ultra-wide alien world vista -> 16K 4× AA lossless PNG in 8.0 MiB VRAM)*
