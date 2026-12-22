@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Enrich Graphify's honeyspeak graph.json with all 38 unified HoneySpeak .hny
-libraries, 12 verified Sanskrit examples, ~4,600 symbols, and defines/calls/imports edges.
+"""Enrich Graphify's honeyspeak graph.json with all 45 unified HoneySpeak .hny
+libraries (libs.list, 12 layers), 22 verified Sanskrit examples, ~5,870 symbols,
+and defines/calls/imports edges.
 
-Lives in ~/HoneyDev/graphify/ (never inside ~/AGDEV/honeyspeak/).
 Deterministic, offline, stdlib-only.
 """
 import json

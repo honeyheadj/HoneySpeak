@@ -5,7 +5,7 @@ description: Primary programming and agent-communication language across the Hon
 
 # HoneySpeak v1.6.0 — Primary Workspace Programming Skill
 
-*Terminology follows `GLOSSARY.md`; live versions & MCP tool routing follow `honey_versions {}` and `mcp/honey/instructions.md`.*
+*Terminology follows `GLOSSARY.md`; live versions & MCP tool routing follow `honey_versions {}`, `mcp/honey/instructions.md`, and `honey_language {"doc": "honeyspeak_api"|"honeyspeak_spec"}`.*
 
 **HoneySpeak is the primary language across the Honey workspace** (hosted natively on stock Honey V1 `~/bin/hny` via `/home/kingchipo/AGDEV/honeyspeak/`). Use this skill by default for all new programs, math/proofs, media, Layer 12 declarative 3D worlds, 4D-ESFR GPU/USD export, coupled physics & multimodal world audio, NTT/curves/Top-K, epistemic learning, and agent communication. Drop to raw `honey-lang-2` only for `hny` engine/spec or low-level primitive maintenance, and `honey-extract` only for `hx` page/game repos.
 - **Unified HoneySpeak v1.6.0 (`/home/kingchipo/AGDEV/honeyspeak/`):** full sandhi + *padapāṭha* across all **45 unified libraries (12 layers, single `libs.list` manifest)** on stock Honey V1 (`~/bin/hny`; check `hny version`) plus portable `~/bin/hny_gpu` production GPU rendering/video/validation/live playback.

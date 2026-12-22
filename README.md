@@ -58,7 +58,7 @@ HoneySpeak/
     ├── README.md                # MCP server setup & verification guide
     ├── mcp_config.template.json # Portable .mcp.json template
     ├── honeymcp/                # Local `honey` MCP server (server.py, method.py, post/, tests)
-    ├── graphify/                # `graphify-local` prebuilt HoneySpeak code graph (6,547 nodes, 18,399 edges) + scripts
+    ├── graphify/                # `graphify-local` prebuilt HoneySpeak code graph (6,580 nodes, 18,507 edges) + scripts
     └── memory/                  # `memory` MCP server knowledge graph seeds (memory.jsonl & honeyspeak_seed.jsonl)
 ```
 

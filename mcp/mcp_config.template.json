@@ -6,7 +6,8 @@
         "{{DIST_DIR}}/mcp/honeymcp/server.py"
       ],
       "env": {
-        "HONEY_ROOT": "{{HONEY_ROOT}}"
+        "HONEY_ROOT": "{{HONEY_ROOT}}",
+        "HONEYSPEAK_ROOT": "{{DIST_DIR}}"
       }
     },
     "graphify-local": {

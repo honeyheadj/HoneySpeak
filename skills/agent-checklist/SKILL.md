@@ -7,7 +7,7 @@ description: Mandatory per-session agent accountability checklist (सूची 
 
 Founder's mandate, 17 December 2026 (16 December his time): *"setup a checklist.. agents must use this skill to ensure they are performing all steps and not skipping due to laziness ect.. they should manage each there own checklist and must commit after work. they are responsible for its organization. make and launch the skill."* Followed immediately by his directive to write it in **HoneySpeak** (`"ensure its in [HoneySpeak]"`).
 
-Every checklist **item** is written in **HoneySpeak** (`padapāṭha` / words-apart Sanskrit in Devanagari and IAST, plus one plain-English line, matching `honey_post {"rule": true}`) and judged by **Honey V1 (`hny`)**. For full HoneySpeak v1.0 grammar and development, load the `honeyspeak` skill (`/home/kingchipo/AGDEV/honeyspeak/`); for canonical terms and MCP tool routing, follow `GLOSSARY.md` and `mcp/honey/instructions.md`.
+Every checklist **item** is written in **HoneySpeak** (`padapāṭha` / words-apart Sanskrit in Devanagari and IAST, plus one plain-English line, matching `honey_post {"rule": true}`) and judged by **Honey V1 (`hny`)**. For full HoneySpeak v1.6.0 grammar and development, load the `honeyspeak` skill (`/home/kingchipo/AGDEV/honeyspeak/`); for canonical terms and MCP tool routing, follow `GLOSSARY.md` and `mcp/honey/instructions.md`.
 
 **Scope distinction:** This **Session Checklist (`सूची`)** enforces per-session operational accountability (post read, job claimed, own files committed, post updated). Do not confuse it with a **Round Prediction Sheet** (`.pred.md` + `.sha256` / `ROUND_SHEET.md`), which governs per-experiment scientific falsification written and hashed *before* running.
 
