@@ -1,24 +1,35 @@
-# HoneySpeak — Complete API Reference (v1.6.0)
+# HoneySpeak — Complete API Reference (v2.2.0)
 
-- **Role:** Primary programming and agent-communication language across the Honey workspace (`CLAUDE.md`)
-- **Host Runtime:** Stock **Honey V1 (`hny`)** (`~/bin/hny`; check live build via `hny version`) + portable native `hny_gpu` production GPU binary (`~/bin/hny_gpu` / `$HNY_GPU`)
-- **Unified Stack:** **45** collision-free pure-Honey libraries across **12** layers via canonical manifest `libs.list` (`9,922` source lines, `5,870` top-level symbols, `0` duplicate symbols, `0` Python in core & skills)
+- **Role:** Primary programming and agent-communication language across the Honey workspace (`CLAUDE.md`, `GEMINI.md`)
+- **Compiler & Host Runtime:** Self-hosted **HoneySpeakC (`मधुवाक्संकलकः` v1.4.0, 19 pure `.hny` layers `C1`–`C19`, `10/10` sovereign ELFs)** + stock **Honey V1 (`hny`)** independent Law-L1 referee (`~/bin/hny`) + portable native `hny_gpu` production GPU binary (`~/bin/hny_gpu` / `$HNY_GPU`)
+- **Unified Stack:** **46** collision-free pure-Honey libraries across **12** layers + Library `#46` (`native_compiler.hny`) via canonical manifest `libs.list` (`10,106` source lines, `0` duplicate symbols across `29,625` ecosystem symbols, `0` Python in core & skills), backed by **18/18 pre-compiled bare-metal x86-64 native CLI ELFs** (`./honeyspeak.sh build-native --verify`, `100%` SHA-256 parity with `HS_NATIVE=0`)
 - **Core Invariant (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Devanagari and IAST compile bit-for-bit identically to canonical 50-element Pāṇinian *varṇamālā* codes (`0..49` stored as bytes `48..97`). Use explicit middle dot `·` (`U+00B7`) in IAST only to separate adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
-- **Source Verification:** Every symbol signature documented below is verified directly against the 45 `.hny` libraries listed in `libs.list`.
+- **Source Verification:** Every symbol signature documented below is verified directly against the 46 `.hny` libraries listed in `libs.list`.
 
 ---
 
 ## 1. Interactive CLI & REPL (`honeyspeak.sh`)
 
-`honeyspeak.sh` sources `libs.list` to automatically merge all 45 unified libraries with your query or `.hny` file and runs them on stock `hny` (and invokes portable `hny_gpu` for native GPU stills up to 32K/64K, 4D-ESFR video, shader validation, and live playback).
+`honeyspeak.sh` dispatches transparently to pre-compiled bare-metal x86-64 ELFs (`out/hs_*.elf`, `HS_NATIVE=auto|1|0`), auto-desugars `C16` bilingual Sanskrit syntax (`स्थापय`/`let`, `उपयोगः`/`use`, multi-line defs), auto-tree-shakes all 46 unified libraries via `out/hsc_treeshake.elf`, and routes `--orders`/`--standing`/`HS_NATIVE=0` to stock `~/bin/hny` as independent Law L1 referee.
 
 ### Subcommands
 
 | Command | Description |
 |---|---|
-| `./honeyspeak.sh` | Open interactive REPL (`honeyspeak>`) |
-| `./honeyspeak.sh ask <expr> [--values] [--orders N]` | Evaluate any HoneySpeak expression |
-| `./honeyspeak.sh run <file.hny> [--values] [--orders N]` | Run a `.hny` file merged with all 45 libraries |
+| `./honeyspeak.sh` | Open interactive REPL (`honeyspeak>`) with `:native on/off`, `:crt`, `:mover` |
+| `./honeyspeak.sh build-native [--verify]` | Build all `18/18` bare-metal x86-64 CLI ELFs (`out/hs_*.elf`) & verify SHA-256 parity vs `HS_NATIVE=0` |
+| `./honeyspeak.sh ask [--native] <expr> [--values] [--orders N]` | Evaluate any HoneySpeak expression (cached bare-metal ELF under `--native`) |
+| `./honeyspeak.sh run [--native] <file.hny> [--values] [--orders N] [-- args...]` | Run a `.hny` file (auto-desugars `C16`; `--native` compiles standalone or 46-lib tree-shaken ELFs) |
+| `./honeyspeak.sh desugar <file.hny> [-o out.hny]` | C16 bilingual Sanskrit desugarer (`स्थापय`/`let`, `उपयोगः`/`use`, multi-line -> canonical `Deva == IAST` Honey V1) |
+| `./honeyspeak.sh diag <file.hny>` | C16 bilingual `file:line:col` caret diagnostics (`E001–E007`, `W008–W009`) |
+| `./honeyspeak.sh silicon-ast <file.hny> --target avx2\|spirv\|verilog -o <out>` | C17 unified general-AST silicon compiler (`out/hsc_unified_silicon.elf`) |
+| `./honeyspeak.sh check <file.hny> [--orders 12] [...]` | C19 bare-metal Honey V1 semantic & epistemic verifier (`out/hsc_check.elf`) |
+| `./honeyspeak.sh crt <m1:r1> <m2:r2> ...` (`घटिकाचक्रम्`) | Arbitrary-precision 120-bit+ CRT solver (`out/hs_crt.elf`, `join`/`idem`/list modes) |
+| `./honeyspeak.sh mover <turn\|meet1d\|wh3> ...` (`चक्रगतिः`) | Exact 96-bit rational rotation & analytic bounce collision (`out/hs_mover.elf`) |
+| `./honeyspeak.sh compile <src> --target native\|jump\|spirv\|witness -o <out> [--verify] [--run]` | Integrated HoneySpeakC `v1.4.0` native compiler bridge |
+| `./honeyspeak.sh shake <expr> -o <out.hny> [--verify]` | Tree-shake all 46 libraries down to minimal reachable closure via `out/hsc_treeshake.elf` |
+| `./honeyspeak.sh audit-stepping [--strict] [path]` | Zero-slow-stepping linearity audit (`out/hsc_audit_stepping.elf`) |
+| `./honeyspeak.sh doctor` | Instant ecosystem health check (`v2.2.0`, `46` libs, `0` collisions, `18/18` ELFs, `HoneySpeakC v1.4.0`, `skills_ok=1`) |
 | `./honeyspeak.sh word <deva\|iast>` | Reverse-analyze a Sanskrit word across all 7 strata (`paricaya_any`) |
 | `./honeyspeak.sh parse "<sentence>"` | Parse Sanskrit sentence (`scene_check` + `tour_check`) |
 | `./honeyspeak.sh sandhi <w1> <w2>` | External Pāṇinian sandhi in both Devanagari & IAST (`jn`) |
@@ -40,12 +51,12 @@
 | `./honeyspeak.sh validate-esfr <scene.hny\|shader_esfr.wgsl> [--expr SYM] [flags]` | Validate 4D-ESFR WGSL shader via `hny_gpu validate` (`--w`, `--h`, `--stages`, `--t0`, `--t1`, `--out`) |
 | `./honeyspeak.sh play <scene.hny\|shader.wgsl> [flags]` | Native X11/Vulkan live interactive player via `hny_gpu play` (`--esfr`, `--expr SYM`, `--w`, `--h`, `--stages`, `--dur`, `--speed`, `--eye`, `--look`, `--focal`, `--ev`, `--smoke-frames`; drag orbit, wheel zoom, Space pause, `R` reset, `T` temporal, `H` heatmap, `Q`/`Esc` quit) |
 | `./honeyspeak.sh studio [scene.hny\|shader_esfr.wgsl] [--port P] [--no-open] [--check]` | Launch local Node.js static server for the live WebGPU 4D-ESFR Studio (`viewer/index.html`) |
-| `./honeyspeak.sh libs` | List all 45 unified libraries in canonical `libs.list` merge order |
+| `./honeyspeak.sh libs` | List all 46 unified libraries in canonical `libs.list` merge order |
 | `./honeyspeak.sh help` | Print CLI and REPL help |
 
 ### REPL Colon Commands
 
-`:ask <expr>` (or `= <expr>`), `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:mat <sent>`, `:wav <out.wav> <text>`, `:pour-wav <out.wav> [dur_s] [hz] [hits]`, `:world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:world <shape> <mat> <out.ppm> [tick]`, `:cam <preset> <out.ppm> [tick] [--dof]`, `:export <fmt> <out> [shape] [mat] [preset] [tick]`, `:esfr <out.wgsl> [shape] [mat] [preset] [tick]`, `:render <in> <out> [flags]`, `:video <in> <out.mp4> [flags]`, `:play <in> [flags]`, `:validate-esfr <in> [flags]`, `:studio [in] [flags]`, `:values on|off`, `:libs`, `:help`, `:quit`.
+`:ask [--native] <expr>` (or `= <expr>`), `:native on|off`, `:crt <args>`, `:mover <args>`, `:word <w>`, `:parse <sent>`, `:sandhi <w1> <w2>`, `:meter <verse>`, `:next <n1 n2 ...>`, `:stem <name>`, `:mat <sent>`, `:wav <out.wav> <text>`, `:pour-wav <out.wav> [dur_s] [hz] [hits]`, `:world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]`, `:film <out.ppm> <sent>`, `:shape <word> <out.ppm> [tick]`, `:world <shape> <mat> <out.ppm> [tick]`, `:cam <preset> <out.ppm> [tick] [--dof]`, `:export <fmt> <out> [shape] [mat] [preset] [tick]`, `:esfr <out.wgsl> [shape] [mat] [preset] [tick]`, `:render <in> <out> [flags]`, `:video <in> <out.mp4> [flags]`, `:play <in> [flags]`, `:validate-esfr <in> [flags]`, `:studio [in] [flags]`, `:values on|off`, `:libs`, `:help`, `:quit`.
 
 ---
 
@@ -54,7 +65,7 @@
 ### Law L1 Gate
 
 ```bash
-./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--measure] [--verbose]
+./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--stepping] [--fast] [--assert-pass] [--assert-all] [--measure] [--verbose]
 ```
 
 - **Exit codes:** `0` = `ADMITTED`, `1` = `REFUSED (<reason>)`.
