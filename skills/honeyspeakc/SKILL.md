@@ -1,12 +1,12 @@
 ---
 name: honeyspeakc
-description: Self-hosted 100% Pure-HoneySpeak Compiler (मधुवाक्संकलकः / madhuvāksaṃkalakaḥ) v0.5.0 in ~/AGDEV/honeyspeakc — 15 pure .hny layers (C1–C15), general AST parser + bare-metal x86-64 ELF-64 compiler (stdout, recursion, CLI args, Euclidean div/mod, 10^12 jumps), 32-family bilingual witness compiler, tree-shaking (>99%), SPIR-V 1.3 / AVX2 / RISC-V RVV / Verilog silicon emission, and 13-tool zero-Python MCP server.
+description: Self-hosted 100% Pure-HoneySpeak Compiler (मधुवाक्संकलकः / madhuvāksaṃkalakaḥ) v0.6.0 in ~/AGDEV/honeyspeakc — 15 pure .hny layers (C1–C15), general AST parser + HNY64 bare-metal x86-64 ELF-64 compiler (heap lists, UTF-8 texts, at slicing/assoc-maps, compiled until loops, unmodified Layer 1–2 Sanskrit sandhi/meter compilation, self-hosted native tree-shaker), 32-family witness compiler, SPIR-V 1.3 / AVX2 / RISC-V RVV / Verilog silicon emission, and 13-tool zero-Python MCP server.
 ---
 
 # HoneySpeakC (`मधुवाक्संकलकः` / `madhuvāksaṃkalakaḥ`) — Self-Hosted Pure-HoneySpeak Compiler
 
 **Location:** `/home/kingchipo/AGDEV/honeyspeakc/`  
-**Version:** `v0.5.0` (`C14` general pure-HoneySpeak AST parser + `C15` general bare-metal x86-64 ELF-64 compiler + `C12 v0.5.0` topo scouts + `C13 v0.4.2` 32-family witness compiler + 13-tool native MCP server; 15 pure `.hny` layers `C1`–`C15`, `0` collisions ecosystem-wide, `0` unlabelled `until()`)  
+**Version:** `v0.6.0` (`C14 v0.6.0` AST parser + `C15 v0.6.0` `HNY64` bare-metal x86-64 ELF-64 compiler + self-hosted native tree-shaker `progs/treeshaker.hny` -> `out/hsc_treeshake.elf` + native Layer 1–2 Sanskrit sandhi/meter compilation + `C12 v0.5.0` topo scouts + `C13 v0.4.2` 32-family witness compiler + 13-tool native MCP server; 15 pure `.hny` layers `C1`–`C15`, `0` collisions ecosystem-wide, `0` unlabelled `until()`)  
 **Language:** 100% Pure HoneySpeak / Honey V1 (`.hny`, `Deva == IAST` verified `17/17` via `nsa_sounds`, Law L1 `--orders 12`).  
 **Hard Law:** **ZERO Rust, ZERO C, ZERO C++, ZERO LLVM/Cranelift, ZERO Python, ZERO JavaScript, ZERO slow stepping (`Nothing stepped.`).**
 
@@ -14,7 +14,7 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 
 ---
 
-## 1. Thirteen Pure-HoneySpeak Compiler Layers (`libs.list`)
+## 1. Fifteen Pure-HoneySpeak Compiler Layers (`libs.list`)
 
 | Layer | File | Prefix | Responsibility |
 |---|---|---|---|
@@ -31,8 +31,8 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 | **C11** | `src/hsc_model_physics.hny` | `hsm_` / `HSM_` | Honey Model `v0.90` Physics & Cyclotomic Compiler (`क्षेत्रगणितम्`, `0` `until()`): `HE-AMA-05`/`HE-GFC-01`/`HE-CPE-01` period-`13,860` (`844 B` SPIR-V 1.3 + `259 B` live AVX2 ELF), `HE-U2E-06`/`HE-RMC-04`/`HE-CCT-01`/`HE-AIC-04`/`HE-MSB-02` (`243 B` live x86-64 ELF), standalone `.hny` witnesses, and `13/13` `hsm_dispatch_v3`. |
 | **C12** | `src/hsc_scout_silicon.hny` | `hsk_` / `HSK_` | Native Silicon Batch & Topological Scout Compiler (`v0.5.0`, `शिलावेगः`, `0` `until()`): `301 B` x86-64 Batch Fermat ELF, `341 B` AVX2 coprime-30 sieve ELF, `960 B` SPIR-V 1.3 scout, PLUS topological x86-64 ELFs (`264 B` `holo-x86`, `321 B` `snf-x86`, `317 B` `ico-x86`) & `1,332 B` Khronos SPIR-V 1.3 `ico-spv`, and `14/14` `hsk_dispatch_v4`. |
 | **C13** | `src/hsc_witness_compiler.hny` | `hsx_` / `HSX_` | Native HoneySpeak Witness Compiler (`v0.4.2`, `साक्ष्यसंकलकः`, depends ONLY on `C1+C7`, `0` unlabelled `until()`): parses Natural HoneySpeak witnesses (`HSX-1.0`, `Deva == IAST` bit-exact across `32` bilingual theorem families / `36` HoneySwarm kinds), checks `C7` stepping cleanliness, lowers to standalone `--orders 12` executables, and provides `15/15` `hsx_dispatch_v5`. |
-| **C14** | `src/hsc_ast_parser.hny` | `hsa_` / `HSA_` | General Pure-HoneySpeak Tokenizer & Shunting-Yard AST Parser (`v0.5.0`, `वाक्यविन्यासः`, depends ONLY on `C1`, `0` unlabelled `until()`): multi-function programs, UTF-8 Devanagari/IAST/ASCII identifiers & strings, full precedence (`+ - * div mod ^ == != < <= > >=` & unary `-`), `[f, t] at [c]` / `if(c, t, f)`, nested calls, bilingual `कार्यम्`/`पृच्छ`. |
-| **C15** | `src/hsc_native_x86.hny` | `hsb_` / `HSB_` | General-Purpose Native Linux x86-64 ELF-64 Compiler (`v0.5.0`, `यन्त्रसंकलकः`, depends ONLY on `C1+C5+C14`, `0` unlabelled `until()`): multi-function call frames, forward calls, recursion & mutual recursion, exact Euclidean `div`/`mod`, $O(\log e)$ `^`, 128-bit `pow_mod`, $O(\log T)$ `jump_affine`, native `stdout` signed-i64 & UTF-8 Sanskrit printing, CLI `arg(1..8)`, and `17/17` `hsb_dispatch_v6`. |
+| **C14** | `src/hsc_ast_parser.hny` | `hsa_` / `HSA_` | General Pure-HoneySpeak Tokenizer & Shunting-Yard AST Parser (`v0.6.0`, `वाक्यविन्यासः`, depends ONLY on `C1`, `0` unlabelled `until()`): line-by-line `O(line)` tokenizer, UTF-8 Devanagari/IAST/ASCII identifiers & strings, bilingual `कार्यम्`/`पृच्छ`/`विभज्य`/`शेषः`, first-class Lists, full `at` (short-circuit select vs runtime slice/pos/pair-map), `supply` handling, and `-- choice` stepping enforcement for `until(...)`. |
+| **C15** | `src/hsc_native_x86.hny` | `hsb_` / `HSB_` | General-Purpose Native Linux x86-64 `HNY64` ELF-64 Compiler (`v0.6.0`, `यन्त्रसंकलकः`, depends ONLY on `C1+C5+C14`, `0` unlabelled `until()`): 27-routine zero-libc `HNY64` tagged runtime (`256 MiB` `SYS_mmap` bump heap, Lists, UTF-8 Texts, `text`/`length`/`at`/`==`/`until`/Linux `read_file`/`write_file`/`buf_*`/`bcat_*`/`str_hash`/`str_slice_eq`/`str_find_byte`/`bytes`), chunked `O(N log N)` linker, 8 KiB chunked emission (up to 128 KiB ELFs), and `17/17` `hsb_dispatch_v6`. |
 
 ---
 
@@ -40,7 +40,7 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 
 | Devanagari | IAST | Target |
 |---|---|---|
-| `मधुवाक्संकलकः` | `madhuvāksaṃkalakaḥ` | HoneySpeakC 13-layer self-hosted compiler |
+| `मधुवाक्संकलकः` | `madhuvāksaṃkalakaḥ` | HoneySpeakC 15-layer self-hosted compiler |
 | `संकलकः` | `saṃkalakaḥ` | Master compiler pipeline |
 | `वृक्षशोधनम्` | `vṛkṣaśodhanam` | Tree-shaking (minimal dependency closure) |
 | `लङ्घनम्` | `laṅghanam` | Algebraic jump & holding lowering (`after T`) |
@@ -62,13 +62,16 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 
 ## 3. CLI & Native 13-Tool `honeyspeakc` MCP Usage
 
-Prefer the native **`honeyspeakc` MCP v0.5.0 tools** (`hsc_compile`, `hsc_dispatch`, `hsc_compile_witness`, `hsc_parse`, `hsc_treeshake`, `hsc_jump`, `hsc_spirv`, `hsc_silicon`, `hsc_netlist`, `hsc_gate`, `hsc_self_host`, `hsc_audit_stepping`, `hsc_graphify`) or CLI:
+Prefer the native **`honeyspeakc` MCP v0.6.0 tools** (`hsc_compile`, `hsc_dispatch`, `hsc_compile_witness`, `hsc_parse`, `hsc_treeshake`, `hsc_jump`, `hsc_spirv`, `hsc_silicon`, `hsc_netlist`, `hsc_gate`, `hsc_self_host`, `hsc_audit_stepping`, `hsc_graphify`) or CLI:
 
 ```bash
 cd /home/kingchipo/AGDEV/honeyspeakc
 
-# Compile ANY supported multi-function HoneySpeak program directly to a standalone bare-metal Linux x86-64 ELF-64 executable!
-./honeyspeakc.sh compile prog.hny -o /tmp/prog.elf --verify --run -- 17 -25
+# Compile general multi-function HoneySpeak programs directly to standalone bare-metal Linux x86-64 ELF-64 binaries!
+./honeyspeakc.sh compile prog.hny -o /tmp/prog.elf [--allow-until] --verify --run -- 17 -25
+./honeyspeakc.sh compile-sanskrit --target sandhi -o /tmp/sandhi.elf --verify   # Unmodified core.hny sandhi -> 44.8 KB ELF (0.60 ms native!)
+./honeyspeakc.sh compile-sanskrit --target meter  -o /tmp/meter.elf  --verify   # Unmodified Anustubh meter -> 29.3 KB ELF (4.0 ms native!)
+./honeyspeakc.sh build-treeshaker --verify                                       # Self-hosted native tree-shaker (progs/treeshaker.hny -> out/hsc_treeshake.elf, 22 ms on 5 MiB!)
 
 # Tree-shake any multi-MiB .hny bundle or the unified 3-layer ecosystem (>99% stripped, bit-exact)
 ./honeyspeakc.sh treeshake /path/to/bundle.hny '<entry_expr>' -o /tmp/min.hny --verify
@@ -94,7 +97,7 @@ cd /home/kingchipo/AGDEV/honeyspeakc
 ./honeyspeakc.sh scout-silicon --target ico-spv --r-sq 4 -o /tmp/ico.spv
 ./honeyspeakc.sh rtl-equiv --m 997 --c0 3 --cr 5 --cl 2 --seed 11
 
-# Self-hosting Stage 0 -> Stage 1 == Stage 2 SHA-256 fixed point (13 layers), stepping audit, Graphify rebuild & full --orders 12 verification
+# Self-hosting Stage 0 -> Stage 1 == Stage 2 SHA-256 fixed point (15 layers), stepping audit, Graphify rebuild & full --orders 12 verification
 ./honeyspeakc.sh self-host
 ./honeyspeakc.sh audit-stepping --strict --c7-check
 ./honeyspeakc.sh graphify     # rebuild unified HoneySpeak+HoneySpeakC+HoneySwarm graphify-out/graph.json (0 Python)

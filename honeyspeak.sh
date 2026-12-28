@@ -478,19 +478,20 @@ cmd_shake() {
 cmd_compile() {
   local hsc
   hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
-  (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]" >&2; return 1; }
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--allow-until] [--verify] [--run]" >&2; return 1; }
   local src="$1"
   shift
-  local target="auto" out="" verify=0 do_run=0 emit_hsk=""
+  local target="auto" out="" verify=0 do_run=0 allow_until=0 emit_hsk=""
   local -a run_args=()
   while (( $# > 0 )); do
     case "$1" in
-      --target|-t) target="${2:?missing target}"; shift 2 ;;
-      -o|--out)    out="${2:?missing out path}"; shift 2 ;;
-      --emit-hsk)  emit_hsk="${2:?missing hsk path}"; shift 2 ;;
-      --verify)    verify=1; shift ;;
-      --run)       do_run=1; shift ;;
-      --)          shift; run_args=("$@"); break ;;
+      --target|-t)   target="${2:?missing target}"; shift 2 ;;
+      -o|--out)      out="${2:?missing out path}"; shift 2 ;;
+      --emit-hsk)    emit_hsk="${2:?missing hsk path}"; shift 2 ;;
+      --allow-until) allow_until=1; shift ;;
+      --verify)      verify=1; shift ;;
+      --run)         do_run=1; shift ;;
+      --)            shift; run_args=("$@"); break ;;
       *) echo "error: compile: unknown option $1" >&2; return 1 ;;
     esac
   done
@@ -509,6 +510,7 @@ cmd_compile() {
     native|elf|x86|शिला|śilā|यन्त्रसंकलकः|yantrasaṃkalakaḥ)
       local -a cmd=("$hsc" compile "$src")
       [[ -n "$out" ]] && cmd+=(-o "$out")
+      (( allow_until )) && cmd+=(--allow-until)
       (( verify )) && cmd+=(--verify)
       (( do_run )) && cmd+=(--run)
       if (( ${#run_args[@]} > 0 )); then cmd+=(-- "${run_args[@]}"); fi
