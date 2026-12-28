@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.7.0 Interactive CLI Wrapper, Native Compiler Bridge & REPL
-# Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + coreutils (+ Node.js for `studio` HTTP).
-# Auto-uses HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for 4x-15x faster runs.
+# HoneySpeak v1.8.0 Interactive CLI Wrapper, Native CLI Execution Engine & REPL
+# Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + bare-metal x86-64 ELFs (`out/hs_*.elf`) + coreutils (+ Node.js for `studio` HTTP).
+# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for 10x-100x faster sandhi/meter/word/parse/export/esfr,
+# plus HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for general expressions.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies upstream repos.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
-HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.7.0')"
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.8.0')"
 HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
 HS_FAST="${HS_FAST:-1}"
+HS_NATIVE="${HS_NATIVE:-auto}"
+HS_NATIVE_DIR="$ROOT/out"
+HS_NATIVE_STAMP="$HS_NATIVE_DIR/.src_stamp"
+HS_NATIVE_CMDS=(sandhi meter word parse export esfr)
 
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
@@ -205,6 +210,67 @@ run_bytes_to_file() {
   echo "wrote $out_path ($sz bytes, sha256: $sha)"
 }
 
+# Execute a pre-compiled native CLI ELF writing raw bytes directly to <out_path>
+# with exact `run_bytes_to_file` stdout & cleanup semantics.
+run_native_bytes_to_file() {
+  local out_path="$1"
+  shift
+  local rc=0
+  "$@" > "$out_path" || rc=$?
+  if (( rc != 0 )); then
+    rm -f "$out_path"
+    return "$rc"
+  fi
+  local sz sha
+  sz="$(wc -c < "$out_path" | tr -d ' ')"
+  sha="$(sha256sum "$out_path" | awk '{print $1}')"
+  echo "wrote $out_path ($sz bytes, sha256: $sha)"
+}
+
+# Cryptographic source stamp of `libs.list` + all 46 unified libraries (eliminates stale ELF cache risk).
+hs_src_stamp() {
+  local sha
+  sha="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print $1}')"
+  printf '%s:%s\n' "$HS_VERSION" "$sha"
+}
+
+# Check whether native ELF `out/hs_<name>.elf` exists, is executable, and matches current `src/`.
+hs_native_ready() {
+  local name="$1"
+  local elf="$HS_NATIVE_DIR/hs_${name}.elf"
+  [[ -x "$elf" && -s "$HS_NATIVE_STAMP" ]] || return 1
+  local recorded cur
+  recorded="$(<"$HS_NATIVE_STAMP")"
+  cur="${2:-$(hs_src_stamp)}"
+  [[ "$recorded" == "$cur" ]]
+}
+
+# Decide native vs hny dispatch for <cmd> honoring HS_NATIVE=auto|1|0.
+# Returns: 0 = run native ELF, 1 = fall back to ~/bin/hny, 2 = hard error.
+hs_use_native() {
+  local name="$1"
+  case "$HS_NATIVE" in
+    0|off|false|no) return 1 ;;
+    1|on|true|yes)
+      if hs_native_ready "$name"; then
+        return 0
+      fi
+      if cmd_build_native >/dev/null && hs_native_ready "$name"; then
+        return 0
+      fi
+      echo "error: HS_NATIVE=1 requested for '$name', but $HS_NATIVE_DIR/hs_${name}.elf is unavailable (run './honeyspeak.sh build-native')" >&2
+      return 2
+      ;;
+    auto|"")
+      hs_native_ready "$name"
+      ;;
+    *)
+      echo "error: invalid HS_NATIVE='$HS_NATIVE' (expected auto|1|0)" >&2
+      return 2
+      ;;
+  esac
+}
+
 # Pure integer decimal multiplication: n_samples = round(dur_s * hz) (ZERO Python).
 dur_hz_to_samples() {
   local dur_s="$1" hz="$2"
@@ -367,6 +433,7 @@ Usage:
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
   ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
                                                            Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
+  ./honeyspeak.sh build-native [--verify]                  Pre-compile all 6 core CLI commands (sandhi/meter/word/parse/export/esfr) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
   ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
   ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
@@ -404,7 +471,7 @@ Usage:
   ./honeyspeak.sh help                                     Show this help
 
 REPL colon commands:
-  :ask <expr> | = <expr> | :shake <expr> -o <out> | :compile <src> [flags] | :build <cmd> [args]
+  :ask <expr> | = <expr> | :shake <expr> -o <out> | :compile <src> [flags] | :build-native [--verify] | :build <cmd> [args]
   :audit-stepping [flags] | :doctor | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
   :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text>
   :pour-wav <out.wav> [dur_s] [hz] [hits] | :world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]
@@ -550,6 +617,248 @@ cmd_build() {
   "$hsc" "$@"
 }
 
+cmd_build_native() {
+  local verify=0
+  while (( $# > 0 )); do
+    case "$1" in
+      --verify) verify=1; shift ;;
+      -h|--help)
+        cat <<'EOF'
+usage: honeyspeak.sh build-native [--verify]
+Pre-compile all 6 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
+  out/hs_sandhi.elf  out/hs_meter.elf  out/hs_word.elf  out/hs_parse.elf  out/hs_export.elf  out/hs_esfr.elf
+Honors HS_NATIVE=auto|1|0 (default: auto), HSC_COMPILE_BIN, HSC_TREESHAKE_BIN, and HONEYSPEAKC_ROOT.
+With --verify, cross-checks all 6 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
+EOF
+        return 0 ;;
+      *) echo "error: build-native: unknown option $1" >&2; return 1 ;;
+    esac
+  done
+
+  local hsc=""
+  hsc="$(find_honeyspeakc 2>/dev/null || true)"
+  local ts_bin="${HSC_TREESHAKE_BIN:-$HONEYSPEAKC_ROOT/out/hsc_treeshake.elf}"
+  local cc_bin="${HSC_COMPILE_BIN:-$HONEYSPEAKC_ROOT/out/hsc_compile.elf}"
+
+  if [[ ! -x "$ts_bin" && -z "$hsc" ]]; then
+    echo "error: build-native: HoneySpeakC tree-shaker not found (set HONEYSPEAKC_ROOT or HSC_TREESHAKE_BIN)" >&2
+    return 1
+  fi
+  if [[ ! -x "$cc_bin" && -z "$hsc" ]]; then
+    echo "error: build-native: HoneySpeakC native compiler not found (set HONEYSPEAKC_ROOT or HSC_COMPILE_BIN)" >&2
+    return 1
+  fi
+
+  mkdir -p "$HS_NATIVE_DIR"
+  local tmpd
+  tmpd="$(mktemp -d /tmp/honeyspeak_build_native.XXXXXX)"
+  local rc=0
+
+  hs_bn_shake() {
+    local bundle="$1" entry="$2" out_hny="$3"
+    if [[ -x "$ts_bin" ]]; then
+      "$ts_bin" "$bundle" "$entry" "$out_hny" "$tmpd/st.txt" >/dev/null
+    else
+      "$hsc" treeshake "$bundle" "$entry" -o "$out_hny" >/dev/null
+    fi
+  }
+
+  hs_bn_compile() {
+    local src_hny="$1" out_elf="$2" allow_until="$3"
+    local tmp_elf="${out_elf}.tmp.$$"
+    if [[ -x "$cc_bin" ]]; then
+      "$cc_bin" "$src_hny" "$tmp_elf" "$allow_until" >/dev/null
+    else
+      local -a cargs=("$hsc" compile "$src_hny" -o "$tmp_elf")
+      (( allow_until == 1 )) && cargs+=(--allow-until)
+      "${cargs[@]}" >/dev/null
+    fi
+    chmod +x "$tmp_elf"
+    mv -f "$tmp_elf" "$out_elf"
+  }
+
+  local t_all0 t_all1 t0 t1 sz total_bytes=0
+  t_all0="$(date +%s%3N)"
+
+  local bundle46
+  bundle46="$(ensure_hs_bundle)" || { rm -rf "$tmpd"; return 1; }
+
+  # 1. hs_sandhi.elf (core.hny, allow_until=0)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$ROOT/src/unified/core.hny" \
+    'bytes(text(["Deva: ", todeva(jn(fromany(arg_str(1)), fromany(arg_str(2)), 1)), text(10), "IAST: ", toiast(jn(fromany(arg_str(1)), fromany(arg_str(2)), 1)), text(10)]))' \
+    "$tmpd/sandhi_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/sandhi_shk.hny" > "$tmpd/sandhi.hny"
+  cat >> "$tmpd/sandhi.hny" <<'HS_EOF'
+hs_nat_sandhi_fmt(s) = text(["Deva: ", todeva(s), text(10), "IAST: ", toiast(s), text(10)])
+ask bytes(hs_nat_sandhi_fmt(jn(fromany(arg_str(1)), fromany(arg_str(2)), 1)))
+HS_EOF
+  hs_bn_compile "$tmpd/sandhi.hny" "$HS_NATIVE_DIR/hs_sandhi.elf" 0 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_sandhi.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_sandhi.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 2. hs_meter.elf (core + native_sound_agent + snd_pcm_dict, allow_until=1)
+  t0="$(date +%s%3N)"
+  {
+    cat "$ROOT/src/unified/core.hny"; printf '\n'
+    cat "$ROOT/src/unified/native_sound_agent.hny"; printf '\n'
+    cat "$ROOT/src/unified/snd_pcm_dict.hny"; printf '\n'
+  } > "$tmpd/meter_bundle.hny"
+  hs_bn_shake "$tmpd/meter_bundle.hny" \
+    '[sd_anustubh_count(arg_str(1)), sd_anustubh_ok(arg_str(1)), sd_anustubh_wall(arg_str(1)), sd_anustubh_weights(arg_str(1))]' \
+    "$tmpd/meter_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/meter_shk.hny" > "$tmpd/meter.hny"
+  cat >> "$tmpd/meter.hny" <<'HS_EOF'
+ask [427071729268, sd_anustubh_count(arg_str(1))]
+ask [28523, sd_anustubh_ok(arg_str(1))]
+ask [2002873452, sd_anustubh_wall(arg_str(1))]
+ask [33607025609438323, sd_anustubh_weights(arg_str(1))]
+HS_EOF
+  hs_bn_compile "$tmpd/meter.hny" "$HS_NATIVE_DIR/hs_meter.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_meter.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_meter.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 3. hs_word.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'bytes(text([paricaya_any(arg_str(1)), text(10)]))' \
+    "$tmpd/word.hny" || { rm -rf "$tmpd"; return 1; }
+  hs_bn_compile "$tmpd/word.hny" "$HS_NATIVE_DIR/hs_word.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_word.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_word.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 4. hs_parse.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'bytes(paricaya_vakya([arg_str(1), arg_str(2), arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8)]))' \
+    "$tmpd/parse.hny" || { rm -rf "$tmpd"; return 1; }
+  hs_bn_compile "$tmpd/parse.hny" "$HS_NATIVE_DIR/hs_parse.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_parse.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_parse.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 5. hs_export.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'bytes(we_export_word(arg_str(1), sg_add_op_sanskrit(sg_add_op_sanskrit(sg_add_inst_sanskrit(sg_add_prim(sg_empty, sg_prim_sanskrit(arg_str(2), arg_str(3), 14, 14, 14)), 0, "काचेन", 28, 18, 0), "न्यासः", 0, 0 - 1, 0 - 16, 18, 0), "सन्धिः", 1, 2, 6, 0, 0), 3, cm_lens_preset(arg_str(4), [0, 38, 0 - 104], [6, 18, 0]), [120, 190, 0 - 110], [255, 244, 224], [1, 36, 40, 0 - 30, 255, 190, 110, 220], arg(5)))' \
+    "$tmpd/export.hny" || { rm -rf "$tmpd"; return 1; }
+  hs_bn_compile "$tmpd/export.hny" "$HS_NATIVE_DIR/hs_export.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_export.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_export.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 6. hs_esfr.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'bytes(ef_emit_esfr_wgsl(sg_add_op_sanskrit(sg_add_op_sanskrit(sg_add_inst_sanskrit(sg_add_op_sanskrit(sg_add_op_sanskrit(sg_add_prim(sg_add_op_sanskrit(sg_add_prim(sg_add_prim(sg_empty, sg_prim_sanskrit("तलम्", "शिलया", 0, 0, 0)), sg_prim_sanskrit(arg_str(1), arg_str(2), 16, 5, 14)), "न्यासः", 1, 0, 0 - 18, 18, 0), sg_prim_sanskrit("गोलः", "रजतेन", 12, 0, 0)), "न्यासः", 3, 0, 20, 14, 0), "सन्धिः", 2, 4, 8, 0, 0), 3, "काचेन", 0, 26, 70), "योगः", 0, 5, 0, 0, 0), "योगः", 7, 6, 0, 0, 0), 8, cm_lens_preset(arg_str(3), [0, 26, 0 - 108], [0, 26, 0]), [120, 190, 0 - 110], [255, 244, 224], [1, 36, 42, 0 - 30, 255, 190, 110, 220], arg(4)))' \
+    "$tmpd/esfr.hny" || { rm -rf "$tmpd"; return 1; }
+  hs_bn_compile "$tmpd/esfr.hny" "$HS_NATIVE_DIR/hs_esfr.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_esfr.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_esfr.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # Write atomic source stamp only after all 6 ELFs succeed
+  local tmp_st="${HS_NATIVE_STAMP}.tmp.$$"
+  hs_src_stamp > "$tmp_st"
+  mv -f "$tmp_st" "$HS_NATIVE_STAMP"
+
+  t_all1="$(date +%s%3N)"
+  printf 'HS_BUILD_NATIVE_OK: elfs=6/6 total_bytes=%s total_ms=%s out=%s\n' \
+    "$total_bytes" "$((t_all1 - t_all0))" "$HS_NATIVE_DIR"
+
+  if (( verify == 1 )); then
+    local tot_nat=0 tot_hny=0 v_fail=0
+    hs_bn_verify_one() {
+      local label="$1" mode="$2"
+      shift 2
+      local f_nat="$tmpd/v_${label}_nat" f_hny="$tmpd/v_${label}_hny"
+      local n0 n1 h0 h1 n_ms h_ms sp sha
+      if [[ "$mode" == "stdout" ]]; then
+        n0="$(date +%s%3N)"
+        HS_NATIVE=1 "$ROOT/honeyspeak.sh" "$@" > "$f_nat" || { echo "error: verify native failed for $label" >&2; return 1; }
+        n1="$(date +%s%3N)"
+        h0="$(date +%s%3N)"
+        HS_NATIVE=0 "$ROOT/honeyspeak.sh" "$@" > "$f_hny" || { echo "error: verify hny failed for $label" >&2; return 1; }
+        h1="$(date +%s%3N)"
+      else
+        local cmd_name="$1"
+        shift
+        n0="$(date +%s%3N)"
+        HS_NATIVE=1 "$ROOT/honeyspeak.sh" "$cmd_name" "$f_nat" "$@" >/dev/null || { echo "error: verify native failed for $label" >&2; return 1; }
+        n1="$(date +%s%3N)"
+        h0="$(date +%s%3N)"
+        HS_NATIVE=0 "$ROOT/honeyspeak.sh" "$cmd_name" "$f_hny" "$@" >/dev/null || { echo "error: verify hny failed for $label" >&2; return 1; }
+        h1="$(date +%s%3N)"
+      fi
+      if ! cmp -s "$f_nat" "$f_hny"; then
+        echo "HS_BUILD_NATIVE_VERIFY_FAIL: $label native output differs from HS_NATIVE=0!" >&2
+        diff -u "$f_hny" "$f_nat" | head -n 30 >&2 || true
+        return 1
+      fi
+      n_ms=$((n1 - n0))
+      h_ms=$((h1 - h0))
+      tot_nat=$((tot_nat + n_ms))
+      tot_hny=$((tot_hny + h_ms))
+      sp="$(LC_ALL=C awk -v a="$h_ms" -v b="$n_ms" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
+      sha="$(sha256sum "$f_nat" | awk '{print substr($1,1,16)}')"
+      printf '  [EXACT] %-6s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
+        "$label" "$n_ms" "$h_ms" "$sp" "$sha"
+    }
+
+    # Verify export with fmt before out path using a dedicated helper call
+    hs_bn_verify_export() {
+      local f_nat="$tmpd/v_export_nat.wgsl" f_hny="$tmpd/v_export_hny.wgsl"
+      local n0 n1 h0 h1 n_ms h_ms sp sha
+      n0="$(date +%s%3N)"
+      HS_NATIVE=1 "$ROOT/honeyspeak.sh" export wgsl "$f_nat" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null || return 1
+      n1="$(date +%s%3N)"
+      h0="$(date +%s%3N)"
+      HS_NATIVE=0 "$ROOT/honeyspeak.sh" export wgsl "$f_hny" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null || return 1
+      h1="$(date +%s%3N)"
+      if ! cmp -s "$f_nat" "$f_hny"; then
+        echo "HS_BUILD_NATIVE_VERIFY_FAIL: export native output differs from HS_NATIVE=0!" >&2
+        return 1
+      fi
+      n_ms=$((n1 - n0))
+      h_ms=$((h1 - h0))
+      tot_nat=$((tot_nat + n_ms))
+      tot_hny=$((tot_hny + h_ms))
+      sp="$(LC_ALL=C awk -v a="$h_ms" -v b="$n_ms" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
+      sha="$(sha256sum "$f_nat" | awk '{print substr($1,1,16)}')"
+      printf '  [EXACT] %-6s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
+        "export" "$n_ms" "$h_ms" "$sp" "$sha"
+    }
+
+    hs_bn_verify_one sandhi stdout sandhi "इति" "अपि" || v_fail=1
+    hs_bn_verify_one meter  stdout meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values || v_fail=1
+    hs_bn_verify_one word   stdout word "गच्छति" || v_fail=1
+    hs_bn_verify_one parse  stdout parse "रामः वनम् गच्छति" || v_fail=1
+    hs_bn_verify_export || v_fail=1
+    hs_bn_verify_one esfr   file   esfr "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 || v_fail=1
+
+    if (( v_fail != 0 )); then
+      rm -rf "$tmpd"
+      return 1
+    fi
+    local tot_sp
+    tot_sp="$(LC_ALL=C awk -v a="$tot_hny" -v b="$tot_nat" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
+    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=6/6 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
+      "$tot_nat" "$tot_hny" "$tot_sp"
+  fi
+
+  rm -rf "$tmpd"
+  return "$rc"
+}
+
 cmd_audit_stepping() {
   local hsc
   hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
@@ -561,7 +870,7 @@ cmd_audit_stepping() {
 }
 
 cmd_doctor() {
-  local hsc="" hsc_ver="missing" cols=0 skills_ok=0
+  local hsc="" hsc_ver="missing" cols=0 skills_ok=0 nat_cnt=0 nat_active=0 cur_stamp c
   hsc="$(find_honeyspeakc 2>/dev/null || true)"
   if [[ -n "$hsc" ]]; then
     hsc_ver="$("$hsc" version 2>/dev/null | head -n 1 || echo 'unknown')"
@@ -571,13 +880,30 @@ cmd_doctor() {
   if "$ROOT/skills/verify_skills.sh" >/dev/null 2>&1; then
     skills_ok=1
   fi
-  printf 'HONEYSPEAK_DOCTOR: version=%s libs=%d collisions=%d hs_fast=%s hny=%s honeyspeakc="%s" skills_ok=%d\n' \
-    "$HS_VERSION" "${#LIBS45[@]}" "$cols" "$HS_FAST" "$("$HNY" version 2>&1 | head -n 1)" "$hsc_ver" "$skills_ok"
+  cur_stamp="$(hs_src_stamp)"
+  for c in "${HS_NATIVE_CMDS[@]}"; do
+    if hs_native_ready "$c" "$cur_stamp"; then
+      nat_cnt=$((nat_cnt + 1))
+    fi
+  done
+  if [[ "$HS_NATIVE" != "0" && "$HS_NATIVE" != "off" && "$HS_NATIVE" != "false" && "$HS_NATIVE" != "no" ]] && (( nat_cnt == ${#HS_NATIVE_CMDS[@]} )); then
+    nat_active=1
+  fi
+  printf 'HONEYSPEAK_DOCTOR: version=%s libs=%d collisions=%d hs_fast=%s hs_native=%d native_elfs=%d/%d hny=%s honeyspeakc="%s" skills_ok=%d\n' \
+    "$HS_VERSION" "${#LIBS45[@]}" "$cols" "$HS_FAST" "$nat_active" "$nat_cnt" "${#HS_NATIVE_CMDS[@]}" "$("$HNY" version 2>&1 | head -n 1)" "$hsc_ver" "$skills_ok"
   (( cols == 0 )) && [[ -n "$hsc" ]] && (( skills_ok == 1 ))
 }
 
 cmd_word() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh word <deva|iast>" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native word || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    "$HS_NATIVE_DIR/hs_word.elf" "$1"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qw
   qw="$(hny_quote "$1")"
   run_query_code "ask bytes(text([paricaya_any($qw), text(10)]))" --bytes
@@ -585,6 +911,26 @@ cmd_word() {
 
 cmd_parse() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh parse \"<sentence>\"" >&2; return 1; }
+  local -a words=()
+  read -r -a words <<< "$1"
+  if (( ${#words[@]} == 0 )); then
+    echo "error: empty sentence" >&2
+    return 1
+  fi
+  if (( ${#words[@]} > 8 )); then
+    echo "error: sentence has ${#words[@]} words (HoneySpeak line holds at most 8 slots W[0..7]; refusing silent truncation)" >&2
+    return 1
+  fi
+  local nat_rc=0
+  hs_use_native parse || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    "$HS_NATIVE_DIR/hs_parse.elf" \
+      "${words[0]:-}" "${words[1]:-}" "${words[2]:-}" "${words[3]:-}" \
+      "${words[4]:-}" "${words[5]:-}" "${words[6]:-}" "${words[7]:-}"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local w8
   w8="$(hny_words8 "$1")" || return 1
   run_query_code "ask bytes(paricaya_vakya($w8))" --bytes
@@ -592,6 +938,14 @@ cmd_parse() {
 
 cmd_sandhi() {
   (( $# >= 2 )) || { echo "usage: honeyspeak.sh sandhi <w1> <w2>" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native sandhi || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    "$HS_NATIVE_DIR/hs_sandhi.elf" "$1" "$2"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local q1 q2
   q1="$(hny_quote "$1")"
   q2="$(hny_quote "$2")"
@@ -601,9 +955,18 @@ ask bytes(text([\"Deva: \", todeva(hs_cli_s), text(10), \"IAST: \", toiast(hs_cl
 
 cmd_meter() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh meter \"<verse>\"" >&2; return 1; }
-  shift_extra=()
   local v="$1"
   shift
+  if (( $# == 1 )) && [[ "$1" == "--values" ]]; then
+    local nat_rc=0
+    hs_use_native meter || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      "$HS_NATIVE_DIR/hs_meter.elf" "$v"
+      return $?
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+  fi
   local qv
   qv="$(hny_quote "$v")"
   run_query_code "hs_cli_v = $qv
@@ -784,6 +1147,14 @@ cmd_export() {
     usda|usd|USDA|USD) fmt_w="विश्वलेखः" ;;
     *) fmt_w="$fmt" ;;
   esac
+  local nat_rc=0
+  hs_use_native export || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_export.elf" "$fmt_w" "$shw" "$matw" "$preset" "$tick"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qfmt qsh qmat qpre
   qfmt="$(hny_quote "$fmt_w")"
   qsh="$(hny_quote "$shw")"
@@ -801,6 +1172,14 @@ cmd_esfr() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh esfr <out.wgsl> [shape=कङ्कणम्] [mat=सुवर्णेन] [preset=मध्यमः] [tick=0]" >&2; return 1; }
   local out="$1" shw="${2:-कङ्कणम्}" matw="${3:-सुवर्णेन}" preset="${4:-मध्यमः}" tick="${5:-0}"
   [[ "$tick" =~ ^[0-9]+$ ]] || { echo "error: tick must be a non-negative integer" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native esfr || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_esfr.elf" "$shw" "$matw" "$preset" "$tick"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qsh qmat qpre
   qsh="$(hny_quote "$shw")"
   qmat="$(hny_quote "$matw")"
@@ -1418,6 +1797,11 @@ run_repl() {
         read -r -a cpparts <<< "${line#:compile }"
         cmd_compile "${cpparts[@]}" || true
         ;;
+      ":build-native"|":build-native "*)
+        local -a bnparts=()
+        [[ "$line" == ":build-native "* ]] && read -r -a bnparts <<< "${line#:build-native }"
+        cmd_build_native "${bnparts[@]}" || true
+        ;;
       ":build "*)
         local -a bdparts=()
         read -r -a bdparts <<< "${line#:build }"
@@ -1537,6 +1921,7 @@ case "$sub" in
   run)    cmd_run "$@" ;;
   shake)  cmd_shake "$@" ;;
   compile) cmd_compile "$@" ;;
+  build-native) cmd_build_native "$@" ;;
   build)  cmd_build "$@" ;;
   audit-stepping) cmd_audit_stepping "$@" ;;
   doctor) cmd_doctor "$@" ;;

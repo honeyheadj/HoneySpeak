@@ -16,3 +16,5 @@ ref_bundle/
 mcp/honeymcp/__pycache__/
 .mcp.generated.json
 fuzz/out/*.mp4
+# Pre-compiled bare-metal native x86-64 CLI ELFs (built via ./honeyspeak.sh build-native)
+out/
