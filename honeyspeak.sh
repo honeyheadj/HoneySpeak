@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.9.0 Interactive CLI Wrapper, Native CLI Execution Engine & REPL
+# HoneySpeak v2.0.0 Interactive CLI Wrapper, 16/16 Native CLI Execution Engine & REPL
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + bare-metal x86-64 ELFs (`out/hs_*.elf`) + coreutils (+ Node.js for `studio` HTTP).
-# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for 10x-136x faster sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav,
+# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for ALL 16 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film),
 # plus HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for general expressions.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies upstream repos.
 
@@ -9,13 +9,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
-HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.9.0')"
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v2.0.0')"
 HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
 HS_FAST="${HS_FAST:-1}"
 HS_NATIVE="${HS_NATIVE:-auto}"
 HS_NATIVE_DIR="$ROOT/out"
 HS_NATIVE_STAMP="$HS_NATIVE_DIR/.src_stamp"
-HS_NATIVE_CMDS=(sandhi meter word parse export esfr stem mat next pour_wav)
+HS_NATIVE_CMDS=(sandhi meter word parse export esfr stem mat next pour_wav wav world_wav shape world cam film)
 
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
@@ -433,7 +433,7 @@ Usage:
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
   ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
                                                            Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
-  ./honeyspeak.sh build-native [--verify]                  Pre-compile all 10 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
+  ./honeyspeak.sh build-native [--verify]                  Pre-compile ALL 16 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
   ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
   ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
@@ -625,11 +625,13 @@ cmd_build_native() {
       -h|--help)
         cat <<'EOF'
 usage: honeyspeak.sh build-native [--verify]
-Pre-compile all 10 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
-  out/hs_sandhi.elf  out/hs_meter.elf  out/hs_word.elf  out/hs_parse.elf  out/hs_export.elf
-  out/hs_esfr.elf    out/hs_stem.elf   out/hs_mat.elf   out/hs_next.elf   out/hs_pour_wav.elf
+Pre-compile ALL 16 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
+  out/hs_sandhi.elf    out/hs_meter.elf     out/hs_word.elf      out/hs_parse.elf
+  out/hs_export.elf    out/hs_esfr.elf      out/hs_stem.elf      out/hs_mat.elf
+  out/hs_next.elf      out/hs_pour_wav.elf  out/hs_wav.elf       out/hs_world_wav.elf
+  out/hs_shape.elf     out/hs_world.elf     out/hs_cam.elf       out/hs_film.elf
 Honors HS_NATIVE=auto|1|0 (default: auto), HSC_COMPILE_BIN, HSC_TREESHAKE_BIN, and HONEYSPEAKC_ROOT.
-With --verify, cross-checks all 10 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
+With --verify, cross-checks all 16 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
 EOF
         return 0 ;;
       *) echo "error: build-native: unknown option $1" >&2; return 1 ;;
@@ -851,13 +853,379 @@ HS_EOF
   total_bytes=$((total_bytes + sz))
   printf '  built out/hs_pour_wav.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
 
-  # Write atomic source stamp only after all 10 ELFs succeed
+  # 11. hs_wav.elf (Sanskrit 5-sthana harmonic 16-bit PCM RIFF/WAVE, exact 2-pass peak norm)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$tmpd/meter_bundle.hny" \
+    '[sd_wheel(0, 16), sd_pos(1), sd_sanskrit_period_c(nsa_sthana_counts(arg_str(1))), SD_MAX_AMP]' \
+    "$tmpd/wav_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/wav_shk.hny" > "$tmpd/wav.hny"
+  cat >> "$tmpd/wav.hny" <<'HS_EOF'
+hs_nat_wv_u16(bc, v) = bcat_byte(bcat_byte(bc, v mod 256), (v div 256) mod 256)
+hs_nat_wv_u32(bc, v) = hs_nat_wv_u16(hs_nat_wv_u16(bc, v mod 65536), (v div 65536) mod 65536)
+hs_nat_wv_hdr(bc, n, hz) = hs_nat_wv_u32(bcat_push(hs_nat_wv_u16(hs_nat_wv_u16(hs_nat_wv_u32(hs_nat_wv_u32(hs_nat_wv_u16(hs_nat_wv_u16(hs_nat_wv_u32(bcat_push(hs_nat_wv_u32(bcat_push(bc, "RIFF", 0, 4), 36 + 2 * n), "WAVEfmt ", 0, 8), 16), 1), 1), hz), 2 * hz), 2), 16), "data", 0, 4), 2 * n)
+hs_nat_wv_abs(u) = u * (u > 0) - u * (u < 0)
+hs_nat_wv_raw(i, c0, c1, c2, c3, c4, p0, fb) = c0 * sd_wheel(i, p0) + c1 * sd_wheel(2 * i, p0) + c2 * sd_wheel(3 * i, p0) + c3 * sd_wheel(4 * i, p0) + c4 * sd_wheel(5 * i, p0) + fb * sd_wheel(i, p0)
+hs_nat_wv_p1v(buf, i, n, pk, P, v) = [buf, i + 1 + 0 * buf_set(buf, i, v), n, [pk, hs_nat_wv_abs(v)] at [hs_nat_wv_abs(v) > pk], P]
+hs_nat_wv_p1s(buf, i, n, pk, P) = hs_nat_wv_p1v(buf, i, n, pk, P, hs_nat_wv_raw(i, P at [0], P at [1], P at [2], P at [3], P at [4], P at [5], P at [6]))
+hs_nat_wv_p1d(buf, i, n, pk, P) = i >= n
+-- choice hs_nat_wav_p1: bounded 16-bit PCM Sanskrit harmonic synthesis pass 1 (samples + peak)
+hs_nat_wv_p1(n, P) = until(hs_nat_wv_p1s(buf_new(n), 0, n, 0, P), hs_nat_wv_p1d)
+hs_nat_wv_scl(u, pk2) = (u > 0) * ((u * SD_MAX_AMP) div pk2) - (u < 0) * (((0 - u) * SD_MAX_AMP) div pk2)
+hs_nat_wv_smp(bc, s) = hs_nat_wv_u16(bc, s + 65536 * (s < 0))
+hs_nat_wv_p2s(bc, buf, i, n, pk2) = [hs_nat_wv_smp(bc, hs_nat_wv_scl(buf at [i], pk2)), buf, i + 1, n, pk2]
+hs_nat_wv_p2d(bc, buf, i, n, pk2) = i >= n
+-- choice hs_nat_wav_p2: bounded 16-bit PCM peak-normalization & RIFF/WAVE encode pass 2
+hs_nat_wv_p2(buf, n, hz, pk) = until(hs_nat_wv_p2s(hs_nat_wv_hdr(bcat_new(44 + 2 * n), n, hz), buf, 0, n, pk + (pk == 0)), hs_nat_wv_p2d) at 0
+hs_nat_wv_run(r, n, hz) = hs_nat_wv_p2(r at 0, n, hz, r at 3)
+hs_nat_wv_c(c, n, hz) = hs_nat_wv_run(hs_nat_wv_p1(n, [c at [0], c at [1], c at [2], c at [3], c at [4], sd_sanskrit_period_c(c), ((c at [0]) + (c at [1]) + (c at [2]) + (c at [3]) + (c at [4])) == 0]), n, hz)
+ask bytes(hs_nat_wv_c(nsa_sthana_counts(arg_str(1)), sd_pos(arg(2)), sd_pos(arg(3))))
+HS_EOF
+  hs_bn_compile "$tmpd/wav.hny" "$HS_NATIVE_DIR/hs_wav.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_wav.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_wav.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 12. hs_world_wav.elf (all 8 bilingual Sanskrit physics-coupled world audio modes + silence fallback)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[wa_sound_id(arg_str(1)), wa_world_sample_i16(1, 0, 100, 8000, 128, 160, 440, 1)]' \
+    "$tmpd/wwav_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/wwav_shk.hny" > "$tmpd/wwav.hny"
+  cat >> "$tmpd/wwav.hny" <<'HS_EOF'
+hs_nat_ww_u16(bc, v) = bcat_byte(bcat_byte(bc, v mod 256), (v div 256) mod 256)
+hs_nat_ww_u32(bc, v) = hs_nat_ww_u16(hs_nat_ww_u16(bc, v mod 65536), (v div 65536) mod 65536)
+hs_nat_ww_hdr(bc, n, hz) = hs_nat_ww_u32(bcat_push(hs_nat_ww_u16(hs_nat_ww_u16(hs_nat_ww_u32(hs_nat_ww_u32(hs_nat_ww_u16(hs_nat_ww_u16(hs_nat_ww_u32(bcat_push(hs_nat_ww_u32(bcat_push(bc, "RIFF", 0, 4), 36 + 2 * n), "WAVEfmt ", 0, 8), 16), 1), 1), hz), 2 * hz), 2), 16), "data", 0, 4), 2 * n)
+hs_nat_ww_smp(bc, s) = hs_nat_ww_u16(bc, s + 65536 * (s < 0))
+hs_nat_ww_s1(bc, i, lim, P) = [hs_nat_ww_smp(bc, wa_pour_sample_i16(i, P at [0], P at [1], P at [2], P at [3], P at [4], P at [5])), i + 1, lim, P]
+hs_nat_ww_s2(bc, i, lim, P) = [hs_nat_ww_smp(bc, g_clamp((wa_helm_wave(wa_helm_phase(i, P at [1], g_top(16, P at [2]), g_clamp(P at [3], 0, g_top(16, P at [2])), g_pos(P at [4]))) * 64 * wa_env(i, P at [0], P at [1])) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP)), i + 1, lim, P]
+hs_nat_ww_s3(bc, i, lim, P) = [hs_nat_ww_smp(bc, g_clamp(((wa_rush(i) * 44 + wa_fizz(i) * 26 + wa_patter(i, P at [1]) * 28) * wa_env(i, P at [0], P at [1])) div 256, 0 - WA_MAX_AMP, WA_MAX_AMP)), i + 1, lim, P]
+hs_nat_ww_s4(bc, i, lim, P) = [bcat_byte(bcat_byte(bc, 0), 0), i + 1, lim, P]
+hs_nat_ww_s5(bc, i, lim, P) = [hs_nat_ww_smp(bc, wa_impact_sample_i16(i, P at [0], P at [1], P at [2], P at [3], P at [4])), i + 1, lim, P]
+hs_nat_ww_s6(bc, i, lim, P) = [hs_nat_ww_smp(bc, wa_wind_sample_i16(i, P at [0], P at [1], P at [2])), i + 1, lim, P]
+hs_nat_ww_s7(bc, i, lim, P) = [hs_nat_ww_smp(bc, wa_osc_sample_i16(i, P at [0], P at [1], P at [2], P at [3])), i + 1, lim, P]
+hs_nat_ww_s8(bc, i, lim, P) = [hs_nat_ww_smp(bc, wa_samavaya_sample_i16(i, P at [0], P at [1], P at [2], P at [3], P at [4])), i + 1, lim, P]
+hs_nat_ww_d(bc, i, lim, P) = i >= lim
+-- choice hs_nat_ww_m1: bounded 16-bit PCM synthesis loop for world-wav mode 1 (jalanada)
+hs_nat_ww_m1(bc, lim, P) = until(hs_nat_ww_s1(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m2: bounded 16-bit PCM synthesis loop for world-wav mode 2 (puranasvara)
+hs_nat_ww_m2(bc, lim, P) = until(hs_nat_ww_s2(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m3: bounded 16-bit PCM synthesis loop for world-wav mode 3 (pravahadhvani)
+hs_nat_ww_m3(bc, lim, P) = until(hs_nat_ww_s3(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m4: bounded 16-bit PCM silence loop for world-wav mode 4 / unknown
+hs_nat_ww_m4(bc, lim, P) = until(hs_nat_ww_s4(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m5: bounded 16-bit PCM synthesis loop for world-wav mode 5 (aghata)
+hs_nat_ww_m5(bc, lim, P) = until(hs_nat_ww_s5(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m6: bounded 16-bit PCM synthesis loop for world-wav mode 6 (pavananada)
+hs_nat_ww_m6(bc, lim, P) = until(hs_nat_ww_s6(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m7: bounded 16-bit PCM synthesis loop for world-wav mode 7 (dolananada)
+hs_nat_ww_m7(bc, lim, P) = until(hs_nat_ww_s7(bc, 0, lim, P), hs_nat_ww_d) at 0
+-- choice hs_nat_ww_m8: bounded 16-bit PCM synthesis loop for world-wav mode 8 (samavaya)
+hs_nat_ww_m8(bc, lim, P) = until(hs_nat_ww_s8(bc, 0, lim, P), hs_nat_ww_d) at 0
+hs_nat_ww_go(mid, n, hz, P) = hs_nat_ww_m8(hs_nat_ww_m7(hs_nat_ww_m6(hs_nat_ww_m5(hs_nat_ww_m4(hs_nat_ww_m3(hs_nat_ww_m2(hs_nat_ww_m1(hs_nat_ww_hdr(bcat_new(44 + 2 * n), n, hz), n * (mid == 1), P), n * (mid == 2), P), n * (mid == 3), P), n * (((mid == 4) + (mid == 0)) > 0), P), n * (mid == 5), P), n * (mid == 6), P), n * (mid == 7), P), n * (mid == 8), P)
+hs_nat_ww_main(mid, n, hz) = hs_nat_ww_go(mid, n, hz, [n, hz, arg(4), arg(5), arg(6), arg(7)])
+ask bytes(hs_nat_ww_main(wa_sound_id(arg_str(1)), g_top(1, arg(2)), g_top(1, arg(3))))
+HS_EOF
+  hs_bn_compile "$tmpd/wwav.hny" "$HS_NATIVE_DIR/hs_world_wav.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_world_wav.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_world_wav.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 13. hs_shape.elf (3D CSG solids & O(1) clock-turn ocean waves, 240x180 P6 PPM 129,615 B + 0 B unknown)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[hs_shape_id(arg_str(1)), hs_rot_ca(0), hs_rot_sa(0), hs_rot_h(0), hs_rot_x(0, 0, 1, 0, 1), hs_rot_z(0, 0, 1, 0, 1), hs_tmod(0, 120), hs_hit1(0, 0, 0), hs_hit2(0, 0, 0), hs_hit3(0, 0, 0), hs_ptx(0, 0, 0), hs_pty(0, 0, 0), hs_ptz(0, 0, 0), hs_bg(0), hs_sh_nrm(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), hs_wsky(0, 0), hs_wsea_at(0, 1, 0, 0, 0, 0), HS_SEA_HZ, HS_HDR]' \
+    "$tmpd/shape_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/shape_shk.hny" > "$tmpd/shape.hny"
+  cat >> "$tmpd/shape.hny" <<'HS_EOF'
+hs_nat_sh_rgb(bc, c) = bcat_byte(bcat_byte(bcat_byte(bc, (c div 65536) mod 256), (c div 256) mod 256), c mod 256)
+hs_nat_sh_hit(k, x, y, z) = [0, hs_hit1(x, y, z), hs_hit2(x, y, z), hs_hit3(x, y, z)] at [k]
+hs_nat_sh_cs(acc, tp, tc, k, oex, oey, oez, odx, ody, odz) = [[0, tp + 1024 * tc + 1048576] at [hs_nat_sh_hit(k, hs_ptx(oex, odx, tc), hs_pty(oey, ody, tc), hs_ptz(oez, odz, tc))], acc] at [acc > 0]
+hs_nat_sh_ma(k, oex, oey, oez, odx, ody, odz) = hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(0, 200, 216, k, oex, oey, oez, odx, ody, odz), 216, 232, k, oex, oey, oez, odx, ody, odz), 232, 248, k, oex, oey, oez, odx, ody, odz), 248, 264, k, oex, oey, oez, odx, ody, odz), 264, 280, k, oex, oey, oez, odx, ody, odz), 280, 296, k, oex, oey, oez, odx, ody, odz), 296, 312, k, oex, oey, oez, odx, ody, odz), 312, 328, k, oex, oey, oez, odx, ody, odz)
+hs_nat_sh_mb(acc, k, oex, oey, oez, odx, ody, odz) = [hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(hs_nat_sh_cs(0, 328, 344, k, oex, oey, oez, odx, ody, odz), 344, 360, k, oex, oey, oez, odx, ody, odz), 360, 376, k, oex, oey, oez, odx, ody, odz), 376, 392, k, oex, oey, oez, odx, ody, odz), 392, 408, k, oex, oey, oez, odx, ody, odz), 408, 424, k, oex, oey, oez, odx, ody, odz), 424, 440, k, oex, oey, oez, odx, ody, odz), 440, 456, k, oex, oey, oez, odx, ody, odz), acc] at [acc > 0]
+hs_nat_sh_bs3(t0, t1, tm, k, oex, oey, oez, odx, ody, odz) = [tm + 1024 * t1 + 1048576, t0 + 1024 * tm + 1048576] at [hs_nat_sh_hit(k, hs_ptx(oex, odx, tm), hs_pty(oey, ody, tm), hs_ptz(oez, odz, tm))]
+hs_nat_sh_bs2(t0, t1, k, oex, oey, oez, odx, ody, odz) = hs_nat_sh_bs3(t0, t1, (t0 + t1) div 2, k, oex, oey, oez, odx, ody, odz)
+hs_nat_sh_bs(acc, k, oex, oey, oez, odx, ody, odz) = hs_nat_sh_bs2(acc mod 1024, (acc div 1024) mod 1024, k, oex, oey, oez, odx, ody, odz)
+hs_nat_sh_shd2(k, hx, hy, hz, olx, oly, olz, thit) = hs_sh_nrm(k, hx, hy, hz, olx, oly, olz, thit, hs_nat_sh_hit(k, hx - 3, hy - 3, hz - 3), hs_nat_sh_hit(k, hx - 3, hy - 3, hz + 3), hs_nat_sh_hit(k, hx - 3, hy + 3, hz - 3), hs_nat_sh_hit(k, hx - 3, hy + 3, hz + 3), hs_nat_sh_hit(k, hx + 3, hy - 3, hz - 3), hs_nat_sh_hit(k, hx + 3, hy - 3, hz + 3), hs_nat_sh_hit(k, hx + 3, hy + 3, hz - 3), hs_nat_sh_hit(k, hx + 3, hy + 3, hz + 3))
+hs_nat_sh_shd1(thit, k, oex, oey, oez, odx, ody, odz, olx, oly, olz) = hs_nat_sh_shd2(k, hs_ptx(oex, odx, thit), hs_pty(oey, ody, thit), hs_ptz(oez, odz, thit), olx, oly, olz, thit)
+hs_nat_sh_hsh(acc, k, oex, oey, oez, odx, ody, odz, olx, oly, olz) = hs_nat_sh_shd1((hs_nat_sh_bs(hs_nat_sh_bs(hs_nat_sh_bs(hs_nat_sh_bs(acc, k, oex, oey, oez, odx, ody, odz), k, oex, oey, oez, odx, ody, odz), k, oex, oey, oez, odx, ody, odz), k, oex, oey, oez, odx, ody, odz) div 1024) mod 1024, k, oex, oey, oez, odx, ody, odz, olx, oly, olz)
+hs_nat_sh_ev(acc, k, oex, oey, oez, odx, ody, odz, olx, oly, olz, bgy) = [bgy, hs_nat_sh_hsh(acc, k, oex, oey, oez, odx, ody, odz, olx, oly, olz)] at [acc > 0]
+hs_nat_sh_ray(k, oex, oey, oez, odx, ody, odz, olx, oly, olz, bgy) = hs_nat_sh_ev(hs_nat_sh_mb(hs_nat_sh_ma(k, oex, oey, oez, odx, ody, odz), k, oex, oey, oez, odx, ody, odz), k, oex, oey, oez, odx, ody, odz, olx, oly, olz, bgy)
+hs_nat_sh_cpx(x, k, oex, oey, oez, olx, oly, olz, ca, sa, h, rz0, ody, bgy) = hs_nat_sh_ray(k, oex, oey, oez, ((13 * (x - 120)) * ca - rz0 * sa) div h, ody, ((13 * (x - 120)) * sa + rz0 * ca) div h, olx, oly, olz, bgy)
+hs_nat_sh_cxs(bc, x, k, oex, oey, oez, olx, oly, olz, ca, sa, h, rz0, ody, bgy) = [hs_nat_sh_rgb(bc, hs_nat_sh_cpx(x, k, oex, oey, oez, olx, oly, olz, ca, sa, h, rz0, ody, bgy)), x + 1, k, oex, oey, oez, olx, oly, olz, ca, sa, h, rz0, ody, bgy]
+hs_nat_sh_cxd(bc, x, k, oex, oey, oez, olx, oly, olz, ca, sa, h, rz0, ody, bgy) = x >= 240
+-- choice hs_nat_sh_crow: bounded 240-pixel CSG scanline loop
+hs_nat_sh_crow(bc, y, k, oex, oey, oez, olx, oly, olz, ca, sa, h) = until(hs_nat_sh_cxs(bc, 0, k, oex, oey, oez, olx, oly, olz, ca, sa, h, 3120 + 5 * (90 - y), 12 * (90 - y) - 1300, hs_bg(y)), hs_nat_sh_cxd) at 0
+hs_nat_sh_cys(bc, y, lim, k, oex, oey, oez, olx, oly, olz, ca, sa, h) = [hs_nat_sh_crow(bc, y, k, oex, oey, oez, olx, oly, olz, ca, sa, h), y + 1, lim, k, oex, oey, oez, olx, oly, olz, ca, sa, h]
+hs_nat_sh_cyd(bc, y, lim, k, oex, oey, oez, olx, oly, olz, ca, sa, h) = y >= lim
+-- choice hs_nat_sh_csg: bounded 180-row CSG image loop
+hs_nat_sh_csg(bc, lim, k, oex, oey, oez, olx, oly, olz, ca, sa, h) = until(hs_nat_sh_cys(bc, 0, lim, k, oex, oey, oez, olx, oly, olz, ca, sa, h), hs_nat_sh_cyd) at 0
+hs_nat_sh_sks(bc, x, y) = [hs_nat_sh_rgb(bc, hs_wsky(x, y)), x + 1, y]
+hs_nat_sh_skd(bc, x, y) = x >= 240
+-- choice hs_nat_sh_wsky: bounded 240-pixel wave-sky scanline loop
+hs_nat_sh_wsky_r(bc, y) = until(hs_nat_sh_sks(bc, 0, y), hs_nat_sh_skd) at 0
+hs_nat_sh_ses(bc, x, wz, t1, t2, t3) = [hs_nat_sh_rgb(bc, hs_wsea_at(((x - 120) * wz) div 160, wz, t1, t2, t3, x)), x + 1, wz, t1, t2, t3]
+hs_nat_sh_sed(bc, x, wz, t1, t2, t3) = x >= 240
+-- choice hs_nat_sh_wsea: bounded 240-pixel ocean-wave scanline loop
+hs_nat_sh_wsea_r(bc, wz, t1, t2, t3) = until(hs_nat_sh_ses(bc, 0, wz, t1, t2, t3), hs_nat_sh_sed) at 0
+hs_nat_sh_wys(bc, y, lim, t1, t2, t3) = [[hs_nat_sh_wsea_r(bc, 3600 div (y - 64), t1, t2, t3), hs_nat_sh_wsky_r(bc, y)] at [y < HS_SEA_HZ], y + 1, lim, t1, t2, t3]
+hs_nat_sh_wyd(bc, y, lim, t1, t2, t3) = y >= lim
+-- choice hs_nat_sh_wav: bounded 180-row ocean-wave image loop
+hs_nat_sh_wav(bc, lim, t1, t2, t3) = until(hs_nat_sh_wys(bc, 0, lim, t1, t2, t3), hs_nat_sh_wyd) at 0
+hs_nat_sh_go(k, ca, sa, h, t) = [bcat_new(0), [hs_nat_sh_csg(bcat_push(bcat_new(129615), HS_HDR, 0, 15), 180, k, hs_rot_x(0, 0 - 156, ca, sa, h), 65, hs_rot_z(0, 0 - 156, ca, sa, h), hs_rot_x(160, 0 - 160, ca, sa, h), 220, hs_rot_z(160, 0 - 160, ca, sa, h), ca, sa, g_top(1, h)), hs_nat_sh_wav(bcat_push(bcat_new(129615), HS_HDR, 0, 15), 180, hs_tmod(t, 120), hs_tmod(t, 84), hs_tmod(t, 60))] at [k == 4]] at [k > 0]
+ask bytes(hs_nat_sh_go(hs_shape_id(arg_str(1)), hs_rot_ca(arg(2)), hs_rot_sa(arg(2)), hs_rot_h(arg(2)), arg(2)))
+HS_EOF
+  hs_bn_compile "$tmpd/shape.hny" "$HS_NATIVE_DIR/hs_shape.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_shape.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_shape.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 14. hs_world.elf (unified physics+PBR+shadow+reflection 3D 240x180 P6 PPM, 129,615 B; short-circuit studio PBR kernel)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[wp_shape_id(arg_str(1)), wp_hit_pillar_s(0, 0, 0, 1, 1, 0, 0, 0), hs_ball(0, 0, 0, 0, 0, 0, 1), hs_block(0, 0, 0, 0, 0, 0, 1, 1, 1), hs_cyl_y(0, 0, 0, 0, 0, 0, 1, 1), hs_round_cube(0, 0, 0, 0, 0, 0, 1, 0), hs_diff(0, 0), hm_cs(0), HM_U, HM_HALF_PI, pm_mat_id(arg_str(2)), pm_cam_basis([0, 44, 0 - 110], [0, 18, 0]), pm_sun_pk([120, 190, 0 - 110]), pm_upk_a(0), pm_upk_b(0), pm_upk_c(0), pm_mat_ar_s(1), pm_mat_ag_s(1), pm_mat_ab_s(1), pm_mat_rough_s(1), pm_mat_metal_s(1), pm_mat_ior_s(1), pm_mat_er_s(1), pm_mat_eg_s(1), pm_mat_eb_s(1), pm_mat_trans_s(1), pm_sky_s(0, 0, 256, 0, 256, 0, 255, 244, 224), pm_amb_s(128, 128, 128, 0, 0, 0, 0, 256), pm_brdf_light_s(128, 128, 128, 64, 0, 384, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256), pm_pt_atten2_s(1, 1, 1, 200), pm_comb_s(0, 0, 0, 128, 128, 128, 64, 0, 384, 0, 256), pm_rgb_add_s(0, 0), pm_len16_s(0, 1, 0), wp_mpack_s(0), HS_HDR]' \
+    "$tmpd/world_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/world_shk.hny" > "$tmpd/world.hny"
+  cat >> "$tmpd/world.hny" <<'HS_EOF'
+hs_nat_wd_rgb(bc, c) = bcat_byte(bcat_byte(bcat_byte(bc, (c div 65536) mod 256), (c div 256) mod 256), c mod 256)
+hs_nat_wd_bhit(k, cx, cy, cz, r, hy, hz, px, py, pz) = [0, hs_ball(px, py, pz, cx, cy, cz, r), hs_block(px, py, pz, cx - r, cy - hy, cz - hz, cx + r, cy + hy, cz + hz), hs_cyl_y(px, py, pz, cx, cz, cy - hy, cy + hy, r), hs_round_cube(px, py, pz, cx, cy, cz, r, g_pos(hz)), hs_diff(hs_round_cube(px, py, pz, cx, cy, cz, r, g_pos(hz)), hs_cyl_y(px, py, pz, cx, cz, cy - (r + 4), cy + (r + 4), r div 2)), wp_hit_pillar_s(cx, cy, cz, r, hy, px, py, pz)] at [k]
+hs_nat_wd_h2(k2, x2, y2, z2, px, py, pz) = [0, hs_ball(px, py, pz, x2, y2, z2, 10)] at [k2]
+hs_nat_wd_hit(k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, px, py, pz) = [[py <= 0, 3] at [hs_nat_wd_h2(k2, x2, y2, z2, px, py, pz)], 2] at [hs_nat_wd_bhit(k1, x1, y1, z1, r1, hy1, hz1, px, py, pz)]
+hs_nat_wd_c2(tp, tc, ht) = [0, tp + 1024 * tc + 1048576 * ht] at [ht > 0]
+hs_nat_wd_cs(acc, tp, tc, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [hs_nat_wd_c2(tp, tc, hs_nat_wd_hit(k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, ex + ((dx * tc) div 256), ey + ((dy * tc) div 256), ez + ((dz * tc) div 256))), acc] at [acc > 0]
+hs_nat_wd_ma(ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(0, 2, 8, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 8, 16, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 16, 26, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 26, 38, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 38, 52, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 52, 68, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 68, 84, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 84, 100, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_mb(acc, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(hs_nat_wd_cs(0, 100, 118, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 118, 136, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 136, 156, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 156, 178, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 178, 204, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 204, 238, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 238, 284, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 284, 340, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), acc] at [acc > 0]
+hs_nat_wd_bs4(tag, t0, t1, tm, hm) = [tm + 1024 * t1 + 1048576 * tag, t0 + 1024 * tm + 1048576 * hm] at [hm > 0]
+hs_nat_wd_bs3(tag, t0, t1, tm, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_bs4(tag, t0, t1, tm, hs_nat_wd_hit(k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, ex + ((dx * tm) div 256), ey + ((dy * tm) div 256), ez + ((dz * tm) div 256)))
+hs_nat_wd_bs2(tag, t0, t1, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_bs3(tag, t0, t1, (t0 + t1) div 2, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_bs(acc, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_bs2(acc div 1048576, acc mod 1024, (acc div 1024) mod 1024, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_mfin(acc, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, wp_mpack_s(hs_nat_wd_bs(hs_nat_wd_bs(hs_nat_wd_bs(hs_nat_wd_bs(acc, ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2))] at [acc > 0]
+hs_nat_wd_march(ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_mfin(hs_nat_wd_mb(hs_nat_wd_ma(ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_oc1(ts, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_hit(k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2, ox + ((lx * ts) div 256), oy + ((ly * ts) div 256), oz + ((lz * ts) div 256)) > 0
+hs_nat_wd_o8(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, hs_nat_wd_oc1(156, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)] at [156 < mt]
+hs_nat_wd_o7(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o8(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(112, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [112 < mt]
+hs_nat_wd_o6(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o7(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(80, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [80 < mt]
+hs_nat_wd_o5(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o6(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(56, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [56 < mt]
+hs_nat_wd_o4(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o5(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(38, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [38 < mt]
+hs_nat_wd_o3(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o4(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(24, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [24 < mt]
+hs_nat_wd_o2(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o3(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(14, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [14 < mt]
+hs_nat_wd_occ(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, [hs_nat_wd_o2(ox, oy, oz, lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), 1] at [hs_nat_wd_oc1(6, ox, oy, oz, lx, ly, lz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [6 < mt]
+hs_nat_wd_shf(hx, hy, hz, nx, ny, nz, lx, ly, lz, mt, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [256, [256, 40] at [hs_nat_wd_occ(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), lx, ly, lz, mt, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)]] at [do_sh > 0]
+hs_nat_wd_sun(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, pm_brdf_light_s(ar, ag, ab, rgh, met, ior, nx, ny, nz, vx, vy, vz, sx, sy, sz, 255, 244, 224, hs_nat_wd_shf(hx, hy, hz, nx, ny, nz, sx, sy, sz, 320, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2))] at [(nx * sx + ny * sy + nz * sz) > 0]
+hs_nat_wd_pt2(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, ldist, lr, lg, lb, att, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, pm_brdf_light_s(ar, ag, ab, rgh, met, ior, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, lr, lg, lb, (att * hs_nat_wd_shf(hx, hy, hz, nx, ny, nz, ulx, uly, ulz, g_pos(ldist - 4), do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)) div 256)] at [(nx * ulx + ny * uly + nz * ulz) > 0]
+hs_nat_wd_pt1(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, dlx, dly, dlz, l16, lr, lg, lb, pint, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_pt2(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, l16 div 16, lr, lg, lb, pm_pt_atten2_s(dlx, dly, dlz, pint), do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, px, py, pz, lr, lg, lb, pint, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [0, hs_nat_wd_pt1(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, px - hx, py - hy, pz - hz, pm_len16_s(px - hx, py - hy, pz - hz), lr, lg, lb, pint, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)] at [(nx * (px - hx) + ny * (py - hy) + nz * (pz - hz)) > 0]
+hs_nat_wd_dir(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = pm_rgb_add_s(pm_rgb_add_s(pm_amb_s(ar, ag, ab, met, er, eg, eb, ny), hs_nat_wd_sun(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)), pm_rgb_add_s(hs_nat_wd_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, 36, 42, 0 - 30, 255, 190, 110, 220, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, 0 - 42, 30, 0 - 24, 120, 190, 255, 180, do_sh, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)))
+hs_nat_wd_bn2(rnx, rny, rnz, nl16) = [(rnx * 4096) div nl16, (rny * 4096) div nl16, (rnz * 4096) div nl16]
+hs_nat_wd_bn1(rnx, rny, rnz) = hs_nat_wd_bn2(rnx, rny, rnz, pm_len16_s(rnx, rny, rnz))
+hs_nat_wd_bn0(c000, c001, c010, c011, c100, c101, c110, c111) = hs_nat_wd_bn1((c000 + c001 + c010 + c011) - (c100 + c101 + c110 + c111), (c000 + c001 + c100 + c101) - (c010 + c011 + c110 + c111), (c000 + c010 + c100 + c110) - (c001 + c011 + c101 + c111))
+hs_nat_wd_bnrm(kb, cx, cy, cz, rb, hyb, hzb, px, py, pz) = hs_nat_wd_bn0(hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px - 2, py - 2, pz - 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px - 2, py - 2, pz + 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px - 2, py + 2, pz - 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px - 2, py + 2, pz + 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px + 2, py - 2, pz - 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px + 2, py - 2, pz + 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px + 2, py + 2, pz - 2), hs_nat_wd_bhit(kb, cx, cy, cz, rb, hyb, hzb, px + 2, py + 2, pz + 2))
+hs_nat_wd_sb_n(mid, hx, hy, hz, N, vx, vy, vz, sx, sy, sz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_dir(pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), hx, hy, hz, N at [0], N at [1], N at [2], vx, vy, vz, sx, sy, sz, 0, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_sbase(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [pm_sky_s(dx, dy, dz, sx, sy, sz, 255, 244, 224), hs_nat_wd_dir(128, 130, 138, 224, 0, 384, 0, 0, 0, hx, hy, hz, 0, 256, 0, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, 0, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_sb_n(m1, hx, hy, hz, hs_nat_wd_bnrm(k1, x1, y1, z1, r1, hy1, hz1, hx, hy, hz), 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_sb_n(11, hx, hy, hz, hs_nat_wd_bnrm(1, x2, y2, z2, 10, 10, 10, hx, hy, hz), 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)] at [tag]
+hs_nat_wd_sece(res, ox, oy, oz, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_sbase(res div 1024, ox + ((dx * (res mod 1024)) div 256), oy + ((dy * (res mod 1024)) div 256), oz + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_sec(ox, oy, oz, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_sece(hs_nat_wd_march(ox, oy, oz, dx, dy, dz, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ox, oy, oz, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_rfl2(ox, oy, oz, rx0, ry0, rz0, rl16, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_sec(ox, oy, oz, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_rfl1(ox, oy, oz, rx0, ry0, rz0, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_rfl2(ox, oy, oz, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_rfl(hx, hy, hz, dx, dy, dz, nx, ny, nz, ddn, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_rfl1(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), dx - ((2 * ddn * nx) div 256), dy - ((2 * ddn * ny) div 256), dz - ((2 * ddn * nz) div 256), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_tr2(tag, hx, hy, hz, tx0, ty0, tz0, tl16, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [hs_nat_wd_sec(hx, hy, hz, (tx0 * 4096) div tl16, (ty0 * 4096) div tl16, (tz0 * 4096) div tl16, sx, sy, sz, k1 * (tag != 2), m1, x1, y1, z1, r1, hy1, hz1, k2 * (tag != 3), x2, y2, z2), g_rgb(16, 62, 92)] at [tag == 1]
+hs_nat_wd_tr1(tag, hx, hy, hz, tx0, ty0, tz0, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_tr2(tag, hx, hy, hz, tx0, ty0, tz0, pm_len16_s(tx0, ty0, tz0), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_tr(tag, hx, hy, hz, dx, dy, dz, nx, ny, nz, ior, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_tr1(tag, hx, hy, hz, dx - (((ior - 256) * nx) div g_top(256, ior)), dy - (((ior - 256) * ny) div g_top(256, ior)), dz - (((ior - 256) * nz) div g_top(256, ior)), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_shm(tag, ar, ag, ab, rgh, met, ior, er, eg, eb, trn, hx, hy, hz, dx, dy, dz, nx, ny, nz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = pm_comb_s(hs_nat_wd_dir(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, 1, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_rfl(hx, hy, hz, dx, dy, dz, nx, ny, nz, (dx * nx + dy * ny + dz * nz) div 256, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), [0, hs_nat_wd_tr(tag, hx, hy, hz, dx, dy, dz, nx, ny, nz, ior, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)] at [trn > 0], ar, ag, ab, rgh, met, ior, trn, g_clamp((0 - (dx * nx + dy * ny + dz * nz)) div 256, 0, 256))
+hs_nat_wd_shb(tag, mid, hx, hy, hz, dx, dy, dz, N, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_shm(tag, pm_mat_ar_s(mid), pm_mat_ag_s(mid), pm_mat_ab_s(mid), pm_mat_rough_s(mid), pm_mat_metal_s(mid), pm_mat_ior_s(mid), pm_mat_er_s(mid), pm_mat_eg_s(mid), pm_mat_eb_s(mid), pm_mat_trans_s(mid), hx, hy, hz, dx, dy, dz, N at [0], N at [1], N at [2], sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_shit(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [pm_sky_s(dx, dy, dz, sx, sy, sz, 255, 244, 224), hs_nat_wd_shm(1, 128, 130, 138, 224, 0, 384, 0, 0, 0, 0, hx, hy, hz, dx, dy, dz, 0, 256, 0, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_shb(2, m1, hx, hy, hz, dx, dy, dz, hs_nat_wd_bnrm(k1, x1, y1, z1, r1, hy1, hz1, hx, hy, hz), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), hs_nat_wd_shb(3, 11, hx, hy, hz, dx, dy, dz, hs_nat_wd_bnrm(1, x2, y2, z2, 10, 10, 10, hx, hy, hz), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)] at [tag]
+hs_nat_wd_pe(res, ex, ey, ez, dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_shit(res div 1024, ex + ((dx * (res mod 1024)) div 256), ey + ((dy * (res mod 1024)) div 256), ez + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_pn(ex, ey, ez, rx0, ry0, rz0, rl16, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_pe(hs_nat_wd_march(ex, ey, ez, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, k1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2), ex, ey, ez, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_pdir(ex, ey, ez, rx0, ry0, rz0, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = hs_nat_wd_pn(ex, ey, ez, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)
+hs_nat_wd_xs(bc, x, ex, ey, ez, bx, by, bz, rx, ry, rz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = [hs_nat_wd_rgb(bc, hs_nat_wd_pdir(ex, ey, ez, bx + ((rx * (x - 120)) div 160), by + ((ry * (x - 120)) div 160), bz + ((rz * (x - 120)) div 160), sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2)), x + 1, ex, ey, ez, bx, by, bz, rx, ry, rz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2]
+hs_nat_wd_xd(bc, x, ex, ey, ez, bx, by, bz, rx, ry, rz, sx, sy, sz, k1, m1, x1, y1, z1, r1, hy1, hz1, k2, x2, y2, z2) = x >= 240
+-- choice hs_nat_wd_row: bounded 240-pixel PBR world scanline loop
+hs_nat_wd_row(bc, y, U) = until(hs_nat_wd_xs(bc, 0, U at [0], U at [1], U at [2], (U at [3]) + (((U at [9]) * (90 - y)) div 160), (U at [4]) + (((U at [10]) * (90 - y)) div 160), (U at [5]) + (((U at [11]) * (90 - y)) div 160), U at [6], U at [7], U at [8], U at [12], U at [13], U at [14], U at [15], U at [16], U at [17], U at [18], U at [19], U at [20], U at [21], U at [22], U at [23], U at [24], U at [25], U at [26]), hs_nat_wd_xd) at 0
+hs_nat_wd_ys(bc, y, U) = [hs_nat_wd_row(bc, y, U), y + 1, U]
+hs_nat_wd_yd(bc, y, U) = y >= 180
+-- choice hs_nat_wd_img: bounded 180-row PBR world image loop
+hs_nat_wd_img(U) = until(hs_nat_wd_ys(bcat_push(bcat_new(129615), HS_HDR, 0, 15), 0, U), hs_nat_wd_yd) at 0
+hs_nat_wd_b1x_m(m) = (0 - 40) + m + (m > 80) * 2 * (80 - m)
+hs_nat_wd_b1x(t) = hs_nat_wd_b1x_m((((22 + 2 * t) mod 160) + 160) mod 160)
+hs_nat_wd_rd16(u) = (2 * ((2 * u * 65536 + HM_U) div (2 * HM_U)) + 65536) div 131072
+hs_nat_wd_b2c(qx, qz, k) = [hs_nat_wd_rd16(qx * (k at [0]) - qz * (k at [1])), hs_nat_wd_rd16(qz * (k at [0]) + qx * (k at [1]))]
+hs_nat_wd_b2b(qx, qz, w) = [[qx, qz], hs_nat_wd_b2c(qx, qz, hm_cs((w * HM_HALF_PI) div 90))] at [w != 0]
+hs_nat_wd_b2g(g) = hs_nat_wd_b2b([28, 12, 0 - 28, 0 - 12] at [g div 90], [0 - 12, 28, 12, 0 - 28] at [g div 90], g mod 90)
+hs_nat_wd_b2(t) = hs_nat_wd_b2g((((3 * t) mod 360) + 360) mod 360)
+hs_nat_wd_u2(cb, spk, k1, m1, x1, b2) = [0, 44, 0 - 110, pm_upk_a(cb at [0]), pm_upk_b(cb at [0]), pm_upk_c(cb at [0]), pm_upk_a(cb at [1]), pm_upk_b(cb at [1]), pm_upk_c(cb at [1]), pm_upk_a(cb at [2]), pm_upk_b(cb at [2]), pm_upk_c(cb at [2]), pm_upk_a(spk), pm_upk_b(spk), pm_upk_c(spk), k1, m1, x1, 22, 0, 16, 16, 14, 1, b2 at [0], 28, b2 at [1]]
+hs_nat_wd_build(shw, mid, t) = hs_nat_wd_u2(pm_cam_basis([0, 44, 0 - 110], [0, 18, 0]), pm_sun_pk([120, 190, 0 - 110]), wp_shape_id(shw), [8, mid] at [mid > 0], hs_nat_wd_b1x(t), hs_nat_wd_b2(t))
+ask bytes(hs_nat_wd_img(hs_nat_wd_build(arg_str(1), pm_mat_id(arg_str(2)), arg(3))))
+HS_EOF
+  hs_bn_compile "$tmpd/world.hny" "$HS_NATIVE_DIR/hs_world.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_world.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_world.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 15. hs_cam.elf (cinema lens presets + 4-tap thin-lens --dof, 240x180 P6 PPM 129,615 B; short-circuit optics + PBR kernel)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[hs_ball(0, 0, 0, 0, 0, 0, 1), hm_cs(0), HM_U, HM_HALF_PI, cm_lens_preset(arg_str(1), [0, 44, 0 - 110], [0, 18, 0]), cm_basis(cm_lens_preset("मध्यमः", [0, 44, 0 - 110], [0, 18, 0])), cm_focal_px_eff(cm_lens_preset("मध्यमः", [0, 44, 0 - 110], [0, 18, 0]), HS_W), cm_focal_py(cm_lens_preset("मध्यमः", [0, 44, 0 - 110], [0, 18, 0]), HS_H), cm_pk_opt1(0, 1, 1), cm_pk_opt2(1, 1, 0), cm_pk_opt3(256, 0, 0), cm_ap_radius(50, 20), cm_post_s(0, 0, 0, 256, 0), cm_avg4_rgb_s(0, 0, 0, 0), cm_dist_q8_s(0, 0, 0), cm_fkx_s(0, 0, 1), cm_fky_s(0, 0, 1), cm_fkz_s(1), cm_sin_q8_s(0), cm_cos_q8_s(0), pm_sun_pk([120, 190, 0 - 110]), pm_pk3_q10(0, 0, 0), pm_upk_a(0), pm_upk_b(0), pm_upk_c(0), pm_sky_s(0, 0, 256, 0, 256, 0, 255, 244, 224), pm_amb_s(128, 128, 128, 0, 0, 0, 0, 256), pm_brdf_light_s(128, 128, 128, 64, 0, 384, 0, 256, 0, 0, 256, 0, 0, 256, 0, 255, 255, 255, 256), pm_pt_atten2_s(1, 1, 1, 200), pm_comb_s(0, 0, 0, 128, 128, 128, 64, 0, 384, 0, 256), pm_rgb_add_s(0, 0), pm_len16_s(0, 1, 0), wp_mpack_s(0), HS_W, HS_H, HS_HDR]' \
+    "$tmpd/cam_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/cam_shk.hny" > "$tmpd/cam.hny"
+  cat >> "$tmpd/cam.hny" <<'HS_EOF'
+hs_nat_cm_rgb(bc, c) = bcat_byte(bcat_byte(bcat_byte(bc, (c div 65536) mod 256), (c div 256) mod 256), c mod 256)
+hs_nat_cm_hit(x1, y1, z1, x2, y2, z2, px, py, pz) = [[py <= 0, 3] at [hs_ball(px, py, pz, x2, y2, z2, 10)], 2] at [hs_ball(px, py, pz, x1, y1, z1, 16)]
+hs_nat_cm_c2(tp, tc, ht) = [0, tp + 1024 * tc + 1048576 * ht] at [ht > 0]
+hs_nat_cm_cs(acc, tp, tc, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = [hs_nat_cm_c2(tp, tc, hs_nat_cm_hit(x1, y1, z1, x2, y2, z2, ex + ((dx * tc) div 256), ey + ((dy * tc) div 256), ez + ((dz * tc) div 256))), acc] at [acc > 0]
+hs_nat_cm_ma(ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(0, 2, 8, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 8, 16, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 16, 26, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 26, 38, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 38, 52, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 52, 68, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 68, 84, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 84, 100, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_mb(acc, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = [hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(hs_nat_cm_cs(0, 100, 118, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 118, 136, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 136, 156, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 156, 178, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 178, 204, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 204, 238, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 238, 284, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), 284, 340, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), acc] at [acc > 0]
+hs_nat_cm_bs4(tag, t0, t1, tm, hm) = [tm + 1024 * t1 + 1048576 * tag, t0 + 1024 * tm + 1048576 * hm] at [hm > 0]
+hs_nat_cm_bs3(tag, t0, t1, tm, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_bs4(tag, t0, t1, tm, hs_nat_cm_hit(x1, y1, z1, x2, y2, z2, ex + ((dx * tm) div 256), ey + ((dy * tm) div 256), ez + ((dz * tm) div 256)))
+hs_nat_cm_bs2(tag, t0, t1, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_bs3(tag, t0, t1, (t0 + t1) div 2, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_bs(acc, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_bs2(acc div 1048576, acc mod 1024, (acc div 1024) mod 1024, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_mfin(acc, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = [0, wp_mpack_s(hs_nat_cm_bs(hs_nat_cm_bs(hs_nat_cm_bs(hs_nat_cm_bs(acc, ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2))] at [acc > 0]
+hs_nat_cm_march(ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_mfin(hs_nat_cm_mb(hs_nat_cm_ma(ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2), ex, ey, ez, dx, dy, dz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_oc1(ts, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_hit(x1, y1, z1, x2, y2, z2, ox + ((lx * ts) div 256), oy + ((ly * ts) div 256), oz + ((lz * ts) div 256)) > 0
+hs_nat_cm_o8(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, hs_nat_cm_oc1(156, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)] at [156 < mt]
+hs_nat_cm_o7(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o8(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(112, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [112 < mt]
+hs_nat_cm_o6(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o7(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(80, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [80 < mt]
+hs_nat_cm_o5(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o6(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(56, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [56 < mt]
+hs_nat_cm_o4(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o5(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(38, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [38 < mt]
+hs_nat_cm_o3(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o4(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(24, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [24 < mt]
+hs_nat_cm_o2(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o3(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(14, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [14 < mt]
+hs_nat_cm_occ(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2) = [0, [hs_nat_cm_o2(ox, oy, oz, lx, ly, lz, mt, x1, y1, z1, x2, y2, z2), 1] at [hs_nat_cm_oc1(6, ox, oy, oz, lx, ly, lz, x1, y1, z1, x2, y2, z2)]] at [6 < mt]
+hs_nat_cm_shf(hx, hy, hz, nx, ny, nz, lx, ly, lz, mt, do_sh, x1, y1, z1, x2, y2, z2) = [256, [256, 40] at [hs_nat_cm_occ(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), lx, ly, lz, mt, x1, y1, z1, x2, y2, z2)]] at [do_sh > 0]
+hs_nat_cm_sun(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, x1, y1, z1, x2, y2, z2) = [0, pm_brdf_light_s(ar, ag, ab, rgh, met, ior, nx, ny, nz, vx, vy, vz, sx, sy, sz, 255, 244, 224, hs_nat_cm_shf(hx, hy, hz, nx, ny, nz, sx, sy, sz, 320, do_sh, x1, y1, z1, x2, y2, z2))] at [(nx * sx + ny * sy + nz * sz) > 0]
+hs_nat_cm_pt2(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, ldist, lr, lg, lb, att, do_sh, x1, y1, z1, x2, y2, z2) = [0, pm_brdf_light_s(ar, ag, ab, rgh, met, ior, nx, ny, nz, vx, vy, vz, ulx, uly, ulz, lr, lg, lb, (att * hs_nat_cm_shf(hx, hy, hz, nx, ny, nz, ulx, uly, ulz, g_pos(ldist - 4), do_sh, x1, y1, z1, x2, y2, z2)) div 256)] at [(nx * ulx + ny * uly + nz * ulz) > 0]
+hs_nat_cm_pt1(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, dlx, dly, dlz, l16, lr, lg, lb, pint, do_sh, x1, y1, z1, x2, y2, z2) = hs_nat_cm_pt2(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, (dlx * 4096) div l16, (dly * 4096) div l16, (dlz * 4096) div l16, l16 div 16, lr, lg, lb, pm_pt_atten2_s(dlx, dly, dlz, pint), do_sh, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, px, py, pz, lr, lg, lb, pint, do_sh, x1, y1, z1, x2, y2, z2) = [0, hs_nat_cm_pt1(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, px - hx, py - hy, pz - hz, pm_len16_s(px - hx, py - hy, pz - hz), lr, lg, lb, pint, do_sh, x1, y1, z1, x2, y2, z2)] at [(nx * (px - hx) + ny * (py - hy) + nz * (pz - hz)) > 0]
+hs_nat_cm_dir(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, x1, y1, z1, x2, y2, z2) = pm_rgb_add_s(pm_rgb_add_s(pm_amb_s(ar, ag, ab, met, er, eg, eb, ny), hs_nat_cm_sun(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, sx, sy, sz, do_sh, x1, y1, z1, x2, y2, z2)), pm_rgb_add_s(hs_nat_cm_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, 36, 42, 0 - 30, 255, 190, 110, 220, do_sh, x1, y1, z1, x2, y2, z2), hs_nat_cm_pt(ar, ag, ab, rgh, met, ior, hx, hy, hz, nx, ny, nz, vx, vy, vz, 0 - 42, 30, 0 - 24, 120, 190, 255, 180, do_sh, x1, y1, z1, x2, y2, z2)))
+hs_nat_cm_bn2(rnx, rny, rnz, nl16) = [(rnx * 4096) div nl16, (rny * 4096) div nl16, (rnz * 4096) div nl16]
+hs_nat_cm_bn1(rnx, rny, rnz) = hs_nat_cm_bn2(rnx, rny, rnz, pm_len16_s(rnx, rny, rnz))
+hs_nat_cm_bn0(c000, c001, c010, c011, c100, c101, c110, c111) = hs_nat_cm_bn1((c000 + c001 + c010 + c011) - (c100 + c101 + c110 + c111), (c000 + c001 + c100 + c101) - (c010 + c011 + c110 + c111), (c000 + c010 + c100 + c110) - (c001 + c011 + c101 + c111))
+hs_nat_cm_snrm(cx, cy, cz, r, px, py, pz) = hs_nat_cm_bn0(hs_ball(px - 2, py - 2, pz - 2, cx, cy, cz, r), hs_ball(px - 2, py - 2, pz + 2, cx, cy, cz, r), hs_ball(px - 2, py + 2, pz - 2, cx, cy, cz, r), hs_ball(px - 2, py + 2, pz + 2, cx, cy, cz, r), hs_ball(px + 2, py - 2, pz - 2, cx, cy, cz, r), hs_ball(px + 2, py - 2, pz + 2, cx, cy, cz, r), hs_ball(px + 2, py + 2, pz - 2, cx, cy, cz, r), hs_ball(px + 2, py + 2, pz + 2, cx, cy, cz, r))
+hs_nat_cm_sb_n(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, N, vx, vy, vz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_dir(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, N at [0], N at [1], N at [2], vx, vy, vz, sx, sy, sz, 0, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_sbase(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = [pm_sky_s(dx, dy, dz, sx, sy, sz, 255, 244, 224), hs_nat_cm_dir(128, 130, 138, 224, 0, 384, 0, 0, 0, hx, hy, hz, 0, 256, 0, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, 0, x1, y1, z1, x2, y2, z2), hs_nat_cm_sb_n(248, 200, 72, 48, 256, 256, 0, 0, 0, hx, hy, hz, hs_nat_cm_snrm(x1, y1, z1, 16, hx, hy, hz), 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_sb_n(255, 140, 42, 180, 0, 256, 255, 160, 48, hx, hy, hz, hs_nat_cm_snrm(x2, y2, z2, 10, hx, hy, hz), 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, x1, y1, z1, x2, y2, z2)] at [tag]
+hs_nat_cm_sece(res, ox, oy, oz, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_sbase(res div 1024, ox + ((dx * (res mod 1024)) div 256), oy + ((dy * (res mod 1024)) div 256), oz + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_sec(ox, oy, oz, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_sece(hs_nat_cm_march(ox, oy, oz, dx, dy, dz, x1, y1, z1, x2, y2, z2), ox, oy, oz, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_rfl2(ox, oy, oz, rx0, ry0, rz0, rl16, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_sec(ox, oy, oz, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_rfl1(ox, oy, oz, rx0, ry0, rz0, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_rfl2(ox, oy, oz, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_rfl(hx, hy, hz, dx, dy, dz, nx, ny, nz, ddn, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_rfl1(hx + (nx div 32), hy + (ny div 32), hz + (nz div 32), dx - ((2 * ddn * nx) div 256), dy - ((2 * ddn * ny) div 256), dz - ((2 * ddn * nz) div 256), sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_shm(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, dx, dy, dz, nx, ny, nz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = pm_comb_s(hs_nat_cm_dir(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, nx, ny, nz, 0 - dx, 0 - dy, 0 - dz, sx, sy, sz, 1, x1, y1, z1, x2, y2, z2), hs_nat_cm_rfl(hx, hy, hz, dx, dy, dz, nx, ny, nz, (dx * nx + dy * ny + dz * nz) div 256, sx, sy, sz, x1, y1, z1, x2, y2, z2), 0, ar, ag, ab, rgh, met, ior, 0, g_clamp((0 - (dx * nx + dy * ny + dz * nz)) div 256, 0, 256))
+hs_nat_cm_shb(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, dx, dy, dz, N, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_shm(ar, ag, ab, rgh, met, ior, er, eg, eb, hx, hy, hz, dx, dy, dz, N at [0], N at [1], N at [2], sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_shit(tag, hx, hy, hz, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = [pm_sky_s(dx, dy, dz, sx, sy, sz, 255, 244, 224), hs_nat_cm_shm(128, 130, 138, 224, 0, 384, 0, 0, 0, hx, hy, hz, dx, dy, dz, 0, 256, 0, sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_shb(248, 200, 72, 48, 256, 256, 0, 0, 0, hx, hy, hz, dx, dy, dz, hs_nat_cm_snrm(x1, y1, z1, 16, hx, hy, hz), sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_shb(255, 140, 42, 180, 0, 256, 255, 160, 48, hx, hy, hz, dx, dy, dz, hs_nat_cm_snrm(x2, y2, z2, 10, hx, hy, hz), sx, sy, sz, x1, y1, z1, x2, y2, z2)] at [tag]
+hs_nat_cm_pe(res, ex, ey, ez, dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_shit(res div 1024, ex + ((dx * (res mod 1024)) div 256), ey + ((dy * (res mod 1024)) div 256), ez + ((dz * (res mod 1024)) div 256), dx, dy, dz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_pn(ex, ey, ez, rx0, ry0, rz0, rl16, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_pe(hs_nat_cm_march(ex, ey, ez, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, x1, y1, z1, x2, y2, z2), ex, ey, ez, (rx0 * 4096) div rl16, (ry0 * 4096) div rl16, (rz0 * 4096) div rl16, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_pdir(ex, ey, ez, rx0, ry0, rz0, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_pn(ex, ey, ez, rx0, ry0, rz0, pm_len16_s(rx0, ry0, rz0), sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_fk(pxd, pyd, r) = [cm_fkx_s(pxd, pyd, r), cm_fky_s(pxd, pyd, r), cm_fkz_s(r)]
+hs_nat_cm_f0(pxd, pyd) = hs_nat_cm_fk(pxd, pyd, g_root(pxd * pxd + pyd * pyd, g_abs(pxd) + g_abs(pyd)))
+hs_nat_cm_vr(cy, sy, ax) = [(cy * cm_sin_q8_s(ax)) div 16, 16 * sy, (cy * cm_cos_q8_s(ax)) div 16]
+hs_nat_cm_kxyz(pk, px, py, dq, fpx, fpy) = [[(px * dq * 16) div fpx, (py * dq * 16) div fpy, 4096], [0, 0, 4096], hs_nat_cm_f0((px * dq) div 256, (py * dq) div 256), hs_nat_cm_vr(cm_cos_q8_s((py * 256) div 90), cm_sin_q8_s((py * 256) div 90), (px * 512) div 120), [(px * dq * 16) div fpx, (py * dq * 16) div fpy, 4096]] at [pk]
+hs_nat_cm_np2(K, ox, oy, oz, u_q8, v_q8, ev_q8, vig_q8, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = cm_post_s(hs_nat_cm_pdir(ox, oy, oz, (rx * (K at [0]) + ux * (K at [1]) + fx * (K at [2])) div 1024, (ry * (K at [0]) + uy * (K at [1]) + fy * (K at [2])) div 1024, (rz * (K at [0]) + uz * (K at [1]) + fz * (K at [2])) div 1024, sx, sy, sz, x1, y1, z1, x2, y2, z2), u_q8, v_q8, ev_q8, vig_q8)
+hs_nat_cm_np1(px, py, u_q8, v_q8, dq, pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_np2(hs_nat_cm_kxyz(pk, px, py, dq, fpx, fpy), [ex, ex + ((rx * ((px * dq * ow) div 30720) + ux * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], [ey, ey + ((ry * ((px * dq * ow) div 30720) + uy * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], [ez, ez + ((rz * ((px * dq * ow) div 30720) + uz * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], u_q8, v_q8, ev_q8, vig_q8, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_npx(x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_np1(x - 120, py, ((x - 120) * 256) div 120, v_q8, [cm_dist_q8_s(((x - 120) * 256) div 120, v_q8, k1q), 256] at [k1q == 0], pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_dtap(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, tu, tv, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_pdir(ox + ((((rx * tu + ux * tv) div 256) * ap_r) div 256), oy + ((((ry * tu + uy * tv) div 256) * ap_r) div 256), oz + ((((rz * tu + uz * tv) div 256) * ap_r) div 256), (pfx - (ox + ((((rx * tu + ux * tv) div 256) * ap_r) div 256))) * 4, (pfy - (oy + ((((ry * tu + uy * tv) div 256) * ap_r) div 256))) * 4, (pfz - (oz + ((((rz * tu + uz * tv) div 256) * ap_r) div 256))) * 4, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_dpf(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2) = cm_post_s(cm_avg4_rgb_s(hs_nat_cm_dtap(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 236, 98, sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_dtap(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 0 - 98, 236, sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_dtap(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 0 - 236, 0 - 98, sx, sy, sz, x1, y1, z1, x2, y2, z2), hs_nat_cm_dtap(ox, oy, oz, pfx, pfy, pfz, rx, ry, rz, ux, uy, uz, ap_r, 98, 0 - 236, sx, sy, sz, x1, y1, z1, x2, y2, z2)), u_q8, v_q8, ev_q8, vig_q8)
+hs_nat_cm_dnrm(ox, oy, oz, dx, dy, dz, dl16, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_dpf(ox, oy, oz, ox + ((((dx * 4096) div dl16) * foc) div 256), oy + ((((dy * 4096) div dl16) * foc) div 256), oz + ((((dz * 4096) div dl16) * foc) div 256), rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_ddir(ox, oy, oz, dx, dy, dz, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_dnrm(ox, oy, oz, dx, dy, dz, pm_len16_s(dx, dy, dz), foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_dp2(K, ox, oy, oz, u_q8, v_q8, ev_q8, vig_q8, ap_r, foc, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_ddir(ox, oy, oz, (rx * (K at [0]) + ux * (K at [1]) + fx * (K at [2])) div 1024, (ry * (K at [0]) + uy * (K at [1]) + fy * (K at [2])) div 1024, (rz * (K at [0]) + uz * (K at [1]) + fz * (K at [2])) div 1024, foc, rx, ry, rz, ux, uy, uz, ap_r, u_q8, v_q8, ev_q8, vig_q8, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_dp1(px, py, u_q8, v_q8, dq, pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_dp2(hs_nat_cm_kxyz(pk, px, py, dq, fpx, fpy), [ex, ex + ((rx * ((px * dq * ow) div 30720) + ux * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], [ey, ey + ((ry * ((px * dq * ow) div 30720) + uy * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], [ez, ez + ((rz * ((px * dq * ow) div 30720) + uz * ((py * dq * oh) div 23040)) div 256)] at [pk == 1], u_q8, v_q8, ev_q8, vig_q8, ap_r, foc, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_dpx(x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = hs_nat_cm_dp1(x - 120, py, ((x - 120) * 256) div 120, v_q8, [cm_dist_q8_s(((x - 120) * 256) div 120, v_q8, k1q), 256] at [k1q == 0], pk, fpx, fpy, ow, oh, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)
+hs_nat_cm_nxs(bc, x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = [hs_nat_cm_rgb(bc, hs_nat_cm_npx(x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)), x + 1, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2]
+hs_nat_cm_nxd(bc, x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = x >= 240
+-- choice hs_nat_cm_nrow: bounded 240-pixel cinema scanline loop
+hs_nat_cm_nrow(bc, y, U) = until(hs_nat_cm_nxs(bc, 0, 90 - y, ((90 - y) * 256) div 90, U at [0], U at [1], U at [2], U at [3], U at [4], U at [5], U at [6], U at [7], U at [10], U at [11], U at [12], U at [13], U at [14], U at [15], U at [16], U at [17], U at [18], U at [19], U at [20], U at [21], U at [22], U at [23], U at [24], U at [25], U at [26], U at [27], U at [28], U at [29], U at [30]), hs_nat_cm_nxd) at 0
+hs_nat_cm_dxs(bc, x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = [hs_nat_cm_rgb(bc, hs_nat_cm_dpx(x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2)), x + 1, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2]
+hs_nat_cm_dxd(bc, x, py, v_q8, pk, fpx, fpy, ow, oh, k1q, ev_q8, vig_q8, ap_r, foc, ex, ey, ez, fx, fy, fz, rx, ry, rz, ux, uy, uz, sx, sy, sz, x1, y1, z1, x2, y2, z2) = x >= 240
+-- choice hs_nat_cm_drow: bounded 240-pixel cinema 4-tap DoF scanline loop
+hs_nat_cm_drow(bc, y, U) = until(hs_nat_cm_dxs(bc, 0, 90 - y, ((90 - y) * 256) div 90, U at [0], U at [1], U at [2], U at [3], U at [4], U at [5], U at [6], U at [7], U at [8], U at [9], U at [10], U at [11], U at [12], U at [13], U at [14], U at [15], U at [16], U at [17], U at [18], U at [19], U at [20], U at [21], U at [22], U at [23], U at [24], U at [25], U at [26], U at [27], U at [28], U at [29], U at [30]), hs_nat_cm_dxd) at 0
+hs_nat_cm_nys(bc, y, U) = [hs_nat_cm_nrow(bc, y, U), y + 1, U]
+hs_nat_cm_dys(bc, y, U) = [hs_nat_cm_drow(bc, y, U), y + 1, U]
+hs_nat_cm_yd(bc, y, U) = y >= 180
+-- choice hs_nat_cm_nimg: bounded 180-row cinema image loop
+hs_nat_cm_nimg(U) = until(hs_nat_cm_nys(bcat_push(bcat_new(129615), HS_HDR, 0, 15), 0, U), hs_nat_cm_yd) at 0
+-- choice hs_nat_cm_dimg: bounded 180-row cinema DoF image loop
+hs_nat_cm_dimg(U) = until(hs_nat_cm_dys(bcat_push(bcat_new(129615), HS_HDR, 0, 15), 0, U), hs_nat_cm_yd) at 0
+hs_nat_cm_b1x_m(m) = (0 - 40) + m + (m > 80) * 2 * (80 - m)
+hs_nat_cm_b1x(t) = hs_nat_cm_b1x_m((((22 + 2 * t) mod 160) + 160) mod 160)
+hs_nat_cm_rd16(u) = (2 * ((2 * u * 65536 + HM_U) div (2 * HM_U)) + 65536) div 131072
+hs_nat_cm_b2c(qx, qz, k) = [hs_nat_cm_rd16(qx * (k at [0]) - qz * (k at [1])), hs_nat_cm_rd16(qz * (k at [0]) + qx * (k at [1]))]
+hs_nat_cm_b2b(qx, qz, w) = [[qx, qz], hs_nat_cm_b2c(qx, qz, hm_cs((w * HM_HALF_PI) div 90))] at [w != 0]
+hs_nat_cm_b2g(g) = hs_nat_cm_b2b([28, 12, 0 - 28, 0 - 12] at [g div 90], [0 - 12, 28, 12, 0 - 28] at [g div 90], g mod 90)
+hs_nat_cm_b2(t) = hs_nat_cm_b2g((((3 * t) mod 360) + 360) mod 360)
+hs_nat_cm_u3(c1, c2, c3, foc, B, spk, x1, b2) = [c1 mod 8, (c1 div 8) mod 4096, c1 div 32768, c2 mod 1024, (c2 div 1024) mod 1024, (c2 div 1048576) - 512, c3 mod 1024, (c3 div 1024) mod 512, c3 div 524288, foc, 0, 44, 0 - 110, pm_upk_a(pm_pk3_q10(B at [0], B at [1], B at [2])), pm_upk_b(pm_pk3_q10(B at [0], B at [1], B at [2])), pm_upk_c(pm_pk3_q10(B at [0], B at [1], B at [2])), pm_upk_a(pm_pk3_q10(B at [3], B at [4], B at [5])), pm_upk_b(pm_pk3_q10(B at [3], B at [4], B at [5])), pm_upk_c(pm_pk3_q10(B at [3], B at [4], B at [5])), pm_upk_a(pm_pk3_q10(B at [6], B at [7], B at [8])), pm_upk_b(pm_pk3_q10(B at [6], B at [7], B at [8])), pm_upk_c(pm_pk3_q10(B at [6], B at [7], B at [8])), pm_upk_a(spk), pm_upk_b(spk), pm_upk_c(spk), x1, 22, 0, b2 at [0], 28, b2 at [1]]
+hs_nat_cm_u2(cam, B, t) = hs_nat_cm_u3(cm_pk_opt1(cam at [14], cm_focal_px_eff(cam, HS_W), g_top(1, cm_focal_py(cam, HS_H))), cm_pk_opt2(g_top(1, cam at [15]), g_top(1, (g_top(1, cam at [15]) * HS_H) div HS_W), cam at [16]), cm_pk_opt3(cam at [18], cam at [19], cm_ap_radius(cam at [7], cam at [10])), g_top(4, [(B at [9]), cam at [11]] at [(cam at [11]) > 0]), B, pm_sun_pk([120, 190, 0 - 110]), hs_nat_cm_b1x(t), hs_nat_cm_b2(t))
+hs_nat_cm_go(U, dof) = [hs_nat_cm_nimg(U), hs_nat_cm_dimg(U)] at [(dof == 1) * ((U at [8]) > 0)]
+hs_nat_cm_run(cam, t, dof) = hs_nat_cm_go(hs_nat_cm_u2(cam, cm_basis(cam), t), dof)
+ask bytes(hs_nat_cm_run(cm_lens_preset(arg_str(1), [0, 44, 0 - 110], [0, 18, 0]), arg(2), arg(3)))
+HS_EOF
+  hs_bn_compile "$tmpd/cam.hny" "$HS_NATIVE_DIR/hs_cam.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_cam.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_cam.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 16. hs_film.elf (2D Sanskrit animated film P6 PPM: --480p 388,815B, --hd 691,215B, --1080p 6,220,817B exact 4x4 block-row; short-circuit scanline kernel)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[film_state([scene([arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8), arg_str(9), arg_str(10)])], 1, 0), film_pixel_s(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), g_arc(0, 48), NM2_HDR_2D, NM2_HDR_HD, NF_HDR_FHD]' \
+    "$tmpd/film_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/film_shk.hny" > "$tmpd/film.hny"
+  cat >> "$tmpd/film.hny" <<'HS_EOF'
+hs_nat_fl_rgb(bc, c) = bcat_byte(bcat_byte(bcat_byte(bc, (c div 65536) mod 256), (c div 256) mod 256), c mod 256)
+hs_nat_fl_rgb4(bc, c) = hs_nat_fl_rgb(hs_nat_fl_rgb(hs_nat_fl_rgb(hs_nat_fl_rgb(bc, c), c), c), c)
+hs_nat_fl_push4(bc, row) = bcat_push(bcat_push(bcat_push(bcat_push(bc, row, 0, 5760), row, 0, 5760), row, 0, 5760), row, 0, 5760)
+hs_nat_fl_sky(sky_y, dl, wm, sx, sy, x, y) = [g_mixrgb(sky_y, g_rgb(255, 214, 150), (fl_glow(sx, sy, x, y) * (64 + wm)) div 320), g_rgb(230, 230, 255)] at [[0, fl_star(x, y)] at [dl < 90]]
+hs_nat_fl_mty(wmt, x, y) = [0, y >= (FL_HZ - fl_mh(x))] at [wmt > 0]
+hs_nat_fl_bk4(sky_y, sx, sy, dl, wm, wmt, x, y) = [hs_nat_fl_sky(sky_y, dl, wm, sx, sy, x, y), fl_mtc(dl, sx, x, y)] at [hs_nat_fl_mty(wmt, x, y)]
+hs_nat_fl_bk3(sky_y, sx, sy, cx, cy, dl, wm, wmt, wcl, cl_c, x, y) = [hs_nat_fl_bk4(sky_y, sx, sy, dl, wm, wmt, x, y), cl_c] at [[0, ((g_within(x - cx, y - cy, 12) + g_within(x - cx - 14, y - cy + 3, 10) + g_within(x - cx + 13, y - cy + 4, 9)) > 0)] at [wcl > 0]]
+hs_nat_fl_bk2(sky_y, sx, sy, mx, my, cx, cy, dl, wm, wmo, wmt, wcl, cl_c, x, y) = [hs_nat_fl_bk3(sky_y, sx, sy, cx, cy, dl, wm, wmt, wcl, cl_c, x, y), g_rgb(238, 236, 214)] at [[0, g_within(x - mx, y - my, 11) * (1 - g_within(x - mx - 5, y - my - 2, 9))] at [(wmo > 0) * (dl < 150)]]
+hs_nat_fl_back(sky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wcl, sun_c, cl_c, x, y) = [hs_nat_fl_bk2(sky_y, sx, sy, mx, my, cx, cy, dl, wm, wmo, wmt, wcl, cl_c, x, y), sun_c] at [[0, g_within(x - sx, y - sy, 14) * (1 - hs_nat_fl_mty(wmt, x, y))] at [wsu > 0]]
+hs_nat_fl_wat(wsky_y, fr, x, y) = g_mixrgb(wsky_y, g_rgb(16, 40, 80), 90 + 50 * g_stripe(y * 3 + ((g_arc(x + (2 * fr), 40) * 3) div 10), 5))
+hs_nat_fl_gnd(gbase_y, gdim, x, y) = g_dim(g_mixrgb(gbase_y, g_rgb(70, 120, 52), 40 * g_stripe((5 * y) + ((g_arc(3 * x, 90) * 4) div 45), 9)), gdim)
+hs_nat_fl_low(gbase_y, gdim, wsky_y, sx, sy, wsu, wla, wse, fr, x, y) = [[hs_nat_fl_gnd(gbase_y, gdim, x, y), hs_nat_fl_wat(wsky_y, fr, x, y)] at [wse > 0], [hs_nat_fl_wat(wsky_y, fr, x, y), g_rgb(255, 200, 120)] at [[0, fl_road(1, sx, sy, fr, x, y)] at [wsu > 0]]] at [[0, fl_onlake(1, x, y)] at [wla > 0]]
+hs_nat_fl_lnd(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, sun_c, cl_c, fr, x) = [hs_nat_fl_back(sky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wcl, sun_c, cl_c, x, y), hs_nat_fl_low(gbase_y, gdim, wsky_y, sx, sy, wsu, wla, wse, fr, x, y)] at [y >= FL_HZ]
+hs_nat_fl_vil(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wse, wcl, sun_c, cl_c, fr, x) = [hs_nat_fl_lnd(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, sun_c, cl_c, fr, x), [[ [hs_nat_fl_lnd(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, sun_c, cl_c, fr, x), g_dim(g_rgb(226, 196, 150), 80 + ((dl * 176) div 256))] at [fl_onwall(1, x, y)], g_dim(g_rgb(168, 64, 44), 90 + ((dl * 166) div 256))] at [fl_onroof(1, x, y)], [g_rgb(70, 50, 40), g_rgb(255, 210, 110)] at [dl < 120]] at [fl_onwin(1, x, y)]] at [wvi > 0]
+hs_nat_fl_tr(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x) = [hs_nat_fl_vil(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wse, wcl, sun_c, cl_c, fr, x), [[hs_nat_fl_vil(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wse, wcl, sun_c, cl_c, fr, x), g_rgb(92, 60, 34)] at [fl_trunk(1, x, y)], fl_treec(dl, x, y)] at [fl_bigtree(1, x, y)]] at [wtr > 0]
+hs_nat_fl_for(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x) = [hs_nat_fl_tr(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x), [[hs_nat_fl_tr(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x), g_rgb(70, 46, 28)] at [fl_intrunks(1, x, y)], fl_treec(dl, x, y)] at [fl_intrees(1, x, y)]] at [wfo > 0]
+hs_nat_fl_fg(y, sky_y, gbase_y, gdim, wsky_y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x) = [[hs_nat_fl_for(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x), [[hs_nat_fl_for(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x), g_dim(g_rgb(250, 250, 250), 120 + ((dl * 136) div 256))] at [fl_onswan(kid, kn, px, py, x, y)], g_rgb(240, 140, 40)] at [fl_onbeak(kid, kn, px, py, x, y)]] at [kid == 8], [[hs_nat_fl_for(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x), g_dim(g_rgb(236, 136, 36), 90 + ((dl * 166) div 256))] at [fl_onrama(kid, kn, px, py, stp, x, y)], g_rgb(214, 160, 116)] at [fl_onhead(kid, kn, px, py, x, y)]] at [((kid == 7) + (kid == 15) + (kid >= 17)) > 0]
+hs_nat_fl_px(y, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x) = [hs_nat_fl_lnd(y, sky_y, gbase_y, gdim, wsky_y, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wla, wse, wcl, sun_c, cl_c, fr, x), hs_nat_fl_fg(y, sky_y, gbase_y, gdim, wsky_y, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x)] at [has_fg > 0]
+hs_nat_fl_s480x(bc, x, y, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr) = [hs_nat_fl_rgb(bc, hs_nat_fl_px(y, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, x)), x + 1, y, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr]
+hs_nat_fl_d480x(bc, x, y, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr) = x >= 480
+-- choice hs_nat_fl_r480: bounded 480-pixel 480p scanline loop
+hs_nat_fl_r480(bc, y, S) = until(hs_nat_fl_s480x(bc, 0, y, fl_skyc(S at [11], S at [12], y), g_mixrgb(g_rgb(118, 160, 72), g_rgb(46, 98, 44), g_ramp(y, FL_HZ, FL_SH)), 50 + (((S at [11]) * 206) div 256), g_dim(fl_skyc(S at [11], S at [12], FL_HZ - (y - FL_HZ)), 200), S at [25], S at [0], S at [1], S at [2], S at [3], S at [4], S at [5], S at [6], S at [7], S at [8], S at [9], S at [10], S at [11], S at [12], S at [13], S at [14], S at [15], S at [16], S at [17], S at [18], S at [19], S at [20], S at [21], S at [23], S at [24], S at [22]), hs_nat_fl_d480x) at 0
+hs_nat_fl_s480y(bc, y, S) = [hs_nat_fl_r480(bc, y, S), y + 1, S]
+hs_nat_fl_d270(bc, y, S) = y >= 270
+-- choice hs_nat_fl_480: bounded 270-row 480p film loop
+hs_nat_fl_480(bc, S) = until(hs_nat_fl_s480y(bc, 0, S), hs_nat_fl_d270) at 0
+hs_nat_fl_shdx(bc, x, ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr) = [hs_nat_fl_rgb(bc, hs_nat_fl_px(ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, (x * 480) div 640)), x + 1, ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr]
+hs_nat_fl_dhdx(bc, x, ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr) = x >= 640
+-- choice hs_nat_fl_rhd: bounded 640-pixel HD scanline loop
+hs_nat_fl_rhd(bc, ly, S) = until(hs_nat_fl_shdx(bc, 0, ly, fl_skyc(S at [11], S at [12], ly), g_mixrgb(g_rgb(118, 160, 72), g_rgb(46, 98, 44), g_ramp(ly, FL_HZ, FL_SH)), 50 + (((S at [11]) * 206) div 256), g_dim(fl_skyc(S at [11], S at [12], FL_HZ - (ly - FL_HZ)), 200), S at [25], S at [0], S at [1], S at [2], S at [3], S at [4], S at [5], S at [6], S at [7], S at [8], S at [9], S at [10], S at [11], S at [12], S at [13], S at [14], S at [15], S at [16], S at [17], S at [18], S at [19], S at [20], S at [21], S at [23], S at [24], S at [22]), hs_nat_fl_dhdx) at 0
+hs_nat_fl_shdy(bc, y, S) = [hs_nat_fl_rhd(bc, (y * 270) div 360, S), y + 1, S]
+hs_nat_fl_d360(bc, y, S) = y >= 360
+-- choice hs_nat_fl_hd: bounded 360-row HD film loop
+hs_nat_fl_hd(bc, S) = until(hs_nat_fl_shdy(bc, 0, S), hs_nat_fl_d360) at 0
+hs_nat_fl_sfhdx(row, lx, ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr) = [hs_nat_fl_rgb4(row, hs_nat_fl_px(ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr, lx)), lx + 1, ly, sky_y, gbase_y, gdim, wsky_y, has_fg, kid, kn, px, py, stp, sx, sy, mx, my, cx, cy, dl, wm, wsu, wmo, wmt, wfo, wvi, wla, wtr, wse, wcl, sun_c, cl_c, fr]
+-- choice hs_nat_fl_rfhd: bounded 480-logical-pixel 1080p 4x block scanline loop
+hs_nat_fl_rfhd(ly, S) = until(hs_nat_fl_sfhdx(bcat_new(5760), 0, ly, fl_skyc(S at [11], S at [12], ly), g_mixrgb(g_rgb(118, 160, 72), g_rgb(46, 98, 44), g_ramp(ly, FL_HZ, FL_SH)), 50 + (((S at [11]) * 206) div 256), g_dim(fl_skyc(S at [11], S at [12], FL_HZ - (ly - FL_HZ)), 200), S at [25], S at [0], S at [1], S at [2], S at [3], S at [4], S at [5], S at [6], S at [7], S at [8], S at [9], S at [10], S at [11], S at [12], S at [13], S at [14], S at [15], S at [16], S at [17], S at [18], S at [19], S at [20], S at [21], S at [23], S at [24], S at [22]), hs_nat_fl_d480x) at 0
+hs_nat_fl_sfhdy(bc, ly, S) = [hs_nat_fl_push4(bc, hs_nat_fl_rfhd(ly, S)), ly + 1, S]
+-- choice hs_nat_fl_fhd: bounded 270-logical-row 1080p 4x block film loop
+hs_nat_fl_fhd(bc, S) = until(hs_nat_fl_sfhdy(bc, 0, S), hs_nat_fl_d270) at 0
+hs_nat_fl_run(mode, S) = [hs_nat_fl_480(bcat_push(bcat_new(388815), NM2_HDR_2D, 0, length(NM2_HDR_2D)), S), hs_nat_fl_hd(bcat_push(bcat_new(691215), NM2_HDR_HD, 0, length(NM2_HDR_HD)), S), hs_nat_fl_fhd(bcat_push(bcat_new(6220817), NF_HDR_FHD, 0, length(NF_HDR_FHD)), S)] at [mode]
+hs_nat_fl_unp(mode, st, fr) = hs_nat_fl_run(mode, [st at [2], st at [3], st at [5], st at [6], g_arc(6 * fr, 48), st at [7], st at [8], st at [9], st at [10], st at [11], st at [12], st at [13], st at [14], st at [15], st at [16], st at [17], st at [18], st at [19], st at [20], st at [21], st at [22], st at [23], fr, g_mixrgb(g_rgb(255, 236, 170), g_rgb(255, 120, 50), st at [14]), g_mixrgb(g_mixrgb(g_rgb(90, 90, 120), g_rgb(250, 250, 252), st at [13]), g_rgb(255, 170, 140), (st at [14]) div 2), ((((st at [2]) == 7) + ((st at [2]) == 8) + ((st at [2]) == 15) + ((st at [2]) >= 17) + (st at [18]) + (st at [19]) + (st at [21])) > 0)])
+ask bytes(hs_nat_fl_unp(arg(1), film_state([scene([arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8), arg_str(9), arg_str(10)])], 1, arg(2)), arg(2)))
+HS_EOF
+  hs_bn_compile "$tmpd/film.hny" "$HS_NATIVE_DIR/hs_film.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_film.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_film.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # Write atomic source stamp only after all 16 ELFs succeed
   local tmp_st="${HS_NATIVE_STAMP}.tmp.$$"
   hs_src_stamp > "$tmp_st"
   mv -f "$tmp_st" "$HS_NATIVE_STAMP"
 
   t_all1="$(date +%s%3N)"
-  printf 'HS_BUILD_NATIVE_OK: elfs=10/10 total_bytes=%s total_ms=%s out=%s\n' \
+  printf 'HS_BUILD_NATIVE_OK: elfs=16/16 total_bytes=%s total_ms=%s out=%s\n' \
     "$total_bytes" "$((t_all1 - t_all0))" "$HS_NATIVE_DIR"
 
   if (( verify == 1 )); then
@@ -899,18 +1267,26 @@ HS_EOF
         "$label" "$n_ms" "$h_ms" "$sp" "$sha"
     }
 
-    # Verify export with fmt before out path using a dedicated helper call
-    hs_bn_verify_export() {
-      local f_nat="$tmpd/v_export_nat.wgsl" f_hny="$tmpd/v_export_hny.wgsl"
+    # Verify commands whose <out> path comes after 1 or 2 leading positional args (export, wav, world-wav, shape, world, cam, film)
+    hs_bn_verify_pos_file() {
+      local label="$1" cmd_name="$2" lead_cnt="$3"
+      shift 3
+      local -a lead=() trail=()
+      local i
+      for ((i = 0; i < lead_cnt; i++)); do
+        lead+=("$1"); shift
+      done
+      trail=("$@")
+      local f_nat="$tmpd/v_${label}_nat" f_hny="$tmpd/v_${label}_hny"
       local n0 n1 h0 h1 n_ms h_ms sp sha
       n0="$(date +%s%3N)"
-      HS_NATIVE=1 "$ROOT/honeyspeak.sh" export wgsl "$f_nat" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null || return 1
+      HS_NATIVE=1 "$ROOT/honeyspeak.sh" "$cmd_name" "${lead[@]}" "$f_nat" "${trail[@]}" >/dev/null || { echo "error: verify native failed for $label" >&2; return 1; }
       n1="$(date +%s%3N)"
       h0="$(date +%s%3N)"
-      HS_NATIVE=0 "$ROOT/honeyspeak.sh" export wgsl "$f_hny" "गोलः" "सुवर्णेन" "चित्रपटः" 0 >/dev/null || return 1
+      HS_NATIVE=0 "$ROOT/honeyspeak.sh" "$cmd_name" "${lead[@]}" "$f_hny" "${trail[@]}" >/dev/null || { echo "error: verify hny failed for $label" >&2; return 1; }
       h1="$(date +%s%3N)"
       if ! cmp -s "$f_nat" "$f_hny"; then
-        echo "HS_BUILD_NATIVE_VERIFY_FAIL: export native output differs from HS_NATIVE=0!" >&2
+        echo "HS_BUILD_NATIVE_VERIFY_FAIL: $label native output differs from HS_NATIVE=0!" >&2
         return 1
       fi
       n_ms=$((n1 - n0))
@@ -919,20 +1295,26 @@ HS_EOF
       tot_hny=$((tot_hny + h_ms))
       sp="$(LC_ALL=C awk -v a="$h_ms" -v b="$n_ms" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
       sha="$(sha256sum "$f_nat" | awk '{print substr($1,1,16)}')"
-      printf '  [EXACT] %-8s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
-        "export" "$n_ms" "$h_ms" "$sp" "$sha"
+      printf '  [EXACT] %-9s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
+        "$label" "$n_ms" "$h_ms" "$sp" "$sha"
     }
 
-    hs_bn_verify_one sandhi   stdout sandhi "इति" "अपि" || v_fail=1
-    hs_bn_verify_one meter    stdout meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values || v_fail=1
-    hs_bn_verify_one word     stdout word "गच्छति" || v_fail=1
-    hs_bn_verify_one parse    stdout parse "रामः वनम् गच्छति" || v_fail=1
-    hs_bn_verify_export || v_fail=1
-    hs_bn_verify_one esfr     file   esfr "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 || v_fail=1
-    hs_bn_verify_one stem     stdout stem "Isaac" || v_fail=1
-    hs_bn_verify_one mat      stdout mat "गोलः स्निग्धम् सुवर्णेन भवति" --values || v_fail=1
-    hs_bn_verify_one next     stdout next 1 1 2 3 5 --values || v_fail=1
-    hs_bn_verify_one pour_wav file   pour-wav 0.2 16000 1 || v_fail=1
+    hs_bn_verify_one sandhi    stdout sandhi "इति" "अपि" || v_fail=1
+    hs_bn_verify_one meter     stdout meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values || v_fail=1
+    hs_bn_verify_one word      stdout word "गच्छति" || v_fail=1
+    hs_bn_verify_one parse     stdout parse "रामः वनम् गच्छति" || v_fail=1
+    hs_bn_verify_pos_file export    export    1 wgsl "गोलः" "सुवर्णेन" "चित्रपटः" 0 || v_fail=1
+    hs_bn_verify_one esfr      file   esfr "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 || v_fail=1
+    hs_bn_verify_one stem      stdout stem "Isaac" || v_fail=1
+    hs_bn_verify_one mat       stdout mat "गोलः स्निग्धम् सुवर्णेन भवति" --values || v_fail=1
+    hs_bn_verify_one next      stdout next 1 1 2 3 5 --values || v_fail=1
+    hs_bn_verify_one pour_wav  file   pour-wav 0.2 16000 1 || v_fail=1
+    hs_bn_verify_pos_file wav       wav       1 "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" 2000 8000 || v_fail=1
+    hs_bn_verify_pos_file world_wav world-wav 1 "आघातः" 0.25 8000 128 160 440 1 || v_fail=1
+    hs_bn_verify_pos_file shape     shape     1 "गोलः" 0 || v_fail=1
+    hs_bn_verify_pos_file world     world     2 "गोलः" "सुवर्णेन" 0 || v_fail=1
+    hs_bn_verify_pos_file cam       cam       1 "चित्रपटः" 0 || v_fail=1
+    hs_bn_verify_pos_file film      film      1 "सूर्यः पर्वतम् गच्छति" --480p 36 || v_fail=1
 
     if (( v_fail != 0 )); then
       rm -rf "$tmpd"
@@ -940,7 +1322,7 @@ HS_EOF
     fi
     local tot_sp
     tot_sp="$(LC_ALL=C awk -v a="$tot_hny" -v b="$tot_nat" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
-    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=10/10 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
+    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=16/16 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
       "$tot_nat" "$tot_hny" "$tot_sp"
   fi
 
@@ -1122,6 +1504,14 @@ cmd_wav() {
   (( $# >= 2 )) || { echo "usage: honeyspeak.sh wav \"<text>\" <out.wav> [samples=2000] [rate=8000]" >&2; return 1; }
   local txt="$1" out="$2" n="${3:-2000}" rate="${4:-8000}"
   [[ "$n" =~ ^[0-9]+$ && "$rate" =~ ^[0-9]+$ ]] || { echo "error: samples and rate must be positive integers" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native wav || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_wav.elf" "$txt" "$n" "$rate"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qt
   qt="$(hny_quote "$txt")"
   run_bytes_to_file "ask bytes(sd_sanskrit_tone_wav($qt, $n, $rate))" "$out"
@@ -1168,8 +1558,18 @@ EOF
   local mode="$1" out="$2" dur_s="${3:-2}" hz="${4:-8000}" p0="${5:-128}" p1="${6:-160}" p2="${7:-440}" p3="${8:-1}"
   local n_samples qm
   n_samples="$(dur_hz_to_samples "$dur_s" "$hz")" || return 1
-  qm="$(hny_quote "$mode")"
   mkdir -p "$(dirname "$out")"
+  if [[ "$p0" =~ ^-?[0-9]+$ && "$p1" =~ ^-?[0-9]+$ && "$p2" =~ ^-?[0-9]+$ && "$p3" =~ ^-?[0-9]+$ ]]; then
+    local nat_rc=0
+    hs_use_native world_wav || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_world_wav.elf" "$mode" "$n_samples" "$hz" "$p0" "$p1" "$p2" "$p3"
+      return $?
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+  fi
+  qm="$(hny_quote "$mode")"
   run_bytes_to_file "ask bytes(wa_world_wav($qm, $n_samples, $hz, $p0, $p1, $p2, $p3))" "$out"
 }
 
@@ -1177,16 +1577,36 @@ cmd_film() {
   (( $# >= 2 )) || { echo "usage: honeyspeak.sh film \"<sent>\" <out.ppm> [--480p|--hd|--1080p] [frame=36]" >&2; return 1; }
   local sent="$1" out="$2"
   shift 2
-  local res="480p" frame="36" a
+  local res="480p" res_id=0 frame="36" a
   for a in "$@"; do
     case "$a" in
-      --480p) res="480p" ;;
-      --hd) res="hd" ;;
-      --1080p) res="1080p" ;;
+      --480p) res="480p"; res_id=0 ;;
+      --hd) res="hd"; res_id=1 ;;
+      --1080p) res="1080p"; res_id=2 ;;
       *[!0-9]*) echo "error: unknown film option: $a" >&2; return 1 ;;
       *) frame="$a" ;;
     esac
   done
+  local -a words=()
+  read -r -a words <<< "$sent"
+  if (( ${#words[@]} == 0 )); then
+    echo "error: empty sentence" >&2
+    return 1
+  fi
+  if (( ${#words[@]} > 8 )); then
+    echo "error: sentence has ${#words[@]} words (HoneySpeak line holds at most 8 slots W[0..7]; refusing silent truncation)" >&2
+    return 1
+  fi
+  local nat_rc=0
+  hs_use_native film || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_film.elf" "$res_id" "$frame" \
+      "${words[0]:-}" "${words[1]:-}" "${words[2]:-}" "${words[3]:-}" \
+      "${words[4]:-}" "${words[5]:-}" "${words[6]:-}" "${words[7]:-}"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local w8 fn
   w8="$(hny_words8 "$sent")" || return 1
   case "$res" in
@@ -1202,6 +1622,14 @@ cmd_shape() {
   (( $# >= 2 )) || { echo "usage: honeyspeak.sh shape <word> <out.ppm> [tick=0]" >&2; return 1; }
   local w="$1" out="$2" tick="${3:-0}"
   [[ "$tick" =~ ^[0-9]+$ ]] || { echo "error: tick must be a non-negative integer" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native shape || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_shape.elf" "$w" "$tick"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qw
   qw="$(hny_quote "$w")"
   run_bytes_to_file "ask bytes(hs_render_word_ppm($qw, $tick))" "$out"
@@ -1244,6 +1672,14 @@ cmd_world() {
   (( $# >= 3 )) || { echo "usage: honeyspeak.sh world <shape> <material> <out.ppm> [tick=0]" >&2; return 1; }
   local shw="$1" matw="$2" out="$3" tick="${4:-0}"
   [[ "$tick" =~ ^[0-9]+$ ]] || { echo "error: tick must be a non-negative integer" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native world || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_world.elf" "$shw" "$matw" "$tick"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qsh qmat
   qsh="$(hny_quote "$shw")"
   qmat="$(hny_quote "$matw")"
@@ -1266,6 +1702,14 @@ cmd_cam() {
       *) tick="$a" ;;
     esac
   done
+  local nat_rc=0
+  hs_use_native cam || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_cam.elf" "$preset" "$tick" "$dof"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qp fn
   qp="$(hny_quote "$preset")"
   if (( dof )); then fn="cm_render_dof_ppm"; else fn="cm_render_world_ppm"; fi

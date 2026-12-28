@@ -406,18 +406,23 @@ else
   fail "v1.7.0 HoneySpeakC bridge check failed (cmp_nat=$cmp_nat run_nat=$run_nat)"
 fi
 
-# 26. v1.9.0 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 10 commands + doctor)
-nat_dir="$(mktemp -d /tmp/hs_cli_nat19.XXXXXX)"
+# 26. v2.0.0 Full 16/16 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 16 commands + doctor)
+nat_dir="$(mktemp -d /tmp/hs_cli_nat20.XXXXXX)"
 bn_out="$("$CLI" build-native --verify 2>&1)" || bn_out=""
-if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=10/10" \
-  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=10/10 bit_exact=1" \
+bn_sp="$(printf "%s\n" "$bn_out" | sed -nE 's/.*HS_BUILD_NATIVE_VERIFY_OK:.*speedup=([0-9.]+)x.*/\1/p' | tail -n 1)"
+bn_sp_ok="$(LC_ALL=C awk -v s="${bn_sp:-0}" 'BEGIN{ print (s + 0 >= 10.0) ? 1 : 0 }')"
+if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=16/16" \
+  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=16/16 bit_exact=1" \
+  && [[ "$bn_sp_ok" == "1" ]] \
   && [[ -x "$ROOT/out/hs_sandhi.elf" && -x "$ROOT/out/hs_meter.elf" && -x "$ROOT/out/hs_word.elf" \
      && -x "$ROOT/out/hs_parse.elf" && -x "$ROOT/out/hs_export.elf" && -x "$ROOT/out/hs_esfr.elf" \
      && -x "$ROOT/out/hs_stem.elf" && -x "$ROOT/out/hs_mat.elf" && -x "$ROOT/out/hs_next.elf" \
-     && -x "$ROOT/out/hs_pour_wav.elf" && -s "$ROOT/out/.src_stamp" ]]; then
-  ok "v1.9.0 build-native --verify built & verified all 10 bare-metal x86-64 ELFs in out/"
+     && -x "$ROOT/out/hs_pour_wav.elf" && -x "$ROOT/out/hs_wav.elf" && -x "$ROOT/out/hs_world_wav.elf" \
+     && -x "$ROOT/out/hs_shape.elf" && -x "$ROOT/out/hs_world.elf" && -x "$ROOT/out/hs_cam.elf" \
+     && -x "$ROOT/out/hs_film.elf" && -s "$ROOT/out/.src_stamp" ]]; then
+  ok "v2.0.0 build-native --verify built & verified all 16 bare-metal x86-64 ELFs in out/ (speedup=${bn_sp}x >= 10x)"
 else
-  fail "v1.9.0 build-native --verify failed: $bn_out"
+  fail "v2.0.0 build-native --verify failed (speedup=${bn_sp:-missing}): $bn_out"
 fi
 
 nat_par_ok=1
@@ -498,17 +503,95 @@ HS_NATIVE=0 "$CLI" pour-wav "$nat_dir/pw0_hny.wav" 0.2 16000 0 > "$nat_dir/pw0_h
 cmp -s "$nat_dir/pw0_nat.wav" "$nat_dir/pw0_hny.wav" || nat_par_ok=0
 [[ "$(sha256sum "$nat_dir/pw0_nat.wav" | awk '{print $1}')" == "3a43bcc8a97446c445312b8ad88294de0f474e45e4fc62fdf119357e422c5fbe" ]] || nat_par_ok=0
 
-doc19="$("$CLI" doctor 2>&1)" || doc19=""
+# v2.0.0 new native CLI target #11: wav (Deva == IAST == HS_NATIVE=0, BG 1.1 SHA-256 + empty fallback)
+HS_NATIVE=1 "$CLI" wav "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" "$nat_dir/wv_d_nat.wav" 2000 8000 >/dev/null
+HS_NATIVE=1 "$CLI" wav "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ" "$nat_dir/wv_i_nat.wav" 2000 8000 >/dev/null
+HS_NATIVE=0 "$CLI" wav "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" "$nat_dir/wv_d_hny.wav" 2000 8000 >/dev/null
+cmp -s "$nat_dir/wv_d_nat.wav" "$nat_dir/wv_i_nat.wav" || nat_par_ok=0
+cmp -s "$nat_dir/wv_d_nat.wav" "$nat_dir/wv_d_hny.wav" || nat_par_ok=0
+[[ "$(sha256sum "$nat_dir/wv_d_nat.wav" | awk '{print $1}')" == "e95141361ae5b314a29ae399efbfd120c58c76eb5990e8238fb4bb6598c7138e" ]] || nat_par_ok=0
+HS_NATIVE=1 "$CLI" wav "123" "$nat_dir/wv_fb_nat.wav" 200 8000 >/dev/null
+HS_NATIVE=0 "$CLI" wav "123" "$nat_dir/wv_fb_hny.wav" 200 8000 >/dev/null
+cmp -s "$nat_dir/wv_fb_nat.wav" "$nat_dir/wv_fb_hny.wav" || nat_par_ok=0
+
+# v2.0.0 new native CLI target #12: world-wav (all 8 bilingual modes Deva+IAST + unknown silence)
+for ww_mode in "जलनादः" "jalanādaḥ" "पूरणस्वरः" "pūraṇasvaraḥ" "प्रवाहध्वनिः" "pravāhadhvaniḥ" "स्थिरमौनम्" "sthiramaunam" "आघातः" "āghātaḥ" "पवननादः" "pavananādaḥ" "दोलननादः" "dolananādaḥ" "समवायः" "samavāyaḥ" "अज्ञातम्"; do
+  HS_NATIVE=1 "$CLI" world-wav "$ww_mode" "$nat_dir/ww_nat.wav" 0.05 8000 128 160 440 1 >/dev/null
+  HS_NATIVE=0 "$CLI" world-wav "$ww_mode" "$nat_dir/ww_hny.wav" 0.05 8000 128 160 440 1 >/dev/null
+  cmp -s "$nat_dir/ww_nat.wav" "$nat_dir/ww_hny.wav" || nat_par_ok=0
+done
+
+# v2.0.0 new native CLI target #13: shape (all 4 shapes Deva+IAST + t=10^9 wave + unknown 0 B)
+for sh_w in "गोलः" "golaḥ" "घनाकृतिः" "ghanākṛtiḥ" "स्तम्भः" "stambhaḥ" "तरङ्गः" "taraṅgaḥ" "अज्ञातम्"; do
+  HS_NATIVE=1 "$CLI" shape "$sh_w" "$nat_dir/sh_nat.ppm" 0 >/dev/null
+  HS_NATIVE=0 "$CLI" shape "$sh_w" "$nat_dir/sh_hny.ppm" 0 >/dev/null
+  cmp -s "$nat_dir/sh_nat.ppm" "$nat_dir/sh_hny.ppm" || nat_par_ok=0
+done
+[[ "$(wc -c < "$nat_dir/sh_nat.ppm" | tr -d ' ')" -eq 0 ]] || nat_par_ok=0
+HS_NATIVE=1 "$CLI" shape "तरङ्गः" "$nat_dir/sh_1e9_nat.ppm" 1000000000 >/dev/null
+HS_NATIVE=0 "$CLI" shape "तरङ्गः" "$nat_dir/sh_1e9_hny.ppm" 1000000000 >/dev/null
+cmp -s "$nat_dir/sh_1e9_nat.ppm" "$nat_dir/sh_1e9_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/sh_1e9_nat.ppm" | tr -d ' ')" -eq 129615 ]] || nat_par_ok=0
+
+# v2.0.0 new native CLI target #14: world (Deva == IAST == HS_NATIVE=0 + transparent glass at non-zero tick t=7)
+HS_NATIVE=1 "$CLI" world "गोलः" "सुवर्णेन" "$nat_dir/wd_d_nat.ppm" 0 >/dev/null
+HS_NATIVE=1 "$CLI" world "golaḥ" "suvarṇena" "$nat_dir/wd_i_nat.ppm" 0 >/dev/null
+HS_NATIVE=0 "$CLI" world "गोलः" "सुवर्णेन" "$nat_dir/wd_d_hny.ppm" 0 >/dev/null
+cmp -s "$nat_dir/wd_d_nat.ppm" "$nat_dir/wd_i_nat.ppm" || nat_par_ok=0
+cmp -s "$nat_dir/wd_d_nat.ppm" "$nat_dir/wd_d_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/wd_d_nat.ppm" | tr -d ' ')" -eq 129615 ]] || nat_par_ok=0
+HS_NATIVE=1 "$CLI" world "गोलः" "काचेन" "$nat_dir/wd_gl_nat.ppm" 7 >/dev/null
+HS_NATIVE=0 "$CLI" world "गोलः" "काचेन" "$nat_dir/wd_gl_hny.ppm" 7 >/dev/null
+cmp -s "$nat_dir/wd_gl_nat.ppm" "$nat_dir/wd_gl_hny.ppm" || nat_par_ok=0
+
+# v2.0.0 new native CLI target #15: cam (Deva == IAST == HS_NATIVE=0 + non-zero tick + --dof)
+HS_NATIVE=1 "$CLI" cam "चित्रपटः" "$nat_dir/cm_d_nat.ppm" 0 >/dev/null
+HS_NATIVE=1 "$CLI" cam "citrapaṭaḥ" "$nat_dir/cm_i_nat.ppm" 0 >/dev/null
+HS_NATIVE=0 "$CLI" cam "चित्रपटः" "$nat_dir/cm_d_hny.ppm" 0 >/dev/null
+cmp -s "$nat_dir/cm_d_nat.ppm" "$nat_dir/cm_i_nat.ppm" || nat_par_ok=0
+cmp -s "$nat_dir/cm_d_nat.ppm" "$nat_dir/cm_d_hny.ppm" || nat_par_ok=0
+HS_NATIVE=1 "$CLI" cam "मध्यमः" "$nat_dir/cm_dof_nat.ppm" 5 --dof >/dev/null
+HS_NATIVE=0 "$CLI" cam "मध्यमः" "$nat_dir/cm_dof_hny.ppm" 5 --dof >/dev/null
+cmp -s "$nat_dir/cm_dof_nat.ppm" "$nat_dir/cm_dof_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/cm_dof_nat.ppm" | tr -d ' ')" -eq 129615 ]] || nat_par_ok=0
+
+# v2.0.0 new native CLI target #16: film (--480p, --hd, --1080p < 1s, Deva == IAST == HS_NATIVE=0, >8-word refusal)
+HS_NATIVE=1 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/fl480_d_nat.ppm" --480p 36 >/dev/null
+HS_NATIVE=1 "$CLI" film "sūryaḥ parvatam gacchati" "$nat_dir/fl480_i_nat.ppm" --480p 36 >/dev/null
+HS_NATIVE=0 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/fl480_d_hny.ppm" --480p 36 >/dev/null
+cmp -s "$nat_dir/fl480_d_nat.ppm" "$nat_dir/fl480_i_nat.ppm" || nat_par_ok=0
+cmp -s "$nat_dir/fl480_d_nat.ppm" "$nat_dir/fl480_d_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/fl480_d_nat.ppm" | tr -d ' ')" -eq 388815 ]] || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/flhd_nat.ppm" --hd 36 >/dev/null
+HS_NATIVE=0 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/flhd_hny.ppm" --hd 36 >/dev/null
+cmp -s "$nat_dir/flhd_nat.ppm" "$nat_dir/flhd_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/flhd_nat.ppm" | tr -d ' ')" -eq 691215 ]] || nat_par_ok=0
+
+fhd_t0="$(date +%s%3N)"
+HS_NATIVE=1 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/flfhd_nat.ppm" --1080p 36 >/dev/null
+fhd_t1="$(date +%s%3N)"
+HS_NATIVE=0 "$CLI" film "सूर्यः पर्वतम् गच्छति" "$nat_dir/flfhd_hny.ppm" --1080p 36 >/dev/null
+cmp -s "$nat_dir/flfhd_nat.ppm" "$nat_dir/flfhd_hny.ppm" || nat_par_ok=0
+[[ "$(wc -c < "$nat_dir/flfhd_nat.ppm" | tr -d ' ')" -eq 6220817 ]] || nat_par_ok=0
+(( fhd_t1 - fhd_t0 < 1000 )) || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" film "रामः वनात् ग्रामम् गच्छति" "$nat_dir/flfg_nat.ppm" --480p 36 >/dev/null
+HS_NATIVE=0 "$CLI" film "रामः वनात् ग्रामम् गच्छति" "$nat_dir/flfg_hny.ppm" --480p 36 >/dev/null
+cmp -s "$nat_dir/flfg_nat.ppm" "$nat_dir/flfg_hny.ppm" || nat_par_ok=0
+if HS_NATIVE=1 "$CLI" film "w1 w2 w3 w4 w5 w6 w7 w8 w9" "$nat_dir/fl_bad.ppm" --480p 0 >/dev/null 2>&1; then nat_par_ok=0; fi
+
+doc20="$("$CLI" doctor 2>&1)" || doc20=""
 rm -rf "$nat_dir"
 
 if (( nat_par_ok == 1 )) \
-  && printf "%s\n" "$doc19" | grep -q "version=v1.9.0" \
-  && printf "%s\n" "$doc19" | grep -q "hs_native=1 native_elfs=10/10" \
-  && printf "%s\n" "$doc19" | grep -q "libs=46 collisions=0" \
-  && printf "%s\n" "$doc19" | grep -q "skills_ok=1"; then
-  ok "v1.9.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (all 10 cmds: sandhi/meter/word/parse/export[wgsl,glsl,usda]/esfr/stem/mat/next/pour-wav[hits=1,0]) + doctor native_elfs=10/10"
+  && printf "%s\n" "$doc20" | grep -q "version=v2.0.0" \
+  && printf "%s\n" "$doc20" | grep -q "hs_native=1 native_elfs=16/16" \
+  && printf "%s\n" "$doc20" | grep -q "libs=46 collisions=0" \
+  && printf "%s\n" "$doc20" | grep -q "skills_ok=1"; then
+  ok "v2.0.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (ALL 16/16 cmds incl. wav/world-wav[8]/shape[4+1e9+0B]/world[glass@t7]/cam[dof@t5]/film[480p,hd,1080p=$((fhd_t1 - fhd_t0))ms]) + doctor native_elfs=16/16"
 else
-  fail "v1.9.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok doctor=$doc19)"
+  fail "v2.0.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc20)"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
