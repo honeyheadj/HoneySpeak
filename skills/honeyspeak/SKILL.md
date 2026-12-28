@@ -1,15 +1,15 @@
 ---
 name: honeyspeak
-description: Primary programming and agent-communication language across the Honey workspace. Natural-language Sanskrit in HoneySpeak v1.8.0 (Devanagari or IAST, 12 layers, 46 unified libraries incl. native_compiler.hny) with pre-compiled bare-metal x86-64 native CLI execution (`build-native`, `HS_NATIVE=auto|1|0`, 10x-136x speedup, 100% SHA-256 parity) and integrated HoneySpeakC native compiling (auto tree-shaking, O(log T) jumps, direct SPIR-V/AVX2/RISC-V/Verilog silicon emission, zero Rust/C/Python/JS).
+description: Primary programming and agent-communication language across the Honey workspace. Natural-language Sanskrit in HoneySpeak v1.9.0 (Devanagari or IAST, 12 layers, 46 unified libraries incl. native_compiler.hny) with pre-compiled bare-metal x86-64 native CLI execution (`build-native`, 10/10 ELFs incl. physics-coupled `pour-wav`, `HS_NATIVE=auto|1|0`, 53x aggregate / up to 91x speedup, 100% SHA-256 parity) and integrated HoneySpeakC native compiling (auto tree-shaking, O(log T) jumps, direct SPIR-V/AVX2/RISC-V/Verilog silicon emission, zero Rust/C/Python/JS).
 ---
 
-# HoneySpeak v1.8.0 — Primary Workspace Programming Skill
+# HoneySpeak v1.9.0 — Primary Workspace Programming Skill
 
 *Terminology follows `GLOSSARY.md`; self-hosted compilation & silicon emission follow the **`honeyspeakc`** skill (`/home/kingchipo/AGDEV/honeyspeakc/`); swarm intelligence follows **`honeyswarm`** (`/home/kingchipo/AGDEV/HoneySwarm/`); live versions & MCP routing follow `honey_versions {}` and `mcp/honey/instructions.md`.*
 
 **HoneySpeak is the primary language across the entire workspace**, compiled natively by **HoneySpeakC (`मधुवाक्संकलकः`, `/home/kingchipo/AGDEV/honeyspeakc/`)** and hosted on stock Honey V1 (`~/bin/hny`). Everything going forward is natively aligned in HoneySpeak + HoneySpeakC — **ZERO Rust, ZERO C, ZERO LLVM/Cranelift, ZERO Python, ZERO JS**, and **JUMPS & HOLDINGS ONLY (`Nothing stepped.`)**.
 
-- **Unified HoneySpeak v1.8.0 (`/home/kingchipo/AGDEV/honeyspeak/`):** full sandhi + *padapāṭha* across all **46 unified libraries (12 layers + Library `#46` `native_compiler.hny`, single `libs.list` manifest)**, **pre-compiled bare-metal Linux x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, `out/hs_{sandhi,meter,word,parse,export,esfr}.elf`, `< 0.5 s` total build, `HS_NATIVE=auto|1|0`, 10×–136× speedup, cryptographic `.src_stamp` freshness check, 100% byte-for-byte SHA-256 parity with `HS_NATIVE=0`)**, auto-tree-shaken general CLI execution (`HS_FAST=1`, 4×–11× faster via `honeyspeakc`), native compiler bridge commands (`shake`, `compile`, `build-native`, `build`, `audit-stepping`, `doctor`), Law L1 `--stepping`/`--fast` gate, plus portable `~/bin/hny_gpu` production GPU rendering/video/live playback.
+- **Unified HoneySpeak v1.9.0 (`/home/kingchipo/AGDEV/honeyspeak/`):** full sandhi + *padapāṭha* across all **46 unified libraries (12 layers + Library `#46` `native_compiler.hny`, single `libs.list` manifest)**, **pre-compiled bare-metal Linux x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, 10/10 ELFs: `out/hs_{sandhi,meter,word,parse,export,esfr,stem,mat,next,pour_wav}.elf`, `~0.4 s` total build, `HS_NATIVE=auto|1|0`, `53×` aggregate / up to `91×` speedup, cryptographic `.src_stamp` freshness check, 100% byte-for-byte SHA-256 parity with `HS_NATIVE=0`)**, auto-tree-shaken general CLI execution (`HS_FAST=1`, 4×–11× faster via `honeyspeakc`), native compiler bridge commands (`shake`, `compile`, `build-native`, `build`, `audit-stepping`, `doctor`), Law L1 `--stepping`/`--fast` gate, plus portable `~/bin/hny_gpu` production GPU rendering/video/live playback.
 - **Self-Hosted HoneySpeak Compiler (`honeyspeakc`, `/home/kingchipo/AGDEV/honeyspeakc/`):** Use **`honeyspeakc`** (or the native 12-tool `honeyspeakc` MCP server) for **tree-shaking multi-MiB `.hny` bundles (`> 99%` reduction)**, **algebraic `after T` jump lowering ($O(\log T)$, `Nothing stepped.`)**, **32-family bilingual witness compilation (`C13`)**, **direct SPIR-V 1.3 GPU compute binaries**, **direct native x86-64/AVX2 SIMD & RISC-V RVV ELF-64 binaries**, and **1-cycle Verilog-2001 systolic hardware netlists** — never concatenate 3+ MiB of dead code or write slow byte-by-byte `until` loops!
 - **Graphify-First Navigation (`graphify-local` MCP):** Before grepping across the 46 HoneySpeak libraries, query **`graphify-local`** (`query_graph`, `get_node`, `get_neighbors`, `shortest_path`, `god_nodes`) over `/home/kingchipo/AGDEV/honeyspeakc/graphify-out/graph.json` (rebuilt via zero-Python `honeyspeakc/build_graphify.sh` or `hsc_graphify` MCP tool).
 - **Live MCP post bridge (`honeymcp/post/`):** distinct post dialect requiring *padapāṭha* (words-apart) per `honeymcp/post/RULE.md` and `post/sounds.hny` (54 counted post characters vs 50-element *varṇamālā*).
@@ -38,14 +38,14 @@ description: Primary programming and agent-communication language across the Hon
 ```bash
 cd /home/kingchipo/AGDEV/honeyspeak
 
-# Pre-compile bare-metal x86-64 native CLI binaries (out/hs_{sandhi,meter,word,parse,export,esfr}.elf)
-./honeyspeak.sh build-native [--verify]                       # Build all 6 ELFs in < 0.5 s & optionally verify SHA-256 parity vs HS_NATIVE=0
+# Pre-compile bare-metal x86-64 native CLI binaries (10/10: out/hs_{sandhi,meter,word,parse,export,esfr,stem,mat,next,pour_wav}.elf)
+./honeyspeak.sh build-native [--verify]                       # Build all 10 ELFs in ~0.4 s & optionally verify SHA-256 parity vs HS_NATIVE=0
 # Transparent native CLI dispatch: HS_NATIVE=auto (default), HS_NATIVE=1 (require/auto-build ELF), HS_NATIVE=0 (pure Honey V1 referee)
 
 # Fast tree-shaken interactive / one-shot CLI (all 46 libraries auto-shaken via HoneySpeakC; HS_FAST=0 disables)
 ./honeyspeak.sh ask '<expr>' [--values] [--orders N]
 ./honeyspeak.sh run my_program.hny [--values] [--orders N]
-./honeyspeak.sh doctor                                        # Instant health check (46 libs, 0 collisions, native_elfs=6/6, HoneySpeakC, 8 skills)
+./honeyspeak.sh doctor                                        # Instant health check (46 libs, 0 collisions, native_elfs=10/10, HoneySpeakC, 8 skills)
 
 # Integrated HoneySpeakC Native Compiling (general x86-64 ELF-64 + witnesses + silicon)
 ./honeyspeak.sh compile prog.hny --target native -o /tmp/prog.elf --verify --run

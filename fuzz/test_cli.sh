@@ -406,17 +406,18 @@ else
   fail "v1.7.0 HoneySpeakC bridge check failed (cmp_nat=$cmp_nat run_nat=$run_nat)"
 fi
 
-# 26. v1.8.0 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 6 commands + doctor)
-nat_dir="$(mktemp -d /tmp/hs_cli_nat18.XXXXXX)"
+# 26. v1.9.0 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 10 commands + doctor)
+nat_dir="$(mktemp -d /tmp/hs_cli_nat19.XXXXXX)"
 bn_out="$("$CLI" build-native --verify 2>&1)" || bn_out=""
-if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=6/6" \
-  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=6/6 bit_exact=1" \
+if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=10/10" \
+  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=10/10 bit_exact=1" \
   && [[ -x "$ROOT/out/hs_sandhi.elf" && -x "$ROOT/out/hs_meter.elf" && -x "$ROOT/out/hs_word.elf" \
      && -x "$ROOT/out/hs_parse.elf" && -x "$ROOT/out/hs_export.elf" && -x "$ROOT/out/hs_esfr.elf" \
-     && -s "$ROOT/out/.src_stamp" ]]; then
-  ok "v1.8.0 build-native --verify built & verified all 6 bare-metal x86-64 ELFs in out/"
+     && -x "$ROOT/out/hs_stem.elf" && -x "$ROOT/out/hs_mat.elf" && -x "$ROOT/out/hs_next.elf" \
+     && -x "$ROOT/out/hs_pour_wav.elf" && -s "$ROOT/out/.src_stamp" ]]; then
+  ok "v1.9.0 build-native --verify built & verified all 10 bare-metal x86-64 ELFs in out/"
 else
-  fail "v1.8.0 build-native --verify failed: $bn_out"
+  fail "v1.9.0 build-native --verify failed: $bn_out"
 fi
 
 nat_par_ok=1
@@ -452,17 +453,62 @@ HS_NATIVE=0 "$CLI" esfr "$nat_dir/ef_hny.wgsl" "गोलः" "रजतेन" 
 cmp -s "$nat_dir/ef_nat.wgsl" "$nat_dir/ef_hny.wgsl" || nat_par_ok=0
 grep -q "^wrote .* bytes, sha256: " "$nat_dir/ef_nat_msg" || nat_par_ok=0
 
-doc18="$("$CLI" doctor 2>&1)" || doc18=""
+for st_arg in "Isaac" "Honey" 'A"B\C'; do
+  HS_NATIVE=1 "$CLI" stem "$st_arg" > "$nat_dir/st_nat"
+  HS_NATIVE=0 "$CLI" stem "$st_arg" > "$nat_dir/st_hny"
+  cmp -s "$nat_dir/st_nat" "$nat_dir/st_hny" || nat_par_ok=0
+done
+
+for msent in "snigdham suvarṇena" "सुवर्णेन काचेन गोलः" "रामः वनम् गच्छति"; do
+  HS_NATIVE=1 "$CLI" mat "$msent" --values > "$nat_dir/mt_nat"
+  HS_NATIVE=0 "$CLI" mat "$msent" --values > "$nat_dir/mt_hny"
+  cmp -s "$nat_dir/mt_nat" "$nat_dir/mt_hny" || nat_par_ok=0
+done
+HS_NATIVE=1 "$CLI" mat "snigdham suvarṇena" > "$nat_dir/mtdef_nat"
+grep -q "decided" "$nat_dir/mtdef_nat" || nat_par_ok=0
+if HS_NATIVE=1 "$CLI" mat "w1 w2 w3 w4 w5 w6 w7 w8 w9" --values >/dev/null 2>&1; then nat_par_ok=0; fi
+
+HS_NATIVE=1 "$CLI" next 1 1 2 3 5 --values > "$nat_dir/nx1_nat"
+HS_NATIVE=0 "$CLI" next 1 1 2 3 5 --values > "$nat_dir/nx1_hny"
+cmp -s "$nat_dir/nx1_nat" "$nat_dir/nx1_hny" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" next 1 2 4 --values > "$nat_dir/nx2_nat"
+HS_NATIVE=0 "$CLI" next 1 2 4 --values > "$nat_dir/nx2_hny"
+cmp -s "$nat_dir/nx2_nat" "$nat_dir/nx2_hny" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" next 1 2 5 14 42 --values > "$nat_dir/nx3_nat"
+HS_NATIVE=0 "$CLI" next 1 2 5 14 42 --values > "$nat_dir/nx3_hny"
+cmp -s "$nat_dir/nx3_nat" "$nat_dir/nx3_hny" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" next -5 -3 -1 1 --values > "$nat_dir/nx4_nat"
+HS_NATIVE=0 "$CLI" next -5 -3 -1 1 --values > "$nat_dir/nx4_hny"
+cmp -s "$nat_dir/nx4_nat" "$nat_dir/nx4_hny" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" next 1 1 2 3 5 > "$nat_dir/nxdef_nat"
+grep -q "decided" "$nat_dir/nxdef_nat" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" pour-wav "$nat_dir/pw1_nat.wav" 0.2 16000 1 > "$nat_dir/pw1_nat_msg"
+HS_NATIVE=0 "$CLI" pour-wav "$nat_dir/pw1_hny.wav" 0.2 16000 1 > "$nat_dir/pw1_hny_msg"
+cmp -s "$nat_dir/pw1_nat.wav" "$nat_dir/pw1_hny.wav" || nat_par_ok=0
+[[ "$(sha256sum "$nat_dir/pw1_nat.wav" | awk '{print $1}')" == "945e0e7d9c471298c73473066dd9b586613bbc1576adf13059f63ff7f1a3e986" ]] || nat_par_ok=0
+grep -q "^wrote .* (6444 bytes, sha256: 945e0e7d9c471298c73473066dd9b586613bbc1576adf13059f63ff7f1a3e986)" "$nat_dir/pw1_nat_msg" || nat_par_ok=0
+
+HS_NATIVE=1 "$CLI" pour-wav "$nat_dir/pw0_nat.wav" 0.2 16000 0 > "$nat_dir/pw0_nat_msg"
+HS_NATIVE=0 "$CLI" pour-wav "$nat_dir/pw0_hny.wav" 0.2 16000 0 > "$nat_dir/pw0_hny_msg"
+cmp -s "$nat_dir/pw0_nat.wav" "$nat_dir/pw0_hny.wav" || nat_par_ok=0
+[[ "$(sha256sum "$nat_dir/pw0_nat.wav" | awk '{print $1}')" == "3a43bcc8a97446c445312b8ad88294de0f474e45e4fc62fdf119357e422c5fbe" ]] || nat_par_ok=0
+
+doc19="$("$CLI" doctor 2>&1)" || doc19=""
 rm -rf "$nat_dir"
 
 if (( nat_par_ok == 1 )) \
-  && printf "%s\n" "$doc18" | grep -q "version=v1.8.0" \
-  && printf "%s\n" "$doc18" | grep -q "hs_native=1 native_elfs=6/6" \
-  && printf "%s\n" "$doc18" | grep -q "libs=46 collisions=0" \
-  && printf "%s\n" "$doc18" | grep -q "skills_ok=1"; then
-  ok "v1.8.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (sandhi/meter/word/parse/export[wgsl,glsl,usda]/esfr) + doctor native_elfs=6/6"
+  && printf "%s\n" "$doc19" | grep -q "version=v1.9.0" \
+  && printf "%s\n" "$doc19" | grep -q "hs_native=1 native_elfs=10/10" \
+  && printf "%s\n" "$doc19" | grep -q "libs=46 collisions=0" \
+  && printf "%s\n" "$doc19" | grep -q "skills_ok=1"; then
+  ok "v1.9.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (all 10 cmds: sandhi/meter/word/parse/export[wgsl,glsl,usda]/esfr/stem/mat/next/pour-wav[hits=1,0]) + doctor native_elfs=10/10"
 else
-  fail "v1.8.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok doctor=$doc18)"
+  fail "v1.9.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok doctor=$doc19)"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

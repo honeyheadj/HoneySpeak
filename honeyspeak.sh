@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.8.0 Interactive CLI Wrapper, Native CLI Execution Engine & REPL
+# HoneySpeak v1.9.0 Interactive CLI Wrapper, Native CLI Execution Engine & REPL
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + bare-metal x86-64 ELFs (`out/hs_*.elf`) + coreutils (+ Node.js for `studio` HTTP).
-# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for 10x-100x faster sandhi/meter/word/parse/export/esfr,
+# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for 10x-136x faster sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav,
 # plus HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for general expressions.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies upstream repos.
 
@@ -9,13 +9,13 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
-HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.8.0')"
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.9.0')"
 HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
 HS_FAST="${HS_FAST:-1}"
 HS_NATIVE="${HS_NATIVE:-auto}"
 HS_NATIVE_DIR="$ROOT/out"
 HS_NATIVE_STAMP="$HS_NATIVE_DIR/.src_stamp"
-HS_NATIVE_CMDS=(sandhi meter word parse export esfr)
+HS_NATIVE_CMDS=(sandhi meter word parse export esfr stem mat next pour_wav)
 
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
@@ -433,7 +433,7 @@ Usage:
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
   ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
                                                            Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
-  ./honeyspeak.sh build-native [--verify]                  Pre-compile all 6 core CLI commands (sandhi/meter/word/parse/export/esfr) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
+  ./honeyspeak.sh build-native [--verify]                  Pre-compile all 10 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
   ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
   ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
@@ -625,10 +625,11 @@ cmd_build_native() {
       -h|--help)
         cat <<'EOF'
 usage: honeyspeak.sh build-native [--verify]
-Pre-compile all 6 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
-  out/hs_sandhi.elf  out/hs_meter.elf  out/hs_word.elf  out/hs_parse.elf  out/hs_export.elf  out/hs_esfr.elf
+Pre-compile all 10 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
+  out/hs_sandhi.elf  out/hs_meter.elf  out/hs_word.elf  out/hs_parse.elf  out/hs_export.elf
+  out/hs_esfr.elf    out/hs_stem.elf   out/hs_mat.elf   out/hs_next.elf   out/hs_pour_wav.elf
 Honors HS_NATIVE=auto|1|0 (default: auto), HSC_COMPILE_BIN, HSC_TREESHAKE_BIN, and HONEYSPEAKC_ROOT.
-With --verify, cross-checks all 6 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
+With --verify, cross-checks all 10 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
 EOF
         return 0 ;;
       *) echo "error: build-native: unknown option $1" >&2; return 1 ;;
@@ -766,13 +767,97 @@ HS_EOF
   total_bytes=$((total_bytes + sz))
   printf '  built out/hs_esfr.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
 
-  # Write atomic source stamp only after all 6 ELFs succeed
+  # 7. hs_stem.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'bytes(text([in_skt_stem(arg_str(1)), text(10)]))' \
+    "$tmpd/stem.hny" || { rm -rf "$tmpd"; return 1; }
+  hs_bn_compile "$tmpd/stem.hny" "$HS_NATIVE_DIR/hs_stem.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_stem.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_stem.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 8. hs_mat.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[pm_mat_check([arg_str(1), arg_str(2), arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8)]), pm_sentence_mat([arg_str(1), arg_str(2), arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8)])]' \
+    "$tmpd/mat_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/mat_shk.hny" > "$tmpd/mat.hny"
+  cat >> "$tmpd/mat.hny" <<'HS_EOF'
+hs_nat_mat_st(s) = [["796543039734948683202017988776773087965024781151051263038100106718309988", "207461631783769098010567480971803026209875388938650027224522419959390431726449547560299312695570021"] at [s == "a wall: conflicting materials on one line"], "28258975315420516"] at [s == "decided"]
+hs_nat_mat_m(m) = text(["[7881708801935106412, [", text(m at [0], 10), ", ", text(m at [1], 10), ", ", text(m at [2], 10), ", ", text(m at [3], 10), ", ", text(m at [4], 10), ", ", text(m at [5], 10), ", ", text(m at [6], 10), ", ", text(m at [7], 10), ", ", text(m at [8], 10), ", ", text(m at [9], 10), "]]", text(10)])
+hs_nat_mat_go(w) = text(["[8319381538419076711, ", hs_nat_mat_st(pm_mat_check(w)), "]", text(10), hs_nat_mat_m(pm_sentence_mat(w))])
+ask bytes(hs_nat_mat_go([arg_str(1), arg_str(2), arg_str(3), arg_str(4), arg_str(5), arg_str(6), arg_str(7), arg_str(8)]))
+HS_EOF
+  hs_bn_compile "$tmpd/mat.hny" "$HS_NATIVE_DIR/hs_mat.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_mat.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_mat.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 9. hs_next.elf (46-lib bundle, allow_until=1)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'ir_adjudicate([1, 2, 3])' \
+    "$tmpd/next_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/next_shk.hny" > "$tmpd/next.hny"
+  cat >> "$tmpd/next.hny" <<'HS_EOF'
+hs_nat_nx_s(b, i, n) = [b, i + 1 + 0 * buf_set(b, i, arg(i + 1)), n]
+hs_nat_nx_d(b, i, n) = i >= n
+-- choice hs_nat_next_argv: bounded CLI argv integer list load (1..argc)
+hs_nat_nx_argv(n) = until(hs_nat_nx_s(buf_new(n), 0, n), hs_nat_nx_d) at 0
+hs_nat_nx_st(s) = [[1852796517, 1702258030] at [s == "even"], 1818583406] at [s == "lean"]
+hs_nat_nx_fmt(r) = [hs_nat_nx_st(r at [0]), r at [1], r at [2], r at [3]]
+ask hs_nat_nx_fmt(ir_adjudicate(hs_nat_nx_argv(argc())))
+HS_EOF
+  hs_bn_compile "$tmpd/next.hny" "$HS_NATIVE_DIR/hs_next.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_next.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_next.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 10. hs_pour_wav.elf (46-lib bundle, allow_until=1; physics-coupled 16-bit PCM RIFF/WAVE)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    'wa_pour_sample_i16(0, 100, 16000, 232, 38, 28, 1)' \
+    "$tmpd/pour_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/pour_shk.hny" > "$tmpd/pour.hny"
+  cat >> "$tmpd/pour.hny" <<'HS_EOF'
+hs_nat_pw_u16(bc, v) = bcat_byte(bcat_byte(bc, v mod 256), (v div 256) mod 256)
+hs_nat_pw_u32(bc, v) = hs_nat_pw_u16(hs_nat_pw_u16(bc, v mod 65536), (v div 65536) mod 65536)
+hs_nat_pw_hdr(bc, n, hz) = hs_nat_pw_u32(bcat_push(hs_nat_pw_u16(hs_nat_pw_u16(hs_nat_pw_u32(hs_nat_pw_u32(hs_nat_pw_u16(hs_nat_pw_u16(hs_nat_pw_u32(bcat_push(hs_nat_pw_u32(bcat_push(bc, "RIFF", 0, 4), 36 + 2 * n), "WAVEfmt ", 0, 8), 16), 1), 1), hz), 2 * hz), 2), 16), "data", 0, 4), 2 * n)
+hs_nat_pw_smp(bc, s) = hs_nat_pw_u16(bc, s + 65536 * (s < 0))
+hs_nat_pw_env(i, n, fn) = g_low(g_low(256, (256 * i) div fn), g_low(256, (256 * (n - 1 - i)) div fn))
+hs_nat_pw_fill2(val, sq_l0, sq_h0) = [[(320 * sq_l0 * g_pos(sq_h0 - wa_isqrt_s(g_top(68719476736, 1065151889408 - val)))) div 58720256, (320 * sq_l0 * g_pos(sq_h0 - 262144)) div 58720256] at [val >= 996432412672], 0] at [val <= 163208757248]
+hs_nat_pw_ph(i, hz, sq_l0, sq_h0, fov, i_ov) = hs_nat_pw_fill2((163208757248 + 120259084288 * i) div hz, sq_l0, sq_h0) + [0, (fov * 1024 * (i - i_ov)) div hz] at [i > i_ov]
+hs_nat_pw_hit2(i, hz, ov, ph) = [wa_helm_wave(ph) * 46 + wa_bubbles(i, hz) + wa_rush(i) * 20 + wa_fizz(i) * 10, wa_helm_wave(ph) * 26 + wa_bubbles(i, hz) + wa_rush(i) * 38 + wa_fizz(i) * 22 + wa_patter(i, hz) * 18] at [ov > 0]
+hs_nat_pw_hit(i, n, hz, fn, sq_l0, sq_h0, fov, i_ov, tf) = g_clamp((hs_nat_pw_hit2(i, hz, ((i * 16) div hz) > tf, hs_nat_pw_ph(i, hz, sq_l0, sq_h0, fov, i_ov)) * hs_nat_pw_env(i, n, fn)) div 256, 0 - 32767, 32767)
+hs_nat_pw_miss(i, n, hz, fn) = g_clamp((((wa_bubbles(i, hz) div 2) + wa_rush(i) * 42 + wa_fizz(i) * 24 + wa_patter(i, hz) * 28) * hs_nat_pw_env(i, n, fn)) div 256, 0 - 32767, 32767)
+hs_nat_pw_sh(bc, i, n, hz, fn, sq_l0, sq_h0, fov, i_ov, tf) = [hs_nat_pw_smp(bc, hs_nat_pw_hit(i, n, hz, fn, sq_l0, sq_h0, fov, i_ov, tf)), i + 1, n, hz, fn, sq_l0, sq_h0, fov, i_ov, tf]
+hs_nat_pw_dh(bc, i, n, hz, fn, sq_l0, sq_h0, fov, i_ov, tf) = i >= n
+hs_nat_pw_sm(bc, i, n, hz, fn) = [hs_nat_pw_smp(bc, hs_nat_pw_miss(i, n, hz, fn)), i + 1, n, hz, fn]
+hs_nat_pw_dm(bc, i, n, hz, fn) = i >= n
+-- choice hs_nat_pour_wav_hit: bounded 16-bit PCM WAV sample synthesis loop (hits=1)
+hs_nat_pw_run_h(n, hz, fn) = until(hs_nat_pw_sh(hs_nat_pw_hdr(bcat_new(44 + 2 * n), n, hz), 0, n, hz, fn, wa_isqrt_s(1065151889408), wa_isqrt_s(901943132160), wa_helmholtz_hz(232, 232, WA_BASE_HZ), (194 * hz) div 28, ph_cp_tfull_q4(38, 232, 28)), hs_nat_pw_dh) at 0
+-- choice hs_nat_pour_wav_miss: bounded 16-bit PCM WAV sample synthesis loop (hits=0)
+hs_nat_pw_run_m(n, hz, fn) = until(hs_nat_pw_sm(hs_nat_pw_hdr(bcat_new(44 + 2 * n), n, hz), 0, n, hz, fn), hs_nat_pw_dm) at 0
+hs_nat_pw_go(n, hz, hits) = [hs_nat_pw_run_m(n, hz, wa_fade_n(n, hz)), hs_nat_pw_run_h(n, hz, wa_fade_n(n, hz))] at [hits == 1]
+ask bytes(hs_nat_pw_go(g_top(1, arg(1)), g_top(1, arg(2)), arg(3)))
+HS_EOF
+  hs_bn_compile "$tmpd/pour.hny" "$HS_NATIVE_DIR/hs_pour_wav.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_pour_wav.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_pour_wav.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # Write atomic source stamp only after all 10 ELFs succeed
   local tmp_st="${HS_NATIVE_STAMP}.tmp.$$"
   hs_src_stamp > "$tmp_st"
   mv -f "$tmp_st" "$HS_NATIVE_STAMP"
 
   t_all1="$(date +%s%3N)"
-  printf 'HS_BUILD_NATIVE_OK: elfs=6/6 total_bytes=%s total_ms=%s out=%s\n' \
+  printf 'HS_BUILD_NATIVE_OK: elfs=10/10 total_bytes=%s total_ms=%s out=%s\n' \
     "$total_bytes" "$((t_all1 - t_all0))" "$HS_NATIVE_DIR"
 
   if (( verify == 1 )); then
@@ -810,7 +895,7 @@ HS_EOF
       tot_hny=$((tot_hny + h_ms))
       sp="$(LC_ALL=C awk -v a="$h_ms" -v b="$n_ms" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
       sha="$(sha256sum "$f_nat" | awk '{print substr($1,1,16)}')"
-      printf '  [EXACT] %-6s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
+      printf '  [EXACT] %-8s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
         "$label" "$n_ms" "$h_ms" "$sp" "$sha"
     }
 
@@ -834,16 +919,20 @@ HS_EOF
       tot_hny=$((tot_hny + h_ms))
       sp="$(LC_ALL=C awk -v a="$h_ms" -v b="$n_ms" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
       sha="$(sha256sum "$f_nat" | awk '{print substr($1,1,16)}')"
-      printf '  [EXACT] %-6s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
+      printf '  [EXACT] %-8s native_ms=%-4s hny_ms=%-5s speedup=%sx sha256=%s...\n' \
         "export" "$n_ms" "$h_ms" "$sp" "$sha"
     }
 
-    hs_bn_verify_one sandhi stdout sandhi "इति" "अपि" || v_fail=1
-    hs_bn_verify_one meter  stdout meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values || v_fail=1
-    hs_bn_verify_one word   stdout word "गच्छति" || v_fail=1
-    hs_bn_verify_one parse  stdout parse "रामः वनम् गच्छति" || v_fail=1
+    hs_bn_verify_one sandhi   stdout sandhi "इति" "अपि" || v_fail=1
+    hs_bn_verify_one meter    stdout meter "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः" --values || v_fail=1
+    hs_bn_verify_one word     stdout word "गच्छति" || v_fail=1
+    hs_bn_verify_one parse    stdout parse "रामः वनम् गच्छति" || v_fail=1
     hs_bn_verify_export || v_fail=1
-    hs_bn_verify_one esfr   file   esfr "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 || v_fail=1
+    hs_bn_verify_one esfr     file   esfr "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 || v_fail=1
+    hs_bn_verify_one stem     stdout stem "Isaac" || v_fail=1
+    hs_bn_verify_one mat      stdout mat "गोलः स्निग्धम् सुवर्णेन भवति" --values || v_fail=1
+    hs_bn_verify_one next     stdout next 1 1 2 3 5 --values || v_fail=1
+    hs_bn_verify_one pour_wav file   pour-wav 0.2 16000 1 || v_fail=1
 
     if (( v_fail != 0 )); then
       rm -rf "$tmpd"
@@ -851,7 +940,7 @@ HS_EOF
     fi
     local tot_sp
     tot_sp="$(LC_ALL=C awk -v a="$tot_hny" -v b="$tot_nat" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
-    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=6/6 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
+    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=10/10 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
       "$tot_nat" "$tot_hny" "$tot_sp"
   fi
 
@@ -978,12 +1067,16 @@ ask [\"weights\", sd_anustubh_weights(hs_cli_v)]" "$@"
 
 cmd_next() {
   (( $# >= 2 )) || { echo "usage: honeyspeak.sh next <n1> <n2> ..." >&2; return 1; }
-  local arr="[" first=1 x
-  local -a extra=()
+  local arr="[" first=1 x want_values=0 big_int=0 digits
+  local -a extra=() nums=()
   for x in "$@"; do
     if [[ "$x" == "--values" ]]; then
       extra+=("--values")
+      want_values=1
     elif [[ "$x" =~ ^-?[0-9]+$ ]]; then
+      nums+=("$x")
+      digits="${x#-}"
+      (( ${#digits} > 17 )) && big_int=1
       ((first)) || arr+=", "
       if [[ "$x" == -* ]]; then
         arr+="(0 - ${x#-})"
@@ -996,12 +1089,30 @@ cmd_next() {
       return 1
     fi
   done
+  if (( want_values == 1 && big_int == 0 && ${#nums[@]} >= 1 )); then
+    local nat_rc=0
+    hs_use_native next || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      "$HS_NATIVE_DIR/hs_next.elf" "${nums[@]}"
+      return $?
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+  fi
   arr+="]"
   run_query_code "ask ir_adjudicate($arr)" "${extra[@]}"
 }
 
 cmd_stem() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh stem <name>" >&2; return 1; }
+  local nat_rc=0
+  hs_use_native stem || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    "$HS_NATIVE_DIR/hs_stem.elf" "$1"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   local qw
   qw="$(hny_quote "$1")"
   run_query_code "ask bytes(text([in_skt_stem($qw), text(10)]))" --bytes
@@ -1032,6 +1143,14 @@ EOF
   local n_samples
   n_samples="$(dur_hz_to_samples "$dur_s" "$hz")" || return 1
   mkdir -p "$(dirname "$out")"
+  local nat_rc=0
+  hs_use_native pour_wav || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    run_native_bytes_to_file "$out" "$HS_NATIVE_DIR/hs_pour_wav.elf" "$n_samples" "$hz" "$hits"
+    return $?
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
   run_bytes_to_file "ask bytes(wa_pour_wav($n_samples, $hz, 232, 38, 28, $hits))" "$out"
 }
 
@@ -1092,6 +1211,28 @@ cmd_mat() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh mat \"<sentence>\" [--values]" >&2; return 1; }
   local sent="$1"
   shift
+  local -a words=()
+  read -r -a words <<< "$sent"
+  if (( ${#words[@]} == 0 )); then
+    echo "error: empty sentence" >&2
+    return 1
+  fi
+  if (( ${#words[@]} > 8 )); then
+    echo "error: sentence has ${#words[@]} words (HoneySpeak line holds at most 8 slots W[0..7]; refusing silent truncation)" >&2
+    return 1
+  fi
+  if (( $# == 1 )) && [[ "$1" == "--values" ]]; then
+    local nat_rc=0
+    hs_use_native mat || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      "$HS_NATIVE_DIR/hs_mat.elf" \
+        "${words[0]:-}" "${words[1]:-}" "${words[2]:-}" "${words[3]:-}" \
+        "${words[4]:-}" "${words[5]:-}" "${words[6]:-}" "${words[7]:-}"
+      return $?
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+  fi
   local w8
   w8="$(hny_words8 "$sent")" || return 1
   run_query_code "hs_cli_mw = $w8
@@ -1428,7 +1569,19 @@ cmd_video() {
       pour_n="$(dur_hz_to_samples "$dur" "$pour_hz")" || { [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"; return 1; }
     fi
     tmp_wav="$(mktemp /tmp/honeyspeak_pour_audio.XXXXXX.wav)"
-    if ! run_bytes_to_file "ask bytes(wa_pour_wav($pour_n, $pour_hz, 232, 38, 28, 1))" "$tmp_wav"; then
+    local pw_nat_rc=0
+    hs_use_native pour_wav || pw_nat_rc=$?
+    if (( pw_nat_rc == 0 )); then
+      if ! run_native_bytes_to_file "$tmp_wav" "$HS_NATIVE_DIR/hs_pour_wav.elf" "$pour_n" "$pour_hz" 1; then
+        rm -f "$tmp_wav"
+        [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+        return 1
+      fi
+    elif (( pw_nat_rc == 2 )); then
+      rm -f "$tmp_wav"
+      [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
+      return 1
+    elif ! run_bytes_to_file "ask bytes(wa_pour_wav($pour_n, $pour_hz, 232, 38, 28, 1))" "$tmp_wav"; then
       rm -f "$tmp_wav"
       [[ -n "$tmp_wgsl" ]] && rm -f "$tmp_wgsl"
       return 1
