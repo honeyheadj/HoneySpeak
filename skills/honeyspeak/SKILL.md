@@ -43,7 +43,9 @@ cd /home/kingchipo/AGDEV/honeyspeak
 ./honeyspeak.sh run my_program.hny [--values] [--orders N]
 ./honeyspeak.sh doctor                                        # Instant health check (46 libs, 0 collisions, HoneySpeakC, 8 skills)
 
-# Integrated HoneySpeakC Native Compiler Bridge (v1.7.0)
+# Integrated HoneySpeakC v0.5.0 Native Compiling (general x86-64 ELF-64 + witnesses + silicon)
+./honeyspeak.sh compile prog.hny --target native -o /tmp/prog.elf --verify --run
+./honeyspeak.sh run --native prog.hny -- 17 -25
 ./honeyspeak.sh shake '<expr>' -o /tmp/min.hny --verify
 ./honeyspeak.sh compile "लङ्घनम् w=64 m=65537 c0=3 cr=5 ticks=1000000000000 seed=7" --target jump -o /tmp/jump.hny
 ./honeyspeak.sh compile "कणकूटः w=256 m=997 c0=3 cr=5 bias=7" --target spirv -o /tmp/kernel.spv

@@ -58,8 +58,8 @@ for s in "${SKILLS[@]}"; do
   fi
 done
 
-if [[ -f GLOSSARY.md ]] && grep -q "8 HoneySpeak-native skills" GLOSSARY.md && grep -q "15/15" GLOSSARY.md; then
-  ok "GLOSSARY.md present and synced (8 skills, 15/15 HoneySpeakC Sanskrit terms)"
+if [[ -f GLOSSARY.md ]] && grep -q "8 HoneySpeak-native skills" GLOSSARY.md && grep -q "17/17" GLOSSARY.md; then
+  ok "GLOSSARY.md present and synced (8 skills, 17/17 HoneySpeakC Sanskrit terms)"
 else
   fail "GLOSSARY.md missing or stale"
 fi

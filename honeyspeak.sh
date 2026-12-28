@@ -363,10 +363,10 @@ HoneySpeak ${HS_VERSION} Interactive CLI Wrapper & Native Compiler Bridge (${#LI
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
   ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression (auto tree-shaken when HS_FAST=1)
-  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged/shaken with all ${#LIBS45[@]} libs
+  ./honeyspeak.sh run [--native] <file.hny> [--values] [--orders N]  Run a .hny file (or compile & run natively on x86-64 via HoneySpeakC)
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
-  ./honeyspeak.sh compile <src_or_file> [--target ir|classify|jump|spirv|verilog|witness] [-o out] [--verify]
-                                                           Compile IR/Sanskrit directive or HSX-1.0 witness via HoneySpeakC
+  ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
+                                                           Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
   ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
   ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
@@ -432,7 +432,27 @@ cmd_ask() {
 }
 
 cmd_run() {
-  (( $# >= 1 )) || { echo "usage: honeyspeak.sh run <file.hny> [--values] [--orders N]" >&2; return 1; }
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh run [--native] <file.hny> [--values] [--orders N]" >&2; return 1; }
+  if [[ "$1" == "--native" ]]; then
+    shift
+    (( $# >= 1 )) || { echo "usage: honeyspeak.sh run --native <file.hny> [-- args...]" >&2; return 1; }
+    local prog="$1"
+    shift
+    [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
+    local hsc
+    hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+    local cache_dir="/tmp/honeyspeak_cache_${UID}"
+    mkdir -p "$cache_dir"
+    local sig elf
+    sig="$(sha256sum "$prog" | awk '{print substr($1,1,16)}')"
+    elf="$cache_dir/native_${sig}.elf"
+    if [[ ! -x "$elf" ]]; then
+      "$hsc" compile "$prog" -o "$elf" >/dev/null || return $?
+    fi
+    [[ "${1:-}" == "--" ]] && shift
+    "$elf" "$@"
+    return $?
+  fi
   local prog="$1"
   shift
   [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
@@ -458,27 +478,42 @@ cmd_shake() {
 cmd_compile() {
   local hsc
   hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
-  (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target ir|classify|jump|spirv|verilog|witness] [-o out] [--verify]" >&2; return 1; }
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]" >&2; return 1; }
   local src="$1"
   shift
-  local target="auto" out="" verify=0 emit_hsk=""
+  local target="auto" out="" verify=0 do_run=0 emit_hsk=""
+  local -a run_args=()
   while (( $# > 0 )); do
     case "$1" in
       --target|-t) target="${2:?missing target}"; shift 2 ;;
       -o|--out)    out="${2:?missing out path}"; shift 2 ;;
       --emit-hsk)  emit_hsk="${2:?missing hsk path}"; shift 2 ;;
       --verify)    verify=1; shift ;;
+      --run)       do_run=1; shift ;;
+      --)          shift; run_args=("$@"); break ;;
       *) echo "error: compile: unknown option $1" >&2; return 1 ;;
     esac
   done
   if [[ "$target" == "auto" ]]; then
     if [[ "$src" == *.hsk || "$src" == *"प्रमेयम्"* || "$src" == *"खण्डनम्"* || "$src" == *"prameyam"* || "$src" == *"khaṇḍanam"* ]]; then
       target="witness"
+    elif [[ -f "$src" ]] && grep -qE '^[[:space:]]*(ask|पृच्छ|pṛccha)[[:space:]]+' "$src"; then
+      target="native"
+    elif [[ "$src" == *"ask "* || "$src" == *"पृच्छ "* || "$src" == *"pṛccha "* ]]; then
+      target="native"
     else
       target="ir"
     fi
   fi
   case "$target" in
+    native|elf|x86|शिला|śilā|यन्त्रसंकलकः|yantrasaṃkalakaḥ)
+      local -a cmd=("$hsc" compile "$src")
+      [[ -n "$out" ]] && cmd+=(-o "$out")
+      (( verify )) && cmd+=(--verify)
+      (( do_run )) && cmd+=(--run)
+      if (( ${#run_args[@]} > 0 )); then cmd+=(-- "${run_args[@]}"); fi
+      "${cmd[@]}"
+      ;;
     witness|साक्ष्यसंकलकः|sākṣyasaṃkalakaḥ)
       local -a cmd=("$hsc" compile-witness "$src")
       [[ -n "$out" ]] && cmd+=(-o "$out")
@@ -502,7 +537,7 @@ cmd_compile() {
       [[ -n "$out" ]] && cmd+=(-o "$out")
       "${cmd[@]}"
       ;;
-    *) echo "error: compile: unknown --target '$target' (expected ir|classify|jump|spirv|verilog|witness)" >&2; return 1 ;;
+    *) echo "error: compile: unknown --target '$target' (expected native|ir|classify|jump|spirv|verilog|witness)" >&2; return 1 ;;
   esac
 }
 

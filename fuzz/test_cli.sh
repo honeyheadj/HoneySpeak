@@ -378,25 +378,32 @@ else
   fi
 fi
 
-# 25. v1.7.0 HoneySpeakC Native Compiler Bridge (HS_FAST=1 vs HS_FAST=0 parity, shake, compile, build, audit-stepping)
+# 25. v1.7.0 HoneySpeakC Native Compiler Bridge (HS_FAST=1 vs HS_FAST=0 parity, shake, compile native/IR/witness, run --native, build, audit-stepping)
 fast_s="$(HS_FAST=1 "$CLI" sandhi "इति" "अपि")"
 slow_s="$(HS_FAST=0 "$CLI" sandhi "इति" "अपि")"
 tmp_shk="$(mktemp /tmp/hs_cli_shk.XXXXXX.hny)"
+tmp_nat_src="$(mktemp /tmp/hs_cli_nat.XXXXXX.hny)"
+tmp_nat_elf="$(mktemp /tmp/hs_cli_nat.XXXXXX.elf)"
+printf 'कार्यम् sq(x) = x * x\nपृच्छ sq(arg(1)) + 1\n' > "$tmp_nat_src"
 shk_out="$("$CLI" shake 'todeva(jn(fromany("इति"), fromany("अपि"), 1))' -o "$tmp_shk" --verify)"
+cmp_nat="$("$CLI" compile "$tmp_nat_src" --target native -o "$tmp_nat_elf" --run -- 9)"
+run_nat="$("$CLI" run --native "$tmp_nat_src" -- 9)"
 cmp_ir="$("$CLI" compile 'लङ्घनम् w=64 m=65537 c0=3 cr=5 ticks=1000 seed=7' --target ir)"
 cmp_wit="$("$CLI" compile 'प्रमेयम् फर्मा 101 सिद्धम् ।' --target witness --verify)"
 st_aud="$("$CLI" audit-stepping --strict "$ROOT/src/unified/native_compiler.hny")"
 bld_ver="$("$CLI" build version)"
-rm -f "$tmp_shk"
+rm -f "$tmp_shk" "$tmp_nat_src" "$tmp_nat_elf"
 if [[ "$fast_s" == "$slow_s" && "$fast_s" == *"इत्यपि"* ]] \
   && printf "%s\n" "$shk_out" | grep -q "bit_exact=1" \
+  && printf "%s\n" "$cmp_nat" | grep -q "COMPILE_ELF_OK:" \
+  && [[ "$run_nat" == "82" ]] \
   && printf "%s\n" "$cmp_ir" | grep -q "PARSE_IR:" \
   && printf "%s\n" "$cmp_wit" | grep -q "COMPILE_WITNESS_OK:" \
   && printf "%s\n" "$st_aud" | grep -q "unlabelled_until=0 c7_verified=1 status=CLEAN" \
   && printf "%s\n" "$bld_ver" | grep -q "HoneySpeakC"; then
-  ok "v1.7.0 HoneySpeakC bridge: HS_FAST=1==HS_FAST=0 bit-exact, shake, compile (IR+witness), build, audit-stepping"
+  ok "v1.7.0 HoneySpeakC bridge: HS_FAST=1==HS_FAST=0, shake, compile native x86-64 ELF (run --native == 82), IR+witness, build, audit-stepping"
 else
-  fail "v1.7.0 HoneySpeakC bridge check failed"
+  fail "v1.7.0 HoneySpeakC bridge check failed (cmp_nat=$cmp_nat run_nat=$run_nat)"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
