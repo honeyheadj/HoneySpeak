@@ -44,6 +44,7 @@ ASSERT_ALL=0
 DO_STEPPING=0
 DO_FAST=0
 DO_MEASURE=0
+DO_DESUGAR=0
 VERBOSE=0
 
 while (( $# > 0 )); do
@@ -59,6 +60,7 @@ while (( $# > 0 )); do
     --stepping)    DO_STEPPING=1 ;;
     --fast)        DO_FAST=1 ;;
     --measure)     DO_MEASURE=1 ;;
+    --desugar)     DO_DESUGAR=1 ;;
     --verbose)     VERBOSE=1 ;;
     *) echo "REFUSED (bad-args): unknown option $1" >&2; exit 1 ;;
   esac
@@ -68,6 +70,39 @@ done
 if [[ ! -f "$CAND" ]]; then
   echo "REFUSED (missing-file): $CAND"
   exit 1
+fi
+
+ORIG_CAND="$CAND"
+tmp_desug=""
+cleanup_gate_tmp() {
+  [[ -n "${tmp_merged:-}" ]] && rm -f "$tmp_merged" || true
+  [[ -n "${tmp_desug:-}" ]] && rm -f "$tmp_desug" || true
+  return 0
+}
+trap cleanup_gate_tmp EXIT
+
+# 0. Automatic C16 Bilingual Sanskrit / let / multi-line / use desugaring + file:line:col diagnostics
+DESUG_BIN="${HSC_DESUGAR_BIN:-$HONEYSPEAKC_ROOT/out/hsc_desugar.elf}"
+if [[ -x "$DESUG_BIN" ]] && (( PURE_LIB == 0 )); then
+  need_desug="$DO_DESUGAR"
+  if (( need_desug == 0 )) && grep -qE '(^[[:space:]]*(कार्यम्|kāryam|पृच्छ|pṛccha|उपयोगः|upayogaḥ|use[[:space:]]+")|स्थापय|sthāpaya|\blet[[:space:]]+|यदि[[:space:]]+|\byadi[[:space:]]+)' "$CAND"; then
+    need_desug=1
+  fi
+  if (( need_desug == 1 )); then
+    diag_rc=0
+    diag_out="$("$DESUG_BIN" --diag "$CAND" "$ORIG_CAND" 2>&1)" || diag_rc=$?
+    if (( diag_rc != 0 )); then
+      echo "REFUSED (c16-syntax-diag): $ORIG_CAND"
+      printf '%s\n' "$diag_out" | head -n 20
+      exit 1
+    fi
+    tmp_desug="$(mktemp /tmp/hs_gate_desug.XXXXXX.hny)"
+    if ! "$DESUG_BIN" --desugar "$CAND" "$tmp_desug" >/dev/null 2>&1; then
+      echo "REFUSED (c16-desugar): $ORIG_CAND"
+      exit 1
+    fi
+    CAND="$tmp_desug"
+  fi
 fi
 
 # 1. Optional pure-library ban
@@ -107,7 +142,6 @@ fi
 
 # 3. Merge into temporary program for consistent check/run/--orders (supports --fast tree-shaking via HoneySpeakC)
 tmp_merged="$(mktemp /tmp/hs_gate.XXXXXX.hny)"
-trap 'rm -f "$tmp_merged"' EXIT
 
 HSC_CLI="$HONEYSPEAKC_ROOT/honeyspeakc.sh"
 if (( DO_FAST )) && [[ -x "$HSC_CLI" ]]; then

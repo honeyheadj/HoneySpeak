@@ -594,6 +594,12 @@ Usage:
                                                            Run a .hny file (with --native: standalone or full 46-lib tree-shaken bare-metal x86-64 via HoneySpeakC)
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
   ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
+  ./honeyspeak.sh desugar <in.hny> [-o out.hny]            Lower bilingual Sanskrit / let / multi-line -> canonical Honey V1 (C16)
+  ./honeyspeak.sh diag <in.hny> [name]                     Run bilingual file:line:col syntax & stepping diagnostics (C16)
+  ./honeyspeak.sh silicon-ast <in.hny|--src '...'> --target <ir|spirv|avx2|verilog|all> [-o out]
+                                                           Compile general HoneySpeak holding AST to SPIR-V/AVX2/Verilog (C17)
+  ./honeyspeak.sh check <file.hny|--orders N|--quasicrystal|--primes|--check-know|--check-crystal> ...
+                                                           Run sovereign bare-metal epistemic & --orders N verifier (C19)
                                                            Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
   ./honeyspeak.sh build-native [--verify]                  Pre-compile ALL 18 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film/crt/mover) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
@@ -757,17 +763,34 @@ cmd_run() {
     local prog="$1"
     shift
     [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
+    local run_src="$prog" tmp_ds=""
+    local dbin="${HSC_DESUGAR_BIN:-$HONEYSPEAKC_ROOT/out/hsc_desugar.elf}"
+    if [[ -x "$dbin" ]] && grep -qE '(^[[:space:]]*(कार्यम्|kāryam|पृच्छ|pṛccha|उपयोगः|upayogaḥ|use[[:space:]]+")|स्थापय|sthāpaya|\blet[[:space:]]+|यदि[[:space:]]+|\byadi[[:space:]]+)' "$prog"; then
+      tmp_ds="$(mktemp /tmp/honeyspeak_desug.XXXXXX.hny)"
+      if "$dbin" --desugar "$prog" "$tmp_ds" >/dev/null 2>&1; then
+        run_src="$tmp_ds"
+      else
+        "$dbin" --diag "$prog" "$prog" >&2 || true
+        rm -f "$tmp_ds"
+        return 1
+      fi
+    fi
     local cache_dir="/tmp/honeyspeak_cache_${UID}"
     mkdir -p "$cache_dir"
     local stamp prog_sha sig elf
     hs_ensure_src_stamp
     stamp="$_HS_SRC_STAMP_CACHE"
-    prog_sha="$(sha256sum "$prog" | awk '{print $1}')"
+    prog_sha="$(sha256sum "$run_src" | awk '{print $1}')"
     sig="$(printf '%s\n%s\n%s\n' "$stamp" "$prog_sha" "$allow_u" | sha256sum | awk '{print substr($1,1,16)}')"
     elf="$cache_dir/native_${sig}.elf"
     if [[ ! -x "$elf" ]]; then
-      hs_compile_hny_to_elf "$prog" "$elf" "$allow_u" || return $?
+      if ! hs_compile_hny_to_elf "$run_src" "$elf" "$allow_u"; then
+        [[ -x "$dbin" ]] && "$dbin" --diag "$prog" "$prog" >&2 || true
+        [[ -n "$tmp_ds" ]] && rm -f "$tmp_ds"
+        return 1
+      fi
     fi
+    [[ -n "$tmp_ds" ]] && rm -f "$tmp_ds"
     [[ "${1:-}" == "--" ]] && shift
     "$elf" "$@"
     return $?
@@ -775,11 +798,24 @@ cmd_run() {
   local prog="$1"
   shift
   [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
+  local run_src="$prog" tmp_ds=""
+  local dbin="${HSC_DESUGAR_BIN:-$HONEYSPEAKC_ROOT/out/hsc_desugar.elf}"
+  if [[ -x "$dbin" ]] && grep -qE '(^[[:space:]]*(कार्यम्|kāryam|पृच्छ|pṛccha|उपयोगः|upayogaḥ|use[[:space:]]+")|स्थापय|sthāpaya|\blet[[:space:]]+|यदि[[:space:]]+|\byadi[[:space:]]+)' "$prog"; then
+    tmp_ds="$(mktemp /tmp/honeyspeak_desug.XXXXXX.hny)"
+    if "$dbin" --desugar "$prog" "$tmp_ds" >/dev/null 2>&1; then
+      run_src="$tmp_ds"
+    else
+      "$dbin" --diag "$prog" "$prog" >&2 || true
+      rm -f "$tmp_ds"
+      return 1
+    fi
+  fi
   local merged
   merged="$(mktemp /tmp/honeyspeak_run.XXXXXX.hny)"
   local rc=0
-  prepare_shaken_prog "$prog" "$merged" && "$HNY" run "$merged" "$@" || rc=$?
+  prepare_shaken_prog "$run_src" "$merged" && "$HNY" run "$merged" "$@" || rc=$?
   rm -f "$merged"
+  [[ -n "$tmp_ds" ]] && rm -f "$tmp_ds"
   return "$rc"
 }
 
@@ -860,6 +896,30 @@ cmd_compile() {
       ;;
     *) echo "error: compile: unknown --target '$target' (expected native|ir|classify|jump|spirv|verilog|witness)" >&2; return 1 ;;
   esac
+}
+
+cmd_desugar() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  "$hsc" desugar "$@"
+}
+
+cmd_diag() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  "$hsc" diag "$@"
+}
+
+cmd_silicon_ast() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  "$hsc" silicon-ast "$@"
+}
+
+cmd_check_epistemic() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  "$hsc" check "$@"
 }
 
 cmd_build() {
@@ -3077,6 +3137,10 @@ case "$sub" in
   run)    cmd_run "$@" ;;
   shake)  cmd_shake "$@" ;;
   compile) cmd_compile "$@" ;;
+  desugar) cmd_desugar "$@" ;;
+  diag)    cmd_diag "$@" ;;
+  silicon-ast) cmd_silicon_ast "$@" ;;
+  check)   cmd_check_epistemic "$@" ;;
   build-native) cmd_build_native "$@" ;;
   build)  cmd_build "$@" ;;
   audit-stepping) cmd_audit_stepping "$@" ;;

@@ -585,13 +585,13 @@ if HS_NATIVE=1 "$CLI" film "w1 w2 w3 w4 w5 w6 w7 w8 w9" "$nat_dir/fl_bad.ppm" --
 doc21="$("$CLI" doctor 2>&1)" || doc21=""
 
 if (( nat_par_ok == 1 )) \
-  && printf "%s\n" "$doc21" | grep -q "version=v2.1.0" \
+  && printf "%s\n" "$doc21" | grep -q "version=v2.2.0" \
   && printf "%s\n" "$doc21" | grep -q "hs_native=1 native_elfs=18/18" \
   && printf "%s\n" "$doc21" | grep -q "libs=46 collisions=0" \
   && printf "%s\n" "$doc21" | grep -q "skills_ok=1"; then
-  ok "v2.1.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (16 existing cmds incl. film 1080p=$((fhd_t1 - fhd_t0))ms) + doctor version=v2.1.0 native_elfs=18/18"
+  ok "v2.2.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (16 existing cmds incl. film 1080p=$((fhd_t1 - fhd_t0))ms) + doctor version=v2.2.0 native_elfs=18/18"
 else
-  fail "v2.1.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc21)"
+  fail "v2.2.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc21)"
 fi
 
 # 27. v2.1.0 crt (#17) & mover (#18) Native ELFs (120-bit BigInt, 96-bit ratio, Deva == IAST, HS_NATIVE=1 == HS_NATIVE=0, planted wall)
@@ -707,6 +707,24 @@ if (( v21_ar_ok == 1 )); then
   ok "v2.1.0 ask --native (cold/warm parity + fallback/error), run --native (46-lib tree-shaken!), & REPL (:native on/off, :ask --native, :crt, :mover)"
 else
   fail "v2.1.0 ask --native / run --native / REPL check failed"
+fi
+
+# 29. v2.2.0 C16-C19 Integration: auto-desugared natural Sanskrit `run --native examples/23`, `diag`, `silicon-ast` AVX2 live, & `check --quasicrystal`
+v22_ok=1
+ex23_out="$("$CLI" run --native "$ROOT/examples/23_bilingual_sanskrit_native.hny")"
+printf "%s\n" "$ex23_out" | grep -q "EX23_SCORE_PARITY_PASS, 1" || v22_ok=0
+printf "%s\n" "$ex23_out" | grep -q "EX23_BUILTINS_13_PASS, 1" || v22_ok=0
+printf "%s\n" "$ex23_out" | grep -q "EX23_ALL_PASS, 1" || v22_ok=0
+"$CLI" check --quasicrystal twelve 2 | grep -q 'rotations=\[1, 2, 3, 4, 6, 12\]' || v22_ok=0
+v22_tmp="$(mktemp -d /tmp/hs_v22_cli.XXXXXX)"
+"$CLI" silicon-ast --src 'कार्यम् f(u) = यदि u > 10 तर्हि u * 2 अन्यथा u + अनुदिशम्(u, 1) + 5' --target avx2 -o "$v22_tmp/k3.elf" >/dev/null || v22_ok=0
+chmod +x "$v22_tmp/k3.elf" 2>/dev/null || v22_ok=0
+[[ "$("$v22_tmp/k3.elf" 2>/dev/null)" == "[7, 9, 11, 13, 15, 17, 19, 21]" ]] || v22_ok=0
+rm -rf "$v22_tmp"
+if (( v22_ok == 1 )); then
+  ok "v2.2.0 C16-C19 CLI bridge: run --native examples/23_bilingual_sanskrit_native.hny, silicon-ast live AVX2, & check --quasicrystal twelve 2"
+else
+  fail "v2.2.0 C16-C19 CLI bridge check failed"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

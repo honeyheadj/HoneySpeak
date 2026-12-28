@@ -119,5 +119,30 @@ else
   fail "fuzz/r47_v210_native_ask_run_crt.hny failed --fast --stepping: $out_r47"
 fi
 
+# 10. Round 48 v2.2.0 bilingual desugar regression suite is ADMITTED under --fast --stepping --assert-all --orders 12!
+out_r48=$("$GATE" "$ROOT/fuzz/r48_v220_desugar_bilingual.hny" --orders 12 --assert-all --stepping --fast 2>&1 || true)
+if printf "%s\n" "$out_r48" | grep -q "ADMITTED"; then
+  ok "fuzz/r48_v220_desugar_bilingual.hny ADMITTED under --fast --stepping --assert-all --orders 12"
+else
+  fail "fuzz/r48_v220_desugar_bilingual.hny failed --fast --stepping: $out_r48"
+fi
+
+# 11. Natural multi-line bilingual Sanskrit example (examples/23) auto-desugars & is ADMITTED under --orders 12 --stepping --fast --assert-all!
+out_ex23=$("$GATE" "$ROOT/examples/23_bilingual_sanskrit_native.hny" --orders 12 --assert-all --stepping --fast 2>&1 || true)
+if printf "%s\n" "$out_ex23" | grep -q "ADMITTED"; then
+  ok "examples/23_bilingual_sanskrit_native.hny auto-desugared & ADMITTED under --orders 12 --stepping --fast --assert-all"
+else
+  fail "examples/23_bilingual_sanskrit_native.hny failed auto-desugar gate: $out_ex23"
+fi
+
+# 12. Planted malformed bilingual Sanskrit program is REFUSED with exact file:line:col C16 diagnostic!
+printf 'कार्यम् bad(x) = यदि x > 0 तर्हि x + 1\nपृच्छ bad(5)\n' > "$tmpdir/bad_biling.hny"
+out_bd=$("$GATE" "$tmpdir/bad_biling.hny" --orders 0 2>&1 || true)
+if printf "%s\n" "$out_bd" | grep -q "REFUSED (c16-syntax-diag)" && printf "%s\n" "$out_bd" | grep -q "E004"; then
+  ok "gate REFUSES malformed bilingual यदि..तर्हि missing अन्यथा with exact C16 file:line:col E004 diagnostic"
+else
+  fail "gate did not refuse malformed bilingual syntax with E004: $out_bd"
+fi
+
 echo "=== GATE_TEST_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 (( FAIL == 0 ))

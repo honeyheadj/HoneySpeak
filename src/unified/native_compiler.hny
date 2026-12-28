@@ -173,3 +173,12 @@ nk_builtin_pair_ok(i) = (nk_builtin_id(NK_BUILTIN_DEVA at [i]) == (i + 1)) * (nk
 nk_builtin_parity_all = nk_builtin_pair_ok(0) * nk_builtin_pair_ok(1) * nk_builtin_pair_ok(2) * nk_builtin_pair_ok(3) * nk_builtin_pair_ok(4) * nk_builtin_pair_ok(5) * nk_builtin_pair_ok(6) * nk_builtin_pair_ok(7) * nk_builtin_pair_ok(8) * nk_builtin_pair_ok(9) * nk_builtin_pair_ok(10) * nk_builtin_pair_ok(11) * nk_builtin_pair_ok(12) * nk_builtin_pair_ok(13)
 
 nk_compile_manifest_v21 = text(["{", NK_DQ, "version", NK_DQ, ":", NK_DQ, NK_V21_VERSION, NK_DQ, ",", NK_DQ, "libs", NK_DQ, ":46,", NK_DQ, "native_elfs", NK_DQ, ":18,", NK_DQ, "keywords", NK_DQ, ":10,", NK_DQ, "targets", NK_DQ, ":8,", NK_DQ, "builtins", NK_DQ, ":14,", NK_DQ, "stepping_until", NK_DQ, ":0}"])
+
+-- =============================================================================
+-- SECTION 9: v2.2.0 SOVEREIGN C16-C19 BRIDGE METADATA (`Deva == IAST`, 0 `until()`)
+-- =============================================================================
+NK_V22_VERSION     = "v2.2.0"
+nk_v22_version     = NK_V22_VERSION
+NK_HSC_LAYERS_CNT  = 19
+NK_HSC_ELFS_CNT    = 10
+nk_compile_manifest_v22 = text(["{", NK_DQ, "version", NK_DQ, ":", NK_DQ, NK_V22_VERSION, NK_DQ, ",", NK_DQ, "libs", NK_DQ, ":46,", NK_DQ, "native_elfs", NK_DQ, ":18,", NK_DQ, "hsc_layers", NK_DQ, ":19,", NK_DQ, "hsc_elfs", NK_DQ, ":10,", NK_DQ, "keywords", NK_DQ, ":10,", NK_DQ, "targets", NK_DQ, ":8,", NK_DQ, "builtins", NK_DQ, ":14,", NK_DQ, "stepping_until", NK_DQ, ":0}"])

@@ -1,0 +1,60 @@
+-- ROUND 48 VERIFICATION SUITE: HONEYSPEAK v2.2.0 BILINGUAL DESUGARER (`C16`) PARITY & `native_compiler.hny` ALIGNMENT
+-- File: /home/kingchipo/AGDEV/honeyspeak/fuzz/r48_v220_desugar_bilingual.hny
+-- Gate: ./honeyspeak_gate.sh fuzz/r48_v220_desugar_bilingual.hny --orders 12 --stepping --fast --assert-all
+-- Strict r48_ prefix, ZERO `until()` stepping, ZERO `\` escapes, positional `L at [i]`.
+
+-- =============================================================================
+-- 1. 24/24 PILLAR-1 BILINGUAL VOCABULARY `Deva == IAST` PARITY UNDER `nsa_sounds` (`HE-1`)
+-- =============================================================================
+r48_s_eq(d, i) = (nsa_sounds(d) == nsa_sounds(i)) * (length(nsa_sounds(d)) > 0)
+
+-- Statement, local-binding, conditional, import & operator keywords (11/11 pairs)
+r48_kw_pairs = r48_s_eq("कार्यम्", "kāryam") * r48_s_eq("पृच्छ", "pṛccha") * r48_s_eq("यदि", "yadi") * r48_s_eq("तर्हि", "tarhi") * r48_s_eq("अन्यथा", "anyathā") * r48_s_eq("स्थापय", "sthāpaya") * r48_s_eq("अन्तः", "antaḥ") * r48_s_eq("उपयोगः", "upayogaḥ") * r48_s_eq("विभज्य", "vibhajya") * r48_s_eq("शेषः", "śeṣaḥ") * r48_s_eq("अनन्तरम्", "anantaram")
+
+-- All 13 Sanskrit builtin aliases (13/13 pairs, including `min` & `max`)
+r48_bi_pairs = r48_s_eq("सम्पूर्णम्", "sampūrṇam") * r48_s_eq("अनुपातः", "anupātaḥ") * r48_s_eq("कुलम्", "kulam") * r48_s_eq("धारणम्", "dhāraṇam") * r48_s_eq("अनुदिशम्", "anudiśam") * r48_s_eq("अत्र", "atra") * r48_s_eq("शून्यम्", "śūnyam") * r48_s_eq("उन्नयनम्", "unnayanam") * r48_s_eq("दैर्घ्यम्", "dairghyam") * r48_s_eq("भाजकाः", "bhājakāḥ") * r48_s_eq("चिह्नम्", "cihnam") * r48_s_eq("न्यूनतमम्", "nyūnatamam") * r48_s_eq("अधिकतमम्", "adhikatamam")
+
+ask ["R48_VARNAMALA_24_PARITY_PASS", r48_kw_pairs * r48_bi_pairs]
+
+-- =============================================================================
+-- 2. ALIGNMENT WITH LIBRARY #46 (`native_compiler.hny`) KEYWORD & BUILTIN TABLES
+-- =============================================================================
+r48_nk_tbl = nk_kw_parity_all * nk_target_parity_all * nk_builtin_parity_all * (nk_builtin_en(nk_builtin_id("सम्पूर्णम्")) == "whole") * (nk_builtin_en(nk_builtin_id("sampūrṇam")) == "whole") * (nk_builtin_en(nk_builtin_id("अनुपातः")) == "ratio") * (nk_builtin_en(nk_builtin_id("anupātaḥ")) == "ratio") * (nk_builtin_en(nk_builtin_id("कुलम्")) == "total") * (nk_builtin_en(nk_builtin_id("kulam")) == "total") * (nk_builtin_en(nk_builtin_id("धारणम्")) == "holding") * (nk_builtin_en(nk_builtin_id("dhāraṇam")) == "holding") * (nk_builtin_en(nk_builtin_id("अनुदिशम्")) == "along") * (nk_builtin_en(nk_builtin_id("anudiśam")) == "along") * (nk_builtin_en(nk_builtin_id("अत्र")) == "here") * (nk_builtin_en(nk_builtin_id("atra")) == "here") * (nk_builtin_en(nk_builtin_id("शून्यम्")) == "zero") * (nk_builtin_en(nk_builtin_id("śūnyam")) == "zero") * (nk_builtin_en(nk_builtin_id("उन्नयनम्")) == "lift") * (nk_builtin_en(nk_builtin_id("unnayanam")) == "lift") * (nk_builtin_en(nk_builtin_id("दैर्घ्यम्")) == "length") * (nk_builtin_en(nk_builtin_id("dairghyam")) == "length") * (nk_builtin_en(nk_builtin_id("भाजकाः")) == "divisors") * (nk_builtin_en(nk_builtin_id("bhājakāḥ")) == "divisors") * (nk_builtin_en(nk_builtin_id("चिह्नम्")) == "sign") * (nk_builtin_en(nk_builtin_id("cihnam")) == "sign")
+
+-- Verify `native_compiler.hny` bilingual statement emission produces identical prime-clock fingerprints (`HE-NLM-02`)
+r48_em_dv = nk_prog_emit4(["कार्यम्", "sq", "x", "x * x"], ["यदि", "pick", "x > 0", "1", "0"], ["पृच्छ", "sq(7)"], ["", ""])
+r48_em_ia = nk_prog_emit4(["kāryam", "sq", "x", "x * x"], ["yadi", "pick", "x > 0", "1", "0"], ["pṛccha", "sq(7)"], ["", ""])
+r48_nk_em = (length(r48_em_dv) > 20) * (r48_em_dv == r48_em_ia) * nk_clock_eq(r48_em_dv, r48_em_ia)
+
+ask ["R48_NATIVE_COMPILER_ALIGN_PASS", r48_nk_tbl * r48_nk_em]
+
+-- =============================================================================
+-- 3. CANONICAL C16 LOWERED SEMANTICS: SELECTOR, HYGIENIC `let` & `min`/`max` POLYFILL
+-- =============================================================================
+r48_min(a, b) = [a, b] at [(b < a)]
+r48_max(a, b) = [a, b] at [(b > a)]
+
+-- Lowered form of `यदि c तर्हि a अन्यथा b` -> `[b, a] at [(c) != 0]`
+r48_sel_truth(c) = [200, 100] at [(c) != 0]
+r48_sel_pair(c)  = [[3, 4], [7, 8]] at [(c) != 0]
+r48_sel_nest(x)  = [[(0 - 1), 0] at [(x == 0) != 0], 1] at [(x > 0) != 0]
+
+-- Lowered form of hygienic `let` (capture-avoidance, outer shadowing, chained `let`)
+r48_cap(x)    = ((x + 1) + 100)
+r48_shadow(x) = ((x + 1) * 2)
+r48_chain     = (20 + (10 + 1))
+
+-- Lowered form of clamped multi-line bilingual score
+r48_score(x) = [[sign((r48_max(r48_min(x, 12), 0) - 1)), ((r48_max(r48_min(x, 12), 0) div 2) + 5)] at [((r48_max(r48_min(x, 12), 0) > 3)) != 0], ((r48_max(r48_min(x, 12), 0) * 2) + (r48_max(r48_min(x, 12), 0) mod 3))] at [((r48_max(r48_min(x, 12), 0) > 8)) != 0]
+
+r48_sem_ok = (r48_sel_truth(0) == 200) * (r48_sel_truth(1) == 100) * (r48_sel_truth(5) == 100) * (r48_sel_truth(0 - 3) == 100) * ((r48_sel_pair(5) at [0]) == 7) * ((r48_sel_pair(0) at [1]) == 4) * (r48_sel_nest(9) == 1) * (r48_sel_nest(0) == 0) * (r48_sel_nest(0 - 4) == (0 - 1)) * (r48_cap(5) == 106) * (r48_shadow(5) == 12) * (r48_chain == 31) * (r48_min(0 - 4, 2) == (0 - 4)) * (r48_max(0 - 4, 2) == 2) * (r48_score(15) == 24) * (r48_score(6) == 8) * (r48_score(0 - 5) == (0 - 1))
+
+ask ["R48_LOWERED_SEMANTICS_PASS", r48_sem_ok]
+
+-- =============================================================================
+-- 4. PLANTED FAULTS (MUST BE REJECTED / DISTINGUISHED CLEANLY)
+-- =============================================================================
+r48_flt_ok = (nk_builtin_id("न्यूनतमम्") == 0) * (nk_kw_id("स्थापय") == 0) * (nsa_sounds("यदि") != nsa_sounds("अन्यथा")) * (nsa_sounds("न्यूनतमम्") != nsa_sounds("अधिकतमम्")) * (nsa_sounds("स्थापय") != nsa_sounds("अन्तः")) * (r48_cap(5) != 201) * (r48_sel_truth(5) != 200) * (r48_sel_truth(0) != 100)
+
+ask ["R48_PLANTED_FAULTS_PASS", r48_flt_ok]
+ask ["R48_ALL_PASS", r48_kw_pairs * r48_bi_pairs * r48_nk_tbl * r48_nk_em * r48_sem_ok * r48_flt_ok]
