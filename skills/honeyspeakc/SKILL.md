@@ -1,12 +1,12 @@
 ---
 name: honeyspeakc
-description: Self-hosted 100% Pure-HoneySpeak Compiler (मधुवाक्संकलकः / madhuvāksaṃkalakaḥ) v0.6.0 in ~/AGDEV/honeyspeakc — 15 pure .hny layers (C1–C15), general AST parser + HNY64 bare-metal x86-64 ELF-64 compiler (heap lists, UTF-8 texts, at slicing/assoc-maps, compiled until loops, unmodified Layer 1–2 Sanskrit sandhi/meter compilation, self-hosted native tree-shaker), 32-family witness compiler, SPIR-V 1.3 / AVX2 / RISC-V RVV / Verilog silicon emission, and 13-tool zero-Python MCP server.
+description: Self-hosted 100% Pure-HoneySpeak Compiler (मधुवाक्संकलकः / madhuvāksaṃkalakaḥ) v0.7.0 in ~/AGDEV/honeyspeakc — 15 pure .hny layers (C1–C15), true 3-stage self-hosting native compiler (progs/hsc_compiler.hny -> out/hsc_compile.elf, SHA-256(S2)==SHA-256(S3) in 19ms), 44-routine HNY64 Tag-3 runtime (exact ratio, bare-metal FIPS 180-4 SHA-256 digest, holdings + after + O(w^2 log T) holding_jump), unmodified Layers 1–10 Sanskrit compilation (sandhi/meter/rupa/digest/wav), self-hosted native tree-shaker, 32-family witness compiler, SPIR-V 1.3 / AVX2 / RISC-V RVV / Verilog silicon emission, and 13-tool zero-Python MCP server.
 ---
 
 # HoneySpeakC (`मधुवाक्संकलकः` / `madhuvāksaṃkalakaḥ`) — Self-Hosted Pure-HoneySpeak Compiler
 
 **Location:** `/home/kingchipo/AGDEV/honeyspeakc/`  
-**Version:** `v0.6.0` (`C14 v0.6.0` AST parser + `C15 v0.6.0` `HNY64` bare-metal x86-64 ELF-64 compiler + self-hosted native tree-shaker `progs/treeshaker.hny` -> `out/hsc_treeshake.elf` + native Layer 1–2 Sanskrit sandhi/meter compilation + `C12 v0.5.0` topo scouts + `C13 v0.4.2` 32-family witness compiler + 13-tool native MCP server; 15 pure `.hny` layers `C1`–`C15`, `0` collisions ecosystem-wide, `0` unlabelled `until()`)  
+**Version:** `v0.7.0` (`progs/hsc_compiler.hny` -> `out/hsc_compile.elf` true 3-stage self-hosting native compiler, `SHA-256(S2) == SHA-256(S3)` in `19–20 ms` + `C14 v0.7.0` AST parser + `C15 v0.7.0` 44-routine `HNY64` Tag-3 runtime for exact `ratio`, bare-metal FIPS 180-4 SHA-256 `digest`, and `holding`/`after`/`holding_jump` + self-hosted native tree-shaker `progs/treeshaker.hny` -> `out/hsc_treeshake.elf` + native Layers 1–10 Sanskrit `sandhi|meter|rupa|digest|wav` compilation + `C12 v0.5.0` topo scouts + `C13 v0.4.2` 32-family witness compiler + 13-tool native MCP server; 15 pure `.hny` layers `C1`–`C15`, `0` collisions ecosystem-wide, `0` unlabelled `until()`)  
 **Language:** 100% Pure HoneySpeak / Honey V1 (`.hny`, `Deva == IAST` verified `17/17` via `nsa_sounds`, Law L1 `--orders 12`).  
 **Hard Law:** **ZERO Rust, ZERO C, ZERO C++, ZERO LLVM/Cranelift, ZERO Python, ZERO JavaScript, ZERO slow stepping (`Nothing stepped.`).**
 
@@ -31,8 +31,8 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 | **C11** | `src/hsc_model_physics.hny` | `hsm_` / `HSM_` | Honey Model `v0.90` Physics & Cyclotomic Compiler (`क्षेत्रगणितम्`, `0` `until()`): `HE-AMA-05`/`HE-GFC-01`/`HE-CPE-01` period-`13,860` (`844 B` SPIR-V 1.3 + `259 B` live AVX2 ELF), `HE-U2E-06`/`HE-RMC-04`/`HE-CCT-01`/`HE-AIC-04`/`HE-MSB-02` (`243 B` live x86-64 ELF), standalone `.hny` witnesses, and `13/13` `hsm_dispatch_v3`. |
 | **C12** | `src/hsc_scout_silicon.hny` | `hsk_` / `HSK_` | Native Silicon Batch & Topological Scout Compiler (`v0.5.0`, `शिलावेगः`, `0` `until()`): `301 B` x86-64 Batch Fermat ELF, `341 B` AVX2 coprime-30 sieve ELF, `960 B` SPIR-V 1.3 scout, PLUS topological x86-64 ELFs (`264 B` `holo-x86`, `321 B` `snf-x86`, `317 B` `ico-x86`) & `1,332 B` Khronos SPIR-V 1.3 `ico-spv`, and `14/14` `hsk_dispatch_v4`. |
 | **C13** | `src/hsc_witness_compiler.hny` | `hsx_` / `HSX_` | Native HoneySpeak Witness Compiler (`v0.4.2`, `साक्ष्यसंकलकः`, depends ONLY on `C1+C7`, `0` unlabelled `until()`): parses Natural HoneySpeak witnesses (`HSX-1.0`, `Deva == IAST` bit-exact across `32` bilingual theorem families / `36` HoneySwarm kinds), checks `C7` stepping cleanliness, lowers to standalone `--orders 12` executables, and provides `15/15` `hsx_dispatch_v5`. |
-| **C14** | `src/hsc_ast_parser.hny` | `hsa_` / `HSA_` | General Pure-HoneySpeak Tokenizer & Shunting-Yard AST Parser (`v0.6.0`, `वाक्यविन्यासः`, depends ONLY on `C1`, `0` unlabelled `until()`): line-by-line `O(line)` tokenizer, UTF-8 Devanagari/IAST/ASCII identifiers & strings, bilingual `कार्यम्`/`पृच्छ`/`विभज्य`/`शेषः`, first-class Lists, full `at` (short-circuit select vs runtime slice/pos/pair-map), `supply` handling, and `-- choice` stepping enforcement for `until(...)`. |
-| **C15** | `src/hsc_native_x86.hny` | `hsb_` / `HSB_` | General-Purpose Native Linux x86-64 `HNY64` ELF-64 Compiler (`v0.6.0`, `यन्त्रसंकलकः`, depends ONLY on `C1+C5+C14`, `0` unlabelled `until()`): 27-routine zero-libc `HNY64` tagged runtime (`256 MiB` `SYS_mmap` bump heap, Lists, UTF-8 Texts, `text`/`length`/`at`/`==`/`until`/Linux `read_file`/`write_file`/`buf_*`/`bcat_*`/`str_hash`/`str_slice_eq`/`str_find_byte`/`bytes`), chunked `O(N log N)` linker, 8 KiB chunked emission (up to 128 KiB ELFs), and `17/17` `hsb_dispatch_v6`. |
+| **C14** | `src/hsc_ast_parser.hny` | `hsa_` / `HSA_` | General Pure-HoneySpeak Tokenizer & Shunting-Yard AST Parser (`v0.7.0`, `वाक्यविन्यासः`, depends ONLY on `C1`, `0` unlabelled `until()`): line-by-line `O(line)` tokenizer, UTF-8 Devanagari/IAST/ASCII identifiers & strings, bilingual `कार्यम्`/`पृच्छ`/`विभज्य`/`शेषः`/`अनन्तरम्`/`anantaram`/`after`, first-class Lists, full `at` (short-circuit select vs runtime slice/pos/pair-map/holding), `supply` handling, and `-- choice` stepping enforcement for `until(...)`. |
+| **C15** | `src/hsc_native_x86.hny` | `hsb_` / `HSB_` | General-Purpose Native Linux x86-64 `HNY64` ELF-64 Compiler (`v0.7.0`, `यन्त्रसंकलकः`, depends ONLY on `C1+C5+C14`, `0` unlabelled `until()`): 44-routine zero-libc `HNY64` tagged runtime (`256 MiB` `SYS_mmap` bump heap, Lists, UTF-8 Texts, Tag-3 exact `ratio`/`ratio_num`/`ratio_den`, bare-metal FIPS 180-4 SHA-256 `digest`, engine & modular ring `holding`/`holding_mod`/`read`/`after`/`total` + $O(w^2 \log T)$ `holding_jump`, `text`/`length`/`at`/`==`/`until`/Linux I/O/`buf_*`/`bcat_*`/`str_*`/`bytes`), chunked `O(N log N)` linker, 8 KiB chunked emission (up to 384 KiB ELFs), and `17/17` `hsb_dispatch_v6`. |
 
 ---
 
@@ -62,16 +62,21 @@ Read `ARCHITECTURE.md` and `COMPILER_SPEC.md` inside `/home/kingchipo/AGDEV/hone
 
 ## 3. CLI & Native 13-Tool `honeyspeakc` MCP Usage
 
-Prefer the native **`honeyspeakc` MCP v0.6.0 tools** (`hsc_compile`, `hsc_dispatch`, `hsc_compile_witness`, `hsc_parse`, `hsc_treeshake`, `hsc_jump`, `hsc_spirv`, `hsc_silicon`, `hsc_netlist`, `hsc_gate`, `hsc_self_host`, `hsc_audit_stepping`, `hsc_graphify`) or CLI:
+Prefer the native **`honeyspeakc` MCP v0.7.0 tools** (`hsc_compile`, `hsc_dispatch`, `hsc_compile_witness`, `hsc_parse`, `hsc_treeshake`, `hsc_jump`, `hsc_spirv`, `hsc_silicon`, `hsc_netlist`, `hsc_gate`, `hsc_self_host`, `hsc_audit_stepping`, `hsc_graphify`) or CLI:
 
 ```bash
 cd /home/kingchipo/AGDEV/honeyspeakc
 
 # Compile general multi-function HoneySpeak programs directly to standalone bare-metal Linux x86-64 ELF-64 binaries!
+# Uses true 3-stage self-hosted out/hsc_compile.elf in 5-20ms; auto-routes Tag-3 v0.7.0 (ratio/digest/holding/after) to C14+C15 v0.7.0!
 ./honeyspeakc.sh compile prog.hny -o /tmp/prog.elf [--allow-until] --verify --run -- 17 -25
-./honeyspeakc.sh compile-sanskrit --target sandhi -o /tmp/sandhi.elf --verify   # Unmodified core.hny sandhi -> 44.8 KB ELF (0.60 ms native!)
-./honeyspeakc.sh compile-sanskrit --target meter  -o /tmp/meter.elf  --verify   # Unmodified Anustubh meter -> 29.3 KB ELF (4.0 ms native!)
-./honeyspeakc.sh build-treeshaker --verify                                       # Self-hosted native tree-shaker (progs/treeshaker.hny -> out/hsc_treeshake.elf, 22 ms on 5 MiB!)
+./honeyspeakc.sh build-compiler --verify                                         # True 3-stage bootstrap: progs/hsc_compiler.hny -> S1 -> S2 == S3 (19ms!)
+./honeyspeakc.sh compile-sanskrit --target sandhi -o /tmp/sandhi.elf --verify   # Unmodified Layer 1 core.hny sandhi (compiled in 6ms, runs in 0.60ms!)
+./honeyspeakc.sh compile-sanskrit --target meter  -o /tmp/meter.elf  --verify   # Unmodified Layer 2 Anustubh meter (compiled in 5ms, runs in 4.0ms!)
+./honeyspeakc.sh compile-sanskrit --target rupa   -o /tmp/rupa.elf   --verify   # Unmodified Layer 3 Panini rupa_engine.hny (compiled in 9ms, runs in 3.1ms!)
+./honeyspeakc.sh compile-sanskrit --target digest -o /tmp/digest.elf --verify   # Unmodified Layer 10 script-invariant SHA-256 nsa_msg_digest_hex!
+./honeyspeakc.sh compile-sanskrit --target wav    -o /tmp/wav.elf    --verify   # Unmodified Layer 10 sd_wheel RIFF/WAVE 16-bit PCM WAV synthesizer!
+./honeyspeakc.sh build-treeshaker --verify                                       # Self-hosted native tree-shaker (compiled in 5ms -> out/hsc_treeshake.elf, 20ms on 5 MiB!)
 
 # Tree-shake any multi-MiB .hny bundle or the unified 3-layer ecosystem (>99% stripped, bit-exact)
 ./honeyspeakc.sh treeshake /path/to/bundle.hny '<entry_expr>' -o /tmp/min.hny --verify
