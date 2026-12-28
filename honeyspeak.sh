@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.6.0 Interactive CLI Wrapper & REPL
-# Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils (+ Node.js for `studio` HTTP).
-# Zero computation in bash: merges all 45 unified HoneySpeak libraries (`libs.list`) with your query and runs `hny`.
-# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies any of the 45 unified libraries.
+# HoneySpeak v1.7.0 Interactive CLI Wrapper, Native Compiler Bridge & REPL
+# Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + coreutils (+ Node.js for `studio` HTTP).
+# Auto-uses HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for 4x-15x faster runs.
+# Strictly read-only on /home/kingchipo/HoneyDev/; never modifies upstream repos.
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.7.0')"
+HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
+HS_FAST="${HS_FAST:-1}"
 
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
@@ -19,6 +22,78 @@ while IFS= read -r _lib_line; do
   [[ -z "$_lib_line" || "$_lib_line" == \#* ]] && continue
   LIBS45+=("$ROOT/$_lib_line")
 done < "$LIBS_MANIFEST"
+
+find_honeyspeakc() {
+  local p
+  for p in \
+    "${HONEYSPEAKC_CLI:-}" \
+    "$HONEYSPEAKC_ROOT/honeyspeakc.sh" \
+    "$HOME/bin/honeyspeakc"; do
+    if [[ -n "$p" && -x "$p" ]]; then
+      printf '%s\n' "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+ensure_hs_bundle() {
+  local cache_dir="/tmp/honeyspeak_cache_${UID}"
+  mkdir -p "$cache_dir"
+  local sig
+  sig="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print substr($1,1,12)}')"
+  local bundle="$cache_dir/hs_${#LIBS45[@]}_${sig}.hny"
+  if [[ ! -s "$bundle" ]]; then
+    local tmp_b="${bundle}.tmp.$$"
+    cat "${LIBS45[@]}" > "$tmp_b"
+    mv -f "$tmp_b" "$bundle"
+  fi
+  printf '%s\n' "$bundle"
+}
+
+prepare_shaken_prog() {
+  local user_file="$1" out_prog="$2"
+  local hsc=""
+  if [[ "$HS_FAST" != "0" ]] && hsc="$(find_honeyspeakc 2>/dev/null)"; then
+    local bundle seed_expr tmp_libs
+    bundle="$(ensure_hs_bundle)"
+    seed_expr="$(LC_ALL=C awk '
+      function strip_sc(s,    out, q) {
+        out = ""
+        while (match(s, /"|--/)) {
+          if (substr(s, RSTART, 2) == "--") { out = out substr(s, 1, RSTART - 1); s = ""; break }
+          out = out substr(s, 1, RSTART - 1) " "
+          s = substr(s, RSTART + 1)
+          q = index(s, "\"")
+          if (q > 0) s = substr(s, q + 1); else { s = ""; break }
+        }
+        return out s
+      }
+      {
+        c = strip_sc($0)
+        gsub(/[^A-Za-z0-9_]+/, " ", c)
+        n = split(c, a, " ")
+        for (i = 1; i <= n; i++) {
+          if (a[i] ~ /^[A-Za-z_]/ && !(a[i] in seen)) {
+            seen[a[i]] = 1
+            out = (out == "" ? a[i] : out ", " a[i])
+          }
+        }
+      }
+      END { print "[" out "]" }
+    ' "$user_file")"
+    tmp_libs="$(mktemp /tmp/honeyspeak_shaken.XXXXXX.hny)"
+    if "$hsc" treeshake "$bundle" "$seed_expr" -o "$tmp_libs" >/dev/null 2>&1; then
+      LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmp_libs" > "$out_prog"
+      printf '\n' >> "$out_prog"
+      cat "$user_file" >> "$out_prog"
+      rm -f "$tmp_libs"
+      return 0
+    fi
+    rm -f "$tmp_libs"
+  fi
+  "$HNY" merge "${LIBS45[@]}" "$user_file" > "$out_prog"
+}
 
 # Encode an arbitrary UTF-8 string into a safe Honey V1 (`hny`) text expression.
 # Honey V1 forbids `\` and raw `"`/`\n` inside `"..."` literals; encode them via text(34)/text(92)/text(10).
@@ -100,24 +175,26 @@ hny_words8() {
 run_query_code() {
   local code="$1"
   shift
-  local tmp
+  local tmp prog
   tmp="$(mktemp /tmp/honeyspeak_q.XXXXXX.hny)"
+  prog="$(mktemp /tmp/honeyspeak_p.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS45[@]}" "$tmp" | "$HNY" run - "$@" || rc=$?
-  rm -f "$tmp"
+  prepare_shaken_prog "$tmp" "$prog" && "$HNY" run "$prog" "$@" || rc=$?
+  rm -f "$tmp" "$prog"
   return "$rc"
 }
 
 run_bytes_to_file() {
   local code="$1"
   local out_path="$2"
-  local tmp
+  local tmp prog
   tmp="$(mktemp /tmp/honeyspeak_b.XXXXXX.hny)"
+  prog="$(mktemp /tmp/honeyspeak_bp.XXXXXX.hny)"
   printf '%s\n' "$code" > "$tmp"
   local rc=0
-  "$HNY" merge "${LIBS45[@]}" "$tmp" | "$HNY" run - --bytes > "$out_path" || rc=$?
-  rm -f "$tmp"
+  prepare_shaken_prog "$tmp" "$prog" && "$HNY" run "$prog" --bytes > "$out_path" || rc=$?
+  rm -f "$tmp" "$prog"
   if (( rc != 0 )); then
     rm -f "$out_path"
     return "$rc"
@@ -254,14 +331,15 @@ emit_wgsl_from_hny() {
   fi
 
   mkdir -p "$(dirname "$out_wgsl")"
-  local tmp_hny
+  local tmp_hny tmp_prog
   tmp_hny="$(mktemp /tmp/honeyspeak_wgsl_src.XXXXXX.hny)"
+  tmp_prog="$(mktemp /tmp/honeyspeak_wgsl_prog.XXXXXX.hny)"
   grep -vE '^[[:space:]]*ask[[:space:]]+' "$in_file" > "$tmp_hny" || true
   printf '\nask bytes(%s)\n' "$sym" >> "$tmp_hny"
 
   local rc=0
-  "$HNY" merge "${LIBS45[@]}" "$tmp_hny" | "$HNY" run - --bytes > "$out_wgsl" || rc=$?
-  rm -f "$tmp_hny"
+  prepare_shaken_prog "$tmp_hny" "$tmp_prog" && "$HNY" run "$tmp_prog" --bytes > "$out_wgsl" || rc=$?
+  rm -f "$tmp_hny" "$tmp_prog"
   if (( rc != 0 )); then
     rm -f "$out_wgsl"
     echo "error: Honey V1 (hny) failed to emit WGSL symbol '$sym' from '$in_file' (exit $rc)" >&2
@@ -279,13 +357,19 @@ emit_wgsl_from_hny() {
 }
 
 print_help() {
-  cat <<'EOF'
-HoneySpeak v1.6.0 Interactive CLI Wrapper (45 unified libraries via libs.list, 12 layers, stock Honey V1 hny)
+  cat <<EOF
+HoneySpeak ${HS_VERSION} Interactive CLI Wrapper & Native Compiler Bridge (${#LIBS45[@]} unified libraries via libs.list, HoneySpeakC + Honey V1 hny)
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
-  ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression
-  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged with all 45 libs
+  ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression (auto tree-shaken when HS_FAST=1)
+  ./honeyspeak.sh run <file.hny> [--values] [--orders N]   Run a .hny file merged/shaken with all ${#LIBS45[@]} libs
+  ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
+  ./honeyspeak.sh compile <src_or_file> [--target ir|classify|jump|spirv|verilog|witness] [-o out] [--verify]
+                                                           Compile IR/Sanskrit directive or HSX-1.0 witness via HoneySpeakC
+  ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
+  ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
+  ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
   ./honeyspeak.sh word <deva|iast>                         Reverse-analyze a Sanskrit word (paricaya_any)
   ./honeyspeak.sh parse "<sentence>"                       Analyze sentence + scene_check + tour_check
   ./honeyspeak.sh sandhi <w1> <w2>                         External Pāṇinian sandhi (Deva & IAST)
@@ -316,11 +400,12 @@ Usage:
       Validate 4D-ESFR WGSL shader via hny_gpu validate
   ./honeyspeak.sh studio [scene.hny|shader_esfr.wgsl] [--port P] [--no-open] [--check]
       Launch local Node.js static server for the live WebGPU 4D-ESFR Studio (viewer/index.html)
-  ./honeyspeak.sh libs                                     List all 45 unified libraries in merge order
+  ./honeyspeak.sh libs                                     List all ${#LIBS45[@]} unified libraries in merge order
   ./honeyspeak.sh help                                     Show this help
 
 REPL colon commands:
-  :ask <expr> | = <expr> | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
+  :ask <expr> | = <expr> | :shake <expr> -o <out> | :compile <src> [flags] | :build <cmd> [args]
+  :audit-stepping [flags] | :doctor | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
   :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text>
   :pour-wav <out.wav> [dur_s] [hz] [hits] | :world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]
   :film <out.ppm> <sent> | :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick]
@@ -351,7 +436,107 @@ cmd_run() {
   local prog="$1"
   shift
   [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
-  "$HNY" merge "${LIBS45[@]}" "$prog" | "$HNY" run - "$@"
+  local merged
+  merged="$(mktemp /tmp/honeyspeak_run.XXXXXX.hny)"
+  local rc=0
+  prepare_shaken_prog "$prog" "$merged" && "$HNY" run "$merged" "$@" || rc=$?
+  rm -f "$merged"
+  return "$rc"
+}
+
+cmd_shake() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh shake <expr> -o <out.hny> [--verify]" >&2; return 1; }
+  local expr="$1"
+  shift
+  local bundle
+  bundle="$(ensure_hs_bundle)"
+  "$hsc" treeshake "$bundle" "$expr" "$@"
+}
+
+cmd_compile() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target ir|classify|jump|spirv|verilog|witness] [-o out] [--verify]" >&2; return 1; }
+  local src="$1"
+  shift
+  local target="auto" out="" verify=0 emit_hsk=""
+  while (( $# > 0 )); do
+    case "$1" in
+      --target|-t) target="${2:?missing target}"; shift 2 ;;
+      -o|--out)    out="${2:?missing out path}"; shift 2 ;;
+      --emit-hsk)  emit_hsk="${2:?missing hsk path}"; shift 2 ;;
+      --verify)    verify=1; shift ;;
+      *) echo "error: compile: unknown option $1" >&2; return 1 ;;
+    esac
+  done
+  if [[ "$target" == "auto" ]]; then
+    if [[ "$src" == *.hsk || "$src" == *"प्रमेयम्"* || "$src" == *"खण्डनम्"* || "$src" == *"prameyam"* || "$src" == *"khaṇḍanam"* ]]; then
+      target="witness"
+    else
+      target="ir"
+    fi
+  fi
+  case "$target" in
+    witness|साक्ष्यसंकलकः|sākṣyasaṃkalakaḥ)
+      local -a cmd=("$hsc" compile-witness "$src")
+      [[ -n "$out" ]] && cmd+=(-o "$out")
+      [[ -n "$emit_hsk" ]] && cmd+=(--emit-hsk "$emit_hsk")
+      (( verify )) && cmd+=(--verify)
+      "${cmd[@]}"
+      ;;
+    ir|classify|jump|spirv|verilog|लङ्घनम्|laṅghanam|कणकूटः|kaṇakūṭaḥ|परिपथजालम्|paripathajālam)
+      local emit="$target"
+      case "$target" in
+        लङ्घनम्|laṅghanam) emit="jump" ;;
+        कणकूटः|kaṇakūṭaḥ) emit="spirv" ;;
+        परिपथजालम्|paripathajālam) emit="verilog" ;;
+      esac
+      local src_txt="$src"
+      if [[ -f "$src" ]]; then
+        src_txt="$(grep -m 1 -E 'hsc-ir:|लङ्घनम्|कणकूटः|परिपथजालम्|along\(|after ' "$src" | sed -E 's/^[[:space:]]*--[[:space:]]*hsc-ir:[[:space:]]*//' || true)"
+        [[ -n "$src_txt" ]] || { echo "error: compile: no HoneySpeakC IR directive found in $src" >&2; return 1; }
+      fi
+      local -a cmd=("$hsc" parse "$src_txt" --emit "$emit")
+      [[ -n "$out" ]] && cmd+=(-o "$out")
+      "${cmd[@]}"
+      ;;
+    *) echo "error: compile: unknown --target '$target' (expected ir|classify|jump|spirv|verilog|witness)" >&2; return 1 ;;
+  esac
+}
+
+cmd_build() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  (( $# >= 1 )) || { "$hsc" --help || true; return 1; }
+  "$hsc" "$@"
+}
+
+cmd_audit_stepping() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  if (( $# == 0 )); then
+    "$hsc" audit-stepping --c7-check "$ROOT/src/unified/native_compiler.hny"
+  else
+    "$hsc" audit-stepping "$@"
+  fi
+}
+
+cmd_doctor() {
+  local hsc="" hsc_ver="missing" cols=0 skills_ok=0
+  hsc="$(find_honeyspeakc 2>/dev/null || true)"
+  if [[ -n "$hsc" ]]; then
+    hsc_ver="$("$hsc" version 2>/dev/null | head -n 1 || echo 'unknown')"
+  fi
+  cols=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS45[@]}" \
+    | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | wc -l)
+  if "$ROOT/skills/verify_skills.sh" >/dev/null 2>&1; then
+    skills_ok=1
+  fi
+  printf 'HONEYSPEAK_DOCTOR: version=%s libs=%d collisions=%d hs_fast=%s hny=%s honeyspeakc="%s" skills_ok=%d\n' \
+    "$HS_VERSION" "${#LIBS45[@]}" "$cols" "$HS_FAST" "$("$HNY" version 2>&1 | head -n 1)" "$hsc_ver" "$skills_ok"
+  (( cols == 0 )) && [[ -n "$hsc" ]] && (( skills_ok == 1 ))
 }
 
 cmd_word() {
@@ -1161,7 +1346,7 @@ run_repl() {
   local interactive=0
   [[ -t 0 ]] && interactive=1
   if ((interactive)); then
-    echo "HoneySpeak v1.5.0 REPL (45 unified libraries, stock hny 1.0.0) — type :help or :quit"
+    echo "HoneySpeak ${HS_VERSION} REPL (${#LIBS45[@]} unified libraries + HoneySpeakC native compiler, stock hny 1.0.0) — type :help or :quit"
   fi
   local line
   while true; do
@@ -1186,6 +1371,27 @@ run_repl() {
       ":values off") val_mode=0; echo "values mode: off" ;;
       "= "*) cmd_ask "${line#= }" "${vflag[@]}" || true ;;
       ":ask "*) cmd_ask "${line#:ask }" "${vflag[@]}" || true ;;
+      ":shake "*)
+        local -a shparts=()
+        read -r -a shparts <<< "${line#:shake }"
+        cmd_shake "${shparts[@]}" || true
+        ;;
+      ":compile "*)
+        local -a cpparts=()
+        read -r -a cpparts <<< "${line#:compile }"
+        cmd_compile "${cpparts[@]}" || true
+        ;;
+      ":build "*)
+        local -a bdparts=()
+        read -r -a bdparts <<< "${line#:build }"
+        cmd_build "${bdparts[@]}" || true
+        ;;
+      ":audit-stepping"|":audit-stepping "*)
+        local -a asparts=()
+        [[ "$line" == ":audit-stepping "* ]] && read -r -a asparts <<< "${line#:audit-stepping }"
+        cmd_audit_stepping "${asparts[@]}" || true
+        ;;
+      ":doctor") cmd_doctor || true ;;
       ":word "*) cmd_word "${line#:word }" || true ;;
       ":parse "*) cmd_parse "${line#:parse }" || true ;;
       ":sandhi "*)
@@ -1292,6 +1498,11 @@ shift
 case "$sub" in
   ask)    cmd_ask "$@" ;;
   run)    cmd_run "$@" ;;
+  shake)  cmd_shake "$@" ;;
+  compile) cmd_compile "$@" ;;
+  build)  cmd_build "$@" ;;
+  audit-stepping) cmd_audit_stepping "$@" ;;
+  doctor) cmd_doctor "$@" ;;
   word)   cmd_word "$@" ;;
   parse)  cmd_parse "$@" ;;
   sandhi) cmd_sandhi "$@" ;;

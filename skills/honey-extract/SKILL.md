@@ -5,7 +5,7 @@ description: Develop Honey Extract (hx) in ~/HoneyDev/honeyextract — design hx
 
 # Honey Extract (`hx`)
 
-> Host **Honey V1 (`hny`)** syntax & jump rules: `honey-lang-2`. Canonical terms: `GLOSSARY.md`. MCP routing & `honey_post`: `mcp/honey/instructions.md`. Live versions: `honey_versions {}` & `honeyextract/VERSION` (`sh lib/hx.sh --version`).
+> **Legacy/Game Scope Boundary:** Use `honey-extract` (`hx`) **strictly inside `~/HoneyDev/honeyextract/` and `FleeTheTides` / `HoneyIsles` / `hxassets`**. All new development, compilation, tree-shaking, and silicon targeting across the workspace uses **HoneySpeak (`honeyspeak`) + HoneySpeakC (`honeyspeakc`)** with zero Rust/C/Python/JS entanglement. Host **Honey V1 (`hny`)** jump rules: `honey-lang-2`. Canonical terms: `GLOSSARY.md`. MCP routing: `mcp/honey/instructions.md`. Live versions: `honey_versions {}`.
 
 `hx` is the readable closure language over **Honey V1 (`hny`)**, written in Honey V1 in `~/HoneyDev/honeyextract/` (`~/bin/hny`, host repo `../Honey Lang2/`). Its scope is what the **Honey Model** holds (`HE-RTR-01`, `definition`), not a feature list: pages, layout, pictures, films, solids, movers, and worlds are ways to show an answer. Comb, HoneyGEM, `rsvg-convert`, and headless browsers are not on this machine — inspect rendered pages at full size in a browser.
 

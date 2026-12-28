@@ -1,0 +1,150 @@
+-- HONEYSPEAK NATIVE COMPILER BRIDGE LIBRARY (AGDEV/honeyspeak/src/unified/native_compiler.hny, Library #46).
+-- Layer 12 / Native Compilation Bridge (`v1.7.0`):
+--   Connects HoneySpeak's bilingual Sanskrit surface directly to HoneySpeakC (`मधुवाक्संकलकः`, v0.4.3+):
+--   1. 10/10 Bilingual Sanskrit Native-Program Keywords (`Deva == IAST` verified via `nsa_sounds`).
+--   2. 8/8 Bilingual Sanskrit + English Native Compiler Targets (`शिला`/`कणकूटः`/`परिपथजालम्`/...) -> `honeyspeakc.sh` CLI.
+--   3. O(1) Prime-Clock Text Fingerprinting (`HE-NLM-02`, zero byte walking).
+--   4. Canonical HoneySpeakC C1 IR Descriptor Bridge `[kind, w, h, m, ticks, c0, cr, cl, bias, seed]` & C7 Directive Emitter.
+--   5. Bilingual Sanskrit Native-Program Surface Emitter (`कार्यम्`/`यदि`/`लङ्घनम्`/`पृच्छ` -> Law-L1 `.hny`, Deva == IAST).
+--
+-- Pure library: NO top-level `ask`, `flow on`, `state`, `crystal`, `number`, `know`, `plant`, or `file`.
+-- ZERO `until()` loops (`Nothing stepped.`), ZERO `\` escapes, positional `L at [i]`, strict `nk_` / `NK_` prefix.
+-- Zero collisions across all 46 HoneySpeak + 13 HoneySpeakC + HoneySwarm unified libraries.
+
+-- =============================================================================
+-- SECTION 1: VERSION, CONSTANTS & SAFE ACCESSORS (`Nothing stepped.`)
+-- =============================================================================
+NK_VERSION  = "v1.7.0"
+nk_version  = NK_VERSION
+NK_LIBS_CNT = 46
+NK_M1       = 0 - 1
+NK_NL       = text([10])
+NK_DQ       = text([34])
+NK_CLOCK_P1 = 1000000007
+NK_CLOCK_P2 = 1000000009
+
+nk_cl(v, n)          = (v * (v >= 0) * (v <= n)) + (n * (v > n))
+nk_safe_idx(i, n)    = i * (i >= 0) * (i < n)
+nk_get(L, i, defv)   = [defv, ([L, [defv]] at [(length(L) == 0)]) at [nk_safe_idx(i, length(L))]] at [(i >= 0) * (i < length(L))]
+nk_u(v)              = text(v * (v >= 0), 10)
+nk_u_if(v, flg)      = text((v * flg) * ((v * flg) >= 0), 10)
+
+-- =============================================================================
+-- SECTION 2: 10/10 BILINGUAL SANSKRIT NATIVE-PROGRAM KEYWORDS (`Deva == IAST`)
+-- =============================================================================
+NK_KW_FN      = 1
+NK_KW_ASK     = 2
+NK_KW_IF      = 3
+NK_KW_ELSE    = 4
+NK_KW_JUMP    = 5
+NK_KW_HOLD    = 6
+NK_KW_COMPILE = 7
+NK_KW_SILICON = 8
+NK_KW_SPIRV   = 9
+NK_KW_VERILOG = 10
+
+NK_KW_DEVA = ["कार्यम्", "पृच्छ", "यदि", "अन्यथा", "लङ्घनम्", "धारणम्", "संकलय", "शिला", "कणकूटः", "परिपथजालम्"]
+NK_KW_IAST = ["kāryam", "pṛccha", "yadi", "anyathā", "laṅghanam", "dhāraṇam", "saṃkalaya", "śilā", "kaṇakūṭaḥ", "paripathajālam"]
+NK_KW_EN   = ["fn", "ask", "if", "else", "jump", "holding", "compile", "silicon", "spirv", "verilog"]
+
+nk_kw_eq(w, i) = ((w == (NK_KW_DEVA at [i])) + (w == (NK_KW_IAST at [i]))) > 0
+nk_kw_id(w) = (1 * nk_kw_eq(w, 0)) + (2 * nk_kw_eq(w, 1)) + (3 * nk_kw_eq(w, 2)) + (4 * nk_kw_eq(w, 3)) + (5 * nk_kw_eq(w, 4)) + (6 * nk_kw_eq(w, 5)) + (7 * nk_kw_eq(w, 6)) + (8 * nk_kw_eq(w, 7)) + (9 * nk_kw_eq(w, 8)) + (10 * nk_kw_eq(w, 9))
+
+nk_kw_deva(id) = ["", NK_KW_DEVA at [nk_cl(id - 1, 9)]] at [(id >= 1) * (id <= 10)]
+nk_kw_iast(id) = ["", NK_KW_IAST at [nk_cl(id - 1, 9)]] at [(id >= 1) * (id <= 10)]
+nk_kw_en(id)   = ["", NK_KW_EN   at [nk_cl(id - 1, 9)]] at [(id >= 1) * (id <= 10)]
+
+nk_kw_pair_ok(i) = (nk_kw_id(NK_KW_DEVA at [i]) == (i + 1)) * (nk_kw_id(NK_KW_IAST at [i]) == (i + 1)) * (nsa_sounds(NK_KW_DEVA at [i]) == nsa_sounds(NK_KW_IAST at [i]))
+nk_kw_parity_all = nk_kw_pair_ok(0) * nk_kw_pair_ok(1) * nk_kw_pair_ok(2) * nk_kw_pair_ok(3) * nk_kw_pair_ok(4) * nk_kw_pair_ok(5) * nk_kw_pair_ok(6) * nk_kw_pair_ok(7) * nk_kw_pair_ok(8) * nk_kw_pair_ok(9)
+
+-- =============================================================================
+-- SECTION 3: 8/8 BILINGUAL + ENGLISH NATIVE COMPILER TARGETS (`honeyspeakc.sh`)
+-- =============================================================================
+NK_TGT_X86     = 1
+NK_TGT_SPIRV   = 2
+NK_TGT_VERILOG = 3
+NK_TGT_JUMP    = 4
+NK_TGT_SHAKE   = 5
+NK_TGT_WITNESS = 6
+NK_TGT_SCOUT   = 7
+NK_TGT_PHYSICS = 8
+
+NK_TGT_DEVA = ["शिला", "कणकूटः", "परिपथजालम्", "लङ्घनम्", "वृक्षशोधनम्", "साक्ष्यसंकलकः", "शिलावेगः", "क्षेत्रगणितम्"]
+NK_TGT_IAST = ["śilā", "kaṇakūṭaḥ", "paripathajālam", "laṅghanam", "vṛkṣaśodhanam", "sākṣyasaṃkalakaḥ", "śilāvegaḥ", "kṣetragaṇitam"]
+NK_TGT_EN   = ["x86", "spirv", "verilog", "jump", "treeshake", "witness", "scout", "physics"]
+NK_TGT_CLI  = ["elf-x86", "spirv", "netlist", "jump", "treeshake", "compile-witness", "scout-silicon", "model-physics"]
+
+nk_tgt_eq(w, i) = ((w == (NK_TGT_DEVA at [i])) + (w == (NK_TGT_IAST at [i])) + (w == (NK_TGT_EN at [i])) + (w == (NK_TGT_CLI at [i]))) > 0
+nk_tgt_alt_x86(w)   = ((w == "शिलायन्त्रम्") + (w == "śilāyantram") + (w == "silicon")) > 0
+nk_tgt_alt_shake(w) = (w == "shake")
+nk_tgt_hit0(w) = (nk_tgt_eq(w, 0) + nk_tgt_alt_x86(w)) > 0
+nk_tgt_hit4(w) = (nk_tgt_eq(w, 4) + nk_tgt_alt_shake(w)) > 0
+
+nk_target_id(w) = (1 * nk_tgt_hit0(w)) + (2 * nk_tgt_eq(w, 1)) + (3 * nk_tgt_eq(w, 2)) + (4 * nk_tgt_eq(w, 3)) + (5 * nk_tgt_hit4(w)) + (6 * nk_tgt_eq(w, 5)) + (7 * nk_tgt_eq(w, 6)) + (8 * nk_tgt_eq(w, 7))
+nk_target_cli(id)  = ["", NK_TGT_CLI  at [nk_cl(id - 1, 7)]] at [(id >= 1) * (id <= 8)]
+nk_target_deva(id) = ["", NK_TGT_DEVA at [nk_cl(id - 1, 7)]] at [(id >= 1) * (id <= 8)]
+nk_target_iast(id) = ["", NK_TGT_IAST at [nk_cl(id - 1, 7)]] at [(id >= 1) * (id <= 8)]
+
+nk_tgt_pair_ok(i) = (nk_target_id(NK_TGT_DEVA at [i]) == (i + 1)) * (nk_target_id(NK_TGT_IAST at [i]) == (i + 1)) * (nk_target_id(NK_TGT_EN at [i]) == (i + 1)) * (nk_target_id(NK_TGT_CLI at [i]) == (i + 1)) * (nsa_sounds(NK_TGT_DEVA at [i]) == nsa_sounds(NK_TGT_IAST at [i]))
+nk_target_parity_all = nk_tgt_pair_ok(0) * nk_tgt_pair_ok(1) * nk_tgt_pair_ok(2) * nk_tgt_pair_ok(3) * nk_tgt_pair_ok(4) * nk_tgt_pair_ok(5) * nk_tgt_pair_ok(6) * nk_tgt_pair_ok(7) * (nk_target_id("शिलायन्त्रम्") == NK_TGT_X86) * (nk_target_id("śilāyantram") == NK_TGT_X86) * (nk_target_id("shake") == NK_TGT_SHAKE)
+
+-- =============================================================================
+-- SECTION 4: O(1) PRIME-CLOCK TEXT FINGERPRINTING (`HE-NLM-02`, ZERO WALK)
+-- =============================================================================
+nk_clock_fp(t)    = [t mod NK_CLOCK_P1, t mod NK_CLOCK_P2]
+nk_clock_eq(a, b) = ((a mod NK_CLOCK_P1) == (b mod NK_CLOCK_P1)) * ((a mod NK_CLOCK_P2) == (b mod NK_CLOCK_P2))
+
+-- =============================================================================
+-- SECTION 5: CANONICAL HONEYSPEAKC C1 IR DESCRIPTOR & C7 DIRECTIVE BRIDGE
+-- =============================================================================
+-- IR = [kind, width, height, stage_m, ticks, c_self, c_right, c_left, bias, init_seed]
+NK_IR_STENCIL = 1
+NK_IR_AFFINE  = 2
+NK_IR_GATE    = 3
+NK_IR_CBJ     = 4
+
+nk_ir(kind, w, h, m, ticks, c0, cr, clv, bias, seed) = [kind, w, h, m, ticks, c0, cr, clv, bias, seed]
+nk_ir_stencil(w, h, m, ticks, c0, cr, clv, bias, seed) = nk_ir(NK_IR_STENCIL, w, h, m, ticks, c0, cr, clv, bias, seed)
+nk_ir_affine(m, ticks, a, b, seed) = nk_ir(NK_IR_AFFINE, 1, 1, m, ticks, a, 0, 0, b, seed)
+nk_ir_gate(w, m, c0, bias, seed)   = nk_ir(NK_IR_GATE, w, 1, m, 1, c0, 0, 0, bias, seed)
+
+nk_ir_valid(ir) = (length(ir) == 10) * ((ir at [0]) >= 1) * ((ir at [0]) <= 4) * ((ir at [1]) >= 1) * ((ir at [2]) >= 1) * ((ir at [3]) >= 2) * ((ir at [4]) >= 0) * ((ir at [5]) >= 0) * ((ir at [6]) >= 0) * ((ir at [7]) >= 0) * ((ir at [8]) >= 0) * ((ir at [9]) >= 0)
+
+nk_ir_dir_ok(ir) = text(["लङ्घनम् kind=", nk_u(ir at [0]), " w=", nk_u(ir at [1]), " h=", nk_u(ir at [2]), " m=", nk_u(ir at [3]), " ticks=", nk_u(ir at [4]), " c0=", nk_u(ir at [5]), " cr=", nk_u(ir at [6]), " cl=", nk_u(ir at [7]), " bias=", nk_u(ir at [8]), " seed=", nk_u(ir at [9])])
+nk_ir_directive(ir) = ["", nk_ir_dir_ok(ir)] at [nk_ir_valid(ir)]
+
+-- =============================================================================
+-- SECTION 6: BILINGUAL SANSKRIT NATIVE-PROGRAM SURFACE EMITTER (`Deva == IAST`)
+-- =============================================================================
+nk_if_expr(cond, then_e, else_e) = text(["[(", else_e, "), (", then_e, ")] at [(", cond, ") > 0]"])
+nk_fn_def(name, params, body)    = [text([name, "(", params, ") = ", body]), text([name, " = ", body])] at [(length(params) == 0)]
+nk_ask_stmt(expr)                = text(["ask (", expr, ")"])
+
+nk_stmt_fn(name, params, body)   = ["कार्यम्", name, params, body]
+nk_stmt_ask(expr)                = ["पृच्छ", expr]
+nk_stmt_if(name, c, te, ee)      = ["यदि", name, c, te, ee]
+nk_stmt_jump(w, h, m, tk, c0, cr, clv, b, s) = ["लङ्घनम्", w, h, m, tk, c0, cr, clv, b, s]
+
+nk_s_kw(stmt) = nk_kw_id(nk_get(stmt, 0, ""))
+nk_s_fn_ok(stmt)   = (nk_s_kw(stmt) == NK_KW_FN)   * (length(stmt) == 4) * (length(nk_get(stmt, 1, "")) > 0) * (length(nk_get(stmt, 3, "")) > 0)
+nk_s_ask_ok(stmt)  = (nk_s_kw(stmt) == NK_KW_ASK)  * (length(stmt) == 2) * (length(nk_get(stmt, 1, "")) > 0)
+nk_s_if_ok(stmt)   = (nk_s_kw(stmt) == NK_KW_IF)   * (length(stmt) == 5) * (length(nk_get(stmt, 1, "")) > 0) * (length(nk_get(stmt, 2, "")) > 0) * (length(nk_get(stmt, 3, "")) > 0) * (length(nk_get(stmt, 4, "")) > 0)
+nk_s_jmp_ok(stmt)  = (nk_s_kw(stmt) == NK_KW_JUMP) * (length(stmt) == 10) * nk_ir_valid(nk_ir_stencil(nk_get(stmt, 1, 0), nk_get(stmt, 2, 0), nk_get(stmt, 3, 0), nk_get(stmt, 4, 0), nk_get(stmt, 5, 0), nk_get(stmt, 6, 0), nk_get(stmt, 7, 0), nk_get(stmt, 8, 0), nk_get(stmt, 9, 0)))
+nk_prog_valid_stmt(stmt) = (nk_s_fn_ok(stmt) + nk_s_ask_ok(stmt) + nk_s_if_ok(stmt) + nk_s_jmp_ok(stmt)) > 0
+
+nk_emit_s_fn(stmt)  = nk_fn_def(nk_get(stmt, 1, ""), nk_get(stmt, 2, ""), nk_get(stmt, 3, ""))
+nk_emit_s_ask(stmt) = nk_ask_stmt(nk_get(stmt, 1, ""))
+nk_emit_s_if(stmt)  = text([nk_get(stmt, 1, ""), " = ", nk_if_expr(nk_get(stmt, 2, "0"), nk_get(stmt, 3, "0"), nk_get(stmt, 4, "0"))])
+nk_emit_s_jmp_raw(stmt, flg) = text(["-- hsc-ir: लङ्घनम् kind=1 w=", nk_u_if(nk_get(stmt, 1, 1), flg), " h=", nk_u_if(nk_get(stmt, 2, 1), flg), " m=", nk_u_if(nk_get(stmt, 3, 2), flg), " ticks=", nk_u_if(nk_get(stmt, 4, 0), flg), " c0=", nk_u_if(nk_get(stmt, 5, 0), flg), " cr=", nk_u_if(nk_get(stmt, 6, 0), flg), " cl=", nk_u_if(nk_get(stmt, 7, 0), flg), " bias=", nk_u_if(nk_get(stmt, 8, 0), flg), " seed=", nk_u_if(nk_get(stmt, 9, 0), flg)])
+
+nk_stmt_emit_kind(stmt, kf, ka, ki, kj) = ["", nk_emit_s_fn(stmt), nk_emit_s_ask(stmt), nk_emit_s_if(stmt), nk_emit_s_jmp_raw(stmt, kj)] at [(1 * kf) + (2 * ka) + (3 * ki) + (4 * kj)]
+nk_stmt_emit(stmt) = nk_stmt_emit_kind(stmt, nk_s_fn_ok(stmt), nk_s_ask_ok(stmt), nk_s_if_ok(stmt), nk_s_jmp_ok(stmt))
+
+nk_ln_ne(s) = ["", text([s, NK_NL])] at [(length(s) > 0)]
+nk_prog_emit4(s0, s1, s2, s3) = text([nk_ln_ne(nk_stmt_emit(s0)), nk_ln_ne(nk_stmt_emit(s1)), nk_ln_ne(nk_stmt_emit(s2)), nk_ln_ne(nk_stmt_emit(s3))])
+nk_prog_emit6(s0, s1, s2, s3, s4, s5) = text([nk_prog_emit4(s0, s1, s2, s3), nk_ln_ne(nk_stmt_emit(s4)), nk_ln_ne(nk_stmt_emit(s5))])
+
+-- =============================================================================
+-- SECTION 7: NATIVE COMPILER MANIFEST SUMMARY
+-- =============================================================================
+nk_compile_manifest = text(["{", NK_DQ, "version", NK_DQ, ":", NK_DQ, NK_VERSION, NK_DQ, ",", NK_DQ, "libs", NK_DQ, ":46,", NK_DQ, "keywords", NK_DQ, ":10,", NK_DQ, "targets", NK_DQ, ":8,", NK_DQ, "stepping_until", NK_DQ, ":0}"])

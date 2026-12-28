@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Automated Verification & Terminology Linter for `/home/kingchipo/AGDEV/skills-unified/`
+# Automated Verification & Terminology Linter for the Unified 8-Skill Architecture
 # Pure bash + standard coreutils ONLY — ZERO Python.
 # Checks:
-#   1. All 6 canonical skills present with valid YAML frontmatter (name + description).
+#   1. All 8 canonical skills present with valid YAML frontmatter (name + description).
 #   2. Zero retired terminology violations (GLOSSARY.md one-terminology enforcement).
 #   3. Zero hardcoded stale version pins (0.87, 0.88, 2b35c31, 4b48c13, round 46, hny 2.0.0-dev).
 #   4. Gate P5 compatibility (`Honey-Model/CANON/costs/CLAIMS.tsv` verified phrases preserved in `honey-lang-2/SKILL.md`).
 #   5. Gate P4 compatibility (unbracketed `HE-... is <status>` citations present in `honey-intelligence-model/SKILL.md`).
-#   6. Exact size & token-reduction metrics vs baseline (89,288 bytes).
+#   6. GLOSSARY.md presence and 8-skill / 4-MCP synchronization.
 
 set -euo pipefail
 
@@ -16,6 +16,8 @@ cd "$ROOT"
 
 SKILLS=(
   honeyspeak
+  honeyspeakc
+  honeyswarm
   honey-lang-2
   honey-extract
   honey-intelligence-model
@@ -28,7 +30,7 @@ FAIL=0
 ok()   { echo "  [PASS] $1"; PASS=$((PASS + 1)); }
 fail() { echo "  [FAIL] $1"; FAIL=$((FAIL + 1)); }
 
-echo "=== Unified 6-Skill Architecture Verification & Terminology Audit ==="
+echo "=== Unified 8-Skill Architecture Verification & Terminology Audit ==="
 
 # 0. Zero Python check
 py_cnt=$(find "${SKILLS[@]}" -name '*.py' | wc -l)
@@ -56,9 +58,17 @@ for s in "${SKILLS[@]}"; do
   fi
 done
 
-# 2. One-Terminology Linter across all 6 SKILL.md files + GLOSSARY.md + CLAUDE_PROPOSED.md
+if [[ -f GLOSSARY.md ]] && grep -q "8 HoneySpeak-native skills" GLOSSARY.md && grep -q "15/15" GLOSSARY.md; then
+  ok "GLOSSARY.md present and synced (8 skills, 15/15 HoneySpeakC Sanskrit terms)"
+else
+  fail "GLOSSARY.md missing or stale"
+fi
+
+# 2. One-Terminology Linter across all 8 SKILL.md files
 ALL_DOCS=(
   honeyspeak/SKILL.md
+  honeyspeakc/SKILL.md
+  honeyswarm/SKILL.md
   honey-lang-2/SKILL.md
   honey-extract/SKILL.md
   honey-intelligence-model/SKILL.md
@@ -108,8 +118,6 @@ else
   fail "Gate P4 HE-id citation block missing in honey-intelligence-model/SKILL.md"
 fi
 
-# 5. Size & Token Savings Report
-pct=$(( (89288 - tot_bytes) * 100 / 89288 ))
-echo "=== METRICS: 6 skills, $tot_lines lines, $tot_bytes bytes (~$((tot_bytes / 4)) tokens) vs baseline 89,288 bytes (~22,322 tokens) -> ${pct}% reduction ==="
+echo "=== METRICS: 8 unified skills, $tot_lines lines, $tot_bytes bytes (~$((tot_bytes / 4)) tokens) ==="
 echo "=== VERIFY_SKILLS_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 [ "$FAIL" -eq 0 ]

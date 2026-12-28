@@ -5,6 +5,8 @@ description: Operate, debug, test, and feed HoneyMind (~/HoneyDev/HoneySound/int
 
 # HoneyMind — Operating, Debugging, Testing & Feeding
 
+> **Active Swarm Note:** Active Zero-Trust multi-bee swarm intelligence now runs in **HoneySwarm** (`/home/kingchipo/AGDEV/HoneySwarm/`, load the **`honeyswarm`** skill) compiled and aligned with **HoneySpeak + HoneySpeakC** (`honeyspeak`, `honeyspeakc`). Use this skill strictly when maintaining the legacy `~/HoneyDev/HoneySound/intelligence_model/` repository (and read-only `~/AGDEV/honeymind/` v6.0.0 corpus).
+
 **HoneyMind** lives in `~/HoneyDev/HoneySound/intelligence_model/` and comprises two halves:
 - **Growth Line** (judge half): `loop/LOOP1/`, `plant/`, `measure/`.
 - **Flow Half** (`flow/`, stages F0–F7, Law L1): learning where the judge is silent — **distinct from Honey V1's `flow on` corpus directive**.

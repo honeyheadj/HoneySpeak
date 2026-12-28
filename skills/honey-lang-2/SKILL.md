@@ -5,9 +5,9 @@ description: "Write, run, and reason in low-level Honey V1 (hny): native program
 
 # Honey V1 (`hny`) — Host Runtime & Low-Level Engine
 
-A program is a holding of the engine; its answer is what that holding leaves no alternative to. **HoneySpeak is the primary language for new programs across the workspace** (load the `honeyspeak` skill first); use raw **Honey V1 (`hny`)** directly when working on the `hny` compiler/spec, low-level unified library primitives, clocks/crystals, or existing raw `hny`/`honey_gfx` suites. Everything that computes stays in the Honey stack (HoneySpeak, Honey V1 `hny`, or Honey Extract `hx`) — never fall back silently to Python, Rust, C, or JS.
+A program is a holding of the engine; its answer is what that holding leaves no alternative to. **HoneySpeak (`honeyspeak`) + HoneySpeakC (`honeyspeakc`) are the primary sovereign language and compiler across the workspace**; stock **Honey V1 (`hny`)** is strictly the thin host runtime & Law L1 (`--orders 12`) referee beneath them. Use raw `honey-lang-2` directly only for low-level primitives, clocks/crystals, `LIGHT_ENGINE`, `honey_gfx`, or existing raw `hny` suites — never fall back to Python, Rust, C, or JS. For tree-shaking, algebraic jump lowering, and direct NUL-safe binary silicon emission (`bytes(n, k)` → SPIR-V 1.3, x86-64 AVX2, RISC-V RVV, Verilog-2001), load **`honeyspeakc`**.
 
-- **Primary workspace language:** load the `honeyspeak` skill (`/home/kingchipo/AGDEV/honeyspeak/`).
+- **Primary workspace language & compiler:** load **`honeyspeak`** (`/home/kingchipo/AGDEV/honeyspeak/`) and **`honeyspeakc`** (`/home/kingchipo/AGDEV/honeyspeakc/`).
 - **Companion references:** [`LIGHT_ENGINE.md`](LIGHT_ENGINE.md) (linear-light jumps, clocks, crystals, bit-lanes, circuits, `examples/RUN.tsv`) and [`GRAPHICS_METHODS.md`](GRAPHICS_METHODS.md) (shapes as fronts, ridged hills, `honey_gfx`, `examples/`).
 - **MCP tool routing & cheapest-first order:** follow `mcp/honey/instructions.md`. Query live builds and model alignment with `honey_versions {}`, `hny version`, `hny model check`, and `hny measure FILE` — never trust hardcoded version pins.
 

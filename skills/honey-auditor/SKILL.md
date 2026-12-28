@@ -5,7 +5,9 @@ description: Cross-script auditing (HE-AUD-01), running the canon gate and whirl
 
 # Honey Auditor, Canon Gate & HoneyGraph
 
-Adopt canonical terms from `GLOSSARY.md` and MCP tool routing / cheapest-first order from `mcp/honey/instructions.md`. Never hardcode stale version or graph counts—query `honey_versions {}` and `honey_graph {"command": "stats"}`. For HoneyMind's folder, also read `honey-intelligence-model` (the Python kit is not run there).
+Adopt canonical terms from `GLOSSARY.md` and workspace rules from `/home/kingchipo/GEMINI.md`. Never hardcode stale version or graph counts—query `honey_versions {}` and `honey_graph {"command": "stats"}`.
+
+> **HoneySpeak-Native Alignment Boundary:** The Python/Rust commands listed in §2–§3 (`gate.py`, `whirlpool.py`, `build.py`, `cargo`) belong **strictly to read-only legacy `~/HoneyDev/` upstream maintenance**. For all new work in `~/AGDEV/` (`honeyspeak`, `honeyspeakc`, `HoneySwarm`), auditing and gating remain **100% Pure HoneySpeak + HoneySpeakC (`hsc_gate.sh`, `verify_all.sh 12`, `--orders 12`, ZERO Python/Rust/C/JS)**. For HoneyMind's folder, also read `honey-intelligence-model` (and `honeyswarm` for active swarm intelligence).
 
 ## 1. Auditor Method (`HE-AUD-01`)
 

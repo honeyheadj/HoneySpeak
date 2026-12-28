@@ -82,11 +82,33 @@ else
 fi
 
 # 6. Real passing Round 42 suite is ADMITTED under --assert-all --orders 4!
-out_r42=$("$GATE" "$ROOT/fuzz/r42_general_world_ergonomics.hny" --orders 4 --assert-all 2>&1 || true)
+out_r42=$("$GATE" "$ROOT/fuzz/r42_general_world_ergonomics.hny" --orders 4 --assert-all --fast 2>&1 || true)
 if printf "%s\n" "$out_r42" | grep -q "ADMITTED"; then
-  ok "fuzz/r42_general_world_ergonomics.hny ADMITTED under --assert-all --orders 4"
+  ok "fuzz/r42_general_world_ergonomics.hny ADMITTED under --assert-all --fast --orders 4"
 else
   fail "fuzz/r42_general_world_ergonomics.hny failed --assert-all: $out_r42"
+fi
+
+# 7. Planted unlabelled until() is REFUSED under --stepping (C7 strict audit)!
+cat <<'EOF' > "$tmpdir/bad_step.hny"
+gt_st(i) = i + 1
+gt_dn(i) = i >= 5
+gt_run = until(gt_st(0), gt_dn)
+ask gt_run
+EOF
+out_st=$("$GATE" "$tmpdir/bad_step.hny" --orders 0 --stepping 2>&1 || true)
+if printf "%s\n" "$out_st" | grep -q "REFUSED (unlabelled-stepping)"; then
+  ok "--stepping REFUSES planted unlabelled until()"
+else
+  fail "--stepping did not refuse unlabelled until(): $out_st"
+fi
+
+# 8. Round 45 native compiler bridge suite is ADMITTED under --fast --stepping --assert-all --orders 12!
+out_r45=$("$GATE" "$ROOT/fuzz/r45_native_compiler.hny" --orders 12 --assert-all --stepping --fast 2>&1 || true)
+if printf "%s\n" "$out_r45" | grep -q "ADMITTED"; then
+  ok "fuzz/r45_native_compiler.hny ADMITTED under --fast --stepping --assert-all --orders 12"
+else
+  fail "fuzz/r45_native_compiler.hny failed --fast --stepping: $out_r45"
 fi
 
 echo "=== GATE_TEST_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

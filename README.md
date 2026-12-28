@@ -1,15 +1,16 @@
 # HoneySpeak
 
-**HoneySpeak v1.6.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
+**HoneySpeak v1.7.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
 
-Hosted natively on stock **Honey V1 (`hny`)** with **zero Python** inside the core language and skill architecture. This repository ships the complete **45-library, 12-layer** HoneySpeak stack (`libs.list` canonical manifest) — including the **Layer 12 Sanskrit Sentence-to-World & N-Node Multi-Backend Compiler (WGSL, 4D-ESFR, GLSL 450, OpenUSD)**, **General Coupled Mechanics & 8-Mode Multimodal World Audio**, hardened Law-L1 `--assert-all` gate, portable `~/bin/hny_gpu` production GPU integration, the **Unified 6-Skill Architecture**, and all **3 MCP Servers** (`honey`, `graphify-local`, `memory`).
+Hosted natively on stock **Honey V1 (`hny`)** and **integrated directly with the self-hosted HoneySpeakC (`मधुवाक्संकलकः` v0.4.3) native compiler** with **zero Python** inside the core language and skill architecture. This repository ships the complete **46-library, 12-layer + Native Compiler Bridge** HoneySpeak stack (`libs.list` canonical manifest) — including **Library `#46` (`native_compiler.hny`)**, **auto-tree-shaken CLI execution (`HS_FAST=1`, 4×–11× faster)**, first-class native compilation (`shake`, `compile`, `build`, `audit-stepping`, `doctor`), Law-L1 `--stepping`/`--fast`/`--assert-all` gate, **Layer 12 World Engine**, portable `~/bin/hny_gpu`, the **Unified 8-Skill Architecture**, and all **4 MCP Servers** (`honeyspeakc`, `honey`, `graphify-local`, `memory`).
 
 ---
 
-## What's New in v1.6.0 — Layer 12 World Engine (#39–#45) & Hardened Tooling
+## What's New in v1.7.0 — Native Compiler Bridge (#46), Auto-Tree-Shaken CLI, 8 Skills & 4 MCPs
 
-| # | Library | Layer 12 Capability |
+| # | Library | Capability |
 |---:|---|---|
+| 46 | `src/unified/native_compiler.hny` | **HoneySpeakC Native Compiler Bridge (`nk_`/`NK_`, `0` `until()`):** 10/10 bilingual Sanskrit native-program keywords (`कार्यम्`/`पृच्छ`/`यदि`/`अन्यथा`/`लङ्घनम्`/`धारणम्`/`संकलय`/`शिला`/`कणकूटः`/`परिपथजालम्`), 8/8 bilingual + English native compiler targets, $O(1)$ prime-clock text fingerprinting (`HE-NLM-02`), canonical C1 IR descriptor & C7 directive emitter, and bilingual Sanskrit surface program emitter (`Deva == IAST` SHA-256 identical) |
 | 39 | `src/unified/world_physics.hny` | $O(1)$ exact kinematics, collisions, Q4 stream-to-vessel containment (`ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`), and **general coupled mechanics**: rigid drop/elastic bounce (`ph_impact_time_q4`, `ph_impact_vel_q4`, `ph_bounce_height_q4`), harmonic oscillators (`ph_osc_pos_q4`, `ph_osc_vel_q4`), and Archimedes buoyancy (`ph_buoyancy_submerge_q4`) |
 | 40 | `src/unified/world_pbr.hny` | Q8 microfacet PBR, optical materials (glass/water/crystal/metals), multi-light cast shadows, 1-bounce reflections, and Sanskrit *karaṇa*/*viśeṣaṇa* material grammar |
 | 41 | `src/unified/world_scene_graph.hny` | Open composable 3D CSG SDF Scene Graph DAG, instancing, automatic AABB bounds, surgical edits, and fast scalar-compiled sphere tracer |
@@ -78,11 +79,20 @@ HoneySpeak/
 ## Quickstart
 
 ```bash
-# 1. Verify HoneySpeak core, CLI, Law-L1 gate & unified 6-skill architecture
+# 1. Verify HoneySpeak v1.7.0 core, CLI, Law-L1 gate (--stepping/--fast) & unified 8-skill architecture
 ./verify_all.sh --quick
+./honeyspeak.sh doctor
 ./fuzz/test_cli.sh
 ./fuzz/test_gate.sh
 ./skills/verify_skills.sh
+
+# 2. Integrated HoneySpeakC Native Compiling (auto-shaken HS_FAST=1, zero Rust/C/Python)
+./honeyspeak.sh shake 'todeva(jn(fromany("इति"), fromany("अपि"), 1))' -o /tmp/min.hny --verify
+./honeyspeak.sh compile "लङ्घनम् w=64 m=65537 c0=3 cr=5 ticks=1000000000000 seed=7" --target jump -o /tmp/jump.hny
+./honeyspeak.sh compile "प्रमेयम् फर्मा 101 सिद्धम् ।" --target witness --verify
+./honeyspeak.sh build elf-x86 --m 1000003 --ticks 1000000000000 --c0 3 --bias 5 --seed 7 -o /tmp/jump.elf
+./honeyspeak.sh audit-stepping --strict src/unified/native_compiler.hny
+./honeyspeak_gate.sh fuzz/r45_native_compiler.hny --orders 12 --stepping --fast --assert-all
 
 # 2. Natural-language Sanskrit programming (Devanagari or IAST — bit-for-bit identical)
 ./honeyspeak.sh parse "रामः वनम् गच्छति"

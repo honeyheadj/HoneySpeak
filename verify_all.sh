@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# HoneySpeak v1.6.0 Consolidated Verification Runner
-# Strictly pure Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
+# HoneySpeak v1.7.0 Consolidated Verification Runner
+# Strictly pure Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC + standard coreutils — ZERO Python.
 # Strictly read-only on /home/kingchipo/HoneyDev/; all outputs live under /home/kingchipo/AGDEV/honeyspeak/.
 #
 # Usage:
-#   ./verify_all.sh --quick   # Structural audit + skills + gate tests + R30/R31/R35..R42 + --orders 12 + Ex 18..21 + GPU validate + SHA-256
-#   ./verify_all.sh --full    # Everything in --quick PLUS all 31 unified suites (r9..r31 + r35..r42) on all 45 unified libraries
+#   ./verify_all.sh --quick   # Structural audit + 8 skills + gate tests + R30/R31/R35..R42/R45 + --orders 12 + Ex 18..22 + GPU validate + SHA-256 + doctor
+#   ./verify_all.sh --full    # Everything in --quick PLUS all 32 unified suites (r9..r31 + r35..r42 + r45) on all 46 unified libraries
 
 set -euo pipefail
 
@@ -24,12 +24,14 @@ while IFS= read -r _lib_line; do
   LIBS45+=("$_lib_line")
 done < "$LIBS_MANIFEST"
 
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v1.7.0')"
+
 echo "================================================================"
-echo "  HoneySpeak v1.6.0 Verification Runner (mode: $MODE)"
+echo "  HoneySpeak ${HS_VERSION} Verification Runner (mode: $MODE)"
 echo "  Runtime: $("$HNY" version 2>&1 | head -n 1)"
 echo "================================================================"
 
-echo "[1/9] Checking zero-Python boundary (core + skills) & 45-library manifest..."
+echo "[1/9] Checking zero-Python boundary (core + skills) & ${#LIBS45[@]}-library manifest..."
 py_cnt=$(find "$ROOT/src" "$ROOT/examples" "$ROOT/tests" "$ROOT/fuzz" "$ROOT/skills" "$ROOT/spec" "$ROOT/checklist" -name '*.py' 2>/dev/null | wc -l)
 if [ "$py_cnt" -ne 0 ]; then
   echo "FAIL: Found $py_cnt Python files in HoneySpeak core/skills!"
@@ -54,7 +56,7 @@ if [ "$bad_top" -ne 0 ]; then
   echo "FAIL: Found $bad_top forbidden top-level statements in pure libraries #11-#45!"
   exit 1
 fi
-echo "  OK: DUPLICATE_SYMBOLS_45=0, FORBIDDEN_TOPLEVEL_11_45=0"
+echo "  OK: DUPLICATE_SYMBOLS_${#LIBS45[@]}=0, FORBIDDEN_TOPLEVEL_11_${#LIBS45[@]}=0"
 
 echo "[3/9] Verifying pre-run prediction SHA-256 hashes & round report coverage..."
 pred_ok=0
@@ -91,7 +93,7 @@ if [ "$cov_fail" -ne 0 ]; then
 fi
 echo "  OK: PRED_SHA256 OK=$pred_ok FAIL=0, ROUND_COVERAGE_OK=1"
 
-echo "[4/9] Running Layer 10 (R30), Layer 11 (R31), & Layer 12 (R35..R42) master suites on all 45 libraries..."
+echo "[4/9] Running Layer 10 (R30), Layer 11 (R31), Layer 12 (R35..R42) & Native Compiler Bridge (R45) on all ${#LIBS45[@]} libraries..."
 out30=$("$HNY" merge "${LIBS45[@]}" fuzz/r30_honeysound_all4.hny | "$HNY" run - 2>&1)
 printf "%s\n" "$out30" | grep -q "decided  \[25439654452887726151667110739, 1\]" || { echo "FAIL: R30_ALL_PASS != 1"; exit 1; }
 out31=$("$HNY" merge "${LIBS45[@]}" fuzz/r31_honeymind_all6.hny | "$HNY" run - 2>&1)
@@ -104,19 +106,20 @@ for rfile in \
   fuzz/r39_world_esfr.hny \
   fuzz/r40_world_compiler.hny \
   fuzz/r41_coupled_physics_audio.hny \
-  fuzz/r42_general_world_ergonomics.hny; do
+  fuzz/r42_general_world_ergonomics.hny \
+  fuzz/r45_native_compiler.hny; do
   rout=$("$HNY" merge "${LIBS45[@]}" "$rfile" | "$HNY" run - --values 2>&1)
   printf "%s\n" "$rout" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: $rfile ALL_PASS != 1"; exit 1; }
 done
-echo "  OK: R30=1, R31=1, R35..R42=1 on all 45 unified libraries"
+echo "  OK: R30=1, R31=1, R35..R42=1, R45=1 on all ${#LIBS45[@]} unified libraries"
 
-echo "[5/9] Running --orders 12 order-independence audit across all 45 libraries..."
+echo "[5/9] Running --orders 12 order-independence audit across all ${#LIBS45[@]} libraries..."
 o12=$("$HNY" merge "${LIBS45[@]}" fuzz/r38_world_export.hny | "$HNY" run - --orders 12 2>&1)
 printf "%s\n" "$o12" | grep -q "The same answers in 12 other orders" || { echo "FAIL: --orders 12 did not confirm invariance"; exit 1; }
 o12_line=$(printf "%s\n" "$o12" | grep "The same answers in 12 other orders" | tail -n 1)
 echo "  OK: $o12_line"
 
-echo "[6/9] Verifying binary media artifacts, Unified 6-Skill linter & hardened Law-L1 gate..."
+echo "[6/9] Verifying binary media artifacts, Unified 8-Skill linter, HoneySpeak doctor & hardened Law-L1 gate..."
 if [ -s fuzz/out/r30_sanskrit_tone.wav ]; then
   wav_sha=$(sha256sum fuzz/out/r30_sanskrit_tone.wav | awk '{print $1}')
   [ "$wav_sha" = "e95141361ae5b314a29ae399efbfd120c58c76eb5990e8238fb4bb6598c7138e" ] || { echo "FAIL: WAV SHA-256 mismatch ($wav_sha)"; exit 1; }
@@ -129,6 +132,8 @@ else
 fi
 sk_out=$("$ROOT/skills/verify_skills.sh" 2>&1) || { echo "FAIL: skills/verify_skills.sh failed"; printf "%s\n" "$sk_out"; exit 1; }
 echo "  OK: $(printf "%s\n" "$sk_out" | tail -n 1)"
+doc_out=$("$ROOT/honeyspeak.sh" doctor 2>&1) || { echo "FAIL: honeyspeak.sh doctor failed"; printf "%s\n" "$doc_out"; exit 1; }
+echo "  OK: $doc_out"
 gt_out=$("$ROOT/fuzz/test_gate.sh" 2>&1) || { echo "FAIL: fuzz/test_gate.sh failed"; printf "%s\n" "$gt_out"; exit 1; }
 echo "  OK: $(printf "%s\n" "$gt_out" | tail -n 1)"
 
@@ -204,7 +209,7 @@ if [ "$MODE" = "--full" ]; then
     fuzz/r25_native_frontier.hny fuzz/r27_honeyapi_all6.hny fuzz/r28_honeyextract_all4.hny \
     fuzz/r29_honeymem_all3.hny fuzz/r30_honeysound_all4.hny fuzz/r31_honeymind_all6.hny \
     fuzz/r35_world_physics_pbr.hny fuzz/r36_world_scene_graph.hny fuzz/r37_world_camera.hny fuzz/r38_world_export.hny fuzz/r39_world_esfr.hny \
-    fuzz/r40_world_compiler.hny fuzz/r41_coupled_physics_audio.hny fuzz/r42_general_world_ergonomics.hny; do
+    fuzz/r40_world_compiler.hny fuzz/r41_coupled_physics_audio.hny fuzz/r42_general_world_ergonomics.hny fuzz/r45_native_compiler.hny; do
     out=$("$HNY" merge "${LIBS45[@]}" "$f" | "$HNY" run - 2>&1)
     if ! printf "%s\n" "$out" | grep -q "a wall"; then
       pass=$((pass + 1))
@@ -234,5 +239,5 @@ else
 fi
 
 echo "================================================================"
-echo "  HONEYSPEAK v1.6.0 VERIFICATION: ALL CHECKS PASSED"
+echo "  HONEYSPEAK ${HS_VERSION} VERIFICATION: ALL CHECKS PASSED"
 echo "================================================================"

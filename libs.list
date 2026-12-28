@@ -1,4 +1,4 @@
-# HoneySpeak Unified 45-Library Canonical Merge Manifest (12 Layers)
+# HoneySpeak Unified 46-Library Canonical Merge Manifest (12 Layers + Native Compiler Bridge)
 # Sourced by honeyspeak.sh, honeyspeak_gate.sh, verify_all.sh, and install.sh.
 # Order is load-bearing for readability and Layer 1..12 layering (hny is order-independent under --orders 12).
 src/unified/core.hny
@@ -46,3 +46,4 @@ src/unified/world_camera.hny
 src/unified/world_export.hny
 src/unified/world_esfr.hny
 src/unified/world_audio.hny
+src/unified/native_compiler.hny

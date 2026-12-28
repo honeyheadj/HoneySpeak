@@ -202,7 +202,7 @@ else
   fail "export/libs43 check failed: $sha_ex_d vs $sha_ex_i"
 fi
 
-# 18. esfr (Layer 12f 3-pass indirect ESFR WGSL Deva == IAST bit-for-bit SHA-256 + 45 libs in :libs)
+# 18. esfr (Layer 12f 3-pass indirect ESFR WGSL Deva == IAST bit-for-bit SHA-256 + 46 libs in :libs)
 "$CLI" esfr "$ROOT/fuzz/out/r39_cli_deva.wgsl" "कङ्कणम्" "सुवर्णेन" "मध्यमः" 0 >/dev/null
 "$CLI" esfr "$ROOT/fuzz/out/r39_cli_iast.wgsl" "kaṅkaṇam" "suvarṇena" "madhyamaḥ" 0 >/dev/null
 sha_ef_d="$(sha256sum "$ROOT/fuzz/out/r39_cli_deva.wgsl" | awk '{print $1}')"
@@ -214,10 +214,11 @@ if [[ "$sha_ef_d" == "$sha_ef_i" ]] \
   && grep -q "fn esfr_prep_indirect(" "$ROOT/fuzz/out/r39_cli_deva.wgsl" \
   && printf "%s\n" "$libs40_out" | grep -q "44. src/unified/world_esfr.hny" \
   && printf "%s\n" "$libs40_out" | grep -q "45. src/unified/world_audio.hny" \
-  && [[ "$libs_count" -eq 45 ]]; then
-  ok "esfr 3-pass indirect WGSL Deva == IAST ($sha_ef_d) + 45 libs in :libs (Lib #45 world_audio.hny)"
+  && printf "%s\n" "$libs40_out" | grep -q "46. src/unified/native_compiler.hny" \
+  && [[ "$libs_count" -eq 46 ]]; then
+  ok "esfr 3-pass indirect WGSL Deva == IAST ($sha_ef_d) + 46 libs in :libs (Lib #46 native_compiler.hny)"
 else
-  fail "esfr/libs45 check failed: $sha_ef_d vs $sha_ef_i, libs_count=$libs_count"
+  fail "esfr/libs46 check failed: $sha_ef_d vs $sha_ef_i, libs_count=$libs_count"
 fi
 
 # 19. help lists render, video, play, pour-wav, validate-esfr, studio
@@ -375,6 +376,27 @@ else
   else
     fail "missing hny_gpu message unexpected: $miss_err"
   fi
+fi
+
+# 25. v1.7.0 HoneySpeakC Native Compiler Bridge (HS_FAST=1 vs HS_FAST=0 parity, shake, compile, build, audit-stepping)
+fast_s="$(HS_FAST=1 "$CLI" sandhi "इति" "अपि")"
+slow_s="$(HS_FAST=0 "$CLI" sandhi "इति" "अपि")"
+tmp_shk="$(mktemp /tmp/hs_cli_shk.XXXXXX.hny)"
+shk_out="$("$CLI" shake 'todeva(jn(fromany("इति"), fromany("अपि"), 1))' -o "$tmp_shk" --verify)"
+cmp_ir="$("$CLI" compile 'लङ्घनम् w=64 m=65537 c0=3 cr=5 ticks=1000 seed=7' --target ir)"
+cmp_wit="$("$CLI" compile 'प्रमेयम् फर्मा 101 सिद्धम् ।' --target witness --verify)"
+st_aud="$("$CLI" audit-stepping --strict "$ROOT/src/unified/native_compiler.hny")"
+bld_ver="$("$CLI" build version)"
+rm -f "$tmp_shk"
+if [[ "$fast_s" == "$slow_s" && "$fast_s" == *"इत्यपि"* ]] \
+  && printf "%s\n" "$shk_out" | grep -q "bit_exact=1" \
+  && printf "%s\n" "$cmp_ir" | grep -q "PARSE_IR:" \
+  && printf "%s\n" "$cmp_wit" | grep -q "COMPILE_WITNESS_OK:" \
+  && printf "%s\n" "$st_aud" | grep -q "unlabelled_until=0 c7_verified=1 status=CLEAN" \
+  && printf "%s\n" "$bld_ver" | grep -q "HoneySpeakC"; then
+  ok "v1.7.0 HoneySpeakC bridge: HS_FAST=1==HS_FAST=0 bit-exact, shake, compile (IR+witness), build, audit-stepping"
+else
+  fail "v1.7.0 HoneySpeakC bridge check failed"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

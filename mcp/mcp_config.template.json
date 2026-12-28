@@ -1,19 +1,25 @@
 {
   "mcpServers": {
+    "honeyspeakc": {
+      "command": "{{HSC_DIR}}/mcp_server.sh",
+      "args": []
+    },
     "honey": {
       "command": "python3",
       "args": [
+        "-B",
         "{{DIST_DIR}}/mcp/honeymcp/server.py"
       ],
       "env": {
         "HONEY_ROOT": "{{HONEY_ROOT}}",
-        "HONEYSPEAK_ROOT": "{{DIST_DIR}}"
+        "HONEYSPEAK_ROOT": "{{DIST_DIR}}",
+        "HONEYSPEAKC_ROOT": "{{HSC_DIR}}"
       }
     },
     "graphify-local": {
       "command": "{{GRAPHIFY_MCP}}",
       "args": [
-        "{{DIST_DIR}}/mcp/graphify/honeyspeak/graphify-out/graph.json"
+        "{{HSC_DIR}}/graphify-out/graph.json"
       ]
     },
     "memory": {

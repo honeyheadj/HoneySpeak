@@ -7,7 +7,7 @@
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + standard coreutils — ZERO Python.
 #
 # Usage:
-#   ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--measure] [--verbose]
+#   ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--stepping] [--fast] [--measure] [--verbose]
 # Exit codes:
 #   0 = ADMITTED
 #   1 = REFUSED (<reason>)
@@ -16,8 +16,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
+HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
 
-# Load canonical 45-library manifest (`libs.list`) — single source of truth
+# Load canonical unified library manifest (`libs.list`) — single source of truth
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
   echo "REFUSED (missing-manifest): $LIBS_MANIFEST not found" >&2
@@ -30,7 +31,7 @@ while IFS= read -r line; do
 done < "$LIBS_MANIFEST"
 
 if (( $# < 1 )); then
-  echo "usage: ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--measure] [--verbose]" >&2
+  echo "usage: ./honeyspeak_gate.sh <candidate.hny> [--orders N] [--pure-lib] [--assert-pass] [--assert-all] [--stepping] [--fast] [--measure] [--verbose]" >&2
   exit 1
 fi
 
@@ -40,6 +41,8 @@ ORDERS=12
 PURE_LIB=0
 ASSERT_PASS=0
 ASSERT_ALL=0
+DO_STEPPING=0
+DO_FAST=0
 DO_MEASURE=0
 VERBOSE=0
 
@@ -53,6 +56,8 @@ while (( $# > 0 )); do
     --pure-lib)    PURE_LIB=1 ;;
     --assert-pass) ASSERT_PASS=1 ;;
     --assert-all)  ASSERT_ALL=1 ;;
+    --stepping)    DO_STEPPING=1 ;;
+    --fast)        DO_FAST=1 ;;
     --measure)     DO_MEASURE=1 ;;
     --verbose)     VERBOSE=1 ;;
     *) echo "REFUSED (bad-args): unknown option $1" >&2; exit 1 ;;
@@ -74,7 +79,23 @@ if (( PURE_LIB )); then
   fi
 fi
 
-# 2. Check symbol collisions against all 45 unified libraries
+# 1b. Optional HoneySpeakC C7 strict zero-unlabelled-stepping audit (`--stepping`)
+if (( DO_STEPPING )); then
+  AUDIT_SH="$HONEYSPEAKC_ROOT/audit_stepping.sh"
+  if [[ ! -x "$AUDIT_SH" ]]; then
+    echo "REFUSED (missing-stepper-audit): $AUDIT_SH not found"
+    exit 1
+  fi
+  st_rc=0
+  st_out=$("$AUDIT_SH" --strict --c7-check "$CAND" 2>&1) || st_rc=$?
+  if (( st_rc != 0 )); then
+    echo "REFUSED (unlabelled-stepping): $CAND"
+    printf "%s\n" "$st_out" | head -n 10
+    exit 1
+  fi
+fi
+
+# 2. Check symbol collisions against all unified libraries
 dups=$(grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS45[@]}" "$CAND" \
   | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort | uniq -d | wc -l)
 if (( dups > 0 )); then
@@ -84,13 +105,64 @@ if (( dups > 0 )); then
   exit 1
 fi
 
-# 3. Merge into temporary program for consistent check/run/--orders
+# 3. Merge into temporary program for consistent check/run/--orders (supports --fast tree-shaking via HoneySpeakC)
 tmp_merged="$(mktemp /tmp/hs_gate.XXXXXX.hny)"
 trap 'rm -f "$tmp_merged"' EXIT
 
-if ! "$HNY" merge "${LIBS45[@]}" "$CAND" > "$tmp_merged" 2>&1; then
-  echo "REFUSED (merge-error): $(head -n 5 "$tmp_merged")"
-  exit 1
+HSC_CLI="$HONEYSPEAKC_ROOT/honeyspeakc.sh"
+if (( DO_FAST )) && [[ -x "$HSC_CLI" ]]; then
+  cache_dir="/tmp/honeyspeak_cache_${UID}"
+  mkdir -p "$cache_dir"
+  sig="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print substr($1,1,12)}')"
+  bundle="$cache_dir/hs_${#LIBS45[@]}_${sig}.hny"
+  if [[ ! -s "$bundle" ]]; then
+    tmp_b="${bundle}.tmp.$$"
+    cat "${LIBS45[@]}" > "$tmp_b"
+    mv -f "$tmp_b" "$bundle"
+  fi
+  seed_expr="$(LC_ALL=C awk '
+    function strip_sc(s,    out, q) {
+      out = ""
+      while (match(s, /"|--/)) {
+        if (substr(s, RSTART, 2) == "--") { out = out substr(s, 1, RSTART - 1); s = ""; break }
+        out = out substr(s, 1, RSTART - 1) " "
+        s = substr(s, RSTART + 1)
+        q = index(s, "\"")
+        if (q > 0) s = substr(s, q + 1); else { s = ""; break }
+      }
+      return out s
+    }
+    {
+      c = strip_sc($0)
+      gsub(/[^A-Za-z0-9_]+/, " ", c)
+      n = split(c, a, " ")
+      for (i = 1; i <= n; i++) {
+        if (a[i] ~ /^[A-Za-z_]/ && !(a[i] in seen)) {
+          seen[a[i]] = 1
+          out = (out == "" ? a[i] : out ", " a[i])
+        }
+      }
+    }
+    END { print "[" out "]" }
+  ' "$CAND")"
+  tmp_shaken="$(mktemp /tmp/hs_gate_shaken.XXXXXX.hny)"
+  if "$HSC_CLI" treeshake "$bundle" "$seed_expr" -o "$tmp_shaken" >/dev/null 2>&1; then
+    LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmp_shaken" > "$tmp_merged"
+    printf '\n' >> "$tmp_merged"
+    cat "$CAND" >> "$tmp_merged"
+    rm -f "$tmp_shaken"
+  else
+    rm -f "$tmp_shaken"
+    if ! "$HNY" merge "${LIBS45[@]}" "$CAND" > "$tmp_merged" 2>&1; then
+      echo "REFUSED (merge-error): $(head -n 5 "$tmp_merged")"
+      exit 1
+    fi
+  fi
+else
+  if ! "$HNY" merge "${LIBS45[@]}" "$CAND" > "$tmp_merged" 2>&1; then
+    echo "REFUSED (merge-error): $(head -n 5 "$tmp_merged")"
+    exit 1
+  fi
 fi
 
 # 4. Run `hny check`

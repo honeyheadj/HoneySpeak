@@ -495,3 +495,21 @@ Invoked seamlessly through `./honeyspeak.sh` (or directly via `~/bin/hny_gpu`), 
 | `hny_gpu play` | 96-byte dense or 128-byte 4D-ESFR · **`<= 32 MiB` GPU VRAM** | Live native X11/Vulkan windowed interactive player with mouse orbit/zoom, Space pause, `R` reset, `T` temporal toggle, `H` heatmap, and headless `--smoke-frames N` CI check |
 
 See [viewer/README.md](file:///home/kingchipo/AGDEV/honeyspeak/viewer/README.md) for byte-level layouts of the shared **96-byte `Uniforms`** and **128-byte `EsfrUniforms`** WGSL structs.
+
+
+---
+
+## 8. Library #46 — Native Compiler Bridge (`src/unified/native_compiler.hny`, `nk_` / `NK_`, `v1.7.0`)
+
+Zero `until()` loops (`Nothing stepped.`), `0` symbol collisions across all 46 HoneySpeak + 13 HoneySpeakC + HoneySwarm unified libraries.
+
+| Symbol | Signature / Value | Purpose |
+|---|---|---|
+| `NK_VERSION`, `NK_LIBS_CNT` | `"v1.7.0"`, `46` | Library version and unified manifest count |
+| `nk_kw_id(w)` | `w -> 1..10` (`0` unknown) | Bilingual `Deva == IAST` keyword classifier (`कार्यम्`, `पृच्छ`, `यदि`, `अन्यथा`, `लङ्घनम्`, `धारणम्`, `संकलय`, `शिला`, `कणकूटः`, `परिपथजालम्`) |
+| `nk_kw_deva/iast/en(id)`, `nk_kw_parity_all` | `1..10 -> text`, `1` | Canonical keyword accessors & `nsa_sounds` script-invariance verifier |
+| `nk_target_id(w)`, `nk_target_cli(id)`, `nk_target_parity_all` | `w -> 1..8 -> cli`, `1` | Bilingual Sanskrit + English target router (`शिला`→`elf-x86`, `कणकूटः`→`spirv`, `परिपथजालम्`→`netlist`, `लङ्घनम्`→`jump`, `वृक्षशोधनम्`→`treeshake`, `साक्ष्यसंकलकः`→`compile-witness`, `शिलावेगः`→`scout-silicon`, `क्षेत्रगणितम्`→`model-physics`) |
+| `nk_clock_fp(t)`, `nk_clock_eq(a, b)` | `[t mod P1, t mod P2]`, `0/1` | $O(1)$ prime-clock text fingerprinting (`HE-NLM-02`, zero byte walk) |
+| `nk_ir(...)`, `nk_ir_stencil(...)`, `nk_ir_affine(...)`, `nk_ir_gate(...)`, `nk_ir_valid(ir)`, `nk_ir_directive(ir)` | 10-field IR -> `C7` directive text | Canonical HoneySpeakC C1 IR constructor, validator & C7 directive emitter |
+| `nk_if_expr(c, t, e)`, `nk_fn_def(n, p, b)`, `nk_ask_stmt(e)`, `nk_stmt_emit(stmt)`, `nk_prog_emit4(...)`, `nk_prog_emit6(...)`, `nk_prog_valid_stmt(stmt)` | Bilingual statements -> Law-L1 `.hny` | Emits byte-for-byte identical `.hny` from Devanagari or IAST declarations (`Deva == IAST` SHA-256 parity) |
+| `nk_compile_manifest` | JSON string | Self-describing v1.7.0 native compiler bridge summary |

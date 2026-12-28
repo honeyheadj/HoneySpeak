@@ -1,7 +1,7 @@
 # Honey Ecosystem — One-Terminology Canonical Glossary
 
-**Single source of truth for terminology across all 6 unified skills, `CLAUDE.md`, and `honey` MCP.**
-Every skill adopts these exact words verbatim and never hardcodes rotting version/commit numbers (always query `honey_versions {}` or `hny version`).
+**Single source of truth for terminology across all 8 HoneySpeak-native skills, `/home/kingchipo/GEMINI.md`, `CLAUDE.md`, `honeyspeakc` MCP, and `honey` MCP.**
+Every skill adopts these exact words verbatim and never hardcodes rotting version/commit numbers (always query `honey_versions {}`, `hny version`, `honeyspeak.sh doctor`, or `honeyspeakc.sh version`).
 
 ---
 
@@ -9,14 +9,25 @@ Every skill adopts these exact words verbatim and never hardcodes rotting versio
 
 | Concept | Canonical Name | Retired Variants (DO NOT USE in prose) |
 |---|---|---|
-| Primary workspace & Sanskrit programming language | **HoneySpeak** *(1 word; primary default across workspace; note `padapāṭha` mode in `post/`)* | `Honey Speak` (2 words), `"the/our agent language"`, unnamed |
-| Host runtime language & binary | **Honey V1 (`hny`)** *(host engine beneath HoneySpeak; folder path only: `Honey Lang2/`)* | `Honey Lang 2`, `Honey Lang`, `Honey 1.0` |
-| Higher-level closure language | **Honey Extract (`hx`)** | — |
-| Intelligence system (`HoneySound/intelligence_model/`) | **HoneyMind** *(composed of **Growth Line** = judge half, **Flow Half** = Law-L1 `flow/` learning; distinct from Honey V1's `flow on` corpus directive)* | `"the intelligence model"` as standalone proper noun, `"self half"` |
+| Primary workspace & Sanskrit programming language (`~/AGDEV/honeyspeak/`) | **HoneySpeak** *(1 word; primary default across workspace; `v1.7.0`, 46 unified libraries incl. Library #46 `native_compiler.hny`, auto-tree-shaken CLI + native compiler bridge; note `padapāṭha` mode in `post/`)* | `Honey Speak` (2 words), `"the/our agent language"`, unnamed |
+| Self-hosted pure-HoneySpeak compiler (`~/AGDEV/honeyspeakc/`) | **HoneySpeakC** (`मधुवाक्संकलकः` / `madhuvāksaṃkalakaḥ`; 13 pure `.hny` layers `C1`–`C13`; tree-shaking, `after T` jump lowering, `C13` 32-family bilingual witness compiler, direct SPIR-V 1.3 / x86-64 AVX2 / RISC-V RVV / Verilog silicon emission; zero Rust/C/Python/JS) | Rust/LLVM/Cranelift HoneySpeak compiler |
+| Active Zero-Trust swarm intelligence (`~/AGDEV/HoneySwarm/`) | **HoneySwarm** (`मधुसमूहः` / `madhusamūhaḥ`; pure-HoneySpeak Zero-Trust Twelve-Order GPU+CPU+C12/C13-Silicon proof/refutation swarm, Laws ZT-1..ZT-4) | — |
+| Host runtime language & binary | **Honey V1 (`hny`)** *(thin host runtime & Law L1 referee beneath HoneySpeak/HoneySpeakC; folder path only: `Honey Lang2/`)* | `Honey Lang 2`, `Honey Lang`, `Honey 1.0` |
+| Higher-level closure language (legacy / game repos only) | **Honey Extract (`hx`)** | — |
+| Legacy intelligence system (`HoneySound/intelligence_model/`, `AGDEV/honeymind/`) | **HoneyMind** *(composed of **Growth Line** = judge half, **Flow Half** = Law-L1 `flow/` learning; distinct from Honey V1's `flow on` corpus directive)* | `"the intelligence model"` as standalone proper noun, `"self half"` |
 | Mathematical record (`Honey-Model/`) | **Honey Model** *(check live version via `honey_versions {}`)* | hardcoded `0.87`/`0.88` headers |
 | Dependency graph (`honeygraph/`) | **HoneyGraph** (`honey_graph`) | — |
+| Local native compiler MCP server (`~/AGDEV/honeyspeakc/mcp_server.sh`) | **HoneySpeakC MCP (`honeyspeakc`)** *(100% pure HoneySpeak + Bash + `jq`, 12 tools, 0 Python/Rust/Node)* | — |
 | Local lookup/post MCP server (`honeymcp/`) | **Honey MCP (`honey`)** | — |
+| Local code AST & call-graph MCP server (`honeyspeakc/graphify-out/graph.json`) | **Graphify MCP (`graphify-local`)** *(rebuilt via zero-Python `honeyspeakc/build_graphify.sh`)* | — |
+| Cross-session knowledge graph MCP server | **Memory MCP (`memory`)** | — |
 | Quarantine directory (nothing deleted) | **`_to_delete/`** | `to_delete/` |
+
+### Canonical HoneySpeakC Sanskrit Vocabulary (`Deva == IAST`, Verified `15/15` via `nsa_sounds`)
+`मधुवाक्संकलकः`/`madhuvāksaṃkalakaḥ` (HoneySpeakC) · `संकलकः`/`saṃkalakaḥ` (compiler) · `वृक्षशोधनम्`/`vṛkṣaśodhanam` (tree-shaking) · `लङ्घनम्`/`laṅghanam` (jump lowering) · `कणकूटः`/`kaṇakūṭaḥ` (SPIR-V GPU binary) · `शिलायन्त्रम्`/`śilāyantram` (silicon ELF-64 machine code) · `परिपथजालम्`/`paripathajālam` (Verilog systolic netlist) · `पदविभागः`/`padavibhāgaḥ` (C7 parser & linearity) · `घटिकाचक्रम्`/`ghaṭikācakram` (C8 3-prime CRT) · `षट्कोणम्`/`ṣaṭkoṇam` (C9 2D hex/PCA31/wheels) · `प्रमाणपत्रम्`/`pramāṇapatram` (C10 epistemic silicon ABI) · `एकीकरणम्`/`ekīkaraṇam` (C10 3-layer unifier) · `क्षेत्रगणितम्`/`kṣetragaṇitam` (C11 physics/cyclotomic) · `शिलावेगः`/`śilāvegaḥ` (C12 silicon scouts) · `साक्ष्यसंकलकः`/`sākṣyasaṃkalakaḥ` (C13 witness compiler).
+
+### Canonical HoneySpeak Native-Program Keywords (`Deva == IAST`, Verified `10/10` in Library `#46` `native_compiler.hny`)
+`कार्यम्`/`kāryam` (`fn`) · `पृच्छ`/`pṛccha` (`ask`) · `यदि`/`yadi` (`if`) · `अन्यथा`/`anyathā` (`else`) · `लङ्घनम्`/`laṅghanam` (`jump`) · `धारणम्`/`dhāraṇam` (`holding`) · `संकलय`/`saṃkalaya` (`compile`) · `शिला`/`śilā` (`silicon`) · `कणकूटः`/`kaṇakūṭaḥ` (`spirv`) · `परिपथजालम्`/`paripathajālam` (`verilog`).
 
 ---
 
@@ -36,7 +47,7 @@ Every skill adopts these exact words verbatim and never hardcodes rotting versio
 4. **Operational Verdicts (distinct from engine standings):**
    - **Auditor (`HE-AUD-01`):** `confirmed`, `a wall` (naming both scripts), `unaudited`.
    - **Honey Extract / HoneySpeak `expect`:** `held` (`सिद्धम्`), `broken` (`भग्नम्`).
-   - **Program Gate (`honeyspeak_gate.sh` / `CANON/gate.py`):** `ADMITTED` / `REFUSED` (or pass/wall count).
+   - **Program Gate (`honeyspeak_gate.sh` / `hsc_gate.sh` / `CANON/gate.py`):** `ADMITTED` / `REFUSED` (or pass/wall count).
 
 ---
 
@@ -65,4 +76,4 @@ Every skill adopts these exact words verbatim and never hardcodes rotting versio
 - **Claim provenance tags:** **record** (file/HE-id cited), **ran** (exact command & output observed), **my inference** (explicitly labelled).
 - **Session Checklist (`सूची` / `agent-checklist`):** Per-session accountability (post read, job taken, own files committed, post updated).
 - **Round Prediction (`.pred.md` + `.sha256` / `ROUND_SHEET.md`):** Per-experiment scientific falsification written & hashed *before* running, with a second script and a planted fault.
-- **Single Source for MCP Routing:** `mcp/honey/instructions.md` owns tool routing, cheapest-first order, `honey_run` step verdicts, and `honey_post`/`honey_save` rules; `CLAUDE.md` owns workspace boundaries, commit policy, and the 6-Skill Routing Table.
+- **Single Source for Workspace & 4-MCP Routing:** `/home/kingchipo/GEMINI.md` owns workspace boundaries, zero-Rust/C/Python entanglement, jump discipline, commit policy, and the 8-Skill Routing Table; **`honeyspeakc` MCP** (12 tools) owns self-hosted compilation, tree-shaking, witness compilation, stepping audits, silicon emission, and Graphify rebuild; **`honey` MCP** (`mcp/honey/instructions.md`) owns Honey Model registry, canon gate, HoneyGraph, and `honey_post`; **`graphify-local` MCP** owns AST/call-graph navigation; **`memory` MCP** owns persistent cross-session knowledge.

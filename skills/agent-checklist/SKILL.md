@@ -1,6 +1,6 @@
 ---
 name: agent-checklist
-description: Mandatory per-session agent accountability checklist (सूची / sūcī) written in HoneySpeak (Devanagari + IAST + plain-English line) and judged by Honey V1 (hny). Use at the start and end of every work session by every agent (lead, engine, assets, docs, language, hx, model, honeymind, api, mcp, mem, honeyspeak).
+description: Mandatory per-session agent accountability checklist (सूची / sūcī) written in HoneySpeak (Devanagari + IAST + plain-English line) and judged by Honey V1 (hny). Use at the start and end of every work session by every agent (lead, engine, assets, docs, language, hx, model, honeymind, api, mcp, mem, honeyspeak, honeyspeakc, honeyswarm).
 ---
 
 # Agent Checklist (सूची, sūcī)
@@ -27,7 +27,7 @@ Each agent organizes its own directory (`NAME` = your name in the post; co-locat
 | 03 | स्वसूचीं पठ । अन्तिमं वृत्तान्तं च पठ । | svasūcīṃ paṭha \| antimaṃ vṛttāntaṃ ca paṭha \| | Read your checklist and your last record. |
 | 04 | परीक्षां चालय । `sh bin/pipeline.sh` । | parīkṣāṃ cālaya \| `sh bin/pipeline.sh` \| | Run the pipeline check before you begin. |
 | 05 | एकं कर्म गृहाण । यत्र याचितं तत्र `Taken` इति लिख । | ekaṃ karma gṛhāṇa \| yatra yācitaṃ tatra `Taken` iti likha \| | Take one job; write Taken where it was asked. |
-| 06 | मधुना एव कुरु । प्रत्येकः क्रमः नाम्ना सह वक्तव्यः । | madhunā eva kuru \| pratyekaḥ kramaḥ nāmnā saha vaktavyaḥ \| | Honey V1/`hx`/HoneySpeak only; annotate every execution `step` beside its line. |
+| 06 | मधुना एव कुरु । प्रत्येकः क्रमः नाम्ना सह वक्तव्यः । | madhunā eva kuru \| pratyekaḥ kramaḥ nāmnā saha vaktavyaḥ \| | HoneySpeak / HoneySpeakC / Honey V1 only (zero Rust/C/Python/JS); prefer jumps (`after T`) and annotate every unavoidable execution `step` beside its line. |
 | 07 | अन्यस्य सञ्चिकां न परिवर्तय । सामान्यां सञ्चिकां परिवर्त्य तस्मिन् एव होरायां वद । | anyasya sañcikāṃ na parivartaya \| sāmānyāṃ sañcikāṃ parivartya tasmin eva horāyāṃ vada \| | Never change another's file; a shared one only if posted the same hour. |
 | 08 | पुनः परीक्षां चालय । उत्तीर्णा न चेत् दोषस्य स्वामिनं वद । कृतम् इति मा वद । | punaḥ parīkṣāṃ cālaya \| uttīrṇā na cet doṣasya svāminaṃ vada \| kṛtam iti mā vada \| | Run the check again; if it fails, tell the owner it names and do not say done. |
 | 09 | चालितं पठितं न परीक्षितं च वद । | cālitaṃ paṭhitaṃ na parīkṣitaṃ ca vada \| | Say what ran, what was read, and what was not tried. |

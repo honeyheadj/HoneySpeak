@@ -1,0 +1,39 @@
+-- ROUND 45 VERIFICATION SUITE: HONEYSPEAK v1.7.0 NATIVE COMPILER BRIDGE (LIBRARY #46)
+-- File: /home/kingchipo/AGDEV/honeyspeak/fuzz/r45_native_compiler.hny
+-- Prediction Sheet: tests/45_native_compiler_integration.pred.md (.pred.sha256)
+-- Gate: ./honeyspeak_gate.sh fuzz/r45_native_compiler.hny --orders 12 --assert-all
+-- Strict r45_ prefix, ZERO until() stepping, ZERO \ escapes.
+
+-- 1. Version & 10/10 Bilingual Sanskrit Keyword Parity (Deva == IAST via nsa_sounds)
+r45_ver_ok = (NK_VERSION == "v1.7.0") * (NK_LIBS_CNT == 46)
+r45_kw_ok  = nk_kw_parity_all * (nk_kw_id("कार्यम्") == 1) * (nk_kw_id("kāryam") == 1) * (nk_kw_id("पृच्छ") == 2) * (nk_kw_id("pṛccha") == 2) * (nk_kw_id("यदि") == 3) * (nk_kw_id("yadi") == 3) * (nk_kw_id("लङ्घनम्") == 5) * (nk_kw_id("laṅghanam") == 5) * (nk_kw_id("अज्ञातम्") == 0) * (nk_kw_deva(1) == "कार्यम्") * (nk_kw_iast(1) == "kāryam") * (nk_kw_en(1) == "fn") * (nk_kw_deva(0) == "") * (nk_kw_deva(11) == "")
+ask ["R45_KEYWORDS_PASS", r45_ver_ok * r45_kw_ok]
+
+-- 2. 8/8 Bilingual + English Native Compilation Targets (Deva == IAST == EN == CLI)
+r45_tgt_ok = nk_target_parity_all * (nk_target_cli(nk_target_id("शिला")) == "elf-x86") * (nk_target_cli(nk_target_id("कणकूटः")) == "spirv") * (nk_target_cli(nk_target_id("परिपथजालम्")) == "netlist") * (nk_target_cli(nk_target_id("साक्ष्यसंकलकः")) == "compile-witness") * (nk_target_cli(nk_target_id("शिलावेगः")) == "scout-silicon") * (nk_target_cli(nk_target_id("क्षेत्रगणितम्")) == "model-physics") * (nk_target_id("bogus_target") == 0) * (nk_target_cli(0) == "")
+ask ["R45_TARGETS_PASS", r45_tgt_ok]
+
+-- 3. O(1) Prime-Clock Text Fingerprinting (HE-NLM-02, zero byte walk)
+r45_clk_ok = nk_clock_eq("इत्यपि", "इत्यपि") * (nk_clock_eq("इत्यपि", "अपि") == 0) * (length(nk_clock_fp("कार्यम्")) == 2) * ((nk_clock_fp("कार्यम्") at [0]) == ("कार्यम्" mod NK_CLOCK_P1))
+ask ["R45_CLOCK_FP_PASS", r45_clk_ok]
+
+-- 4. Canonical C1 IR Descriptor & C7 Directive Bridge + Planted Invalid IR Faults
+r45_ir_s = nk_ir_stencil(64, 1, 65537, 1000000000000, 3, 5, 0, 0, 7)
+r45_ir_a = nk_ir_affine(1000003, 1000000000000, 3, 5, 7)
+r45_ir_g = nk_ir_gate(256, 997, 3, 7, 1)
+r45_ir_bad1 = nk_ir(0, 64, 1, 997, 10, 1, 0, 0, 0, 1)
+r45_ir_bad2 = nk_ir(1, 0, 1, 997, 10, 1, 0, 0, 0, 1)
+r45_ir_bad3 = nk_ir(1, 64, 1, 1, 10, 1, 0, 0, 0, 1)
+r45_dir_s = nk_ir_directive(r45_ir_s)
+r45_ir_ok = nk_ir_valid(r45_ir_s) * nk_ir_valid(r45_ir_a) * nk_ir_valid(r45_ir_g) * (nk_ir_valid(r45_ir_bad1) == 0) * (nk_ir_valid(r45_ir_bad2) == 0) * (nk_ir_valid(r45_ir_bad3) == 0) * (r45_dir_s == "लङ्घनम् kind=1 w=64 h=1 m=65537 ticks=1000000000000 c0=3 cr=5 cl=0 bias=0 seed=7") * (nk_ir_directive(r45_ir_bad1) == "")
+ask ["R45_IR_BRIDGE_PASS", r45_ir_ok]
+
+-- 5. Bilingual Sanskrit Surface Program Emitter (Deva == IAST SHA-256 identical) + Planted Faults
+r45_prog_deva = nk_prog_emit4(["कार्यम्", "sq", "x", "x * x"], ["यदि", "pick", "sq(3) > 5", "sq(3)", "0"], ["लङ्घनम्", 64, 1, 65537, 1000000000000, 3, 5, 0, 0, 7], ["पृच्छ", "pick"])
+r45_prog_iast = nk_prog_emit4(["kāryam", "sq", "x", "x * x"], ["yadi", "pick", "sq(3) > 5", "sq(3)", "0"], ["laṅghanam", 64, 1, 65537, 1000000000000, 3, 5, 0, 0, 7], ["pṛccha", "pick"])
+r45_prog_eq   = (r45_prog_deva == r45_prog_iast) * (nm_sha256_hex(r45_prog_deva) == nm_sha256_hex(r45_prog_iast)) * (length(r45_prog_deva) > 80)
+r45_fault_ok  = (nk_prog_valid_stmt(["अज्ञातम्", "x"]) == 0) * (nk_stmt_emit(["अज्ञातम्", "x"]) == "") * (nk_prog_valid_stmt(["कार्यम्", "", "x", "x"]) == 0) * (nk_prog_valid_stmt([]) == 0) * (nk_stmt_emit([]) == "")
+r45_man_ok    = (length(nk_compile_manifest) > 40)
+ask ["R45_BILINGUAL_EMIT_PASS", r45_prog_eq * r45_fault_ok * r45_man_ok]
+
+ask ["R45_ALL_PASS", r45_ver_ok * r45_kw_ok * r45_tgt_ok * r45_clk_ok * r45_ir_ok * r45_prog_eq * r45_fault_ok * r45_man_ok]

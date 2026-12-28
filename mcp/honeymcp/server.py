@@ -26,6 +26,7 @@ _BUNDLE_HS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__f
 HONEYSPEAK_ROOT = os.environ.get("HONEYSPEAK_ROOT") or (
     _BUNDLE_HS if os.path.isfile(os.path.join(_BUNDLE_HS, "libs.list")) else os.path.expanduser("~/AGDEV/honeyspeak")
 )
+HONEYSPEAKC_ROOT = os.environ.get("HONEYSPEAKC_ROOT") or os.path.expanduser("~/AGDEV/honeyspeakc")
 MODEL = os.path.join(ROOT, "Honey-Model")
 LANG = os.path.join(ROOT, "Honey Lang2")
 GRAPH = os.path.join(ROOT, "honeygraph")
@@ -55,8 +56,12 @@ DOCS = {"language": LANGUAGE, "canon_ground": CANON_GROUND, "canon_words": CANON
         "graphics": os.path.join(ROOT, "skills-revised", "honey-lang-2", "GRAPHICS_METHODS.md"),
         "honeyspeak": _first_existing(os.path.join(HONEYSPEAK_ROOT, "skills", "honeyspeak", "SKILL.md"),
                                       os.path.join(ROOT, "skills-revised", "honeyspeak", "SKILL.md")),
+        "honeyspeakc": _first_existing(os.path.join(HONEYSPEAK_ROOT, "skills", "honeyspeakc", "SKILL.md"),
+                                       os.path.join(HONEYSPEAKC_ROOT, "README.md")),
         "honeyspeak_api": os.path.join(HONEYSPEAK_ROOT, "spec", "HONEYSPEAK_API_REFERENCE.md"),
         "honeyspeak_spec": os.path.join(HONEYSPEAK_ROOT, "spec", "HONEYSPEAK_SPEC.md"),
+        "honeyspeakc_spec": os.path.join(HONEYSPEAKC_ROOT, "COMPILER_SPEC.md"),
+        "honeyspeakc_arch": os.path.join(HONEYSPEAKC_ROOT, "ARCHITECTURE.md"),
         "glossary": _first_existing(os.path.join(HONEYSPEAK_ROOT, "skills", "GLOSSARY.md"),
                                     os.path.join(ROOT, "skills-revised", "GLOSSARY.md")),
         "stepping": os.path.join(LANG, "docs", "next", "REVIEW_STEPPING_2026-12-11.md"),
@@ -1209,7 +1214,7 @@ TOOLS = [
                          "limit": d(I, "Most dictionary senses (default 8).")}, ["term"]),
      "call": lambda a: define(a["term"], int(a.get("limit") or 8))},
     {"name": "honey_language",
-     "description": "Read a Honey document without grepping it: a section by number or heading (a long one comes as its opening and its headings with their sizes), a range of lines, or the paragraphs and table rows holding all the words searched, each with file:line. doc: language (LANGUAGE.md, default), status (the language's STATUS.md), canon_ground, canon_words, costs (CANON_COSTS.md, what each form of rule costs), agent_prompt (how agents have failed here, the habits to drop and to keep), light_engine and writing (the skills: jump, never step), stepping (where Honey steps and why), method (jump, step, walk, lane), hx_reference (every hx word), hx_glossary, honeyspeak (HoneySpeak v1.6.0 skill), honeyspeak_api (complete 45-library HoneySpeak API reference), honeyspeak_spec (HoneySpeak 12-layer language definition), glossary (unified 6-skill canonical glossary); since Honey 1.0: start (Honey in one page), reference (every construct and what it rests on, printed by hny), specification, hx_start (hx in one page), hx_release (what hx 1.0 keeps, its exit statuses and limits), api (the unified object), classical (every word in classical terms).",
+     "description": "Read a Honey document without grepping it: a section by number or heading (a long one comes as its opening and its headings with their sizes), a range of lines, or the paragraphs and table rows holding all the words searched, each with file:line. doc: language (LANGUAGE.md, default), status (the language's STATUS.md), canon_ground, canon_words, costs (CANON_COSTS.md, what each form of rule costs), agent_prompt (how agents have failed here, the habits to drop and to keep), light_engine and writing (the skills: jump, never step), stepping (where Honey steps and why), method (jump, step, walk, lane), hx_reference (every hx word), hx_glossary, honeyspeak (HoneySpeak v1.7.0 skill), honeyspeakc (HoneySpeakC v0.4.3 self-hosted compiler skill), honeyspeak_api (complete 46-library HoneySpeak API reference), honeyspeak_spec (HoneySpeak language definition), honeyspeakc_spec (HoneySpeakC compiler spec), honeyspeakc_arch (HoneySpeakC architecture), glossary (unified 8-skill canonical glossary); since Honey 1.0: start (Honey in one page), reference (every construct and what it rests on, printed by hny), specification, hx_start (hx in one page), hx_release (what hx 1.0 keeps, its exit statuses and limits), api (the unified object), classical (every word in classical terms).",
      "inputSchema": obj({"section": d(S, "A number (\"6\", \"1.2\") or words of a heading. An unmatched one lists the headings."),
                          "search": d(S, "Words that must all appear in one paragraph or table row."),
                          "lines": d(S, "\"a-b\": those lines, counted from 1."),
@@ -1345,12 +1350,12 @@ BY_NAME = {t["name"]: t for t in TOOLS}
 
 INSTRUCTIONS = (
     "The Honey Model is new mathematics whose words look familiar and mean something else. "
-    "HoneySpeak v1.6.0 (~/AGDEV/honeyspeak/, 12 layers, 45 unified libraries via libs.list, Layer 12 World Engine / 4D-ESFR / 8-mode world audio, portable ~/bin/hny_gpu, and 22 verified examples on stock Honey V1 hny) is the primary programming and agent-communication language across the Honey workspace: "
-    "for new programs, load the honeyspeak skill and run via ~/AGDEV/honeyspeak/honeyspeak.sh and Law L1 ~/AGDEV/honeyspeak/honeyspeak_gate.sh [--assert-all]. "
+    "HoneySpeak v1.7.0 (~/AGDEV/honeyspeak/, 12 layers + native compiler bridge, 46 unified libraries via libs.list, auto-tree-shaken CLI integrated with HoneySpeakC v0.4.3 ~/AGDEV/honeyspeakc/) is the primary programming and agent-communication language across the Honey workspace: "
+    "for new programs, load the honeyspeak and honeyspeakc skills and run via ~/AGDEV/honeyspeak/honeyspeak.sh and Law L1 ~/AGDEV/honeyspeak/honeyspeak_gate.sh [--stepping --assert-all]. "
     "Use raw Honey V1 (hny) directly only for the hny compiler/spec, low-level primitives, or existing raw hny suites. "
     "Before reasoning with a Honey term call honey_define; before citing a result call honey_result; "
     "to trace dependencies call honey_graph; to learn what Honey V1 (hny) does call honey_run; "
-    "to read how to write or run Honey V1 or HoneySpeak call honey_language (by section or search, never whole; doc='honeyspeak', 'honeyspeak_api', 'honeyspeak_spec', or 'glossary'). "
+    "to read how to write or run Honey V1, HoneySpeak, or HoneySpeakC call honey_language (by section or search, never whole; doc='honeyspeak', 'honeyspeakc', 'honeyspeak_api', 'honeyspeak_spec', 'honeyspeakc_spec', 'honeyspeakc_arch', or 'glossary'). "
     "Answer from what these return and cite the source they name; if nothing is returned, say the term is not defined in the record. "
     "CHEAPEST FIRST. For a mathematical answer: honey_object find (runs nothing), then honey_object question, then honey_plant (only when a program is wanted), then honey_run (only for a program you wrote). "
     "For a meaning: honey_define, then honey_result, then honey_graph, then honey_language. "
@@ -1372,7 +1377,7 @@ def handle(msg):
     if method == "initialize":
         ver = (msg.get("params") or {}).get("protocolVersion") or "2024-11-05"
         return {"protocolVersion": ver, "capabilities": {"tools": {}},
-                "serverInfo": {"name": "honey", "version": "0.12.0"}, "instructions": INSTRUCTIONS}
+                "serverInfo": {"name": "honey", "version": "0.13.0"}, "instructions": INSTRUCTIONS}
     if method == "ping":
         return {}
     if method == "tools/list":
