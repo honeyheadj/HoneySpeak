@@ -111,5 +111,13 @@ else
   fail "fuzz/r45_native_compiler.hny failed --fast --stepping: $out_r45"
 fi
 
+# 9. Round 47 v2.1.0 native ask/run/crt/mover + 14/14 bilingual builtin parity suite is ADMITTED under --fast --stepping --assert-all --orders 12!
+out_r47=$("$GATE" "$ROOT/fuzz/r47_v210_native_ask_run_crt.hny" --orders 12 --assert-all --stepping --fast 2>&1 || true)
+if printf "%s\n" "$out_r47" | grep -q "ADMITTED"; then
+  ok "fuzz/r47_v210_native_ask_run_crt.hny ADMITTED under --fast --stepping --assert-all --orders 12"
+else
+  fail "fuzz/r47_v210_native_ask_run_crt.hny failed --fast --stepping: $out_r47"
+fi
+
 echo "=== GATE_TEST_SUMMARY: PASS=$PASS FAIL=$FAIL ==="
 (( FAIL == 0 ))

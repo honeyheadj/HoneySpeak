@@ -1,0 +1,38 @@
+-- ROUND 47 VERIFICATION SUITE: HONEYSPEAK v2.1.0 NATIVE COMPILER BRIDGE, BUILTIN PARITY, CRT & MOVERS
+-- File: /home/kingchipo/AGDEV/honeyspeak/fuzz/r47_v210_native_ask_run_crt.hny
+-- Prediction Sheet: fuzz/r47_v210_native_ask_run_crt.pred.md (.sha256)
+-- Gate: ./honeyspeak_gate.sh fuzz/r47_v210_native_ask_run_crt.hny --orders 12 --stepping --assert-all
+-- Strict r47_ prefix, ZERO until() stepping, ZERO \ escapes, positional L at [i].
+
+-- 1. Library #46 v2.1.0 Metadata + Backward Compatibility with v1.7.0
+r47_ver_ok = (NK_V21_VERSION == "v2.1.0") * (nk_v21_version == "v2.1.0") * (NK_VERSION == "v1.7.0") * (NK_LIBS_CNT == 46) * (NK_NATIVE_ELFS_CNT == 18) * (NK_BUILTIN_CNT == 14) * nk_kw_parity_all * nk_target_parity_all * (length(nk_compile_manifest_v21) > 60)
+ask ["R47_V21_META_PASS", r47_ver_ok]
+
+-- 2. 14/14 Bilingual Sanskrit Builtin-Alias Parity (Deva == IAST via nsa_sounds) + Planted Unknown Faults
+r47_bi_core = nk_builtin_parity_all * (nk_builtin_id("सम्पूर्णम्") == 1) * (nk_builtin_id("sampūrṇam") == 1) * (nk_builtin_id("whole") == 1) * (nk_builtin_id("अनुपातः") == 2) * (nk_builtin_id("anupātaḥ") == 2) * (nk_builtin_id("ratio") == 2) * (nk_builtin_id("कुलम्") == 3) * (nk_builtin_id("kulam") == 3) * (nk_builtin_id("total") == 3) * (nk_builtin_id("भाजकाः") == 10) * (nk_builtin_id("bhājakāḥ") == 10) * (nk_builtin_id("divisors") == 10) * (nk_builtin_id("अन्यथा") == 14) * (nk_builtin_id("anyathā") == 14) * (nk_builtin_id("else") == 14)
+r47_bi_rev  = (nk_builtin_deva(1) == "सम्पूर्णम्") * (nk_builtin_iast(1) == "sampūrṇam") * (nk_builtin_en(1) == "whole") * (nk_builtin_deva(14) == "अन्यथा") * (nk_builtin_iast(14) == "anyathā") * (nk_builtin_en(14) == "else")
+r47_bi_cli  = (nsa_sounds("घटिकाचक्रम्") == nsa_sounds("ghaṭikācakram")) * (nsa_sounds("चक्रगतिः") == nsa_sounds("cakragatiḥ")) * (nsa_sounds("भ्रमणम्") == nsa_sounds("bhramaṇam")) * (nsa_sounds("मेलनम्") == nsa_sounds("melanam"))
+r47_bi_flt  = (nk_builtin_id("अज्ञातम्") == 0) * (nk_builtin_id("bogus_builtin") == 0) * (nk_builtin_deva(0) == "") * (nk_builtin_iast(15) == "") * (nk_builtin_en(0 - 1) == "") * (nk_builtin_en(99) == "")
+ask ["R47_BUILTIN_PARITY_PASS", r47_bi_core * r47_bi_rev * r47_bi_cli * r47_bi_flt]
+
+-- 3. Arbitrary-Precision CRT (Lib #30 lt_engine_clocks & Lib #26 mem_geom_ntt)
+r47_crt_small = [[3, 2], [5, 3], [7, 2]]
+r47_crt_nc    = [[4, 1], [6, 5]]
+r47_crt_big   = [[1000000007, 12345], [1000000009, 67890], [1000000021, 54321], [1000000033, 99999]]
+r47_crt_ok1   = (le_true_size(r47_crt_small) == 23) * (le_reach(r47_crt_small) == 105) * (le_true_size(r47_crt_nc) == 5) * (le_reach(r47_crt_nc) == 12)
+r47_crt_ok2   = (le_true_size(r47_crt_big) == 873111237537255734585596952250812395) * (le_reach(r47_crt_big) == 1000000070000001620000014490000043659)
+r47_crt_mg    = (mg_join(3, 2, 5, 3) == 8) * (mg_idem(3, 5) == 10) * ((mg_idem(3, 5) mod 3) == 1) * ((mg_idem(3, 5) mod 5) == 0) * (mg_join(1000000007, 77, 1000000009, 88) mod 1000000007 == 77) * (mg_join(1000000007, 77, 1000000009, 88) mod 1000000009 == 88)
+ask ["R47_CRT_EXACT_PASS", r47_crt_ok1 * r47_crt_ok2 * r47_crt_mg]
+
+-- 4. Exact 96-Bit Ratio Movers & Analytic Bounce Collisions (Lib #23 hx_movers_exact) + Planted Faults
+r47_rot45 = hm_turn_about([10, 0], [0, 0], 45)
+r47_rot90 = hm_turn_about([10, 0], [0, 0], 90)
+r47_rot36 = hm_turn_about([10, 0], [0, 0], 36000090)
+r47_mv_rot = hm_eq2(r47_rot45, [ratio(231705, 32768), ratio(231705, 32768)]) * hm_eq2(r47_rot90, [0, 10]) * hm_eq2(r47_rot36, [0, 10])
+r47_mv_mt  = (hm_meet_bounce_1d(0, 1, 10, 0 - 1, 0, 10) == 5) * (hm_meet_bounce_1d(1, 2, 7, 0 - 1, 0, 10) == 2) * (hm_meet_bounce_1d(0, 2, 5, 2, 0, 10) == ratio(15, 4))
+r47_mv_wh  = hm_eq3(hm_wh3(2, 3, 3, 5, 1), [1, 8, 15])
+r47_mv_flt = hm_eq3(hm_wh3(1, 4, 2, 6, 1), [0, 0, 1]) * (hm_meet_bounce_1d(1, 0, 5, 0, 0, 10) == (0 - 1))
+ask ["R47_MOVER_EXACT_PASS", r47_mv_rot * r47_mv_mt * r47_mv_wh * r47_mv_flt]
+
+-- 5. Unified Overall Gate
+ask ["R47_ALL_PASS", r47_ver_ok * r47_bi_core * r47_bi_rev * r47_bi_cli * r47_bi_flt * r47_crt_ok1 * r47_crt_ok2 * r47_crt_mg * r47_mv_rot * r47_mv_mt * r47_mv_wh * r47_mv_flt]

@@ -26,7 +26,8 @@ description: Operate, verify, teach, draw 8K/3D worlds, compact, and federate Ho
 ```bash
 cd /home/kingchipo/AGDEV/HoneySwarm
 
-# Status, doctor, Twelve-Order controls, snapshot-safe daemon & flat-RAM Web UI (:8788 + /studio)
+# Status, doctor, native acceleration (5 bare-metal ELFs + HoneySpeakC C13/C12), Twelve-Order controls, snapshot-safe daemon & flat-RAM Web UI (:8788 + /studio)
+./honeyswarm.sh build-native [--verify]    # Pre-compile 5 bare-metal x86-64 ELFs (out/hsw_{open_planner,law_synth,orders,frontier,topo_provers}.elf, HSW_NATIVE=auto|1|0, 5x-12x speedup, 100% SHA-256 parity)
 ./honeyswarm.sh doctor [--json]
 ./honeyswarm.sh status
 ./honeyswarm.sh orders [status|plan] [--json]

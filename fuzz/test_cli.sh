@@ -406,23 +406,24 @@ else
   fail "v1.7.0 HoneySpeakC bridge check failed (cmp_nat=$cmp_nat run_nat=$run_nat)"
 fi
 
-# 26. v2.0.0 Full 16/16 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 16 commands + doctor)
-nat_dir="$(mktemp -d /tmp/hs_cli_nat20.XXXXXX)"
+# 26. v2.1.0 Full 18/18 Native CLI Execution (build-native --verify + byte-for-byte HS_NATIVE=1 == HS_NATIVE=0 parity for all 18 commands + doctor)
+nat_dir="$(mktemp -d /tmp/hs_cli_nat21.XXXXXX)"
 bn_out="$("$CLI" build-native --verify 2>&1)" || bn_out=""
 bn_sp="$(printf "%s\n" "$bn_out" | sed -nE 's/.*HS_BUILD_NATIVE_VERIFY_OK:.*speedup=([0-9.]+)x.*/\1/p' | tail -n 1)"
 bn_sp_ok="$(LC_ALL=C awk -v s="${bn_sp:-0}" 'BEGIN{ print (s + 0 >= 10.0) ? 1 : 0 }')"
-if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=16/16" \
-  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=16/16 bit_exact=1" \
+if printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_OK: elfs=18/18" \
+  && printf "%s\n" "$bn_out" | grep -q "HS_BUILD_NATIVE_VERIFY_OK: elfs=18/18 bit_exact=1" \
   && [[ "$bn_sp_ok" == "1" ]] \
   && [[ -x "$ROOT/out/hs_sandhi.elf" && -x "$ROOT/out/hs_meter.elf" && -x "$ROOT/out/hs_word.elf" \
      && -x "$ROOT/out/hs_parse.elf" && -x "$ROOT/out/hs_export.elf" && -x "$ROOT/out/hs_esfr.elf" \
      && -x "$ROOT/out/hs_stem.elf" && -x "$ROOT/out/hs_mat.elf" && -x "$ROOT/out/hs_next.elf" \
      && -x "$ROOT/out/hs_pour_wav.elf" && -x "$ROOT/out/hs_wav.elf" && -x "$ROOT/out/hs_world_wav.elf" \
      && -x "$ROOT/out/hs_shape.elf" && -x "$ROOT/out/hs_world.elf" && -x "$ROOT/out/hs_cam.elf" \
-     && -x "$ROOT/out/hs_film.elf" && -s "$ROOT/out/.src_stamp" ]]; then
-  ok "v2.0.0 build-native --verify built & verified all 16 bare-metal x86-64 ELFs in out/ (speedup=${bn_sp}x >= 10x)"
+     && -x "$ROOT/out/hs_film.elf" && -x "$ROOT/out/hs_crt.elf" && -x "$ROOT/out/hs_mover.elf" \
+     && -s "$ROOT/out/.src_stamp" ]]; then
+  ok "v2.1.0 build-native --verify built & verified all 18 bare-metal x86-64 ELFs in out/ (speedup=${bn_sp}x >= 10x)"
 else
-  fail "v2.0.0 build-native --verify failed (speedup=${bn_sp:-missing}): $bn_out"
+  fail "v2.1.0 build-native --verify failed (speedup=${bn_sp:-missing}): $bn_out"
 fi
 
 nat_par_ok=1
@@ -581,17 +582,131 @@ HS_NATIVE=0 "$CLI" film "रामः वनात् ग्रामम् ग�
 cmp -s "$nat_dir/flfg_nat.ppm" "$nat_dir/flfg_hny.ppm" || nat_par_ok=0
 if HS_NATIVE=1 "$CLI" film "w1 w2 w3 w4 w5 w6 w7 w8 w9" "$nat_dir/fl_bad.ppm" --480p 0 >/dev/null 2>&1; then nat_par_ok=0; fi
 
-doc20="$("$CLI" doctor 2>&1)" || doc20=""
-rm -rf "$nat_dir"
+doc21="$("$CLI" doctor 2>&1)" || doc21=""
 
 if (( nat_par_ok == 1 )) \
-  && printf "%s\n" "$doc20" | grep -q "version=v2.0.0" \
-  && printf "%s\n" "$doc20" | grep -q "hs_native=1 native_elfs=16/16" \
-  && printf "%s\n" "$doc20" | grep -q "libs=46 collisions=0" \
-  && printf "%s\n" "$doc20" | grep -q "skills_ok=1"; then
-  ok "v2.0.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (ALL 16/16 cmds incl. wav/world-wav[8]/shape[4+1e9+0B]/world[glass@t7]/cam[dof@t5]/film[480p,hd,1080p=$((fhd_t1 - fhd_t0))ms]) + doctor native_elfs=16/16"
+  && printf "%s\n" "$doc21" | grep -q "version=v2.1.0" \
+  && printf "%s\n" "$doc21" | grep -q "hs_native=1 native_elfs=18/18" \
+  && printf "%s\n" "$doc21" | grep -q "libs=46 collisions=0" \
+  && printf "%s\n" "$doc21" | grep -q "skills_ok=1"; then
+  ok "v2.1.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (16 existing cmds incl. film 1080p=$((fhd_t1 - fhd_t0))ms) + doctor version=v2.1.0 native_elfs=18/18"
 else
-  fail "v2.0.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc20)"
+  fail "v2.1.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc21)"
+fi
+
+# 27. v2.1.0 crt (#17) & mover (#18) Native ELFs (120-bit BigInt, 96-bit ratio, Deva == IAST, HS_NATIVE=1 == HS_NATIVE=0, planted wall)
+v21_cm_ok=1
+HS_NATIVE=1 "$CLI" crt 3:2 5:3 7:2 > "$nat_dir/crt1_nat"
+HS_NATIVE=0 "$CLI" crt 3:2 5:3 7:2 > "$nat_dir/crt1_hny"
+HS_NATIVE=1 "$CLI" crt "[[3, 2], [5, 3], [7, 2]]" > "$nat_dir/crt1_lst"
+HS_NATIVE=1 "$CLI" घटिकाचक्रम् 3:2 5:3 7:2 > "$nat_dir/crt1_deva"
+HS_NATIVE=1 "$CLI" ghaṭikācakram 3:2 5:3 7:2 > "$nat_dir/crt1_iast"
+cmp -s "$nat_dir/crt1_nat" "$nat_dir/crt1_hny" || v21_cm_ok=0
+cmp -s "$nat_dir/crt1_nat" "$nat_dir/crt1_lst" || v21_cm_ok=0
+cmp -s "$nat_dir/crt1_nat" "$nat_dir/crt1_deva" || v21_cm_ok=0
+cmp -s "$nat_dir/crt1_nat" "$nat_dir/crt1_iast" || v21_cm_ok=0
+grep -q "number: 23" "$nat_dir/crt1_nat" && grep -q "order: 105" "$nat_dir/crt1_nat" || v21_cm_ok=0
+
+HS_NATIVE=1 "$CLI" crt 1000000007:12345 1000000009:67890 1000000021:54321 1000000033:99999 > "$nat_dir/crtbig_nat"
+HS_NATIVE=0 "$CLI" crt 1000000007:12345 1000000009:67890 1000000021:54321 1000000033:99999 > "$nat_dir/crtbig_hny"
+cmp -s "$nat_dir/crtbig_nat" "$nat_dir/crtbig_hny" || v21_cm_ok=0
+grep -q "number: 873111237537255734585596952250812395" "$nat_dir/crtbig_nat" || v21_cm_ok=0
+grep -q "order: 1000000070000001620000014490000043659" "$nat_dir/crtbig_nat" || v21_cm_ok=0
+
+HS_NATIVE=1 "$CLI" crt join 3 2 5 3 > "$nat_dir/crtj_nat"
+HS_NATIVE=0 "$CLI" crt join 3 2 5 3 > "$nat_dir/crtj_hny"
+cmp -s "$nat_dir/crtj_nat" "$nat_dir/crtj_hny" || v21_cm_ok=0
+[[ "$(cat "$nat_dir/crtj_nat")" == "8" ]] || v21_cm_ok=0
+
+HS_NATIVE=1 "$CLI" crt idem 3 5 > "$nat_dir/crti_nat"
+HS_NATIVE=0 "$CLI" crt idem 3 5 > "$nat_dir/crti_hny"
+cmp -s "$nat_dir/crti_nat" "$nat_dir/crti_hny" || v21_cm_ok=0
+[[ "$(cat "$nat_dir/crti_nat")" == "10" ]] || v21_cm_ok=0
+
+# Planted inconsistent congruence 4:1 6:2 MUST wall (exit != 0) under BOTH HS_NATIVE=1 and HS_NATIVE=0
+if HS_NATIVE=1 "$CLI" crt 4:1 6:2 >/dev/null 2>&1; then v21_cm_ok=0; fi
+if HS_NATIVE=0 "$CLI" crt 4:1 6:2 >/dev/null 2>&1; then v21_cm_ok=0; fi
+
+HS_NATIVE=1 "$CLI" mover turn 10 0 45 > "$nat_dir/mv1_nat"
+HS_NATIVE=0 "$CLI" mover turn 10 0 45 > "$nat_dir/mv1_hny"
+HS_NATIVE=1 "$CLI" चक्रगतिः भ्रमणम् 10 0 45 > "$nat_dir/mv1_deva"
+HS_NATIVE=1 "$CLI" cakragatiḥ bhramaṇam 10 0 45 > "$nat_dir/mv1_iast"
+cmp -s "$nat_dir/mv1_nat" "$nat_dir/mv1_hny" || v21_cm_ok=0
+cmp -s "$nat_dir/mv1_nat" "$nat_dir/mv1_deva" || v21_cm_ok=0
+cmp -s "$nat_dir/mv1_nat" "$nat_dir/mv1_iast" || v21_cm_ok=0
+[[ "$(cat "$nat_dir/mv1_nat")" == "[231705/32768, 231705/32768]" ]] || v21_cm_ok=0
+
+HS_NATIVE=1 "$CLI" mover meet1d 0 2 5 2 0 10 > "$nat_dir/mv2_nat"
+HS_NATIVE=0 "$CLI" mover meet1d 0 2 5 2 0 10 > "$nat_dir/mv2_hny"
+HS_NATIVE=1 "$CLI" चक्रगतिः मेलनम् 0 2 5 2 0 10 > "$nat_dir/mv2_deva"
+HS_NATIVE=1 "$CLI" cakragatiḥ melanam 0 2 5 2 0 10 > "$nat_dir/mv2_iast"
+cmp -s "$nat_dir/mv2_nat" "$nat_dir/mv2_hny" || v21_cm_ok=0
+cmp -s "$nat_dir/mv2_nat" "$nat_dir/mv2_deva" || v21_cm_ok=0
+cmp -s "$nat_dir/mv2_nat" "$nat_dir/mv2_iast" || v21_cm_ok=0
+[[ "$(cat "$nat_dir/mv2_nat")" == "15/4" ]] || v21_cm_ok=0
+
+HS_NATIVE=1 "$CLI" mover wh3 2 3 3 5 1 > "$nat_dir/mv3_nat"
+HS_NATIVE=0 "$CLI" mover wh3 2 3 3 5 1 > "$nat_dir/mv3_hny"
+cmp -s "$nat_dir/mv3_nat" "$nat_dir/mv3_hny" || v21_cm_ok=0
+[[ "$(cat "$nat_dir/mv3_nat")" == "[1, 8, 15]" ]] || v21_cm_ok=0
+
+if (( v21_cm_ok == 1 )); then
+  ok "v2.1.0 crt (120-bit BigInt + Deva==IAST + join/idem + 4:1 6:2 planted wall) & mover (96-bit ratio turn + meet1d + wh3 + Deva==IAST) 100% SHA-256 parity"
+else
+  fail "v2.1.0 crt/mover parity or planted wall check failed"
+fi
+
+# 28. v2.1.0 ask --native (cold/warm parity, HS_NATIVE=1 fallback, explicit error), run --native (46-lib tree-shaken!), & REPL (:native on, :crt, :mover)
+v21_ar_ok=1
+ask_expr='le_true_size([[3, 2], [5, 3], [7, 2]])'
+ask_cold="$("$CLI" ask --native "$ask_expr")"
+ask_warm="$("$CLI" ask --native "$ask_expr")"
+ask_hny="$("$CLI" ask "$ask_expr" --values)"
+[[ "$ask_cold" == "23" && "$ask_warm" == "23" && "$ask_cold" == "$ask_hny" ]] || v21_ar_ok=0
+
+# HoneySpeakC v1.3.0 native divisors(), le_day/le_mem_day, & bilingual यदि/तर्हि/अन्यथा + Sanskrit builtins!
+[[ "$("$CLI" ask --native 'divisors(12)')" == "[1, 2, 3, 4, 6, 12]" ]] || v21_ar_ok=0
+[[ "$("$CLI" ask --native '[le_day(193), le_mem_day([193, 257])]')" == "[12, 12]" ]] || v21_ar_ok=0
+[[ "$("$CLI" ask --native 'यदि 5 > 3 तर्हि सम्पूर्णम्([[3, 2], [5, 3]]) at "number" अन्यथा 0')" == "8" ]] || v21_ar_ok=0
+[[ "$("$CLI" ask --native 'yadi 5 > 3 tarhi sampūrṇam([[3, 2], [5, 3]]) at "number" anyathā 0')" == "8" ]] || v21_ar_ok=0
+
+# Explicit ask --native must fail non-zero on hny-only rotations(), while HS_NATIVE=1 falls back cleanly
+if "$CLI" ask --native 'length(rotations(square(2)))' >/dev/null 2>&1; then v21_ar_ok=0; fi
+ask_fb="$(HS_NATIVE=1 "$CLI" ask 'length(rotations(square(2)))' --values)"
+[[ "$ask_fb" == "3" ]] || v21_ar_ok=0
+
+# run --native with 46-lib calls (todeva(jn(...)), le_true_size(...), hm_turn_about(...), ag_univ_even)
+cat > "$nat_dir/run46.hny" <<'HNYEOF'
+u_sandhi(a, b) = todeva(jn(fromany(a), fromany(b), 1))
+ask u_sandhi("इति", "अपि")
+ask le_true_size([[3, 2], [5, 3], [7, 2]])
+ask hm_turn_about([10, 0], [0, 0], 45)
+ask ag_univ_even
+HNYEOF
+r46_nat="$("$CLI" run --native "$nat_dir/run46.hny")"
+r46_nat2="$("$CLI" run --native "$nat_dir/run46.hny")"
+[[ "$r46_nat" == "$r46_nat2" ]] || v21_ar_ok=0
+printf "%s\n" "$r46_nat" | grep -q "इत्यपि" || v21_ar_ok=0
+printf "%s\n" "$r46_nat" | grep -q "^23$" || v21_ar_ok=0
+printf "%s\n" "$r46_nat" | grep -q "^\[231705/32768, 231705/32768\]$" || v21_ar_ok=0
+printf "%s\n" "$r46_nat" | grep -q "^2 at the stage 2\^7$" || v21_ar_ok=0
+
+# REPL :native on / :ask --native / :crt / :mover
+repl21="$(printf ':native on\n= nk_builtin_parity_all\n:ask --native hm_meet_bounce_1d(0, 1, 10, 0 - 1, 0, 10)\n:native off\n:crt 3:2 5:3 7:2\n:mover turn 10 0 90\n:quit\n' | "$CLI")"
+printf "%s\n" "$repl21" | grep -q "native mode: on" \
+  && printf "%s\n" "$repl21" | grep -q "^1$" \
+  && printf "%s\n" "$repl21" | grep -q "^5$" \
+  && printf "%s\n" "$repl21" | grep -q "native mode: off" \
+  && printf "%s\n" "$repl21" | grep -q "number: 23" \
+  && printf "%s\n" "$repl21" | grep -q "order: 105" \
+  && printf "%s\n" "$repl21" | grep -q "^\[0, 10\]$" || v21_ar_ok=0
+
+rm -rf "$nat_dir"
+
+if (( v21_ar_ok == 1 )); then
+  ok "v2.1.0 ask --native (cold/warm parity + fallback/error), run --native (46-lib tree-shaken!), & REPL (:native on/off, :ask --native, :crt, :mover)"
+else
+  fail "v2.1.0 ask --native / run --native / REPL check failed"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

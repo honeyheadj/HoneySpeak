@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# HoneySpeak v2.0.0 Interactive CLI Wrapper, 16/16 Native CLI Execution Engine & REPL
+# HoneySpeak v2.1.0 Interactive CLI Wrapper, 18/18 Native CLI Execution Engine & REPL
 # Pure bash + stock Honey V1 (`~/bin/hny 1.0.0`) + HoneySpeakC (`honeyspeakc.sh`) + bare-metal x86-64 ELFs (`out/hs_*.elf`) + coreutils (+ Node.js for `studio` HTTP).
-# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for ALL 16 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film),
+# Auto-uses pre-compiled bare-metal x86-64 ELFs (`HS_NATIVE=auto|1|0`, built via `build-native`) for ALL 18 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film/crt/mover),
+# native-accelerated cached `ask --native` / `run --native` (standalone + full 46-lib tree-shaken),
 # plus HoneySpeakC tree-shaking (`HS_FAST=1`, disable with `HS_FAST=0`) over a content-hashed 46-lib bundle for general expressions.
 # Strictly read-only on /home/kingchipo/HoneyDev/; never modifies upstream repos.
 
@@ -9,13 +10,14 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 HNY="${HNY:-$HOME/bin/hny}"
-HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v2.0.0')"
+HS_VERSION="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo 'v2.1.0')"
 HONEYSPEAKC_ROOT="${HONEYSPEAKC_ROOT:-/home/kingchipo/AGDEV/honeyspeakc}"
 HS_FAST="${HS_FAST:-1}"
 HS_NATIVE="${HS_NATIVE:-auto}"
 HS_NATIVE_DIR="$ROOT/out"
 HS_NATIVE_STAMP="$HS_NATIVE_DIR/.src_stamp"
-HS_NATIVE_CMDS=(sandhi meter word parse export esfr stem mat next pour_wav wav world_wav shape world cam film)
+HS_NATIVE_CMDS=(sandhi meter word parse export esfr stem mat next pour_wav wav world_wav shape world cam film crt mover)
+_HS_SRC_STAMP_CACHE=""
 
 LIBS_MANIFEST="$ROOT/libs.list"
 if [[ ! -f "$LIBS_MANIFEST" ]]; then
@@ -54,6 +56,151 @@ ensure_hs_bundle() {
     mv -f "$tmp_b" "$bundle"
   fi
   printf '%s\n' "$bundle"
+}
+
+# Cached sorted list of all top-level symbols defined across the 46 unified libraries.
+ensure_hs_syms() {
+  local cache_dir="/tmp/honeyspeak_cache_${UID}"
+  mkdir -p "$cache_dir"
+  local sig
+  sig="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print substr($1,1,12)}')"
+  local syms_file="$cache_dir/hs_syms_${#LIBS45[@]}_${sig}.txt"
+  if [[ ! -s "$syms_file" ]]; then
+    local tmp_s="${syms_file}.tmp.$$"
+    grep -hE '^[A-Za-z_][A-Za-z0-9_]*[[:space:]]*(\(|=)' "${LIBS45[@]}" \
+      | sed -E 's/^([A-Za-z_][A-Za-z0-9_]*).*/\1/' | sort -u > "$tmp_s"
+    mv -f "$tmp_s" "$syms_file"
+  fi
+  printf '%s\n' "$syms_file"
+}
+
+# Extract comma-separated unified-library symbols referenced by <user_file> (excluding user top-level defs, strings & comments).
+# Prints empty line if <user_file> is standalone (references 0 unified-library symbols).
+hs_extract_lib_refs() {
+  local user_file="$1"
+  local syms_file
+  syms_file="$(ensure_hs_syms)"
+  LC_ALL=C awk '
+    function strip_sc(s,    out, q) {
+      out = ""
+      while (match(s, /"|--/)) {
+        if (substr(s, RSTART, 2) == "--") { out = out substr(s, 1, RSTART - 1); s = ""; break }
+        out = out substr(s, 1, RSTART - 1) " "
+        s = substr(s, RSTART + 1)
+        q = index(s, "\"")
+        if (q > 0) s = substr(s, q + 1); else { s = ""; break }
+      }
+      return out s
+    }
+    FNR == NR {
+      lib[$1] = 1
+      next
+    }
+    {
+      c = strip_sc($0)
+      lines[++nlines] = c
+      d = c
+      sub(/^[ \t]*(कार्यम्|kāryam)[ \t]+/, "", d)
+      if (match(d, /^[ \t]*[A-Za-z_][A-Za-z0-9_]*[ \t]*(\([^)]*\))?[ \t]*=([^=]|$)/)) {
+        sub(/^[ \t]*/, "", d)
+        sub(/[ \t]*(\(|=).*/, "", d)
+        if (d != "") udef[d] = 1
+      }
+    }
+    END {
+      out = ""
+      for (ln = 1; ln <= nlines; ln++) {
+        s = lines[ln]
+        gsub(/[^A-Za-z0-9_]+/, " ", s)
+        n = split(s, a, " ")
+        for (i = 1; i <= n; i++) {
+          id = a[i]
+          if ((id in lib) && !(id in udef) && !(id in seen)) {
+            seen[id] = 1
+            out = (out == "" ? id : out ", " id)
+          }
+        }
+      }
+      print out
+    }
+  ' "$syms_file" "$user_file"
+}
+
+# Compile a HoneySpeak .hny program to a bare-metal x86-64 ELF at <out_elf>.
+# If <prog_file> references unified-library symbols, merges with tree-shaken deps from the 46-lib bundle via out/hsc_treeshake.elf
+# while keeping ALL definitions & asks from <prog_file>; standalone files compile directly with zero tree-shaking overhead.
+hs_compile_hny_to_elf() {
+  local prog_file="$1" out_elf="$2" standalone_allow_until="${3:-0}"
+  local ts_bin="${HSC_TREESHAKE_BIN:-$HONEYSPEAKC_ROOT/out/hsc_treeshake.elf}"
+  local cc_bin="${HSC_COMPILE_BIN:-$HONEYSPEAKC_ROOT/out/hsc_compile.elf}"
+  local hsc=""
+  hsc="$(find_honeyspeakc 2>/dev/null || true)"
+  if [[ ! -x "$cc_bin" && -z "$hsc" ]]; then
+    echo "error: HoneySpeakC native compiler not found (set HONEYSPEAKC_ROOT or HSC_COMPILE_BIN)" >&2
+    return 1
+  fi
+
+  local lib_refs tmp_elf compile_src allow_u rc=0
+  local tmp_shk="" tmp_st="" tmp_mrg=""
+  lib_refs="$(hs_extract_lib_refs "$prog_file")"
+  tmp_elf="${out_elf}.tmp.$$"
+
+  if [[ -n "$lib_refs" ]]; then
+    if [[ ! -x "$ts_bin" && -z "$hsc" ]]; then
+      echo "error: HoneySpeakC tree-shaker not found (set HONEYSPEAKC_ROOT or HSC_TREESHAKE_BIN)" >&2
+      return 1
+    fi
+    local bundle
+    bundle="$(ensure_hs_bundle)"
+    tmp_shk="$(mktemp /tmp/honeyspeak_nat_shk.XXXXXX.hny)"
+    tmp_st="$(mktemp /tmp/honeyspeak_nat_st.XXXXXX.txt)"
+    tmp_mrg="$(mktemp /tmp/honeyspeak_nat_mrg.XXXXXX.hny)"
+    if [[ -x "$ts_bin" ]]; then
+      "$ts_bin" "$bundle" "[$lib_refs]" "$tmp_shk" "$tmp_st" >/dev/null || rc=$?
+    else
+      "$hsc" treeshake "$bundle" "[$lib_refs]" -o "$tmp_shk" >/dev/null || rc=$?
+    fi
+    if (( rc != 0 )); then
+      rm -f "$tmp_shk" "$tmp_st" "$tmp_mrg" "$tmp_elf"
+      return "$rc"
+    fi
+    LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmp_shk" > "$tmp_mrg"
+    printf '\n' >> "$tmp_mrg"
+    cat "$prog_file" >> "$tmp_mrg"
+    compile_src="$tmp_mrg"
+    allow_u=1
+  else
+    compile_src="$prog_file"
+    allow_u="$standalone_allow_until"
+  fi
+
+  local cc_out=""
+  if [[ -x "$cc_bin" ]]; then
+    cc_out="$("$cc_bin" "$compile_src" "$tmp_elf" "$allow_u" 2>&1)" || rc=$?
+  else
+    local -a cargs=("$hsc" compile "$compile_src" -o "$tmp_elf")
+    (( allow_u == 1 )) && cargs+=(--allow-until)
+    cc_out="$("${cargs[@]}" 2>&1)" || rc=$?
+  fi
+  rm -f "$tmp_shk" "$tmp_st" "$tmp_mrg"
+  if (( rc != 0 )) || [[ ! -s "$tmp_elf" ]]; then
+    [[ -n "$cc_out" ]] && printf '%s\n' "$cc_out" >&2
+    rm -f "$tmp_elf"
+    return "${rc:-1}"
+  fi
+  chmod +x "$tmp_elf"
+  mv -f "$tmp_elf" "$out_elf"
+  return 0
+}
+
+# Format a signed decimal integer string for Honey V1 syntax (Rule #4: `(0 - N)` instead of `-N`).
+hny_int() {
+  local v="$1"
+  if [[ "$v" == -* ]]; then
+    printf '(0 - %s)' "${v#-}"
+  else
+    printf '%s' "$v"
+  fi
 }
 
 prepare_shaken_prog() {
@@ -228,10 +375,18 @@ run_native_bytes_to_file() {
 }
 
 # Cryptographic source stamp of `libs.list` + all 46 unified libraries (eliminates stale ELF cache risk).
+# Populates `_HS_SRC_STAMP_CACHE` in the current shell so REPL / multi-step runs hash only once.
+hs_ensure_src_stamp() {
+  if [[ -z "$_HS_SRC_STAMP_CACHE" ]]; then
+    local sha
+    sha="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print $1}')"
+    _HS_SRC_STAMP_CACHE="${HS_VERSION}:${sha}"
+  fi
+}
+
 hs_src_stamp() {
-  local sha
-  sha="$(sha256sum "$LIBS_MANIFEST" "${LIBS45[@]}" | sha256sum | awk '{print $1}')"
-  printf '%s:%s\n' "$HS_VERSION" "$sha"
+  hs_ensure_src_stamp
+  printf '%s\n' "$_HS_SRC_STAMP_CACHE"
 }
 
 # Check whether native ELF `out/hs_<name>.elf` exists, is executable, and matches current `src/`.
@@ -241,7 +396,12 @@ hs_native_ready() {
   [[ -x "$elf" && -s "$HS_NATIVE_STAMP" ]] || return 1
   local recorded cur
   recorded="$(<"$HS_NATIVE_STAMP")"
-  cur="${2:-$(hs_src_stamp)}"
+  if [[ -n "${2:-}" ]]; then
+    cur="$2"
+  else
+    hs_ensure_src_stamp
+    cur="$_HS_SRC_STAMP_CACHE"
+  fi
   [[ "$recorded" == "$cur" ]]
 }
 
@@ -428,15 +588,21 @@ HoneySpeak ${HS_VERSION} Interactive CLI Wrapper & Native Compiler Bridge (${#LI
 
 Usage:
   ./honeyspeak.sh                                          Open interactive REPL (honeyspeak>)
-  ./honeyspeak.sh ask <expr> [--values] [--orders N]       Evaluate any HoneySpeak expression (auto tree-shaken when HS_FAST=1)
-  ./honeyspeak.sh run [--native] <file.hny> [--values] [--orders N]  Run a .hny file (or compile & run natively on x86-64 via HoneySpeakC)
+  ./honeyspeak.sh ask [--native] <expr> [--values] [--orders N] [--standing]
+                                                           Evaluate any HoneySpeak expression (cached bare-metal ELF with --native / HS_NATIVE=1; --orders always uses ~/bin/hny)
+  ./honeyspeak.sh run [--native] <file.hny> [--values] [--orders N] [-- args...]
+                                                           Run a .hny file (with --native: standalone or full 46-lib tree-shaken bare-metal x86-64 via HoneySpeakC)
   ./honeyspeak.sh shake <expr> -o <out.hny> [--verify]     Tree-shake the ${#LIBS45[@]}-lib stack for <expr> via HoneySpeakC
   ./honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--verify] [--run]
                                                            Compile general HoneySpeak program to bare-metal x86-64 ELF, IR/SPIR-V/Verilog, or HSX-1.0 witness via HoneySpeakC
-  ./honeyspeak.sh build-native [--verify]                  Pre-compile ALL 16 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
+  ./honeyspeak.sh build-native [--verify]                  Pre-compile ALL 18 core CLI commands (sandhi/meter/word/parse/export/esfr/stem/mat/next/pour-wav/wav/world-wav/shape/world/cam/film/crt/mover) to bare-metal x86-64 ELFs in out/ (HS_NATIVE=auto|1|0)
   ./honeyspeak.sh build <honeyspeakc_cmd> [args...]        Direct native silicon/GPU/RTL pass-through to honeyspeakc.sh
   ./honeyspeak.sh audit-stepping [--strict] [--ecosystem] [TARGET...]  C7 zero-slow-stepping audit via HoneySpeakC
   ./honeyspeak.sh doctor                                   Fast health check of HoneySpeak + HoneySpeakC + libs + skills + MCP
+  ./honeyspeak.sh crt|घटिकाचक्रम्|ghaṭikācakram <m1:r1> <m2:r2> ... | "[[m1, r1], ...]" | join <pa> <a> <pb> <b> | idem <pa> <pb>
+                                                           Arbitrary-precision CRT solver via Lib #30 (le_true_size/le_reach) & Lib #26 (mg_join/mg_idem)
+  ./honeyspeak.sh mover|चक्रगतिः|cakragatiḥ turn <x> <y> <deg> [cx cy] | meet1d <x1> <v1> <x2> <v2> <lo> <hi> | wh3 <r> <m> <s> <n> [k]
+                                                           Exact 96-bit rational rotation & analytic bounce collision via Lib #23 (hm_turn_about/hm_meet_bounce_1d/hm_wh3)
   ./honeyspeak.sh word <deva|iast>                         Reverse-analyze a Sanskrit word (paricaya_any)
   ./honeyspeak.sh parse "<sentence>"                       Analyze sentence + scene_check + tour_check
   ./honeyspeak.sh sandhi <w1> <w2>                         External Pāṇinian sandhi (Deva & IAST)
@@ -471,10 +637,11 @@ Usage:
   ./honeyspeak.sh help                                     Show this help
 
 REPL colon commands:
-  :ask <expr> | = <expr> | :shake <expr> -o <out> | :compile <src> [flags] | :build-native [--verify] | :build <cmd> [args]
-  :audit-stepping [flags] | :doctor | :word <w> | :parse <sent> | :sandhi <w1> <w2> | :meter <verse>
-  :next <n1 n2 ...> | :stem <name> | :mat <sent> | :wav <out.wav> <text>
-  :pour-wav <out.wav> [dur_s] [hz] [hits] | :world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]
+  :ask [--native] <expr> | = <expr> | :native on|off | :shake <expr> -o <out> | :compile <src> [flags]
+  :build-native [--verify] | :build <cmd> [args] | :audit-stepping [flags] | :doctor
+  :crt <m1:r1 ...|[[m,r],...]> | :mover <turn|meet1d|wh3 ...> | :word <w> | :parse <sent>
+  :sandhi <w1> <w2> | :meter <verse> | :next <n1 n2 ...> | :stem <name> | :mat <sent>
+  :wav <out.wav> <text> | :pour-wav <out.wav> [dur_s] [hz] [hits] | :world-wav <mode> <out.wav> [dur_s] [hz] [p0..p3]
   :film <out.ppm> <sent> | :shape <word> <out.ppm> [tick] | :world <shape> <mat> <out.ppm> [tick]
   :cam <preset> <out.ppm> [tick] [--dof] | :export <fmt> <out> [shape] [mat] [preset] [tick]
   :esfr <out.wgsl> [shape] [mat] [preset] [tick] | :render <in> <out> [flags] | :video <in> <out.mp4> [flags]
@@ -492,29 +659,114 @@ print_libs() {
 }
 
 cmd_ask() {
-  (( $# >= 1 )) || { echo "usage: honeyspeak.sh ask <expr> [--values] [--orders N]" >&2; return 1; }
-  local expr="$1"
-  shift
-  run_query_code "ask ($expr)" "$@"
+  (( $# >= 1 )) || { echo "usage: honeyspeak.sh ask [--native] <expr> [--values] [--orders N] [--standing]" >&2; return 1; }
+  local expr="" want_native=0 has_orders=0 has_standing=0 has_bytes=0 has_other=0
+  local -a hny_flags=()
+  while (( $# > 0 )); do
+    case "$1" in
+      --native)
+        want_native=1; shift ;;
+      --standing)
+        has_standing=1; shift ;;
+      --orders)
+        (( $# >= 2 )) || { echo "error: --orders requires an integer" >&2; return 1; }
+        has_orders=1; hny_flags+=("$1" "$2"); shift 2 ;;
+      --values)
+        hny_flags+=("$1"); shift ;;
+      --bytes)
+        has_bytes=1; hny_flags+=("$1"); shift ;;
+      -*)
+        has_other=1; hny_flags+=("$1"); shift ;;
+      *)
+        if [[ -z "$expr" ]]; then
+          expr="$1"; shift
+        else
+          echo "error: ask: unexpected extra argument '$1'" >&2; return 1
+        fi ;;
+    esac
+  done
+  [[ -n "$expr" ]] || { echo "usage: honeyspeak.sh ask [--native] <expr> [--values] [--orders N] [--standing]" >&2; return 1; }
+
+  # Independent Law L1 referee guard: --orders, --standing, or HS_NATIVE=0 ALWAYS routes to ~/bin/hny.
+  local nat_mode=0 # 0=hny, 1=HS_NATIVE=1 auto (fallback on compile error), 2=explicit --native (strict error)
+  if (( has_orders == 0 && has_standing == 0 )); then
+    case "$HS_NATIVE" in
+      0|off|false|no)
+        nat_mode=0 ;;
+      *)
+        if (( want_native == 1 )); then
+          nat_mode=2
+        elif [[ "$HS_NATIVE" == "1" || "$HS_NATIVE" == "on" || "$HS_NATIVE" == "true" || "$HS_NATIVE" == "yes" ]] \
+          && (( has_bytes == 0 && has_other == 0 )); then
+          nat_mode=1
+        fi ;;
+    esac
+  fi
+
+  if (( nat_mode > 0 )); then
+    local cache_dir="/tmp/honeyspeak_cache_${UID}"
+    mkdir -p "$cache_dir"
+    local stamp sig elf
+    hs_ensure_src_stamp
+    stamp="$_HS_SRC_STAMP_CACHE"
+    sig="$(printf '%s\n%s\n' "$stamp" "$expr" | sha256sum | awk '{print substr($1,1,16)}')"
+    elf="$cache_dir/ask_${sig}.elf"
+    if [[ ! -x "$elf" ]]; then
+      local tmp_q compile_err="" compile_rc=0
+      tmp_q="$(mktemp /tmp/honeyspeak_ask_nat.XXXXXX.hny)"
+      printf 'ask (%s)\n' "$expr" > "$tmp_q"
+      compile_err="$(hs_compile_hny_to_elf "$tmp_q" "$elf" 1 2>&1)" || compile_rc=$?
+      rm -f "$tmp_q"
+      if (( compile_rc != 0 )); then
+        if (( nat_mode == 2 )); then
+          echo "error: ask --native: native compilation failed for expression: $expr" >&2
+          [[ -n "$compile_err" ]] && printf '%s\n' "$compile_err" >&2
+          return "$compile_rc"
+        fi
+        # HS_NATIVE=1 auto-acceleration: clean fallback to ~/bin/hny for hny-only primitives (e.g. divisors)
+        run_query_code "ask ($expr)" "${hny_flags[@]}"
+        return $?
+      fi
+    fi
+    local run_rc=0
+    "$elf" || run_rc=$?
+    if (( run_rc != 0 )); then
+      if (( nat_mode == 1 )); then
+        # HS_NATIVE=1 auto-acceleration: fall back cleanly to ~/bin/hny (handles hny-only model ops or emits full wall certificate)
+        run_query_code "ask ($expr)" "${hny_flags[@]}"
+        return $?
+      fi
+      echo "error: ask --native: native execution returned exit $run_rc for expression: $expr" >&2
+      return "$run_rc"
+    fi
+    return 0
+  fi
+
+  run_query_code "ask ($expr)" "${hny_flags[@]}"
 }
 
 cmd_run() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh run [--native] <file.hny> [--values] [--orders N]" >&2; return 1; }
   if [[ "$1" == "--native" ]]; then
     shift
-    (( $# >= 1 )) || { echo "usage: honeyspeak.sh run --native <file.hny> [-- args...]" >&2; return 1; }
+    local allow_u=0
+    if [[ "${1:-}" == "--allow-until" ]]; then
+      allow_u=1; shift
+    fi
+    (( $# >= 1 )) || { echo "usage: honeyspeak.sh run --native [--allow-until] <file.hny> [-- args...]" >&2; return 1; }
     local prog="$1"
     shift
     [ -f "$prog" ] || { echo "error: file not found: $prog" >&2; return 1; }
-    local hsc
-    hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
     local cache_dir="/tmp/honeyspeak_cache_${UID}"
     mkdir -p "$cache_dir"
-    local sig elf
-    sig="$(sha256sum "$prog" | awk '{print substr($1,1,16)}')"
+    local stamp prog_sha sig elf
+    hs_ensure_src_stamp
+    stamp="$_HS_SRC_STAMP_CACHE"
+    prog_sha="$(sha256sum "$prog" | awk '{print $1}')"
+    sig="$(printf '%s\n%s\n%s\n' "$stamp" "$prog_sha" "$allow_u" | sha256sum | awk '{print substr($1,1,16)}')"
     elf="$cache_dir/native_${sig}.elf"
     if [[ ! -x "$elf" ]]; then
-      "$hsc" compile "$prog" -o "$elf" >/dev/null || return $?
+      hs_compile_hny_to_elf "$prog" "$elf" "$allow_u" || return $?
     fi
     [[ "${1:-}" == "--" ]] && shift
     "$elf" "$@"
@@ -625,13 +877,14 @@ cmd_build_native() {
       -h|--help)
         cat <<'EOF'
 usage: honeyspeak.sh build-native [--verify]
-Pre-compile ALL 16 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
+Pre-compile ALL 18 core HoneySpeak CLI commands into standalone bare-metal Linux x86-64 ELFs under out/:
   out/hs_sandhi.elf    out/hs_meter.elf     out/hs_word.elf      out/hs_parse.elf
   out/hs_export.elf    out/hs_esfr.elf      out/hs_stem.elf      out/hs_mat.elf
   out/hs_next.elf      out/hs_pour_wav.elf  out/hs_wav.elf       out/hs_world_wav.elf
   out/hs_shape.elf     out/hs_world.elf     out/hs_cam.elf       out/hs_film.elf
+  out/hs_crt.elf       out/hs_mover.elf
 Honors HS_NATIVE=auto|1|0 (default: auto), HSC_COMPILE_BIN, HSC_TREESHAKE_BIN, and HONEYSPEAKC_ROOT.
-With --verify, cross-checks all 16 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
+With --verify, cross-checks all 18 native ELFs byte-for-byte (cmp -s) against stock ~/bin/hny (HS_NATIVE=0).
 EOF
         return 0 ;;
       *) echo "error: build-native: unknown option $1" >&2; return 1 ;;
@@ -1219,14 +1472,63 @@ HS_EOF
   total_bytes=$((total_bytes + sz))
   printf '  built out/hs_film.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
 
-  # Write atomic source stamp only after all 16 ELFs succeed
+  # 17. hs_crt.elf (unmodified Lib #30 lt_engine_clocks le_true_size/le_reach + Lib #26 mem_geom_ntt mg_join/mg_idem via HoneySpeakC v1.2.0 whole() CRT)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[le_true_size([[3, 2], [5, 3]]), le_reach([[3, 2], [5, 3]]), mg_join(3, 2, 5, 3), mg_idem(3, 5)]' \
+    "$tmpd/crt_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/crt_shk.hny" > "$tmpd/crt.hny"
+  cat >> "$tmpd/crt.hny" <<'HS_EOF'
+hs_nat_crt_p(acc_m, acc_r, m, r) = [le_reach([[acc_m, acc_r], [m, r]]), le_true_size([[acc_m, acc_r], [m, r]])]
+hs_nat_crt_s2(res, i, k) = [res at [0], res at [1], i + 1, k]
+hs_nat_crt_s(am, ar, i, k) = hs_nat_crt_s2(hs_nat_crt_p(am, ar, read(arg_str(2 * i + 2), 10), read(arg_str(2 * i + 3), 10)), i, k)
+hs_nat_crt_d(am, ar, i, k) = i >= k
+-- choice hs_nat_crt_fold: bounded associative CRT fold over CLI argv BigInt pairs via le_true_size/le_reach
+hs_nat_crt_fold(k) = until(hs_nat_crt_s(1, 0, 0, k), hs_nat_crt_d)
+hs_nat_crt_fmt(r) = text(["number: ", text(r at [1], 10), text(10), "order: ", text(r at [0], 10), text(10)])
+hs_nat_crt_b0_s(r, d) = [hs_nat_crt_fmt(hs_nat_crt_fold((argc() - 1) div 2)), 1]
+hs_nat_crt_b1_s(r, d) = [text([text(mg_join(read(arg_str(2), 10), read(arg_str(3), 10), read(arg_str(4), 10), read(arg_str(5), 10)), 10), text(10)]), 1]
+hs_nat_crt_b2_s(r, d) = [text([text(mg_idem(read(arg_str(2), 10), read(arg_str(3), 10)), 10), text(10)]), 1]
+hs_nat_crt_bd(r, d) = d
+-- choice hs_nat_crt_disp: lazy single-branch CLI mode selector (0=crt, 1=join, 2=idem)
+hs_nat_crt_go(m) = [until(hs_nat_crt_b0_s("", m != 0), hs_nat_crt_bd) at 0, until(hs_nat_crt_b1_s("", m != 1), hs_nat_crt_bd) at 0, until(hs_nat_crt_b2_s("", m != 2), hs_nat_crt_bd) at 0] at [m]
+ask bytes(hs_nat_crt_go(arg(1)))
+HS_EOF
+  hs_bn_compile "$tmpd/crt.hny" "$HS_NATIVE_DIR/hs_crt.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_crt.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_crt.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # 18. hs_mover.elf (unmodified Lib #23 hx_movers_exact hm_turn_about/hm_meet_bounce_1d/hm_wh3 via HoneySpeakC v1.2.0 96-bit BigInt ratio)
+  t0="$(date +%s%3N)"
+  hs_bn_shake "$bundle46" \
+    '[hm_turn_about([10, 0], [0, 0], 45), hm_meet_bounce_1d(0, 1, 10, 0 - 1, 0, 10), hm_wh3(2, 3, 3, 5, 1)]' \
+    "$tmpd/mover_shk.hny" || { rm -rf "$tmpd"; return 1; }
+  LC_ALL=C awk '!/^[ \t]*ask[ \t]+/' "$tmpd/mover_shk.hny" > "$tmpd/mover.hny"
+  cat >> "$tmpd/mover.hny" <<'HS_EOF'
+hs_nat_mv_b0_s(r, d) = [hm_turn_about([read(arg_str(2), 10), read(arg_str(3), 10)], [read(arg_str(5), 10), read(arg_str(6), 10)], read(arg_str(4), 10)), 1]
+hs_nat_mv_b1_s(r, d) = [hm_meet_bounce_1d(read(arg_str(2), 10), read(arg_str(3), 10), read(arg_str(4), 10), read(arg_str(5), 10), read(arg_str(6), 10), read(arg_str(7), 10)), 1]
+hs_nat_mv_b2_s(r, d) = [hm_wh3(read(arg_str(2), 10), read(arg_str(3), 10), read(arg_str(4), 10), read(arg_str(5), 10), read(arg_str(6), 10)), 1]
+hs_nat_mv_bd(r, d) = d
+-- choice hs_nat_mv_disp: lazy single-branch CLI mode selector (0=turn, 1=meet1d, 2=wh3)
+hs_nat_mv_go(m) = [until(hs_nat_mv_b0_s(0, m != 0), hs_nat_mv_bd) at 0, until(hs_nat_mv_b1_s(0, m != 1), hs_nat_mv_bd) at 0, until(hs_nat_mv_b2_s(0, m != 2), hs_nat_mv_bd) at 0] at [m]
+ask hs_nat_mv_go(arg(1))
+HS_EOF
+  hs_bn_compile "$tmpd/mover.hny" "$HS_NATIVE_DIR/hs_mover.elf" 1 || { rm -rf "$tmpd"; return 1; }
+  t1="$(date +%s%3N)"
+  sz="$(stat -c '%s' "$HS_NATIVE_DIR/hs_mover.elf")"
+  total_bytes=$((total_bytes + sz))
+  printf '  built out/hs_mover.elf (%s B, %s ms)\n' "$sz" "$((t1 - t0))"
+
+  # Write atomic source stamp only after all 18 ELFs succeed
   local tmp_st="${HS_NATIVE_STAMP}.tmp.$$"
   hs_src_stamp > "$tmp_st"
   mv -f "$tmp_st" "$HS_NATIVE_STAMP"
 
   t_all1="$(date +%s%3N)"
-  printf 'HS_BUILD_NATIVE_OK: elfs=16/16 total_bytes=%s total_ms=%s out=%s\n' \
-    "$total_bytes" "$((t_all1 - t_all0))" "$HS_NATIVE_DIR"
+  printf 'HS_BUILD_NATIVE_OK: elfs=%d/%d total_bytes=%s total_ms=%s out=%s\n' \
+    "${#HS_NATIVE_CMDS[@]}" "${#HS_NATIVE_CMDS[@]}" "$total_bytes" "$((t_all1 - t_all0))" "$HS_NATIVE_DIR"
 
   if (( verify == 1 )); then
     local tot_nat=0 tot_hny=0 v_fail=0
@@ -1315,6 +1617,8 @@ HS_EOF
     hs_bn_verify_pos_file world     world     2 "गोलः" "सुवर्णेन" 0 || v_fail=1
     hs_bn_verify_pos_file cam       cam       1 "चित्रपटः" 0 || v_fail=1
     hs_bn_verify_pos_file film      film      1 "सूर्यः पर्वतम् गच्छति" --480p 36 || v_fail=1
+    hs_bn_verify_one      crt       stdout    crt 3:2 5:3 7:2 || v_fail=1
+    hs_bn_verify_one      mover     stdout    mover turn 10 0 45 || v_fail=1
 
     if (( v_fail != 0 )); then
       rm -rf "$tmpd"
@@ -1322,8 +1626,8 @@ HS_EOF
     fi
     local tot_sp
     tot_sp="$(LC_ALL=C awk -v a="$tot_hny" -v b="$tot_nat" 'BEGIN{ if (b < 1) b = 1; printf "%.1f", a / b }')"
-    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=16/16 bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
-      "$tot_nat" "$tot_hny" "$tot_sp"
+    printf 'HS_BUILD_NATIVE_VERIFY_OK: elfs=%d/%d bit_exact=1 total_native_ms=%s total_hny_ms=%s speedup=%sx\n' \
+      "${#HS_NATIVE_CMDS[@]}" "${#HS_NATIVE_CMDS[@]}" "$tot_nat" "$tot_hny" "$tot_sp"
   fi
 
   rm -rf "$tmpd"
@@ -1363,6 +1667,227 @@ cmd_doctor() {
   printf 'HONEYSPEAK_DOCTOR: version=%s libs=%d collisions=%d hs_fast=%s hs_native=%d native_elfs=%d/%d hny=%s honeyspeakc="%s" skills_ok=%d\n' \
     "$HS_VERSION" "${#LIBS45[@]}" "$cols" "$HS_FAST" "$nat_active" "$nat_cnt" "${#HS_NATIVE_CMDS[@]}" "$("$HNY" version 2>&1 | head -n 1)" "$hsc_ver" "$skills_ok"
   (( cols == 0 )) && [[ -n "$hsc" ]] && (( skills_ok == 1 ))
+}
+
+cmd_crt() {
+  if (( $# == 0 )) || [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    cat <<'EOF'
+usage: honeyspeak.sh crt|घटिकाचक्रम्|ghaṭikācakram <m1:r1> <m2:r2> ...
+       honeyspeak.sh crt "[[m1, r1], [m2, r2], ...]"
+       honeyspeak.sh crt join <pa> <a> <pb> <b>
+       honeyspeak.sh crt idem <pa> <pb>
+Arbitrary-precision Chinese Remainder Theorem solver powered by Lib #30 (`le_true_size`/`le_reach`)
+and Lib #26 (`mg_join`/`mg_idem`) via native bare-metal `out/hs_crt.elf` (`whole()` CRT).
+Walls cleanly (exit != 0) on inconsistent congruences (e.g. `4:1 6:2`).
+EOF
+    (( $# > 0 )) && return 0 || return 1
+  fi
+
+  local sub="$1"
+  if [[ "$sub" == "join" ]]; then
+    (( $# == 5 )) || { echo "usage: honeyspeak.sh crt join <pa> <a> <pb> <b>" >&2; return 1; }
+    local pa="$2" a="$3" pb="$4" b="$5"
+    [[ "$pa" =~ ^[1-9][0-9]*$ && "$pb" =~ ^[1-9][0-9]*$ ]] || { echo "error: crt join: moduli must be positive integers" >&2; return 1; }
+    [[ "$a" =~ ^-?[0-9]+$ && "$b" =~ ^-?[0-9]+$ ]] || { echo "error: crt join: residues must be integers" >&2; return 1; }
+    local nat_rc=0
+    hs_use_native crt || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      local rc=0
+      "$HS_NATIVE_DIR/hs_crt.elf" 1 "$pa" "$a" "$pb" "$b" || rc=$?
+      if (( rc != 0 )); then
+        echo "a wall: inconsistent CRT join ($pa:$a, $pb:$b)" >&2
+        return "$rc"
+      fi
+      return 0
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+    run_query_code "ask bytes(text([text(mg_join($pa, $(hny_int "$a"), $pb, $(hny_int "$b")), 10), text(10)]))" --bytes
+    return $?
+  fi
+
+  if [[ "$sub" == "idem" ]]; then
+    (( $# == 3 )) || { echo "usage: honeyspeak.sh crt idem <pa> <pb>" >&2; return 1; }
+    local pa="$2" pb="$3"
+    [[ "$pa" =~ ^[1-9][0-9]*$ && "$pb" =~ ^[1-9][0-9]*$ ]] || { echo "error: crt idem: moduli must be positive integers" >&2; return 1; }
+    local nat_rc=0
+    hs_use_native crt || nat_rc=$?
+    if (( nat_rc == 0 )); then
+      local rc=0
+      "$HS_NATIVE_DIR/hs_crt.elf" 2 "$pa" "$pb" || rc=$?
+      if (( rc != 0 )); then
+        echo "a wall: inconsistent CRT idempotent ($pa, $pb)" >&2
+        return "$rc"
+      fi
+      return 0
+    elif (( nat_rc == 2 )); then
+      return 1
+    fi
+    run_query_code "ask bytes(text([text(mg_idem($pa, $pb), 10), text(10)]))" --bytes
+    return $?
+  fi
+
+  local -a flat_args=()
+  local hny_pairs="[" first=1 m r
+  if (( $# == 1 )) && [[ "$1" =~ ^[[:space:]]*\[ ]]; then
+    local parsed
+    if ! parsed="$(LC_ALL=C awk '
+      BEGIN {
+        s = ARGV[1]
+        gsub(/^[ \t\r\n]+|[ \t\r\n]+$/, "", s)
+        if (substr(s, 1, 1) != "[" || substr(s, length(s), 1) != "]") exit 2
+        inner = substr(s, 2, length(s) - 2)
+        gsub(/^[ \t\r\n]+|[ \t\r\n]+$/, "", inner)
+        if (inner == "") exit 2
+        cnt = 0
+        while (inner != "") {
+          if (substr(inner, 1, 1) != "[") exit 2
+          rb = index(inner, "]")
+          if (rb == 0) exit 2
+          pair = substr(inner, 2, rb - 2)
+          inner = substr(inner, rb + 1)
+          gsub(/^[ \t\r\n]+/, "", inner)
+          if (inner != "") {
+            if (substr(inner, 1, 1) != ",") exit 2
+            inner = substr(inner, 2)
+            gsub(/^[ \t\r\n]+/, "", inner)
+            if (inner == "") exit 2
+          }
+          n = split(pair, kv, ",")
+          if (n != 2) exit 2
+          m = kv[1]; r = kv[2]
+          gsub(/^[ \t]+|[ \t]+$/, "", m)
+          gsub(/^[ \t]+|[ \t]+$/, "", r)
+          if (r ~ /^0[ \t]*-[ \t]*[0-9]+$/) {
+            sub(/^0[ \t]*-[ \t]*/, "-", r)
+          }
+          if (m !~ /^[1-9][0-9]*$/ || r !~ /^-?[0-9]+$/) exit 2
+          printf "%s %s\n", m, r
+          cnt++
+        }
+        if (cnt == 0) exit 2
+      }
+    ' "$1")"; then
+      echo "error: crt: expected [[m1, r1], [m2, r2], ...] with positive integer moduli, got: $1" >&2
+      return 1
+    fi
+    while read -r m r; do
+      [[ -z "$m" ]] && continue
+      flat_args+=("$m" "$r")
+      ((first)) || hny_pairs+=", "
+      hny_pairs+="[$m, $(hny_int "$r")]"
+      first=0
+    done <<< "$parsed"
+  else
+    local tok
+    for tok in "$@"; do
+      if [[ "$tok" =~ ^([1-9][0-9]*):(-?[0-9]+)$ ]]; then
+        m="${BASH_REMATCH[1]}"
+        r="${BASH_REMATCH[2]}"
+        flat_args+=("$m" "$r")
+        ((first)) || hny_pairs+=", "
+        hny_pairs+="[$m, $(hny_int "$r")]"
+        first=0
+      else
+        echo "error: crt: expected <modulus>:<remainder> (positive integer modulus), got: $tok" >&2
+        return 1
+      fi
+    done
+  fi
+  hny_pairs+="]"
+
+  if (( ${#flat_args[@]} == 0 )); then
+    echo "error: crt: at least one modulus:remainder pair is required" >&2
+    return 1
+  fi
+
+  local nat_rc=0
+  hs_use_native crt || nat_rc=$?
+  if (( nat_rc == 0 )); then
+    local rc=0
+    "$HS_NATIVE_DIR/hs_crt.elf" 0 "${flat_args[@]}" || rc=$?
+    if (( rc != 0 )); then
+      echo "a wall: inconsistent CRT congruences (no whole with one turn number)" >&2
+      return "$rc"
+    fi
+    return 0
+  elif (( nat_rc == 2 )); then
+    return 1
+  fi
+
+  run_query_code "hs_cli_crt = $hny_pairs
+ask bytes(text([\"number: \", text(le_true_size(hs_cli_crt), 10), text(10), \"order: \", text(le_reach(hs_cli_crt), 10), text(10)]))" --bytes
+}
+
+cmd_mover() {
+  if (( $# == 0 )) || [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    cat <<'EOF'
+usage: honeyspeak.sh mover|चक्रगतिः|cakragatiḥ turn|भ्रमणम्|bhramaṇam <x> <y> <deg> [cx=0] [cy=0]
+       honeyspeak.sh mover|चक्रगतिः|cakragatiḥ meet1d|मेलनम्|melanam <x1> <v1> <x2> <v2> <lo> <hi>
+       honeyspeak.sh mover|चक्रगतिः|cakragatiḥ wh3 <r> <m> <s> <n> [k=1]
+Exact 96-bit rational rotation & analytic clock-folded wall-bounce collision powered by
+unmodified Lib #23 (`hx_movers_exact.hny`: `hm_turn_about`, `hm_meet_bounce_1d`, `hm_wh3`)
+via native bare-metal `out/hs_mover.elf` (100% SHA-256 parity with `HS_NATIVE=0`).
+EOF
+    (( $# > 0 )) && return 0 || return 1
+  fi
+
+  local mode="$1"
+  shift
+  case "$mode" in
+    turn|भ्रमणम्|bhramaṇam)
+      (( $# == 3 || $# == 5 )) || { echo "usage: honeyspeak.sh mover turn <x> <y> <deg> [cx=0] [cy=0]" >&2; return 1; }
+      local x="$1" y="$2" deg="$3" cx="${4:-0}" cy="${5:-0}"
+      [[ "$x" =~ ^-?[0-9]+$ && "$y" =~ ^-?[0-9]+$ && "$deg" =~ ^-?[0-9]+$ && "$cx" =~ ^-?[0-9]+$ && "$cy" =~ ^-?[0-9]+$ ]] || {
+        echo "error: mover turn: arguments must be integers" >&2; return 1
+      }
+      local nat_rc=0
+      hs_use_native mover || nat_rc=$?
+      if (( nat_rc == 0 )); then
+        "$HS_NATIVE_DIR/hs_mover.elf" 0 "$x" "$y" "$deg" "$cx" "$cy"
+        return $?
+      elif (( nat_rc == 2 )); then
+        return 1
+      fi
+      run_query_code "ask hm_turn_about([$(hny_int "$x"), $(hny_int "$y")], [$(hny_int "$cx"), $(hny_int "$cy")], $(hny_int "$deg"))" --values
+      ;;
+    meet1d|मेलनम्|melanam)
+      (( $# == 6 )) || { echo "usage: honeyspeak.sh mover meet1d <x1> <v1> <x2> <v2> <lo> <hi>" >&2; return 1; }
+      local x1="$1" v1="$2" x2="$3" v2="$4" lo="$5" hi="$6"
+      [[ "$x1" =~ ^-?[0-9]+$ && "$v1" =~ ^-?[0-9]+$ && "$x2" =~ ^-?[0-9]+$ && "$v2" =~ ^-?[0-9]+$ && "$lo" =~ ^-?[0-9]+$ && "$hi" =~ ^-?[0-9]+$ ]] || {
+        echo "error: mover meet1d: arguments must be integers" >&2; return 1
+      }
+      local nat_rc=0
+      hs_use_native mover || nat_rc=$?
+      if (( nat_rc == 0 )); then
+        "$HS_NATIVE_DIR/hs_mover.elf" 1 "$x1" "$v1" "$x2" "$v2" "$lo" "$hi"
+        return $?
+      elif (( nat_rc == 2 )); then
+        return 1
+      fi
+      run_query_code "ask hm_meet_bounce_1d($(hny_int "$x1"), $(hny_int "$v1"), $(hny_int "$x2"), $(hny_int "$v2"), $(hny_int "$lo"), $(hny_int "$hi"))" --values
+      ;;
+    wh3)
+      (( $# == 4 || $# == 5 )) || { echo "usage: honeyspeak.sh mover wh3 <r> <m> <s> <n> [k=1]" >&2; return 1; }
+      local r="$1" m="$2" s="$3" n="$4" k="${5:-1}"
+      [[ "$r" =~ ^-?[0-9]+$ && "$m" =~ ^[1-9][0-9]*$ && "$s" =~ ^-?[0-9]+$ && "$n" =~ ^[1-9][0-9]*$ && "$k" =~ ^[1-9][0-9]*$ ]] || {
+        echo "error: mover wh3: expected integers with positive moduli m, n, k" >&2; return 1
+      }
+      local nat_rc=0
+      hs_use_native mover || nat_rc=$?
+      if (( nat_rc == 0 )); then
+        "$HS_NATIVE_DIR/hs_mover.elf" 2 "$r" "$m" "$s" "$n" "$k"
+        return $?
+      elif (( nat_rc == 2 )); then
+        return 1
+      fi
+      run_query_code "ask hm_wh3($(hny_int "$r"), $m, $(hny_int "$s"), $n, $k)" --values
+      ;;
+    *)
+      echo "error: mover: unknown mode '$mode' (expected turn|meet1d|wh3 or भ्रमणम्|मेलनम्)" >&2
+      return 1
+      ;;
+  esac
 }
 
 cmd_word() {
@@ -2356,6 +2881,7 @@ NODEJS
 
 run_repl() {
   local val_mode=0
+  local native_mode=0
   local interactive=0
   [[ -t 0 ]] && interactive=1
   if ((interactive)); then
@@ -2382,8 +2908,41 @@ run_repl() {
       :libs) print_libs ;;
       ":values on") val_mode=1; echo "values mode: on" ;;
       ":values off") val_mode=0; echo "values mode: off" ;;
-      "= "*) cmd_ask "${line#= }" "${vflag[@]}" || true ;;
-      ":ask "*) cmd_ask "${line#:ask }" "${vflag[@]}" || true ;;
+      ":native on") native_mode=1; echo "native mode: on" ;;
+      ":native off") native_mode=0; echo "native mode: off" ;;
+      "= "*)
+        if (( native_mode )); then
+          cmd_ask --native "${line#= }" "${vflag[@]}" || true
+        else
+          cmd_ask "${line#= }" "${vflag[@]}" || true
+        fi ;;
+      ":ask --native "*)
+        cmd_ask --native "${line#:ask --native }" "${vflag[@]}" || true ;;
+      ":ask "*)
+        if (( native_mode )); then
+          cmd_ask --native "${line#:ask }" "${vflag[@]}" || true
+        else
+          cmd_ask "${line#:ask }" "${vflag[@]}" || true
+        fi ;;
+      ":crt "*)
+        local crt_rest="${line#:crt }"
+        crt_rest="${crt_rest#"${crt_rest%%[![:space:]]*}"}"
+        if [[ "$crt_rest" == \[* ]]; then
+          cmd_crt "$crt_rest" || true
+        elif [[ "$crt_rest" == \"*\" ]]; then
+          crt_rest="${crt_rest#\"}"
+          crt_rest="${crt_rest%\"}"
+          cmd_crt "$crt_rest" || true
+        else
+          local -a crtparts=()
+          read -r -a crtparts <<< "$crt_rest"
+          cmd_crt "${crtparts[@]}" || true
+        fi ;;
+      ":mover "*)
+        local -a mvparts=()
+        read -r -a mvparts <<< "${line#:mover }"
+        cmd_mover "${mvparts[@]}" || true
+        ;;
       ":shake "*)
         local -a shparts=()
         read -r -a shparts <<< "${line#:shake }"
@@ -2522,6 +3081,8 @@ case "$sub" in
   build)  cmd_build "$@" ;;
   audit-stepping) cmd_audit_stepping "$@" ;;
   doctor) cmd_doctor "$@" ;;
+  crt|घटिकाचक्रम्|ghaṭikācakram) cmd_crt "$@" ;;
+  mover|चक्रगतिः|cakragatiḥ) cmd_mover "$@" ;;
   word)   cmd_word "$@" ;;
   parse)  cmd_parse "$@" ;;
   sandhi) cmd_sandhi "$@" ;;

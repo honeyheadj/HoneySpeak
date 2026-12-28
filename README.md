@@ -1,22 +1,22 @@
 # HoneySpeak
 
-**HoneySpeak v2.0.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
+**HoneySpeak v2.1.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
 
-Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-metal Linux x86-64 ELFs by the sovereign self-hosted HoneySpeakC (`मधुवाक्संकलकः` v1.1.0) compiler** with **zero Rust, C, C++, LLVM, Python, or JS** inside the core language and skill architecture. This repository ships the complete **46-library, 12-layer + Native Compiler Bridge** HoneySpeak stack (`libs.list` canonical manifest) — including **full 16/16 pre-compiled bare-metal x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, `HS_NATIVE=auto|1|0`, `~15×` aggregate / up to `94×` speedup, `film --1080p` in `~100 ms`, 100% SHA-256 parity with `HS_NATIVE=0`)**, **Library `#46` (`native_compiler.hny`)**, **auto-tree-shaken general CLI execution (`HS_FAST=1`, 4×–11× faster)**, first-class native compilation (`shake`, `compile`, `build-native`, `build`, `audit-stepping`, `doctor`), Law-L1 `--stepping`/`--fast`/`--assert-all` gate, **Layer 12 World Engine**, portable `~/bin/hny_gpu`, the **Unified 8-Skill Architecture**, and all **4 MCP Servers** (`honeyspeakc`, `honey`, `graphify-local`, `memory`).
+Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-metal Linux x86-64 ELFs by the sovereign self-hosted HoneySpeakC (`मधुवाक्संकलकः` v1.2.0) compiler** with **zero Rust, C, C++, LLVM, Python, or JS** inside the core language and skill architecture. This repository ships the complete **46-library, 12-layer + Native Compiler Bridge** HoneySpeak stack (`libs.list` canonical manifest) — including **full 18/18 pre-compiled bare-metal x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, `HS_NATIVE=auto|1|0`, `~19×` aggregate / up to `132×` speedup, `film --1080p` in `~100 ms`, 100% SHA-256 parity with `HS_NATIVE=0`)**, **native-accelerated cached `ask --native` / `run --native` (standalone + full 46-lib tree-shaken!) & REPL `:native on/off`**, **arbitrary-precision `crt` (`घटिकाचक्रम्`) & 96-bit rational `mover` (`चक्रगतिः`) native commands**, **Library `#46` (`native_compiler.hny`) with 14/14 bilingual Sanskrit builtin-alias parity (`nk_builtin_parity_all`)**, **auto-tree-shaken general CLI execution (`HS_FAST=1`, 4×–11× faster)**, first-class native compilation (`shake`, `compile`, `build-native`, `build`, `audit-stepping`, `doctor`), Law-L1 `--stepping`/`--fast`/`--assert-all` gate, **Layer 12 World Engine**, portable `~/bin/hny_gpu`, the **Unified 8-Skill Architecture**, and all **4 MCP Servers** (`honeyspeakc`, `honey`, `graphify-local`, `memory`).
 
 ---
 
-## What's New in v2.0.0 — Full 16/16 Bare-Metal Native CLI Execution (Powered by HoneySpeakC v1.1.0)
+## What's New in v2.1.0 — 18/18 Native CLI ELFs (`crt` & `mover`), Full 46-Lib `run --native`, Cached `ask --native` & 14/14 Builtin Parity (Powered by HoneySpeakC v1.2.0)
 
-- **All 16 Core CLI Commands Pre-Compiled to Bare-Metal Linux x86-64 ELFs (`out/hs_*.elf`):** `sandhi`, `meter`, `word`, `parse`, `export`, `esfr`, `stem`, `mat`, `next`, `pour-wav`, `wav`, `world-wav`, `shape`, `world`, `cam`, and `film` compile in `~1.3 s` total (`2.30 MB` across 16 ELFs) with cryptographic `.src_stamp` freshness tracking (`HS_NATIVE=auto|1|0`) and **100% byte-for-byte SHA-256 parity** against `~/bin/hny` (`HS_NATIVE=0`).
-- **Measured Performance (`build-native --verify`):** `~15×` aggregate speedup (`~1.0 s` total across all 16 commands vs `~15.6 s` under `HS_NATIVE=0`; `parse` up to `94×`, `word` `50×`, `export`/`esfr` `15×–18×`, `film` `9×–11×`, `world`/`cam` `3×` faster on a single core than 16-core `hny`), with 1080p Sanskrit film (`6,220,817 B`) rendering natively in `~100 ms`.
-- **Zero Edits to the 46 Unified `.hny` Libraries:** `libs.list` remains untouched (`0` collisions, `0` unlabelled `until()`).
+- **18/18 Pre-Compiled Bare-Metal Linux x86-64 CLI ELFs (`out/hs_*.elf`):** Adds **`out/hs_crt.elf`** (`crt` / `घटिकाचक्रम्` / `ghaṭikācakram` — arbitrary-precision 120-bit+ CRT via unmodified Lib #30 `le_true_size`/`le_reach` & Lib #26 `mg_join`/`mg_idem` + `whole()` CRT `#78`, clean wall on inconsistent congruences) and **`out/hs_mover.elf`** (`mover` / `चक्रगतिः` / `cakragatiḥ` — exact 96-bit BigInt `ratio` rotation & analytic bounce collision via unmodified Lib #23 `hm_turn_about`/`hm_meet_bounce_1d`/`hm_wh3`) alongside all 16 existing ELFs. All 18 ELFs compile in `~0.85 s` total (`2.49 MB`) with `~19×` aggregate speedup and **100% byte-for-byte SHA-256 parity** against `~/bin/hny` (`HS_NATIVE=0`).
+- **Full 46-Lib Tree-Shaken `run --native` & Cached `ask --native` + REPL:** `run --native <file.hny>` automatically detects unified-library references (standalone files compile directly with zero overhead; multi-def/multi-ask files referencing any of the 46 unified libraries auto-tree-shake via `out/hsc_treeshake.elf`, compile via `out/hsc_compile.elf`, and cache by `(src_stamp + prog_sha256)`). `ask --native '<expr>'` & REPL `:native on/off` / `:ask --native` cache bare-metal ELFs in `/tmp/honeyspeak_cache_${UID}/` (`~1 ms` direct ELF / `~4 ms` REPL warm hit) while `--orders`, `--standing`, and `HS_NATIVE=0` always route to `~/bin/hny` as independent Law L1 referee.
+- **Library `#46` (`native_compiler.hny`) v2.1.0 Upgrade:** Adds `NK_V21_VERSION = "v2.1.0"`, `NK_NATIVE_ELFS_CNT = 18`, and the 14/14 bilingual Sanskrit builtin-alias verification table (`NK_BUILTIN_DEVA`/`IAST`/`EN`, `nk_builtin_parity_all == 1`, `0` `until()` loops, `0` collisions) while preserving 100% backward compatibility with Round 45.
 
 ## Core Stack Highlights (#39–#46)
 
 | # | Library | Capability |
 |---:|---|---|
-| 46 | `src/unified/native_compiler.hny` | **HoneySpeakC Native Compiler Bridge (`nk_`/`NK_`, `0` `until()`):** 10/10 bilingual Sanskrit native-program keywords (`कार्यम्`/`पृच्छ`/`यदि`/`अन्यथा`/`लङ्घनम्`/`धारणम्`/`संकलय`/`शिला`/`कणकूटः`/`परिपथजालम्`), 8/8 bilingual + English native compiler targets, $O(1)$ prime-clock text fingerprinting (`HE-NLM-02`), canonical C1 IR descriptor & C7 directive emitter, and bilingual Sanskrit surface program emitter (`Deva == IAST` SHA-256 identical) |
+| 46 | `src/unified/native_compiler.hny` | **HoneySpeakC Native Compiler Bridge (`nk_`/`NK_`, `0` `until()`):** 10/10 bilingual Sanskrit native-program keywords, 8/8 bilingual + English native compiler targets, **14/14 bilingual Sanskrit builtin-alias parity (`nk_builtin_parity_all`, `NK_V21_VERSION = "v2.1.0"`, `NK_NATIVE_ELFS_CNT = 18`)**, $O(1)$ prime-clock text fingerprinting (`HE-NLM-02`), canonical C1 IR descriptor & C7 directive emitter, and bilingual Sanskrit surface program emitter (`Deva == IAST` SHA-256 identical) |
 | 39 | `src/unified/world_physics.hny` | $O(1)$ exact kinematics, collisions, Q4 stream-to-vessel containment (`ph_stream_hits_vessel`, `ph_coupled_fill_q4`, `ph_coupled_overflow_q4`), and **general coupled mechanics**: rigid drop/elastic bounce (`ph_impact_time_q4`, `ph_impact_vel_q4`, `ph_bounce_height_q4`), harmonic oscillators (`ph_osc_pos_q4`, `ph_osc_vel_q4`), and Archimedes buoyancy (`ph_buoyancy_submerge_q4`) |
 | 40 | `src/unified/world_pbr.hny` | Q8 microfacet PBR, optical materials (glass/water/crystal/metals), multi-light cast shadows, 1-bounce reflections, and Sanskrit *karaṇa*/*viśeṣaṇa* material grammar |
 | 41 | `src/unified/world_scene_graph.hny` | Open composable 3D CSG SDF Scene Graph DAG, instancing, automatic AABB bounds, surgical edits, and fast scalar-compiled sphere tracer |
@@ -32,14 +32,14 @@ Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-
 ```
 HoneySpeak/
 ├── README.md                    # This guide
-├── VERSION                      # v2.0.0
+├── VERSION                      # v2.1.0
 ├── libs.list                    # Single canonical 46-library merge manifest (12 layers + native_compiler.hny)
 ├── CLAUDE.md                    # HoneySpeak-primary workspace rules
 ├── install.sh                   # Non-destructive installer (8 skills, CLI + hny_gpu links, .mcp.json, verification)
-├── honeyspeak.sh                # Interactive CLI, 16/16 bare-metal native CLI engine & REPL
+├── honeyspeak.sh                # Interactive CLI, 18/18 bare-metal native CLI engine, cached ask/run --native & REPL
 ├── honeyspeak_gate.sh           # Law L1 Epistemic Gate (--orders 12, --stepping, --fast, --assert-all, --measure)
 ├── verify_all.sh                # Consolidated verification runner (--quick / --full: core + 8 skills + gate + GPU)
-├── out/                         # Pre-compiled 16/16 bare-metal x86-64 CLI ELFs (`./honeyspeak.sh build-native`, untracked)
+├── out/                         # Pre-compiled 18/18 bare-metal x86-64 CLI ELFs (`./honeyspeak.sh build-native`, untracked)
 ├── RELEASE_v1.0.md              # v1.0 release notes
 ├── UPSTREAM_HANDOFF_MANIFEST.md # Upstream integration manifest (incl. honeymcp/post/ unification plan)
 ├── src/                         # 46 collision-free unified pure-Honey libraries (12 layers + Lib #46)
@@ -52,12 +52,12 @@ HoneySpeak/
 ├── viewer/                      # Zero-dependency WebGPU Studio: 4D-ESFR Stage-Front (<= 32 MiB) & Tiled 4K/8K/16K
 ├── spec/                        # HONEYSPEAK_SPEC.md & HONEYSPEAK_API_REFERENCE.md
 ├── tests/                       # Pre-run prediction SHA-256 sheets + R40..R46 verification reports
-├── fuzz/                        # Verification suites (r9..r45), CLI suite (test_cli.sh) & gate suite (test_gate.sh)
+├── fuzz/                        # Verification suites (r9..r47), CLI suite (test_cli.sh) & gate suite (test_gate.sh)
 ├── skills/                      # Complete Unified 8-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all 8 skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (19/19 checks)
-│   ├── honeyspeak/              # Primary workspace programming skill (v2.0.0)
-│   ├── honeyspeakc/             # Self-hosted 15-layer compiler skill (v1.1.0)
+│   ├── honeyspeak/              # Primary workspace programming skill (v2.1.0)
+│   ├── honeyspeakc/             # Self-hosted 15-layer compiler skill (v1.2.0)
 │   ├── honeyswarm/              # Zero-Trust twelve-order proof/refutation swarm skill
 │   ├── honey-lang-2/            # Host runtime & low-level engine (+ LIGHT_ENGINE, GRAPHICS_METHODS, examples/)
 │   ├── honey-extract/           # Honey Extract (hx) page/DSL skill
@@ -88,7 +88,7 @@ HoneySpeak/
 ## Quickstart
 
 ```bash
-# 1. Build & verify all 16/16 bare-metal x86-64 native CLI ELFs, core, Law-L1 gate & 8 skills
+# 1. Build & verify all 18/18 bare-metal x86-64 native CLI ELFs, core, Law-L1 gate & 8 skills
 ./honeyspeak.sh build-native --verify
 ./verify_all.sh --quick
 ./honeyspeak.sh doctor
@@ -96,13 +96,17 @@ HoneySpeak/
 ./fuzz/test_gate.sh
 ./skills/verify_skills.sh
 
-# 2. Integrated HoneySpeakC Native Compiling (auto-shaken HS_FAST=1, zero Rust/C/Python)
+# 2. Integrated HoneySpeakC Native Compiling, 46-Lib `ask/run --native`, `crt` & `mover` (zero Rust/C/Python)
+./honeyspeak.sh ask --native 'le_true_size([[3, 2], [5, 3], [7, 2]])'
+./honeyspeak.sh run --native my_46lib_program.hny
+./honeyspeak.sh crt 3:2 5:3 7:2                                           # or घटिकाचक्रम् / ghaṭikācakram / "[[3, 2], [5, 3], [7, 2]]"
+./honeyspeak.sh mover turn 10 0 45                                        # or चक्रगतिः भ्रमणम् / mover meet1d 0 2 5 2 0 10
 ./honeyspeak.sh shake 'todeva(jn(fromany("इति"), fromany("अपि"), 1))' -o /tmp/min.hny --verify
 ./honeyspeak.sh compile "लङ्घनम् w=64 m=65537 c0=3 cr=5 ticks=1000000000000 seed=7" --target jump -o /tmp/jump.hny
 ./honeyspeak.sh compile "प्रमेयम् फर्मा 101 सिद्धम् ।" --target witness --verify
 ./honeyspeak.sh build elf-x86 --m 1000003 --ticks 1000000000000 --c0 3 --bias 5 --seed 7 -o /tmp/jump.elf
 ./honeyspeak.sh audit-stepping --strict src/unified/native_compiler.hny
-./honeyspeak_gate.sh fuzz/r45_native_compiler.hny --orders 12 --stepping --fast --assert-all
+./honeyspeak_gate.sh fuzz/r47_v210_native_ask_run_crt.hny --orders 12 --stepping --fast --assert-all
 
 # 2. Natural-language Sanskrit programming (Devanagari or IAST — bit-for-bit identical)
 ./honeyspeak.sh parse "रामः वनम् गच्छति"
