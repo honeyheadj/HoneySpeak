@@ -836,13 +836,18 @@ cmd_compile() {
   (( $# >= 1 )) || { echo "usage: honeyspeak.sh compile <src_or_file> [--target native|ir|classify|jump|spirv|verilog|witness] [-o out] [--allow-until] [--verify] [--run]" >&2; return 1; }
   local src="$1"
   shift
-  local target="auto" out="" verify=0 do_run=0 allow_until=0 emit_hsk=""
+  local target="auto" out="" verify=0 do_run=0 allow_until=0 emit_hsk="" do_resolve=0 talk_mode=0 prim_kb=""
+  local -a lib_args=()
   local -a run_args=()
   while (( $# > 0 )); do
     case "$1" in
       --target|-t)   target="${2:?missing target}"; shift 2 ;;
       -o|--out)      out="${2:?missing out path}"; shift 2 ;;
       --emit-hsk)    emit_hsk="${2:?missing hsk path}"; shift 2 ;;
+      --resolve)     do_resolve=1; shift ;;
+      --lib-dir|-I)  lib_args+=(--lib-dir "${2:?missing dir}"); shift 2 ;;
+      --talk)        talk_mode=1; shift ;;
+      --prim-kb)     prim_kb="${2:?missing KB}"; shift 2 ;;
       --allow-until) allow_until=1; shift ;;
       --verify)      verify=1; shift ;;
       --run)         do_run=1; shift ;;
@@ -851,11 +856,13 @@ cmd_compile() {
     esac
   done
   if [[ "$target" == "auto" ]]; then
-    if [[ "$src" == *.hsk || "$src" == *"प्रमेयम्"* || "$src" == *"खण्डनम्"* || "$src" == *"prameyam"* || "$src" == *"khaṇḍanam"* ]]; then
-      target="witness"
-    elif [[ -f "$src" ]] && grep -qE '^[[:space:]]*(ask|पृच्छ|pṛccha)[[:space:]]+' "$src"; then
+    if (( talk_mode == 1 || do_resolve == 1 )); then
       target="native"
-    elif [[ "$src" == *"ask "* || "$src" == *"पृच्छ "* || "$src" == *"pṛccha "* ]]; then
+    elif [[ "$src" == *.hsk || "$src" == *"प्रमेयम्"* || "$src" == *"खण्डनम्"* || "$src" == *"prameyam"* || "$src" == *"khaṇḍanam"* ]]; then
+      target="witness"
+    elif [[ -f "$src" ]] && grep -qE '^[[:space:]]*(ask|पृच्छ|pṛccha|number|crystal)[[:space:]]+' "$src"; then
+      target="native"
+    elif [[ "$src" == *"ask "* || "$src" == *"पृच्छ "* || "$src" == *"pṛccha "* || "$src" == *"number "* ]]; then
       target="native"
     else
       target="ir"
@@ -865,6 +872,10 @@ cmd_compile() {
     native|elf|x86|शिला|śilā|यन्त्रसंकलकः|yantrasaṃkalakaḥ)
       local -a cmd=("$hsc" compile "$src")
       [[ -n "$out" ]] && cmd+=(-o "$out")
+      (( do_resolve )) && cmd+=(--resolve)
+      (( ${#lib_args[@]} > 0 )) && cmd+=("${lib_args[@]}")
+      (( talk_mode )) && cmd+=(--talk)
+      [[ -n "$prim_kb" ]] && cmd+=(--prim-kb "$prim_kb")
       (( allow_until )) && cmd+=(--allow-until)
       (( verify )) && cmd+=(--verify)
       (( do_run )) && cmd+=(--run)
@@ -902,6 +913,56 @@ cmd_desugar() {
   local hsc
   hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
   "$hsc" desugar "$@"
+}
+
+cmd_resolve() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  "$hsc" resolve "$@"
+}
+
+cmd_talk_daemon() {
+  local hsc
+  hsc="$(find_honeyspeakc)" || { echo "error: honeyspeakc.sh not found (set HONEYSPEAKC_ROOT)" >&2; return 1; }
+  local out_bin="$ROOT/out/hs_talk_daemon.elf" build_only=0 rebuild=0
+  while (( $# > 0 )); do
+    case "$1" in
+      -o|--out)     out_bin="${2:?missing path}"; build_only=1; rebuild=1; shift 2 ;;
+      --build-only) build_only=1; rebuild=1; shift ;;
+      --rebuild)    rebuild=1; shift ;;
+      -h|--help)
+        echo "usage: honeyspeak.sh talk-daemon [--build-only] [--rebuild] [-o out.elf]"
+        echo "Builds/runs a persistent bare-metal flat-RAM Sanskrit+Epistemic --talk server (hs_sandhi, hs_sandhi_iast, hs_is_prime, hs_twelve_index)."
+        return 0
+        ;;
+      *) echo "error: talk-daemon: unknown option $1" >&2; return 1 ;;
+    esac
+  done
+  local stamp cur_stamp
+  cur_stamp="$(hs_src_stamp)"
+  stamp="${out_bin}.stamp"
+  if (( rebuild == 1 )) || [[ ! -x "$out_bin" ]] || [[ "$(cat "$stamp" 2>/dev/null || true)" != "$cur_stamp" ]]; then
+    local tmpd
+    tmpd="$(mktemp -d /tmp/hs_talk_daemon.XXXXXX)"
+    local entry='[todeva(jn(fromany("इति"), fromany("अपि"), 1)), toiast(jn(fromany("इति"), fromany("अपि"), 1))]'
+    "$hsc" treeshake "$ROOT/src/unified/core.hny" "$entry" -o "$tmpd/core_min.hny" >/dev/null
+    sed -i '/^ask /d' "$tmpd/core_min.hny"
+    cat >> "$tmpd/core_min.hny" <<'HNYEOF'
+hs_sandhi(a, b)      = todeva(jn(fromany(a), fromany(b), 1))
+hs_sandhi_iast(a, b) = toiast(jn(fromany(a), fromany(b), 1))
+hs_is_prime(n)       = is_prime(n)
+hs_twelve_index(c)   = index(twelve(c))
+HNYEOF
+    mkdir -p "$(dirname "$out_bin")"
+    "$hsc" compile "$tmpd/core_min.hny" --talk --allow-until -o "$out_bin" >/dev/null
+    printf '%s\n' "$cur_stamp" > "$stamp"
+    rm -rf "$tmpd"
+  fi
+  if (( build_only == 1 )); then
+    printf 'HS_TALK_DAEMON_OK: out=%s bytes=%s\n' "$out_bin" "$(stat -c '%s' "$out_bin")"
+    return 0
+  fi
+  exec "$out_bin"
 }
 
 cmd_diag() {
@@ -3138,6 +3199,8 @@ case "$sub" in
   shake)  cmd_shake "$@" ;;
   compile) cmd_compile "$@" ;;
   desugar) cmd_desugar "$@" ;;
+  resolve) cmd_resolve "$@" ;;
+  talk-daemon) cmd_talk_daemon "$@" ;;
   diag)    cmd_diag "$@" ;;
   silicon-ast) cmd_silicon_ast "$@" ;;
   check)   cmd_check_epistemic "$@" ;;

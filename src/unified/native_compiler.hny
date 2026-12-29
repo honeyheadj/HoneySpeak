@@ -182,3 +182,13 @@ nk_v22_version     = NK_V22_VERSION
 NK_HSC_LAYERS_CNT  = 19
 NK_HSC_ELFS_CNT    = 10
 nk_compile_manifest_v22 = text(["{", NK_DQ, "version", NK_DQ, ":", NK_DQ, NK_V22_VERSION, NK_DQ, ",", NK_DQ, "libs", NK_DQ, ":46,", NK_DQ, "native_elfs", NK_DQ, ":18,", NK_DQ, "hsc_layers", NK_DQ, ":19,", NK_DQ, "hsc_elfs", NK_DQ, ":10,", NK_DQ, "keywords", NK_DQ, ":10,", NK_DQ, "targets", NK_DQ, ":8,", NK_DQ, "builtins", NK_DQ, ":14,", NK_DQ, "stepping_until", NK_DQ, ":0}"])
+
+-- =============================================================================
+-- SECTION 10: v2.3.0 PLATFORM COMPLETION METADATA (C16 LINKER + C18 --talk + C20 95-RT)
+-- =============================================================================
+NK_V23_VERSION      = "v2.3.0"
+nk_v23_version      = NK_V23_VERSION
+NK_HSC_LAYERS_V15   = 20
+NK_HSC_ELFS_V15     = 11
+NK_HSC_ROUTINES_V15 = 95
+nk_compile_manifest_v23 = text(["{", NK_DQ, "version", NK_DQ, ":", NK_DQ, NK_V23_VERSION, NK_DQ, ",", NK_DQ, "libs", NK_DQ, ":46,", NK_DQ, "native_elfs", NK_DQ, ":18,", NK_DQ, "hsc_layers", NK_DQ, ":20,", NK_DQ, "hsc_elfs", NK_DQ, ":11,", NK_DQ, "hsc_routines", NK_DQ, ":95,", NK_DQ, "mcp_tools", NK_DQ, ":17,", NK_DQ, "keywords", NK_DQ, ":10,", NK_DQ, "targets", NK_DQ, ":8,", NK_DQ, "builtins", NK_DQ, ":14,", NK_DQ, "stepping_until", NK_DQ, ":0}"])

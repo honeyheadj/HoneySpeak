@@ -1,8 +1,8 @@
-# HoneySpeak — Complete API Reference (v2.2.0)
+# HoneySpeak — Complete API Reference (v2.3.0)
 
 - **Role:** Primary programming and agent-communication language across the Honey workspace (`CLAUDE.md`, `GEMINI.md`)
-- **Compiler & Host Runtime:** Self-hosted **HoneySpeakC (`मधुवाक्संकलकः` v1.4.0, 19 pure `.hny` layers `C1`–`C19`, `10/10` sovereign ELFs)** + stock **Honey V1 (`hny`)** independent Law-L1 referee (`~/bin/hny`) + portable native `hny_gpu` production GPU binary (`~/bin/hny_gpu` / `$HNY_GPU`)
-- **Unified Stack:** **46** collision-free pure-Honey libraries across **12** layers + Library `#46` (`native_compiler.hny`) via canonical manifest `libs.list` (`10,106` source lines, `0` duplicate symbols across `29,625` ecosystem symbols, `0` Python in core & skills), backed by **18/18 pre-compiled bare-metal x86-64 native CLI ELFs** (`./honeyspeak.sh build-native --verify`, `100%` SHA-256 parity with `HS_NATIVE=0`)
+- **Compiler & Host Runtime:** Self-hosted **HoneySpeakC (`मधुवाक्संकलकः` v1.5.0, 20 pure `.hny` layers `C1`–`C20`, `11/11` sovereign ELFs, `95`-routine `HNY64` runtime, `17`-tool zero-Python MCP)** + stock **Honey V1 (`hny`)** independent Law-L1 referee (`~/bin/hny`) + portable native `hny_gpu` production GPU binary (`~/bin/hny_gpu` / `$HNY_GPU`)
+- **Unified Stack:** **46** collision-free pure-Honey libraries across **12** layers + Library `#46` (`native_compiler.hny` v2.3.0) via canonical manifest `libs.list` (`10,116` source lines, `0` duplicate symbols across `30,601` ecosystem symbols, `0` Python in core & skills), backed by **18/18 pre-compiled bare-metal x86-64 native CLI ELFs** (`./honeyspeak.sh build-native --verify`, `22.8×` aggregate, `100%` SHA-256 parity with `HS_NATIVE=0`) + persistent `talk-daemon`
 - **Core Invariant (`HE-1` / `HE-HGA-04`):** *"Many scripts, one mathematics."* Devanagari and IAST compile bit-for-bit identically to canonical 50-element Pāṇinian *varṇamālā* codes (`0..49` stored as bytes `48..97`). Use explicit middle dot `·` (`U+00B7`) in IAST only to separate adjacent colliding *varṇas* (`a·i`, `a·u`, `k·ha`).
 - **Source Verification:** Every symbol signature documented below is verified directly against the 46 `.hny` libraries listed in `libs.list`.
 
@@ -20,13 +20,15 @@
 | `./honeyspeak.sh build-native [--verify]` | Build all `18/18` bare-metal x86-64 CLI ELFs (`out/hs_*.elf`) & verify SHA-256 parity vs `HS_NATIVE=0` |
 | `./honeyspeak.sh ask [--native] <expr> [--values] [--orders N]` | Evaluate any HoneySpeak expression (cached bare-metal ELF under `--native`) |
 | `./honeyspeak.sh run [--native] <file.hny> [--values] [--orders N] [-- args...]` | Run a `.hny` file (auto-desugars `C16`; `--native` compiles standalone or 46-lib tree-shaken ELFs) |
-| `./honeyspeak.sh desugar <file.hny> [-o out.hny]` | C16 bilingual Sanskrit desugarer (`स्थापय`/`let`, `उपयोगः`/`use`, multi-line -> canonical `Deva == IAST` Honey V1) |
-| `./honeyspeak.sh diag <file.hny>` | C16 bilingual `file:line:col` caret diagnostics (`E001–E007`, `W008–W009`) |
+| `./honeyspeak.sh resolve <file.hny> [--lib-dir <dir>]... [-o out.hny]` | C16 recursive `उपयोगः`/`upayogaḥ`/`use` module linker (diamond dedup, `E010` cycle / `E011` missing / `E012` dup) |
+| `./honeyspeak.sh desugar <file.hny> [--resolve] [-o out.hny]` | C16 bilingual Sanskrit desugarer (`स्थापय`/`let`, `उपयोगः`/`use`, multi-line -> canonical `Deva == IAST` Honey V1) |
+| `./honeyspeak.sh diag <file.hny>` | C16 bilingual `file:line:col` caret diagnostics (`E001–E012`, `W008–W009`) |
+| `./honeyspeak.sh talk-daemon [--build-only] [-o out.elf]` | C18 persistent flat-RAM bare-metal Sanskrit+`C20` `--talk` server (`50,000` qps Sandhi + `is_prime` + `twelve(2)`) |
 | `./honeyspeak.sh silicon-ast <file.hny> --target avx2\|spirv\|verilog -o <out>` | C17 unified general-AST silicon compiler (`out/hsc_unified_silicon.elf`) |
 | `./honeyspeak.sh check <file.hny> [--orders 12] [...]` | C19 bare-metal Honey V1 semantic & epistemic verifier (`out/hsc_check.elf`) |
 | `./honeyspeak.sh crt <m1:r1> <m2:r2> ...` (`घटिकाचक्रम्`) | Arbitrary-precision 120-bit+ CRT solver (`out/hs_crt.elf`, `join`/`idem`/list modes) |
 | `./honeyspeak.sh mover <turn\|meet1d\|wh3> ...` (`चक्रगतिः`) | Exact 96-bit rational rotation & analytic bounce collision (`out/hs_mover.elf`) |
-| `./honeyspeak.sh compile <src> --target native\|jump\|spirv\|witness -o <out> [--verify] [--run]` | Integrated HoneySpeakC `v1.4.0` native compiler bridge |
+| `./honeyspeak.sh compile <src> [--resolve] [--talk] --target native\|jump\|spirv\|witness -o <out> [--verify] [--run]` | Integrated HoneySpeakC `v1.5.0` 95-routine native compiler bridge (incl. C20 quasicrystals/primes/know & declarative ELFs) |
 | `./honeyspeak.sh shake <expr> -o <out.hny> [--verify]` | Tree-shake all 46 libraries down to minimal reachable closure via `out/hsc_treeshake.elf` |
 | `./honeyspeak.sh audit-stepping [--strict] [path]` | Zero-slow-stepping linearity audit (`out/hsc_audit_stepping.elf`) |
 | `./honeyspeak.sh doctor` | Instant ecosystem health check (`v2.2.0`, `46` libs, `0` collisions, `18/18` ELFs, `HoneySpeakC v1.4.0`, `skills_ok=1`) |

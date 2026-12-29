@@ -1,12 +1,18 @@
 # HoneySpeak
 
-**HoneySpeak v2.2.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
+**HoneySpeak v2.3.0** is a natural-language Sanskrit programming and agent-communication language grounded in Pāṇini's *Aṣṭādhyāyī* and the **Honey Model** (`HE-1` / `HE-HGA-04`: *"Many scripts, one mathematics"* — Devanagari and IAST compile bit-for-bit identically to canonical 50-element *varṇamālā* bytes).
 
-Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-metal Linux x86-64 ELFs by the sovereign self-hosted HoneySpeakC (`मधुवाक्संकलकः` v1.4.0, 19 pure layers `C1`–`C19`, `10/10` sovereign ELFs) compiler** with **zero Rust, C, C++, LLVM, Python, or JS** inside the core language and skill architecture. This repository ships the complete **46-library, 12-layer + Native Compiler Bridge** HoneySpeak stack (`libs.list` canonical manifest) — including **C16 bilingual Sanskrit desugaring (`स्थापय`/`let`, `उपयोगः`/`use`, multi-line definitions, nested `यदि...तर्हि...अन्यथा`) & bilingual `file:line:col` caret diagnostics (`E001–E007`/`W008–W009`) wired directly into `honeyspeak_gate.sh` & `honeyspeak.sh`**, **full 18/18 pre-compiled bare-metal x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, `HS_NATIVE=auto|1|0`, `100%` SHA-256 parity with `HS_NATIVE=0`)**, **native-accelerated cached `ask --native` / `run --native` (standalone + full 46-lib tree-shaken!) & REPL `:native on/off`**, **arbitrary-precision `crt` (`घटिकाचक्रम्`) & 96-bit rational `mover` (`चक्रगतिः`) native commands**, **Library `#46` (`native_compiler.hny`) with `nk_compile_manifest_v22` & 14/14 bilingual Sanskrit builtin-alias parity (`nk_builtin_parity_all`)**, **auto-tree-shaken general CLI execution (`HS_FAST=1`, 4×–11× faster)**, first-class native compilation & verification (`desugar`, `diag`, `silicon-ast`, `check`, `shake`, `compile`, `build-native`, `build`, `audit-stepping`, `doctor`), Law-L1 `--stepping`/`--fast`/`--assert-all` gate, **Layer 12 World Engine**, portable `~/bin/hny_gpu`, the **Unified 8-Skill Architecture**, and all **4 MCP Servers** (`honeyspeakc`, `honey`, `graphify-local`, `memory`).
+Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-metal Linux x86-64 ELFs by the sovereign self-hosted HoneySpeakC (`मधुवाक्संकलकः` v1.5.0, 20 pure layers `C1`–`C20`, `11/11` sovereign ELFs, `95`-routine `HNY64` runtime, `17`-tool zero-Python MCP) compiler** with **zero Rust, C, C++, LLVM, Python, or JS** inside the core language and skill architecture. This repository ships the complete **46-library, 12-layer + Native Compiler Bridge** HoneySpeak stack (`libs.list` canonical manifest) — including **C16 recursive `उपयोगः`/`use` module resolution & linking (`resolve`, `compile --resolve`, diamond deduplication, `E010` cycle / `E011` missing / `E012` duplicate symbol) + bilingual desugaring & `file:line:col` caret diagnostics**, **C18 general compiled persistent `--talk` flat-RAM daemons (`compile --talk`, `talk-daemon` serving `50,000` qps Sanskrit Sandhi + `C20` `is_prime`/`twelve(2)` at flat `140 kB` `VmRSS`)**, **C20 95-routine bare-metal quasicrystals/primes/know/crystal & declarative `number`/`know`/`crystal` native compilation**, **full 18/18 pre-compiled bare-metal x86-64 native CLI execution (`./honeyspeak.sh build-native [--verify]`, `22.8×` aggregate, `100%` SHA-256 parity)**, Law-L1 gate, **Layer 12 World Engine**, portable `~/bin/hny_gpu`, the **Unified 8-Skill Architecture**, and all **4 MCP Servers**.
 
 ---
 
-## What's New in v2.2.0 — First-Class Bilingual Sanskrit Surface Language, `file:line:col` Diagnostics, General-AST Silicon & Bare-Metal Epistemic Verification (Powered by HoneySpeakC v1.4.0)
+## What's New in v2.3.0 — Platform Completion (`C16` Module Linker, `C18` General `--talk` Daemons, `C20` 95-Routine Native Quasicrystals/Primes/Epistemic Codegen)
+
+- **Real Recursive Module Linker (`resolve` / `compile --resolve`):** `उपयोगः`/`upayogaḥ`/`use` recursively resolves and links `.hny` modules across relative paths, `--lib-dir`, and the 46-lib / 20-layer trees with diamond deduplication, `Deva == IAST` canonical SHA-256 identity, and strict bilingual caret diagnostics (`E010` circular import, `E011` missing module, `E012` duplicate symbol).
+- **General Persistent Flat-RAM `--talk` Servers (`compile --talk` / `talk-daemon`):** Compiles any HoneySpeak program or library stack into a bare-metal `--talk` daemon with pre-warmed 0-arg constants and turn-scoped `arena_reset` + `SYS_munmap` reclamation (`./honeyspeak.sh talk-daemon` serves live Sanskrit Sandhi + `is_prime` + `twelve(2)` at flat `VmRSS` with `0 kB` drift).
+- **Unified Native Quasicrystal, Prime & Epistemic Codegen (`C20` -> `C15` `#86..#95`):** Compiled ELFs natively execute `is_prime`, `primes`, `factors`, `mod_order`, all 6 quasicrystal blocks `square`..`twelve` + general `block(n,c)`/`rank`/`index`/`rotations` (`HE-TWO-01` walls exit `3`), `know_solve`, `crystal_check`, and auto-lowered declarative `number`/`know`/`crystal`/`plant` files (`fuzz/r49_v230_platform_complete.hny`, `test_cli.sh` `38/38 PASS`, `verify_all.sh --quick` ALL PASS).
+
+## Highlights from v2.2.0 — First-Class Bilingual Sanskrit Surface Language, `file:line:col` Diagnostics, General-AST Silicon & Bare-Metal Epistemic Verification
 
 - **Automatic C16 Bilingual Desugaring & `file:line:col` Diagnostics:** Write natural multi-line Sanskrit programs using `स्थापय`/`let` local bindings, `उपयोगः`/`use` imports, nested `यदि...तर्हि...अन्यथा`, and 13 bilingual builtin aliases (`examples/23_bilingual_sanskrit_native.hny`, `fuzz/r48_v220_desugar_bilingual.hny`) — both `honeyspeak.sh` and `honeyspeak_gate.sh` transparently lower them to byte-exact canonical Honey V1 (`Deva == IAST`) and emit bilingual `file:line:col` caret diagnostics on syntax/lexical errors (`PASS=13/13` in `fuzz/test_gate.sh`, `PASS=37/37` in `fuzz/test_cli.sh`).
 - **Four New Native CLI Front Doors (`desugar`, `diag`, `silicon-ast`, `check`):** Access all four new sovereign HoneySpeakC `v1.4.0` ELFs directly from `./honeyspeak.sh` — canonical desugaring (`out/hsc_desugar.elf`), bilingual source diagnostics, general-AST compilation to Khronos SPIR-V 1.3 / live 256-bit AVX2 ELF-64 / Verilog-2001 RTL (`out/hsc_unified_silicon.elf`), and bare-metal `--orders 12` epistemic verification (`out/hsc_check.elf`).
@@ -38,7 +44,7 @@ Hosted natively on stock **Honey V1 (`hny`)** and **compiled to standalone bare-
 ```
 HoneySpeak/
 ├── README.md                    # This guide
-├── VERSION                      # v2.2.0
+├── VERSION                      # v2.3.0
 ├── libs.list                    # Single canonical 46-library merge manifest (12 layers + native_compiler.hny)
 ├── CLAUDE.md                    # HoneySpeak-primary workspace rules
 ├── install.sh                   # Non-destructive installer (8 skills, CLI + hny_gpu links, .mcp.json, verification)
@@ -63,8 +69,8 @@ HoneySpeak/
 ├── skills/                      # Complete Unified 8-Skill Architecture (ZERO Python)
 │   ├── GLOSSARY.md              # Single-terminology glossary across all 8 skills
 │   ├── verify_skills.sh         # Automated frontmatter & terminology linter (19/19 checks)
-│   ├── honeyspeak/              # Primary workspace programming skill (v2.2.0)
-│   ├── honeyspeakc/             # Self-hosted 19-layer compiler skill (v1.4.0)
+│   ├── honeyspeak/              # Primary workspace programming skill (v2.3.0)
+│   ├── honeyspeakc/             # Self-hosted 20-layer compiler skill (v1.5.0)
 │   ├── honeyswarm/              # Zero-Trust twelve-order proof/refutation swarm skill
 │   ├── honey-lang-2/            # Host runtime & low-level engine (+ LIGHT_ENGINE, GRAPHICS_METHODS, examples/)
 │   ├── honey-extract/           # Honey Extract (hx) page/DSL skill

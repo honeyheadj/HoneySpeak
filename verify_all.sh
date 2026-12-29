@@ -109,11 +109,12 @@ for rfile in \
   fuzz/r42_general_world_ergonomics.hny \
   fuzz/r45_native_compiler.hny \
   fuzz/r47_v210_native_ask_run_crt.hny \
-  fuzz/r48_v220_desugar_bilingual.hny; do
+  fuzz/r48_v220_desugar_bilingual.hny \
+  fuzz/r49_v230_platform_complete.hny; do
   rout=$("$HNY" merge "${LIBS45[@]}" "$rfile" | "$HNY" run - --values 2>&1)
   printf "%s\n" "$rout" | tail -n 1 | grep -qE '(, 1\]|^1$)' || { echo "FAIL: $rfile ALL_PASS != 1"; exit 1; }
 done
-echo "  OK: R30=1, R31=1, R35..R42=1, R45=1, R47=1, R48=1 on all ${#LIBS45[@]} unified libraries"
+echo "  OK: R30=1, R31=1, R35..R42=1, R45=1, R47=1, R48=1, R49=1 on all ${#LIBS45[@]} unified libraries"
 
 echo "[5/9] Running --orders 12 order-independence audit across all ${#LIBS45[@]} libraries..."
 o12=$("$HNY" merge "${LIBS45[@]}" fuzz/r38_world_export.hny | "$HNY" run - --orders 12 2>&1)
@@ -212,7 +213,7 @@ if [ "$MODE" = "--full" ]; then
     fuzz/r25_native_frontier.hny fuzz/r27_honeyapi_all6.hny fuzz/r28_honeyextract_all4.hny \
     fuzz/r29_honeymem_all3.hny fuzz/r30_honeysound_all4.hny fuzz/r31_honeymind_all6.hny \
     fuzz/r35_world_physics_pbr.hny fuzz/r36_world_scene_graph.hny fuzz/r37_world_camera.hny fuzz/r38_world_export.hny fuzz/r39_world_esfr.hny \
-    fuzz/r40_world_compiler.hny fuzz/r41_coupled_physics_audio.hny fuzz/r42_general_world_ergonomics.hny fuzz/r45_native_compiler.hny fuzz/r47_v210_native_ask_run_crt.hny fuzz/r48_v220_desugar_bilingual.hny; do
+    fuzz/r40_world_compiler.hny fuzz/r41_coupled_physics_audio.hny fuzz/r42_general_world_ergonomics.hny fuzz/r45_native_compiler.hny fuzz/r47_v210_native_ask_run_crt.hny fuzz/r48_v220_desugar_bilingual.hny fuzz/r49_v230_platform_complete.hny; do
     out=$("$HNY" merge "${LIBS45[@]}" "$f" | "$HNY" run - 2>&1)
     if ! printf "%s\n" "$out" | grep -q "a wall"; then
       pass=$((pass + 1))

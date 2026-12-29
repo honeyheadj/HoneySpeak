@@ -585,11 +585,11 @@ if HS_NATIVE=1 "$CLI" film "w1 w2 w3 w4 w5 w6 w7 w8 w9" "$nat_dir/fl_bad.ppm" --
 doc21="$("$CLI" doctor 2>&1)" || doc21=""
 
 if (( nat_par_ok == 1 )) \
-  && printf "%s\n" "$doc21" | grep -q "version=v2.2.0" \
+  && printf "%s\n" "$doc21" | grep -q "version=v2.3.0" \
   && printf "%s\n" "$doc21" | grep -q "hs_native=1 native_elfs=18/18" \
   && printf "%s\n" "$doc21" | grep -q "libs=46 collisions=0" \
   && printf "%s\n" "$doc21" | grep -q "skills_ok=1"; then
-  ok "v2.2.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (16 existing cmds incl. film 1080p=$((fhd_t1 - fhd_t0))ms) + doctor version=v2.2.0 native_elfs=18/18"
+  ok "v2.3.0 HS_NATIVE=1 == HS_NATIVE=0 bit-exact parity (16 existing cmds incl. film 1080p=$((fhd_t1 - fhd_t0))ms) + doctor version=v2.3.0 native_elfs=18/18"
 else
   fail "v2.2.0 native parity or doctor check failed (nat_par_ok=$nat_par_ok fhd_ms=$((fhd_t1 - fhd_t0)) doctor=$doc21)"
 fi
@@ -670,10 +670,14 @@ ask_hny="$("$CLI" ask "$ask_expr" --values)"
 [[ "$("$CLI" ask --native 'यदि 5 > 3 तर्हि सम्पूर्णम्([[3, 2], [5, 3]]) at "number" अन्यथा 0')" == "8" ]] || v21_ar_ok=0
 [[ "$("$CLI" ask --native 'yadi 5 > 3 tarhi sampūrṇam([[3, 2], [5, 3]]) at "number" anyathā 0')" == "8" ]] || v21_ar_ok=0
 
-# Explicit ask --native must fail non-zero on hny-only rotations(), while HS_NATIVE=1 falls back cleanly
-if "$CLI" ask --native 'length(rotations(square(2)))' >/dev/null 2>&1; then v21_ar_ok=0; fi
-ask_fb="$(HS_NATIVE=1 "$CLI" ask 'length(rotations(square(2)))' --values)"
-[[ "$ask_fb" == "3" ]] || v21_ar_ok=0
+# HoneySpeakC v1.5.0 C20 now natively compiles quasicrystal rotations()/rank()/index()!
+[[ "$("$CLI" ask --native 'length(rotations(square(2)))')" == "3" ]] || v21_ar_ok=0
+[[ "$("$CLI" ask --native 'rotations(twelve(2))')" == "[1, 2, 3, 4, 6, 12]" ]] || v21_ar_ok=0
+
+# Explicit ask --native must fail non-zero on hny-only status(), while HS_NATIVE=1 falls back cleanly
+if "$CLI" ask --native 'status("HE-1") at "status"' >/dev/null 2>&1; then v21_ar_ok=0; fi
+ask_fb="$(HS_NATIVE=1 "$CLI" ask 'status("HE-1") at "status"' --values)"
+[[ "$ask_fb" == "123636798612836" ]] || v21_ar_ok=0
 
 # run --native with 46-lib calls (todeva(jn(...)), le_true_size(...), hm_turn_about(...), ag_univ_even)
 cat > "$nat_dir/run46.hny" <<'HNYEOF'
@@ -725,6 +729,34 @@ if (( v22_ok == 1 )); then
   ok "v2.2.0 C16-C19 CLI bridge: run --native examples/23_bilingual_sanskrit_native.hny, silicon-ast live AVX2, & check --quasicrystal twelve 2"
 else
   fail "v2.2.0 C16-C19 CLI bridge check failed"
+fi
+
+# 30. v2.3.0 Platform Completion: C16 recursive `resolve` + `compile --resolve` + E010 cycle, C18 `talk-daemon` persistent Sanskrit+C20 server, & C20 native quasicrystal/primes/declarative compile
+v23_ok=1
+v23_tmp="$(mktemp -d /tmp/hs_v23_cli.XXXXXX)"
+printf 'm_base(x) = x * 3\n' > "$v23_tmp/base.hny"
+printf 'उपयोगः "base"\nm_a(x) = m_base(x) + 2\n' > "$v23_tmp/ma.hny"
+printf 'upayogaḥ "base"\nm_b(x) = m_base(x) + 5\n' > "$v23_tmp/mb.hny"
+printf 'use "ma"\nउपयोगः "mb"\nask m_a(4) + m_b(4)\n' > "$v23_tmp/main.hny"
+"$CLI" resolve "$v23_tmp/main.hny" -o "$v23_tmp/linked.hny" >/dev/null || v23_ok=0
+"$CLI" compile "$v23_tmp/main.hny" --resolve -o "$v23_tmp/main.elf" --run | grep -q '^31$' || v23_ok=0
+printf 'use "cycb"\nc1(x) = x\n' > "$v23_tmp/cyca.hny"
+printf 'use "cyca"\nc2(x) = x\n' > "$v23_tmp/cycb.hny"
+cyc_err="$("$CLI" resolve "$v23_tmp/cyca.hny" 2>&1 || true)"
+printf "%s\n" "$cyc_err" | grep -q 'E010' || v23_ok=0
+"$CLI" talk-daemon --build-only >/dev/null || v23_ok=0
+td_out="$(printf 'PING\nCALL hs_sandhi "इति" "अपि"\nCALL hs_is_prime 1000000007\nCALL hs_twelve_index 2\nSTATS\nQUIT\n' | "$CLI" talk-daemon)"
+printf "%s\n" "$td_out" | grep -q 'इत्यपि0 end' \
+  && printf "%s\n" "$td_out" | grep -q '10 end' \
+  && printf "%s\n" "$td_out" | grep -q '130 end' \
+  && printf "%s\n" "$td_out" | grep -q 'arena_used=0 arena_resets=4' || v23_ok=0
+printf 'number x\nknow x = 2 mod 3\nknow x = 3 mod 5\nask x mod 15\n' > "$v23_tmp/decl.hny"
+"$CLI" compile "$v23_tmp/decl.hny" -o "$v23_tmp/decl.elf" --run | grep -q '^\[1, 8, 1\]$' || v23_ok=0
+rm -rf "$v23_tmp"
+if (( v23_ok == 1 )); then
+  ok "v2.3.0 platform completion: C16 recursive resolve+E010 cycle, C18 talk-daemon (Sandhi+is_prime+twelve flat RAM), & C20 declarative native compile"
+else
+  fail "v2.3.0 platform completion CLI check failed"
 fi
 
 echo "=== CLI_VERIFY_SUMMARY: PASS=$PASS FAIL=$FAIL ==="

@@ -1,0 +1,15 @@
+-- ROUND 49 VERIFICATION SUITE: HONEYSPEAK v2.3.0 & HONEYSPEAKC v1.5.0 PLATFORM COMPLETION
+-- File: /home/kingchipo/AGDEV/honeyspeak/fuzz/r49_v230_platform_complete.hny
+-- Gate: ./honeyspeak_gate.sh fuzz/r49_v230_platform_complete.hny --orders 12 --stepping --fast --assert-all
+-- Strict r49_ prefix, ZERO `until()` stepping, ZERO `\` escapes, positional `L at [i]`.
+
+r49_v23_meta = (NK_V23_VERSION == "v2.3.0") * (nk_v23_version == "v2.3.0") * (NK_HSC_LAYERS_V15 == 20) * (NK_HSC_ELFS_V15 == 11) * (NK_HSC_ROUTINES_V15 == 95) * (length(nk_compile_manifest_v23) > 120)
+ask ["R49_MANIFEST_V23_PASS", r49_v23_meta]
+
+r49_compat = (NK_V21_VERSION == "v2.1.0") * (NK_V22_VERSION == "v2.2.0") * (NK_NATIVE_ELFS_CNT == 18) * nk_kw_parity_all * nk_target_parity_all * nk_builtin_parity_all * (todeva(jn(fromany("इति"), fromany("अपि"), 1)) == "इत्यपि") * (le_true_size([[3, 2], [5, 3], [7, 2]]) == 23) * (rank(twelve(2)) == 4) * (index(twelve(2)) == 13) * (index(hexagonal(2)) == 7)
+ask ["R49_COMPAT_V21_V22_PASS", r49_compat]
+
+r49_faults = (NK_V23_VERSION != NK_V22_VERSION) * (NK_HSC_LAYERS_V15 > NK_HSC_LAYERS_CNT) * (NK_HSC_ELFS_V15 > NK_HSC_ELFS_CNT) * (nk_compile_manifest_v23 != nk_compile_manifest_v22) * (rank(square(2)) != rank(twelve(2)))
+ask ["R49_PLANTED_FAULTS_PASS", r49_faults]
+
+ask ["R49_ALL_PASS", r49_v23_meta * r49_compat * r49_faults]
